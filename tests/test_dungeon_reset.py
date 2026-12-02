@@ -414,6 +414,24 @@ def test_menu_rows():
     print("  ✅ the Dungeon menu reaches Release, Releases… and Reset Dungeon")
 
 
+def test_save_dungeon_releases():
+    """Save Dungeon also makes the next release, so Reset goes back to it; not in a fight."""
+    import app_dungeon_pages
+    with _Scene() as s:
+        app = s.app
+        _place(app, "Aria", 1, 1)
+        app_dungeon_pages.dungeon_save_and_release(app)
+        assert app._status_msg == "Saved and released V1", app._status_msg
+        r = releases.newest(s.dl)
+        assert r.name == "V1"
+        assert [a["name"] for a in rs.creatures(r.start_run(), "hall")["agents"]] == ["Aria"]
+        _start_fight(app)
+        app_dungeon_pages.dungeon_save_and_release(app)
+        assert "No release during combat" in app._status_msg, app._status_msg
+        assert releases.next_name(s.dl) == "V2", "a release was made during a fight"
+    print("  ✅ Save Dungeon makes a release, except during a fight")
+
+
 def test_outside_a_campaign():
     app = App(TEST_MAP_PATH, seed=1)
     for act in (run_control.make_release, run_control.ask_reset,
@@ -432,7 +450,7 @@ def main():
              test_reset_ends_a_fight_without_xp, test_reset_returns_to_the_released_map,
              test_empty_release_clears_the_board, test_refusals_change_nothing,
              test_blocked_creature_is_named, test_seats_stay_and_players_resync,
-             test_menu_rows, test_outside_a_campaign]
+             test_menu_rows, test_save_dungeon_releases, test_outside_a_campaign]
     print("Running dungeon reset tests…")
     for t in tests:
         t()

@@ -808,13 +808,31 @@ def dungeon_new_write(app, cols, rows):
 
 
 def dungeon_save_confirmed(app, anchor=None):
-    """Dungeon → Save Dungeon: _dungeon_save, after asking before overwriting."""
+    """Dungeon → Save Dungeon: _dungeon_save, after asking before overwriting, then a new
+    release of what was saved (user's call, 2026-12-01), so Reset Dungeon always goes back
+    to the last Save Dungeon. Only this menu item releases; the internal dungeon_save calls
+    (wizard, floor edits) do not."""
     if app.dungeon is None:
         dungeon_save(app)
         return
     path = app._dungeon_manifest_path or dungeon_path_for(app._save_path)
     app._confirm_overwrite([path, app._save_path, app._terrain_path], "Save Dungeon",
-                            app._dungeon_save, anchor=anchor)
+                            lambda: dungeon_save_and_release(app), anchor=anchor)
+
+
+def dungeon_save_and_release(app):
+    """Save Dungeon, then make the next release of it. A loose dungeon has no releases,
+    and a fight in progress is not a starting board, so those save without releasing."""
+    if not dungeon_save(app):
+        return
+    if not isinstance(app.store, CampaignStore):
+        return
+    if app.combat_active:
+        app._flash_status("Saved. No release during combat: Save Dungeon again after it.")
+        return
+    release = run_control.make_release(app)       # flashes its own failure
+    if release is not None:
+        app._flash_status(f"Saved and released {release.name}")
 
 
 def dungeon_save(app):
@@ -822,17 +840,18 @@ def dungeon_save(app):
     dungeon on disk matches what's on screen."""
     if app.dungeon is None:
         app._flash_status("No dungeon open — New Dungeon first.")
-        return
+        return False
     path = app._dungeon_manifest_path or dungeon_path_for(app._save_path)
     try:
         app.dungeon.save(path)
     except OSError as e:                          # noqa: BLE001 — report, don't crash
         app._flash_status(f"Could not save dungeon: {e}")
-        return
+        return False
     app._dungeon_manifest_path = path
     app._save_agents()
     app._save_terrain()
     app._flash_status(f"Saved {os.path.basename(path)} ({len(app.dungeon.pages)} pages)")
+    return True
 
 
 def dungeon_save_manifest(app) -> bool:
