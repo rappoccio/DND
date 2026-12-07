@@ -304,15 +304,16 @@ def test_zoom_kept_across_floors():
         app._zoom_by(app.ZOOM_BTN_STEP)
         zoom = app.view_zoom
         assert zoom > 1.0
+        before = app._cell_to_screen(6, 5)
+        size = app.screen.get_size()
         assert app._use_staircase(st.id, 0, idx)
         assert app.dungeon_page.id == "U"
         assert abs(app.view_zoom - zoom) < 1e-6, (app.view_zoom, zoom)
-        # The arrival cell is centred in the map view.
-        x0, y0 = app._cell_to_screen(6, 5)
-        x1, y1 = app._cell_to_screen(7, 6)
-        assert abs((x0 + x1) // 2 - app._panel_x() // 2) <= 2
-        assert abs((y0 + y1) // 2 - app.screen.get_height() // 2) <= 2
-    print("  ✅ the zoom survives a floor change, centred on the landing")
+        # The floors line up by origin: the landing is where that global cell was, and
+        # the window keeps its size.
+        assert app._cell_to_screen(6, 5) == before, (app._cell_to_screen(6, 5), before)
+        assert app.screen.get_size() == size
+    print("  ✅ the zoom survives a floor change, the floors lined up")
 
 
 def main():

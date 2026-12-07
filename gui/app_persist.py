@@ -83,8 +83,12 @@ _DISPLAY_WINDOW = None
 
 
 # ─────────────────────────────────────────────────────────────────────
-def load_map_png(app, path):
+def load_map_png(app, path, keep_window=False):
     """Load (or swap to) the PNG at ``path`` as the active battle map.
+
+    ``keep_window`` leaves an existing window at its size: a dungeon sizes the window
+    once, to the whole dungeon, and every floor is placed inside it
+    (``app_dungeon_pages.size_window_to_dungeon``).
 
     Rebuilds ``app.bm`` (running ``analyze_grid`` / ``detect_walls``),
     ``app.map_surf``, ``app.map_scale``, ``app.map_rect`` and
@@ -115,8 +119,6 @@ def load_map_png(app, path):
 
     # ── Auto-scale map to fit within a reasonable display area ────────
     # Leave room for the right-side config panel and keep some margin.
-    MAX_MAP_W = 1860 - PANEL_W   # fits comfortably on a 1920-wide display
-    MAX_MAP_H = 1040             # fits comfortably on a 1080-tall display
     scale = min(MAX_MAP_W / mw, MAX_MAP_H / mh, 1.0)  # never upscale
     disp_mw = int(mw * scale)
     disp_mh = int(mh * scale)
@@ -128,10 +130,11 @@ def load_map_png(app, path):
     app.map_scale = scale       # used to convert C++ pixel coords → screen
 
     # ── Window sizing ─────────────────────────────────────────────────
-    win_w = disp_mw + PANEL_W
-    win_h = max(disp_mh, 600)
-    app.screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
-    _keep_window_on_screen(win_w, win_h)
+    if not (keep_window and getattr(app, "screen", None) is not None):
+        win_w = disp_mw + PANEL_W
+        win_h = max(disp_mh, MIN_WIN_H)
+        app.screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
+        _keep_window_on_screen(win_w, win_h)
 
     # ── Now safe to convert (display surface exists) ──────────────────
     # Keep the full-resolution converted surface around so zoom can rescale

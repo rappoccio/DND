@@ -899,8 +899,8 @@ class App:
         # <base>.dungeon.json sits beside this map's encounter.
 
     # ── Save / load (gui/app_persist.py, APP_REFACTOR_PLAN A7) ──
-    def _load_map_png(self, path):
-        return app_persist.load_map_png(self, path)
+    def _load_map_png(self, path, keep_window=False):
+        return app_persist.load_map_png(self, path, keep_window)
 
     def _save_session(self):
         return app_persist.save_session(self)
@@ -1081,8 +1081,12 @@ class App:
             return
         vx = self._panel_x() // 2
         vy = self.screen.get_height() // 2
-        self.pan_x = max(vx - self.map_rect.w, min(vx, self.pan_x))
-        self.pan_y = max(vy - self.map_rect.h, min(vy, self.pan_y))
+        # In a dungeon the bound is the whole dungeon's footprint, not this floor's
+        # image: a small floor sits where it belongs, inside the bigger frame.
+        x0, y0, w, h = (app_dungeon_pages.frame_extent(self)
+                        or (0, 0, self.map_rect.w, self.map_rect.h))
+        self.pan_x = int(round(max(vx - x0 - w, min(vx - x0, self.pan_x))))
+        self.pan_y = int(round(max(vy - y0 - h, min(vy - y0, self.pan_y))))
 
     def _pan_by(self, dx, dy):
         self.pan_x += int(dx)
@@ -1120,7 +1124,7 @@ class App:
             elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
                 self._zoom_by(1.0 / self.ZOOM_STEP)
             elif event.key in (pygame.K_0, pygame.K_KP0):
-                self._reset_zoom()
+                self._fit_view()
             else:
                 return False
             return True
@@ -1132,10 +1136,16 @@ class App:
 
     def _reset_zoom(self):
         """Fit: the fit-to-window scale with the map back at the top-left, where a load
-        puts it (the player screen's Fit button)."""
+        puts it. Modals that draw the fit-scale map (the editors) call this."""
         self._apply_zoom(1.0)
         self.pan_x = 0
         self.pan_y = 0
+
+    def _fit_view(self):
+        """The Fit button and the 0 key: in a dungeon the whole dungeon, at the zoom
+        the window was sized for; else ``_reset_zoom``."""
+        if not app_dungeon_pages.fit_to_dungeon(self):
+            self._reset_zoom()
 
     # ── The on-map zoom control (− 100% + Fit), as on the player screen ─────
     def _zoom_control_rects(self):
@@ -1177,7 +1187,7 @@ class App:
         elif hit == "out":
             self._zoom_by(1.0 / self.ZOOM_BTN_STEP, center=centre)
         elif hit == "fit":
-            self._reset_zoom()
+            self._fit_view()
         return True
 
     # ── Drag to pan: a press on empty map (or a token it can't move) that leaves the
@@ -9358,7 +9368,7 @@ class App:
                 elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
                     self._zoom_by(1.0 / self.ZOOM_STEP)
                 elif event.key == pygame.K_0:
-                    self._reset_zoom()
+                    self._fit_view()
 
             # ── Copy / paste agents (Ctrl+C / Ctrl+V; Cmd on macOS) — pre-combat only ──
             if (map_input_allowed and event.type == pygame.KEYDOWN

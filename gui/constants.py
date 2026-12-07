@@ -76,6 +76,9 @@ COL_BTN_SPELL_HOV   = (120,  75, 180)
 
 # ── Layout ────────────────────────────────────────────────────────────────────
 PANEL_W   = 340       # right-side config panel width
+MAX_MAP_W = 1860 - PANEL_W   # largest map viewport a load sizes the window to (1920 wide)
+MAX_MAP_H = 1040             # ... and its height (1080 tall)
+MIN_WIN_H = 600              # a window is never shorter than this
 MAP_MARGIN = 0        # pixel margin around map inside left area
 FONT_SM   = 14
 FONT_MD   = 16

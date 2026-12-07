@@ -29,7 +29,8 @@ import campaign_import
 import run_control
 import save_layout
 from atomic_io import atomic_write_json
-from constants import JSON_EXTS, PC_FACTION, _ROOM_FLOOD_CAP
+from constants import (JSON_EXTS, MAX_MAP_H, MAX_MAP_W, MIN_WIN_H, PANEL_W, PC_FACTION,
+                       _ROOM_FLOOD_CAP)
 from dungeon import Dungeon, MapPage, dungeon_path_for
 from menus import dm
 from scene_store import CampaignStore, LegacyStore
@@ -271,6 +272,149 @@ def apply_page_origin(app, page: MapPage):
         pass  # engine not yet rebuilt with Phase 1 bindings — global coords stay 0
 
 
+# ─────────────────────────────────────────────────────────────────────
+#  The dungeon frame: one window for every floor
+#  The window is sized once, when a dungeon opens, to the footprint of all its pages
+#  on every floor, at floor 0's zoom. Each floor is then drawn at its global origin
+#  inside that frame, so a small floor (a tower top) sits where it belongs instead of
+#  shrinking the window round itself.
+# ─────────────────────────────────────────────────────────────────────
+def dungeon_frame(dungeon):
+    """``(x0, y0, cols, rows)``: the global cells every sized page of every floor
+    covers, or None when no page has a size yet."""
+    pages = [p for p in dungeon.pages if p.cols > 0 and p.rows > 0]
+    if not pages:
+        return None
+    x0 = min(p.gx for p in pages)
+    y0 = min(p.gy for p in pages)
+    return (x0, y0, max(p.gx + p.cols for p in pages) - x0,
+            max(p.gy + p.rows for p in pages) - y0)
+
+
+def frame_extent(app):
+    """``(x, y, w, h)``: the dungeon frame on screen, less the pan (screen x = x +
+    pan_x), or None outside a dungeon. ``_clamp_pan`` bounds the view with it."""
+    page = getattr(app, "dungeon_page", None)
+    if getattr(app, "dungeon", None) is None or page is None:
+        return None
+    fr = dungeon_frame(app.dungeon)
+    v, h = app.bm.v_line_positions, app.bm.h_line_positions
+    cs = app.bm.cell_pixel_size * app.map_scale
+    if fr is None or not len(v) or not len(h) or cs <= 0:
+        return None
+    fx0, fy0, fc, frows = fr
+    return (v[0] * app.map_scale + (fx0 - page.gx) * cs,
+            h[0] * app.map_scale + (fy0 - page.gy) * cs, fc * cs, frows * cs)
+
+
+def _global_origin_on_screen(app, page):
+    """Screen position of global cell (0, 0) under the current page's view."""
+    cs = app.bm.cell_pixel_size * app.map_scale
+    v, h = app.bm.v_line_positions, app.bm.h_line_positions
+    return (v[0] * app.map_scale + app.pan_x - page.gx * cs,
+            h[0] * app.map_scale + app.pan_y - page.gy * cs)
+
+
+def _reference_page(dungeon):
+    """The page that sets the dungeon's zoom: the entry when it is on floor 0, else
+    the first floor-0 page, else the entry."""
+    entry = dungeon.entry_page()
+    if entry is not None and entry.z == 0:
+        return entry
+    return next((p for p in dungeon.pages if p.z == 0), entry)
+
+
+def _native_cell_px(app, page):
+    """``page``'s cell size in its own image pixels: its saved manual grid, or the
+    loaded map's when ``page`` is the one on screen (or has no manual grid)."""
+    try:
+        doc = app.store.terrain(page) or {}
+        cell = float((doc.get("manual_grid") or {}).get("cell_px") or 0)
+    except Exception:                                   # noqa: BLE001 — fall back
+        cell = 0.0
+    return cell if cell > 0 else float(app.bm.cell_pixel_size)
+
+
+_IMAGE_SIZES: dict = {}     # image path -> (w, h); a floor's size is read once
+
+
+def _image_size(app, page):
+    """``page``'s image size in its own pixels (the loaded map's, when on screen)."""
+    if getattr(app, "dungeon_page", None) is not None and page.id == app.dungeon_page.id:
+        return app._map_native_size
+    path = app.store.image(page)
+    if path not in _IMAGE_SIZES:
+        try:
+            _IMAGE_SIZES[path] = pygame.image.load(path).get_size()
+        except (pygame.error, FileNotFoundError, TypeError):
+            return None
+    return _IMAGE_SIZES[path]
+
+
+def _frame_fit(app):
+    """``(scale, w, h)``: the whole dungeon in floor 0's image pixels (floor 0's image
+    grown by the cells the other floors reach past it) and the fit scale a map load
+    would give an image that size. A dungeon of one footprint gets the load's own
+    scale and window, to the pixel."""
+    fr = dungeon_frame(app.dungeon)
+    ref = _reference_page(app.dungeon)
+    if fr is None or ref is None:
+        return None
+    cell = _native_cell_px(app, ref)
+    size = _image_size(app, ref)
+    if size is None or ref.cols <= 0 or ref.rows <= 0:
+        size, base = (fr[2] * cell, fr[3] * cell), (fr[2], fr[3])
+    else:
+        base = (ref.cols, ref.rows)
+    w = size[0] + (fr[2] - base[0]) * cell
+    h = size[1] + (fr[3] - base[1]) * cell
+    return min(MAX_MAP_W / w, MAX_MAP_H / h, 1.0), w, h
+
+
+def dungeon_cell_px(app):
+    """The on-screen cell size the dungeon window is built for: floor 0's native
+    cell at the scale that fits the whole dungeon (never above 1)."""
+    fit = _frame_fit(app)
+    ref = _reference_page(app.dungeon)
+    return None if fit is None else _native_cell_px(app, ref) * fit[0]
+
+
+def fit_to_dungeon(app) -> bool:
+    """Show the whole dungeon at its window zoom, the frame's corner at the map
+    viewport's top-left, where a load puts a map (the Fit button, and every dungeon
+    open). False outside a dungeon."""
+    page = getattr(app, "dungeon_page", None)
+    if getattr(app, "dungeon", None) is None or page is None:
+        return False
+    cs = dungeon_cell_px(app)
+    own = app.bm.cell_pixel_size * app.base_map_scale
+    if not cs or own <= 0 or not len(app.bm.v_line_positions):
+        return False
+    app._apply_zoom(cs / own)
+    x, y, _w, _h = frame_extent(app)
+    app.pan_x = int(round(-x))
+    app.pan_y = int(round(-y))
+    return True
+
+
+def size_window_to_dungeon(app) -> bool:
+    """Size the window to the whole dungeon at floor 0's zoom (``dungeon_cell_px``),
+    then fit the view to it. Done once per dungeon open; floor changes keep it."""
+    fit = _frame_fit(app) if getattr(app, "dungeon", None) is not None else None
+    if fit is None:
+        return False
+    scale, w, h = fit
+    win_w = int(w * scale) + PANEL_W              # as load_map_png sizes a map's window
+    win_h = max(int(h * scale), MIN_WIN_H)
+    if app.screen.get_size() != (win_w, win_h):
+        from app_persist import _keep_window_on_screen      # app_persist imports us
+        app.screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
+        _keep_window_on_screen(win_w, win_h)
+        if hasattr(app, "btn_agents"):
+            app._reposition_panel()
+    return fit_to_dungeon(app)
+
+
 def switch_to_page(app, page: MapPage, drop_cell=None, carry=None, force=False):
     """Save the current scene, make ``page`` the active map, and reload its scene.
 
@@ -311,13 +455,15 @@ def switch_to_page(app, page: MapPage, drop_cell=None, carry=None, force=False):
         # last edited and travel with their encounter base, so nothing to do.
 
     # ── 2. Swap the PNG + engine map (skip if we're re-entering the same page) ─
-    # A load resets the view to Fit; remember the on-screen cell size and pan so the
-    # new floor opens at the same zoom (restored in step 5).
+    # A load resets the view; remember the on-screen cell size and where global cell
+    # (0, 0) sits on screen, so the new floor opens at the same zoom with every global
+    # cell where it was (restored in step 5). The window keeps its dungeon size.
     keep_view = None
     if not already_here and app.dungeon_page is not None:
-        keep_view = (app.bm.cell_pixel_size * app.map_scale, app.pan_x, app.pan_y)
+        keep_view = (app.bm.cell_pixel_size * app.map_scale,
+                     _global_origin_on_screen(app, app.dungeon_page))
     if not already_here:
-        app._load_map_png(png)
+        app._load_map_png(png, keep_window=True)
     apply_page_origin(app, page)
 
     # ── 3. Re-point the sidecars and reload the target scene ───────────────
@@ -337,22 +483,30 @@ def switch_to_page(app, page: MapPage, drop_cell=None, carry=None, force=False):
         inject_carried_agents(app, carried_records, drop_cell)
 
     # ── 5. Same zoom as the floor we left: match the on-screen cell size (floors
-    #       may differ in PNG size, so the fit scale alone would not), then centre
-    #       the arrival cell, or keep the old pan when there is none ─────────────
+    #       may differ in PNG size, so the fit scale alone would not), and pan so
+    #       each global cell stays where it was: the floors line up by origin. The
+    #       arrival cell is centred only when that leaves it out of view. A first
+    #       load (opening the dungeon) sizes the window to the whole dungeon. ──────
     if keep_view is not None:
-        old_cell_px, old_pan_x, old_pan_y = keep_view
+        old_cell_px, (gx0, gy0) = keep_view
         new_cell_px = app.bm.cell_pixel_size * app.base_map_scale
         if old_cell_px > 0 and new_cell_px > 0:
             app._apply_zoom(old_cell_px / new_cell_px)
+        if len(app.bm.v_line_positions) and len(app.bm.h_line_positions):
+            nx0, ny0 = _global_origin_on_screen(app, page)
+            app.pan_x += int(round(gx0 - nx0))
+            app.pan_y += int(round(gy0 - ny0))
         if drop_cell is not None:
             c, r = drop_cell
             x0, y0 = app._cell_to_screen(c, r)
             x1, y1 = app._cell_to_screen(c + 1, r + 1)
-            app.pan_x += app._panel_x() // 2 - (x0 + x1) // 2
-            app.pan_y += app.screen.get_height() // 2 - (y0 + y1) // 2
-        else:
-            app.pan_x, app.pan_y = old_pan_x, old_pan_y
+            if not (0 <= x0 and x1 <= app._panel_x() and 0 <= y0
+                    and y1 <= app.screen.get_height()):
+                app.pan_x += app._panel_x() // 2 - (x0 + x1) // 2
+                app.pan_y += app.screen.get_height() // 2 - (y0 + y1) // 2
         app._clamp_pan()
+    elif not already_here:
+        size_window_to_dungeon(app)
 
     app._mark_fog_dirty()
     return True
