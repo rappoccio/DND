@@ -282,16 +282,19 @@ def _push_views(app) -> None:
         return
     views = {}
     for viewer in viewers:
-        if app.roster.verify_credential(viewer.credential) is None:
+        principal = app.roster.verify_credential(viewer.credential)
+        if principal is None:
             app._net.drop_viewer(viewer.id)
             continue
-        projection = app.events.projection(viewer.principal.id)
+        # The credential's seat, not the snapshot's: a campaign switch can re-seat a
+        # socket under another id before the net loop refreshes it (JOIN_CODE_PLAN D5).
+        projection = app.events.projection(principal.id)
         if projection.sent(viewer.id) is None:
             projection.attach(viewer.id, viewer.sent_seq)
         elif viewer.sent_seq is not None:
             projection.ack(viewer.id, viewer.sent_seq)
         try:
-            views[viewer.id] = build_live(app, viewer.principal, viewer.id)
+            views[viewer.id] = build_live(app, principal, viewer.id)
         except PermissionError:
             # A seat that went away between the snapshot and this build. The check above
             # catches it properly on the next cycle; this frame simply has nothing to send.

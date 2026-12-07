@@ -136,7 +136,8 @@ def test_session_file_round_trip():
         assert seated.role is Role.PLAYER
         # A4: the auth block exists from day one, with v1's only method.
         assert seated.auth.method == "join_code" and seated.auth.subject is None
-        assert back.join_code == r.join_code
+        # JOIN_CODE_PLAN D1: the join code lasts one run and never reaches the file.
+        assert "join_code" not in raw, raw
         # A3: credentials are session-scoped — a new process cannot verify the old one.
         assert back.verify_credential(cred) is None, \
             "a credential must not survive the process that minted it"
@@ -342,6 +343,10 @@ def test_controller_round_trip():
     tmp = tempfile.mkdtemp()
     try:
         app = _app_in(tmp)
+        # Seats are a campaign's (JOIN_CODE_PLAN D3); a loose map writes none (D4).
+        assert app._session_path is None
+        session = os.path.join(tmp, "session.json")
+        app._point_session(session)
         kira = app.roster.add_principal("Kira", role=Role.PLAYER)
         app.bm.set_agent_controller(_idx(app, "Aria"), kira.id)
         # Brannor is left at the default, which is the DM.
@@ -364,6 +369,7 @@ def test_controller_round_trip():
 
         app2 = App(MAP_PATH, seed=SEED)
         app2._set_encounter_base(app._save_path)
+        app2._point_session(session)
         app2._load_agents()
         assert app2.bm.placed_agents[_idx(app2, "Aria")].controller == kira.id
         assert app2.bm.placed_agents[_idx(app2, "Brannor")].controller == DM_PRINCIPAL_ID
@@ -382,6 +388,8 @@ def test_ownership_survives_compaction():
     tmp = tempfile.mkdtemp()
     try:
         app = _app_in(tmp)
+        session = os.path.join(tmp, "session.json")    # a campaign's table (JOIN_CODE_PLAN D3)
+        app._point_session(session)
         kira = app.roster.add_principal("Kira", role=Role.PLAYER)
         thom = app.roster.add_principal("Thom", role=Role.PLAYER)
         aria, brannor, skarn = (_idx(app, n) for n in ("Aria", "Brannor", "Skarn"))
@@ -395,6 +403,7 @@ def test_ownership_survives_compaction():
 
         app2 = App(MAP_PATH, seed=SEED)
         app2._set_encounter_base(app._save_path)
+        app2._point_session(session)
         app2._load_agents()
         names = [pt.name for pt in app2.bm.placed_agents]
         assert names == ["Aria", "Skarn"], f"expected the compacted pair, got {names}"
@@ -455,6 +464,8 @@ def test_controller_submenu_click_path():
     tmp = tempfile.mkdtemp()
     try:
         app = _app_in(tmp, names=("Aria",))
+        # A campaign's table (JOIN_CODE_PLAN D3): loose maps write no session file.
+        app._point_session(os.path.join(tmp, "roster_test_session.json"))
         kira = _seat(app.roster, "Kira")
         aria = _idx(app, "Aria")
         col, row = (app.bm.placed_agents[aria].origin.col,
@@ -499,9 +510,8 @@ def test_reloading_the_same_encounter_keeps_every_seat():
     open. Every connected socket then closed with WS_CLOSE_UNAUTHENTICATED and every phone
     went back to the join card, mid-session, for no reason the DM could see.
 
-    So: same base, same roster and a credential that still verifies. A DIFFERENT base is
-    still a different table and still invalidates, which is the half that must not be lost
-    while fixing the other.
+    So: same base, same roster and a credential that still verifies. Since JOIN_CODE_PLAN
+    D2 a DIFFERENT base keeps them too: the roster lasts the run.
     """
     tmp = tempfile.mkdtemp()
     try:
@@ -519,11 +529,11 @@ def test_reloading_the_same_encounter_keeps_every_seat():
             "re-loading the open encounter invalidated a live credential — every phone is kicked"
         assert app.roster.controller_of(_idx(app, "Aria")) == kira.id, "the seat was lost"
 
-        # …and the other half: a real table change still re-keys.
+        # …and another encounter keeps them too (JOIN_CODE_PLAN D2).
         app._set_encounter_base(os.path.join(tmp, "another_encounter_agents.json"))
-        assert app.roster is not before, "a different table kept the previous roster"
-        assert not app.roster.verify_credential(cred), \
-            "a credential from the previous table still verifies at the new one"
+        assert app.roster is before, "another encounter replaced the roster"
+        assert app.roster.verify_credential(cred), \
+            "another encounter signed a player out"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("✅ test_reloading_the_same_encounter_keeps_every_seat passed")

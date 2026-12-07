@@ -1721,10 +1721,11 @@ class App:
         # Mid-combat resume sidecar (COMBAT_REFACTOR_PLAN.md R5): the C++ engine's
         # snapshot plus the Python turn loop. Written only while a fight is running.
         self._combat_path   = os.path.join(d, base + "_combat.json")
-        # Table metadata, NOT scene data (MULTIPLAYER_PLAN.md M0): who is seated at this
-        # table and the join code. Gitignored, and never part of the encounter proper —
-        # the encounter records only each token's controller id.
-        self._point_session(os.path.join(d, base + "_session.json"))
+        # The table is not the scene (JOIN_CODE_PLAN D4): a loose encounter brings no
+        # seats. The roster keeps the campaign's file while one is open, else none.
+        store = getattr(self, "store", None)
+        self._point_session(store.campaign.session_path
+                            if isinstance(store, CampaignStore) else None)
 
     def _point_scene_at(self, page: MapPage):
         """Point the per-scene paths at a dungeon page: the run's in a campaign (the
@@ -1742,43 +1743,27 @@ class App:
         self._set_encounter_base(enc if (not enc or os.path.isabs(enc))
                                  else os.path.join(app_dungeon_pages.dungeon_dir(self), enc))
 
-    def _point_session(self, _new_session: str):
-        """Load the session roster from ``_new_session`` when the table changes."""
-        # Re-point the roster at the new base — but ONLY when the base actually moved.
-        #
-        # `SessionRoster.__init__` mints a fresh signing key (A5), so REPLACING the roster
-        # invalidates every outstanding credential at once. That is exactly right when the
-        # table changes: the seats are a different table's. It is a mass logout when the
-        # table does NOT change — re-loading the encounter that is already open, which a DM
-        # does constantly, used to close every connected socket with
-        # WS_CLOSE_UNAUTHENTICATED and send every phone back to the join card. Found in the
-        # first manual pass, where it reads as "the phone crashed when I loaded the agents".
-        #
-        # Guarded on both attributes because the first call happens during __init__, where
-        # the BattleMap does not exist yet: the roster loads, and its ownership cache fills
-        # on the first _load_agents. That first call is also never "the same table", since
-        # there is no roster yet to keep.
+    def _point_session(self, _new_session: str | None):
+        """Point the roster's file at ``_new_session`` (a campaign's ``session.json``, or
+        None for loose maps, whose seats live only in memory).
+
+        The roster itself is made once per run and never replaced (JOIN_CODE_PLAN D1/D2):
+        replacing it minted a new join code and signing key, which sent every phone back
+        to the join card. Opening another campaign instead *adopts* its seats in place
+        (D5): the code and every credential survive, and a connected player is matched to
+        the campaign's seat by id, then by name."""
         _same_table = (_new_session == getattr(self, "_session_path", None))
-        self._session_path  = _new_session
-        if getattr(self, "roster", None) is not None and not _same_table:
-            self.roster = SessionRoster.load(self._session_path)
-            # A new roster means a new prompt_lookup hook to fill (M1).
-            if getattr(self, "prompts", None) is not None:
-                self.prompts.bind_roster(self.roster)
-            # …and a new table for the player server to authenticate against (M4). The
-            # roster is REPLACED here, not mutated, so a server holding the old one would
-            # keep answering for the previous encounter.
-            if getattr(self, "_net", None) is not None:
-                self._net.set_roster(self.roster)
-                self.session_log.add("The DM opened another table. Everyone joins again.")
-                # The startup "[net] join code" line now names the old table's code, so
-                # say the new one (DM-only in the log: a code is never sent to players).
-                code = self.roster.join_code
-                self.session_log.add(f"Join code for this table: {code}", dm_only=True)
-                print(f"[net] join code: {code}")
-                self._flash_status(f"Another table: join code {code}")
-            if getattr(self, "bm", None) is not None:
-                self._sync_roster_tokens()
+        self._session_path = _new_session
+        if _new_session is None or _same_table or getattr(self, "roster", None) is None:
+            return
+        self.roster.adopt(SessionRoster.load(_new_session))
+        if getattr(self, "_net", None) is not None:
+            refresh = getattr(self._net, "refresh_principals", None)
+            if refresh is not None:
+                refresh()
+            self.session_log.add("The DM changed the scene.")
+        if getattr(self, "bm", None) is not None:
+            self._sync_roster_tokens()
 
     def _page_agents_path(self, page: MapPage) -> str:
         return app_dungeon_pages.page_agents_path(self, page)

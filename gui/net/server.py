@@ -504,18 +504,30 @@ class PlayerServer:
         self._loop = None
 
     def set_roster(self, roster) -> None:
-        """Re-point at the roster a new encounter loaded.
-
-        `_set_encounter_base` **replaces** `App.roster` rather than mutating it, so without
-        this the server would authenticate against the previous table forever. One
-        attribute store, which is atomic; a request in flight uses one roster or the other
-        and never a mixture.
-
-        Note for M6: the new roster generates a new in-memory signing key, so every
-        credential minted against the old one stops verifying. Loading a different
-        encounter is a re-join for everybody, which is R3's case arriving early.
-        """
+        """Re-point at another roster. The app makes one per run and changes table by
+        `SessionRoster.adopt` (JOIN_CODE_PLAN D2), so this is for tests and start-up.
+        One attribute store, which is atomic."""
         self._roster = roster
+
+    def refresh_principals(self) -> None:
+        """After the roster adopted a campaign's seats, from the pygame thread: re-resolve
+        every socket's principal through its credential, so a seat matched by name
+        (JOIN_CODE_PLAN D5) is the one the socket acts as. Scheduled on the net loop,
+        which owns the connections."""
+        loop = self._loop
+        if loop is None:
+            return
+        try:
+            loop.call_soon_threadsafe(self._refresh_principals)
+        except RuntimeError:
+            pass
+
+    def _refresh_principals(self) -> None:
+        for conn in self._live_conns.all():
+            principal = self._roster.verify_credential(conn.credential)
+            if principal is not None:
+                conn.principal = principal
+        self._live_conns.republish()
 
     @property
     def port(self) -> int:

@@ -177,9 +177,12 @@ def load_map_png(app, path):
 
 
 def save_session(app):
-    """Persist the session roster beside the encounter. Principals must survive a
-    restart or every saved `controller` would load orphaned; credentials must not,
-    and are never written (A3/A5)."""
+    """Persist the session roster to the campaign's ``session.json``. Principals must
+    survive a restart or every saved `controller` would load orphaned; credentials must
+    not, and are never written (A3/A5). Loose maps have no file: their seats last the
+    run (JOIN_CODE_PLAN D4)."""
+    if not getattr(app, "_session_path", None):
+        return
     try:
         app.roster.save(app._session_path)
     except OSError as e:
@@ -241,6 +244,8 @@ def on_load_path_chosen(app, path: str):
         return
     app._set_encounter_base(path)
     app._load_agents(path)
+    if getattr(app, "_net", None) is not None:
+        app.session_log.add("The DM changed the scene.")      # JOIN_CODE_PLAN D6
     # Re-load the rest of the scene from the new base (terrain resets even if the
     # new encounter has none of these files, so a stale scene doesn't bleed through).
     app._load_terrain()

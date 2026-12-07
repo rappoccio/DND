@@ -168,6 +168,12 @@ class SessionRoster:
         # In-memory only: credentials die with the process, so a revocation list on disk
         # would only ever list ids that can no longer be presented.
         self._revoked_kids: set[str] = set()
+        # JOIN_CODE_PLAN D5: a seat that adopt() matched by name to a campaign's seat. The
+        # old id keeps resolving, so a phone's credential survives a campaign switch.
+        self._aliases: dict[str, str] = {}
+        # Seats adopt() carried into a campaign that does not seat them. Written to the
+        # campaign's file only once they control a token.
+        self._carried: set[str] = set()
         # Ownership cache. Derived from the agent records, never persisted, rebuilt by
         # sync_tokens() on load and on any roster or agent-list change.
         self._tokens: dict[int, TokenInfo] = {}
@@ -292,6 +298,7 @@ class SessionRoster:
             return None
         if kid in self._revoked_kids:                     # A5: runs even while empty
             return None
+        principal_id = self._aliases.get(principal_id, principal_id)
         return self._principals.get(principal_id)         # unseated since minting ⇒ None
 
     def credential_kid(self, credential: str) -> str | None:
@@ -437,15 +444,54 @@ class SessionRoster:
 
         return False                          # closed enum: an unhandled action denies
 
+    # ── Changing table (JOIN_CODE_PLAN D5) ──────────────────────────────────
+
+    @_locked
+    def adopt(self, other: "SessionRoster") -> dict[str, str]:
+        """Take ``other``'s seats and settings, in place, keeping this roster's join
+        code, signing key and revocations, so no phone is signed out.
+
+        Each player seat held now is matched to one of ``other``'s by id, then by display
+        name (case-insensitive). A name match makes the old id an alias of the new seat;
+        an unmatched seat is carried along, owning nothing until the DM hands it a token.
+        Returns the name matches, old id → new id."""
+        incoming = dict(other._principals)
+        by_name = {p.display_name.strip().casefold(): pid
+                   for pid, p in incoming.items() if p.role is Role.PLAYER}
+        remap: dict[str, str] = {}
+        carried: set[str] = set()
+        for pid, p in self._principals.items():
+            if p.role is not Role.PLAYER or pid in incoming:
+                continue
+            target = by_name.get(p.display_name.strip().casefold())
+            if target is not None:
+                remap[pid] = target
+            else:
+                incoming[pid] = p
+                carried.add(pid)
+        aliases = {}
+        for old, new in self._aliases.items():
+            new = remap.get(new, new)
+            if new in incoming:
+                aliases[old] = new
+        aliases.update(remap)
+        self._principals = incoming
+        self._aliases = aliases
+        self._carried = carried
+        self.autosave_slots = other.autosave_slots
+        self.save_limit = other.save_limit
+        self._rebuild_ownership()
+        return remap
+
     # ── Persistence ─────────────────────────────────────────────────────────
 
     @_locked
     def to_dict(self) -> dict:
         """The on-disk shape. No seats list (A1), no credentials and no signing key
-        (A3/A5) — the only ownership record on disk is each agent's ``controller``."""
+        (A3/A5) — the only ownership record on disk is each agent's ``controller``. No
+        join code either: it lasts one run of the app (JOIN_CODE_PLAN D1)."""
         return {
             "protocol_version": PROTOCOL_VERSION,
-            "join_code":      self.join_code,
             "autosave_slots": self.autosave_slots,
             "save_limit":     self.save_limit,
             "principals": [
@@ -454,6 +500,7 @@ class SessionRoster:
                  "role": p.role.value,
                  "auth": {"method": p.auth.method, "subject": p.auth.subject}}
                 for p in self._principals.values()
+                if p.id not in self._carried or self._owned.get(p.id)
             ],
             # A5: reserved slot; the live list is in-memory, since credentials die with
             # the process and a persisted kid could never be presented again.
@@ -462,8 +509,8 @@ class SessionRoster:
 
     @classmethod
     def from_dict(cls, doc: dict) -> "SessionRoster":
-        r = cls(join_code=str(doc.get("join_code") or "") or None,
-                autosave_slots=int(doc.get("autosave_slots", DEFAULT_AUTOSAVE_SLOTS)),
+        # A file's "join_code" is ignored: the code lasts one run (JOIN_CODE_PLAN D1).
+        r = cls(autosave_slots=int(doc.get("autosave_slots", DEFAULT_AUTOSAVE_SLOTS)),
                 save_limit=doc.get("save_limit", DEFAULT_SAVE_LIMIT))
         for rec in doc.get("principals", []):
             if not isinstance(rec, dict):

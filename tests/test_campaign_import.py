@@ -330,7 +330,7 @@ def test_new_dungeon_no_creatures_no_session():
         run = rs.load_run(out.layout.run_path())
         assert all("encounter" not in a for a in rs.creatures(run, out.map_name)["agents"])
         doc = ci.read_json(sl.Campaign(root).session_path)
-        assert doc["join_code"] and doc["principals"]            # a fresh table, with a DM
+        assert doc["principals"] and "join_code" not in doc      # a fresh table, with a DM
     finally:
         shutil.rmtree(tmp)
     print("  ✅ PCs only: no encounter file; no scene session: a fresh one")

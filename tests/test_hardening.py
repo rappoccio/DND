@@ -582,8 +582,8 @@ def test_removing_a_player():
         assert s.app.roster.get(s.kira.id) is None
         assert s.app.bm.placed_agents[aria].controller == DM_PRINCIPAL_ID
         assert s.app.roster.controller_of(aria) == DM_PRINCIPAL_ID
-        with open(s.app._session_path, encoding="utf-8") as fh:
-            assert s.kira.id not in fh.read(), "the session file still seats Kira"
+        assert s.kira.id not in json.dumps(s.app.roster.to_dict()), \
+            "the session file would still seat Kira"
         assert s.get("/state", credential=s.player)[0] == 401
         status, _, body = s.post("/join", {"v": 1, "t": "auth",
                                           "join_code": s.app.roster.join_code,
@@ -877,28 +877,55 @@ def test_reserves_wake_by_drawn_room():
     print("✅ test_reserves_wake_by_drawn_room")
 
 
-def test_another_table_names_its_join_code():
-    """Opening another table (a generated dungeon, another campaign) tells the DM the
-    new join code — the startup line names the old one — and never tells the players."""
-    import shutil
+def test_another_table_keeps_the_code_and_the_phones():
+    """JOIN_CODE_PLAN D1/D2/D5: opening a campaign's table adopts its seats in place. The
+    join code and every credential survive; a connected player is moved onto the
+    campaign's seat of the same name, and one with no match stays seated, owning nothing.
+    A loose encounter afterwards changes nothing about the table."""
     import tempfile
-    from types import SimpleNamespace as NS
-    from test_offer import _aria_turn
-    tmp = tempfile.mkdtemp()
-    try:
-        app, _, _ = _aria_turn(tmp)
-        if getattr(app, "_net", None) is None:
-            app._net = NS(set_roster=lambda r: None)
-        app._point_session(os.path.join(tmp, "other_session.json"))
-        code = app.roster.join_code
-        dm = [e["text"] for e in app.session_log.tail(include_dm=True)]
-        public = " ".join(e["text"] for e in app.session_log.tail(include_dm=False))
-        assert f"Join code for this table: {code}" in dm, dm
-        assert code not in public, public
-        assert code in app._status_msg, app._status_msg
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    print("✅ test_another_table_names_its_join_code")
+    from net.roster import SessionRoster as SR
+    with _server(push=True) as s:
+        tmp = tempfile.mkdtemp()
+        code = s.app.roster.join_code
+        roster = s.app.roster
+        wren = s.app.roster.add_principal("Wren")
+        wren_cred = s.app.roster.mint_credential(wren.id)
+        table = SR()
+        camp_kira = table.add_principal("kira")              # the same player, another id
+        path = os.path.join(tmp, "session.json")
+        table.save(path)
+        sock = _opened(s.srv.port, s.player)
+        try:
+            s.app._point_session(path)
+            assert s.app.roster is roster, "the roster was replaced"
+            assert s.app.roster.join_code == code, "the join code changed with the table"
+            assert s.app.roster.verify_credential(s.player).id == camp_kira.id
+            assert s.app.roster.verify_credential(wren_cred).id == wren.id, \
+                "an unmatched player lost their seat"
+            assert s.app.roster.get(s.kira.id) is None
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                frame = sock.view(timeout=3.0)
+                if frame.get("t") == "view" and frame["you"]["principal_id"] == camp_kira.id:
+                    break
+            else:
+                raise AssertionError("the socket never moved onto the campaign's seat")
+            assert s.get("/state", credential=s.player)[0] == 200
+            # Wren owns nothing, so the campaign's file does not seat them (D5).
+            assert wren.id not in json.dumps(s.app.roster.to_dict())
+        finally:
+            sock.close()
+        public = " ".join(e["text"] for e in s.app.session_log.tail(include_dm=False))
+        assert "The DM changed the scene." in public, public
+        assert code not in public
+
+        # A loose encounter is not a table (D4): roster, code and seats stay.
+        s.app._set_encounter_base(os.path.join(tmp, "loose_agents.json"))
+        assert s.app.roster is roster and s.app.roster.join_code == code
+        assert s.app._session_path is None
+        assert s.app.roster.get(camp_kira.id) is not None
+        assert not os.path.exists(os.path.join(tmp, "loose_session.json"))
+    print("✅ test_another_table_keeps_the_code_and_the_phones")
 
 
 if __name__ == "__main__":
@@ -921,7 +948,7 @@ if __name__ == "__main__":
     test_the_combat_tool_opens_it_mid_fight()
     test_removing_a_player()
     test_new_code_and_lock()
-    test_another_table_names_its_join_code()
+    test_another_table_keeps_the_code_and_the_phones()
     test_rename_and_the_log_viewer()
     test_room_cells_stop_at_the_room()
     test_reveal_and_fog_a_room()

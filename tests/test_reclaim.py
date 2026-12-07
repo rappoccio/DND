@@ -143,6 +143,9 @@ def test_a_restart_reclaims_the_seat():
     try:
         app = _fight(tmp, hard=False)
         aria = _idx(app, "Aria")
+        # The seats are a campaign's (JOIN_CODE_PLAN D3): only its file outlives the run.
+        session = os.path.join(tmp, "session.json")
+        app._point_session(session)
         kira = app.roster.add_principal("Kira")
         app.bm.set_agent_controller(aria, kira.id)
         app._sync_roster_tokens()
@@ -159,7 +162,11 @@ def test_a_restart_reclaims_the_seat():
 
         # The relaunch: a new App on the same encounter, a new server, the slot restored.
         app2 = _fresh(app)
+        app2._point_session(session)
         assert app2.roster is not app.roster
+        # D1: a new run, a new code, read out at the table again.
+        assert app2.roster.join_code != code
+        code = app2.roster.join_code
         assert app2.roster.get(kira.id) is not None, "Kira's seat did not survive the restart"
         assert app2.roster.verify_credential(old) is None, "a credential outlived its key"
         assert autosave.restore(app2, k)
