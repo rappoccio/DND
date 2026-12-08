@@ -1,6 +1,11 @@
 # Dungeon levels: stacking pre-drawn maps
 
-**Status 2026-10-19: Step 0.1, 0.3 and 0.6 agreed. Phase 1 done, committed `16a0d88`. O1
+**Status 2026-12-08: COMPLETE (user).** Step 0.2 closed, Phase 2B step 5 (per-page
+Ravenloft cleanup) done, and the acceptance walk (catacombs → High Tower Peak) passed.
+Phase 3 was superseded by the Dungeon Wizard's crops and Phase 4 by the Staircases plan.
+The *Found along the way* items stay separate work, tracked in `plans/OPEN_ITEMS.md`.
+
+**Earlier status 2026-10-19: Step 0.1, 0.3 and 0.6 agreed. Phase 1 done, committed `16a0d88`. O1
 decided (b): C1 amended, edge walls block. 0.4 and 0.5 approved. Phase 2A done 2026-10-19
 (committed `65a0698`). Phase 2B under way (steps 1–2 committed `b6fa70f`, step 3 the edge tool `0636dfd`, step 4 the edge-door tool `5421165`); 0.2 gates Phase 3.**
 
@@ -66,7 +71,7 @@ by the user's explicit agreement, recorded here with a date and a one-line reaso
 | # | Step | Output | Done |
 | --- | ---- | ------ | :--: |
 | 0.1 | **Agree the constraint set.** Walk *Constraints* below line by line, amend on disagreement, then freeze. | A dated "Frozen" note on the Constraints block | ☑ 2026-10-19 |
-| 0.2 | **Confirm the Ravenloft floor table.** Walk *The Ravenloft floor table* below and resolve its open items: which circle in Maps 9 and 10 the small tower becomes, and whether Maps 9 and 10 need one page per circle. | The table, with no open items | ☐ |
+| 0.2 | **Confirm the Ravenloft floor table.** Walk *The Ravenloft floor table* below and resolve its open items: which circle in Maps 9 and 10 the small tower becomes, and whether Maps 9 and 10 need one page per circle. | The table, with no open items | ☑ 2026-12-08 (user) |
 | 0.3 | **Decide how a sheet becomes several pages.** Choose between (a) cropping the sheet into separate PNGs beside the manifest, through an in-app tool, and (b) a crop rectangle stored on the page in the manifest. See *Phase 3* for the trade-off. | A decision line in Phase 3 | ☑ 2026-10-19: (a) |
 | 0.4 | **Write the wall-detection schema on paper.** The new detection mode's parameters and defaults, the per-page `detection` block in `_terrain.json`, how the flood seed is stored, and the representation of an erased wall cell. See *Phase 2*. | A schema block in Phase 2 | ☑ 2026-10-19 |
 | 0.5 | **Measure every Ravenloft page.** With a throwaway script in the container (scratch dir, never committed), run the dark-fraction probe on each page with a hand-set grid. Record per page: the cell size, the threshold and fraction that close the walls, the flood seed, and roughly how many cells need erasing (stairs, furniture). This sets Phase 2's defaults from evidence, not from one map. | A table in Phase 2 | ☑ 2026-10-19 |
@@ -118,8 +123,8 @@ All maps are 1 square = 10 ft. "Landmark" is what lines a page up with the floor
 
 | Floor | Page | Source PNG | Landmark for alignment | Status |
 | ---: | --- | --- | --- | --- |
-| 7 | Map 10 | `spires_of_ravenloft.png` (crop) | small tower, from Map 9 | **open:** which circle |
-| 6 | Map 9 | `spires_of_ravenloft.png` (crop) | small tower, from Map 8 | **open:** which circle; one page or two |
+| 7 | Map 10 | `spires_of_ravenloft.png` (crop) | small tower, from Map 9 | confirmed 2026-12-08 |
+| 6 | Map 9 | `spires_of_ravenloft.png` (crop) | small tower, from Map 8 | confirmed 2026-12-08 |
 | 5 | Map 8 | `spires_of_ravenloft.png` (crop) | big-tower shaft (top circle, with artwork); small spiral-stair circle continues up to Maps 9–10 | confirmed |
 | 4 | Map 7 | `spires_of_ravenloft.png` (crop) | big-tower shaft (top dark circle) | confirmed |
 | 3 | Map 6 | `spires_of_ravenloft.png` (crop) | big-tower shaft (large dark circle) | confirmed |
@@ -563,6 +568,8 @@ What the measurements show:
 
 ## Phase 3: several levels on one sheet
 
+**Superseded 2026-12-08:** delivered by the Dungeon Wizard's crop-to-files sheets.
+
 **Goal:** `spires_of_ravenloft.png` becomes one page per floor (or per tower; see 0.2).
 
 **Decision at Step 0.3:**
@@ -581,6 +588,8 @@ What the measurements show:
 footprint comes from the crop's grid. Two crops of one sheet become two independent pages.
 
 ## Phase 4: stairs that come out elsewhere
+
+**Superseded 2026-12-08:** delivered by the Staircases plan.
 
 **Goal:** a ladder's exit can be any cell on the target floor.
 

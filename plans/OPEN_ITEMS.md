@@ -97,15 +97,17 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 - [code] Open bug noted there: a creature on a blocked cell is skipped on load and dropped by
   the next save (Ravenloft Swarm of Bats 9, Aodhan, Ireena, Sithicus Pixie 18).
 
-### Dungeon levels (`plans/DUNGEON_LEVELS_PLAN.md`)
-- [stale doc] Phase 3 (sheet → pages) and Phase 4 (custom exits) were superseded by the
-  Dungeon Wizard (crops) and Staircases plans; close the plan.
-- [code] Step 5 Ravenloft per-page cleanup; open bugs from memory: terrain-file wipe guard,
-  edge off-by-one, flood leak (verify still present).
-- [code] "Found along the way": grapple/shove measure origin-to-origin (Large creatures);
-  jump preview checks only the landing cell; zones along a move use a straight line;
-  "can see within X ft" checks only distance; item use at range checks only distance;
-  generated-dungeon regions possibly in fit-to-window vs native pixels.
+### Dungeon levels — found along the way (plan itself complete 2026-12-08)
+`DUNGEON_LEVELS_PLAN.md` is closed: 0.2, Phase 2B step 5 and the Ravenloft acceptance walk
+confirmed by the user; Phases 3–4 superseded (Dungeon Wizard, Staircases). Separate work left
+from its *Found along the way* list (checked against code 2026-12-08):
+- [code] Grapple/shove measure origin-to-origin (`combat_contested.cpp` ~L69, ~L658), not
+  `footprintDistance`; Large creatures refused targets they touch.
+- [code] Jump preview checks only the landing cell (`main.py` `_update_jump_reachable`).
+- [code] Zones along a move use a straight line (`getCellsAlongPath` in `combat_movement.cpp`).
+- [code] Item use at range: now footprint distance, but no line-of-sight check.
+- [code] "Can see within X ft" rules check only distance (not re-verified).
+- [verify] Generated-dungeon regions: native vs fit-to-window pixels (not re-verified).
 
 ---
 
