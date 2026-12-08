@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Direct calls for the 15 bound CombatEngine methods no other suite named
-(plans/COMBAT_CLASS_SPLIT_PLAN.md, D6 follow-up list). Each test pins what the binding does today
+(plans/archive/COMBAT_CLASS_SPLIT_PLAN.md, D6 follow-up list). Each test pins what the binding does today
 when called on its own, so a later move or refactor that changes a body shows up here.
 
   Ranger   · vanish_orphaned_companions: a Primal Companion whose Ranger is dead, removed, or

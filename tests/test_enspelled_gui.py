@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enspelled items E4 — the GUI (plans/ENSPELLED_ITEMS_PLAN.md).
+"""Enspelled items E4 — the GUI (plans/archive/ENSPELLED_ITEMS_PLAN.md).
 
 Spell-menu labels ('Fear (Mace of Terror) 2/2', '… at will', pool rows with their cost and
 'charges 5/7'), offered even with no slots left; the per-item summary that item info, the

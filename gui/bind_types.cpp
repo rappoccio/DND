@@ -132,7 +132,7 @@ void bindTypes(py::module_& m) {
                  + (d.lair_lock ? " lair-locked" : "")
                  + (d.hidden ? " hidden" : "") + ">"; });
 
-    // ── Chest / ChestTrap (plans/ITEMS_AND_CHESTS_PLAN.md) ──────────────────
+    // ── Chest / ChestTrap (plans/archive/ITEMS_AND_CHESTS_PLAN.md) ──────────────────
     py::class_<ChestTrap>(m, "ChestTrap")
         .def(py::init<>())
         .def_readwrite("armed",        &ChestTrap::armed)
@@ -1388,7 +1388,7 @@ void bindTypes(py::module_& m) {
         .value("RepeatSave", OnDamage_t::RepeatSave);
 
     // ── Weapon ────────────────────────────────────────────────────────────────
-    // ── ItemSpells (plans/ENSPELLED_ITEMS_PLAN.md) — carried by Weapon, Armor, Item ──
+    // ── ItemSpells (plans/archive/ENSPELLED_ITEMS_PLAN.md) — carried by Weapon, Armor, Item ──
     // The map fields convert to Python dicts BY COPY: mutate a dict, then assign it back.
     // RAVENLOFT_ITEMS_PLAN.md M1: passive bonuses while carried (and attuned if required).
     py::class_<ItemBonuses>(m, "ItemBonuses")
@@ -2666,7 +2666,7 @@ void bindTypes(py::module_& m) {
                  + " total=" + std::to_string(r.total)
                  + " dc=" + std::to_string(r.dc) + ">"; });
 
-    // ── Chest results (plans/ITEMS_AND_CHESTS_PLAN.md) ─────────────────────────
+    // ── Chest results (plans/archive/ITEMS_AND_CHESTS_PLAN.md) ─────────────────────────
     py::class_<ChestTrapResult>(m, "ChestTrapResult")
         .def_readonly("fired",       &ChestTrapResult::fired)
         .def_readonly("save_roll",   &ChestTrapResult::save_roll)

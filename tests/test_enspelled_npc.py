@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enspelled items E5 — NPC automation (plans/ENSPELLED_ITEMS_PLAN.md).
+"""Enspelled items E5 — NPC automation (plans/archive/ENSPELLED_ITEMS_PLAN.md).
 
 Item spells reach the automated chooser as ordinary castable spells (E3 grants them, E2 makes
 them castable). E5 closes the gaps on the automation side: Fear is on the control priority list,

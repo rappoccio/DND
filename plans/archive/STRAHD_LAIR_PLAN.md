@@ -1,6 +1,8 @@
 # Strahd lair actions (Castle Ravenloft)
 
-Drafted 2026-11-16. **Status: Step 0 signed off 2026-11-16 with the amendments below. FROZEN. L1–L6b implemented 2026-11-16, suite 257/0, uncommitted; L7 headless check done, DM run.sh pass pending.**
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
+Drafted 2026-11-16. **Status: Step 0 signed off 2026-11-16 with the amendments below. FROZEN. L1–L6b implemented 2026-11-16, suite 257/0, uncommitted; L7 headless check done, DM run.sh pass done 2026-12-08.**
 
 Four Castle Ravenloft abilities for Strahd, plus two buffed stat blocks:
 
@@ -109,7 +111,7 @@ New bestiary entries (data only):
 | L5 | Apparition: spawn → one attack → remove | main.py + test |
 | L6 | Shadow theft: save → spawn → one attack → remove (shares L5's code) | main.py + test |
 | L6b | Right-click "Send to floor…" (any character, in/out of combat) | main.py + test |
-| L7 | Headless GUI check through `tests/gui_driver.py`; then your run.sh pass | — |
+| L7 | Headless GUI check through `tests/gui_driver.py`; then your run.sh pass | done 2026-12-08 |
 
 Once you've agreed to the decisions, they're frozen. Any change gets a dated amendment here with its reason.
 

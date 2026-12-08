@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for tools/link_floor_crops.py, W2 of plans/DUNGEON_WIZARD_PLAN.md (D24).
+Tests for tools/link_floor_crops.py, W2 of plans/archive/DUNGEON_WIZARD_PLAN.md (D24).
 
 A synthetic campaign: two textured sheets (one in the library, one loose), and four
 floors cut from them the ways the real floors were: enlarged, shrunk, pasted onto a

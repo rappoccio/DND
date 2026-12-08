@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Using a staircase: step 2 of plans/STAIRCASES_PLAN.md.
+"""Using a staircase: step 2 of plans/archive/STAIRCASES_PLAN.md.
 
 A headless App on a three-floor dungeon (B at z=-1, M at z=0, U at z=+1):
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Tests for staircases in the dungeon manifest (gui/dungeon.py), step 1 of
-plans/STAIRCASES_PLAN.md. Pure Python: no engine / GUI.
+plans/archive/STAIRCASES_PLAN.md. Pure Python: no engine / GUI.
 
 Covers two-phase placement (end A, then end B on the floor directly above or below),
 ids that are unique and never reused after a delete, page-local ends surviving a page

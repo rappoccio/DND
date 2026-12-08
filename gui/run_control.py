@@ -1,4 +1,4 @@
-"""Release and Reset Dungeon: what the DM does to a run (plans/DUNGEON_RELEASES_PLAN.md).
+"""Release and Reset Dungeon: what the DM does to a run (plans/archive/DUNGEON_RELEASES_PLAN.md).
 
 ``releases.py`` holds the files; this module does what the live App needs around them. A
 reset puts back everything the release holds: the run, its effects and the design, so map

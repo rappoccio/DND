@@ -3,7 +3,7 @@
 Arcane Archer: direct engine calls for the two bindings no other suite names.
 
 Written as the baseline before the riders/resources class-family split moves their bodies
-(plans/COMBAT_REFACTOR_PLAN.md, R4 follow-on), so a move that changes them shows up here.
+(plans/archive/COMBAT_REFACTOR_PLAN.md, R4 follow-on), so a move that changes them shows up here.
 
   · piercing_shot_cells: the 30-ft line toward the aim cell, pinned for straight, diagonal and
     backward aims; a bad archer index gives no cells                     (test_piercing_cells_*)

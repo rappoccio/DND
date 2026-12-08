@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enspelled items E3 — the grant / revoke lifecycle (plans/ENSPELLED_ITEMS_PLAN.md).
+"""Enspelled items E3 — the grant / revoke lifecycle (plans/archive/ENSPELLED_ITEMS_PLAN.md).
 
 A creature's item-granted spells are derived from what it carries (D9) and rebuilt whenever
 that changes: an unattuned item grants nothing, attuning grants, dropping removes, and a

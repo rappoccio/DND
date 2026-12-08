@@ -1,9 +1,11 @@
 # Spell Scrolls Plan
 
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
 The ask (user, 2026-11-10): *"Let's add Spell Scrolls. A consumable item that casts one spell
 with a specified Spell Save DC."*
 
-Builds on the enspelled-items mechanism (`plans/ENSPELLED_ITEMS_PLAN.md`, E1–E6): a scroll is
+Builds on the enspelled-items mechanism (`plans/archive/ENSPELLED_ITEMS_PLAN.md`, E1–E6): a scroll is
 an item carrying `item_spell_groups: {"1": [spell]}` plus a fixed `spell_dc` / `spell_attack`.
 Everything that plan built (cost path, D2 slot exemption, DC override, grant/revoke, menu labels,
 NPC chooser) applies unchanged.
@@ -50,4 +52,4 @@ Changes to this set need a dated amendment with a reason, agreed by the user.
 | SS1 | **Model + engine.** `ItemType::Scroll`; binding; catalog entry; the cost path deletes a spent scroll's row; class-list gate if Q1 says so. Tests: cast uses the scroll's DC and no slot, the row is gone afterwards, save → load keeps an unused scroll, the gate refuses or allows as Q1 decides. | committed 3a9b59f: `Item::Scroll`; `Stats::reads_any_scroll` (bound, saved, snapshot); `discardSpentScrolls` (A1); use_item refuses a scroll; long rest skips scrolls. `helpers`: `SCROLL_DC_TABLE`, `spell_classes` (spells_raw.json + 17 non-SRD extras), `scroll_spell_names`, `can_read_scroll` (EK/AT read Wizard), `make_spell_scroll`, `is_blank_scroll`; the S5 gate in `item_spell_entries`. `items.json` "Spell Scroll". `test_spell_scrolls.py` (8); suite 240/0 |
 | SS2 | **Making a scroll (DM).** A spell picker + DC/attack fields (prefilled from S2) wherever Spell Scroll is picked from the catalog: Items dialog, chest contents, Place item. | committed 8eaf57e: `ItemSelectionDialog.finish` hook (every caller of the shared item picker: Items dialog, chest contents, Place item) → `items_play.finish_spell_scroll`: spell picker limited to `scroll_spell_names`, then one prompt "DC +attack" prefilled from the table (A3); `helpers.parse_scroll_dc`. Esc at either step adds nothing. `test_spell_scrolls_gui.py` (5); suite 241/0 |
 | SS3 | **Play + NPCs.** Menu label, side panel, player sheet (reuse the E4 helpers); an automated caster carrying a scroll uses it through the existing chooser. Tests. | committed 2460abb: menu label `Fear (scroll, DC 15)`; Items-dialog rows, side panel and player sheet show one `DC 15 · +7` line (panel and sheet flag "can't read"; sheet carries `readable`); DM creature menu *Reads any scroll* toggle (offered once a scroll is carried) re-grants at once; `_finish_cast` re-syncs after an item cast, so a spent scroll goes immediately, out of combat too; `make_spell_scroll(dc=…)` alone pairs attack DC − 8 (A3). NPC chooser needed no change. `test_spell_scrolls_play.py` (5); suite 242/0 |
-| SS4 | **Live check** by the DM, then `known_limitations.md`. | |
+| SS4 | **Live check** by the DM, then `known_limitations.md`. | done 2026-12-08 |

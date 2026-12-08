@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release and Reset Dungeon in the App: step 3 of plans/DUNGEON_RELEASES_PLAN.md (D2–D4, D10).
+"""Release and Reset Dungeon in the App: step 3 of plans/archive/DUNGEON_RELEASES_PLAN.md (D2–D4, D10).
 
   · a release saves the live board first and is refused during a fight;
   · opening a dungeon with no release makes V0 from it, once;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ravenloft items RI2 — M1 passive item bonuses (plans/RAVENLOFT_ITEMS_PLAN.md).
+"""Ravenloft items RI2 — M1 passive item bonuses (plans/archive/RAVENLOFT_ITEMS_PLAN.md).
 
 `item_bonuses` on a carried item adds to AC, Initiative, saving throws, spell attack rolls
 and spell save DCs while the item is carried and, when it requires attunement, attuned:

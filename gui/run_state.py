@@ -12,7 +12,7 @@ of data; the new layout stores each where it belongs:
   * **state** (the map's section of ``run.json``, D6): what happened in play. Fog, and
     each door's open / locked / broken now.
 
-Placed items and chests (plans/ITEMS_AND_CHESTS_PLAN.md) follow the doors: their design
+Placed items and chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md) follow the doors: their design
 (``items``, ``chests``) is map data, and what play did to them travels in the terrain
 document as ``items_state`` / ``chests_state`` and in the run's state as ``items`` /
 ``chests`` (shapes in ``placed_items.py``). No state key ⇒ as designed.
@@ -172,7 +172,7 @@ def merge_terrain(map_doc: dict | None, extras: dict | None = None,
 
 
 def keep_current_design(board: dict, live: dict, wall: int) -> dict:
-    """A fight's board snapshot resting on the current design (plans/DUNGEON_RELEASES_PLAN.md
+    """A fight's board snapshot resting on the current design (plans/archive/DUNGEON_RELEASES_PLAN.md
     D3, D7). ``live`` is the snapshot of the scene just loaded from today's map and lighting.
     Per-cell terrain, multipliers and base light come from ``live``, and so do the map's own
     lights. The fight's effects stay: a Wall of Stone stands on top of the current terrain

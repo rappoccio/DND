@@ -1,4 +1,4 @@
-"""More species, MS3: Bugbear and Reborn actives (plans/MORE_SPECIES_PLAN.md D10, D12, D13).
+"""More species, MS3: Bugbear and Reborn actives (plans/archive/MORE_SPECIES_PLAN.md D10, D12, D13).
 
 Covered: Bugbear Long-Limbed reaches 10 ft with a 5-ft melee weapon on its own turn, but not
 on another creature's turn, not on an Opportunity Attack, and not for a non-Bugbear (D12).

@@ -1,4 +1,4 @@
-"""Placed items and chests: records ⇄ engine objects (plans/ITEMS_AND_CHESTS_PLAN.md).
+"""Placed items and chests: records ⇄ engine objects (plans/archive/ITEMS_AND_CHESTS_PLAN.md).
 
 The DM places catalog items (weapons.json / armor.json / items.json) on the floor or in
 chests. Like doors, each has a **design** (map.json, restored by Reset / Release) and a

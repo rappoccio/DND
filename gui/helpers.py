@@ -1197,7 +1197,7 @@ def _dict_to_spell(d: dict):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Enspelled-item fields (plans/ENSPELLED_ITEMS_PLAN.md) — shared by items, weapons
+#  Enspelled-item fields (plans/archive/ENSPELLED_ITEMS_PLAN.md) — shared by items, weapons
 #  and armor. The JSON keys are flat on the item record:
 #    requires_attunement, spell_dc, spell_attack, item_spell_groups, charges {max,
 #    regain}, charge_spells, spell_overrides          — authored
@@ -1361,7 +1361,7 @@ def _dict_to_item(d: dict):
     it.max_target_size      = int(d.get("max_target_size", 0))
     it.escape_dc            = int(d.get("escape_dc", 0))
 
-    # Keys (plans/ITEMS_AND_CHESTS_PLAN.md P1): what this key unlocks.
+    # Keys (plans/archive/ITEMS_AND_CHESTS_PLAN.md P1): what this key unlocks.
     it.opens = [str(o) for o in d.get("opens", []) or []]
 
     it.quantity = int(d.get("quantity", 1))
@@ -1408,7 +1408,7 @@ def _item_to_dict(it) -> dict:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Enspelled items E3 — the grant / revoke lifecycle (plans/ENSPELLED_ITEMS_PLAN.md)
+#  Enspelled items E3 — the grant / revoke lifecycle (plans/archive/ENSPELLED_ITEMS_PLAN.md)
 #
 #  A creature's item-granted spells are derived, never authored: they are rebuilt from
 #  what it carries (D9) every time that can change. The engine owns the cost state on
@@ -1534,7 +1534,7 @@ def sync_item_spells(combat, bm, idx: int, spell_catalog: dict):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Spell scrolls (plans/SPELL_SCROLLS_PLAN.md)
+#  Spell scrolls (plans/archive/SPELL_SCROLLS_PLAN.md)
 #
 #  A made scroll is an items.json "Spell Scroll" record carrying one use of one
 #  spell (item_spell_groups {"1": [spell]}) at a fixed spell_dc / spell_attack
@@ -1663,7 +1663,7 @@ def is_blank_scroll(d: dict) -> bool:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-#  Enspelled items E4 — what the GUI shows (plans/ENSPELLED_ITEMS_PLAN.md)
+#  Enspelled items E4 — what the GUI shows (plans/archive/ENSPELLED_ITEMS_PLAN.md)
 # ─────────────────────────────────────────────────────────────────────────────
 
 ATTUNEMENT_LIMIT = 3   # D5: more than this many attuned items warns, it never blocks

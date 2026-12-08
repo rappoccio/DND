@@ -625,7 +625,7 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
         if item.pid >= 0:
             continue            # a DM-placed design item: saved with the terrain
         if item.kind != rpg.MapItemKind.Weapon:
-            # Armor taken off for a swap, and the like (plans/ITEMS_AND_CHESTS_PLAN.md).
+            # Armor taken off for a swap, and the like (plans/archive/ITEMS_AND_CHESTS_PLAN.md).
             rec = {"col": item.cell.col, "row": item.cell.row, "label": item.label}
             if item.kind == rpg.MapItemKind.Armor:
                 rec.update(kind="armor", armor=_armor_to_dict(item.armor))
@@ -1349,7 +1349,7 @@ def load_terrain(app, path: str | None = None, blank: bool = False):
     # Cross-map door links are also Python-side; rebuilt from door records below.
     app._door_links = {}
     explored_data = None  # fog-of-war mask from JSON; None = key absent (start fogged)
-    # Placed items and chests (plans/ITEMS_AND_CHESTS_PLAN.md): the design lists, and
+    # Placed items and chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md): the design lists, and
     # what play did to them (None = as designed). Applied after the doors below.
     app._design_items = []
     app._design_chests = []

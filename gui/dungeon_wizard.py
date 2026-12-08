@@ -1,4 +1,4 @@
-"""The New Dungeon wizard (plans/DUNGEON_WIZARD_PLAN.md D4–D16; W4 the shell, W5 the
+"""The New Dungeon wizard (plans/archive/DUNGEON_WIZARD_PLAN.md D4–D16; W4 the shell, W5 the
 premade steps).
 
 A step panel docked over the right-hand panel, like Wall Detection, with Back / Next /

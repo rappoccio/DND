@@ -21,7 +21,7 @@ namespace rpg {
 struct Item {
     // What using the item does. Heal = a potion; Thrown = a flask/vial/Net hurled at a
     // creature, which resolves as a saving throw (see the Thrown block below).
-    // Key = a key (plans/ITEMS_AND_CHESTS_PLAN.md P1): never used from the Use Item menu;
+    // Key = a key (plans/archive/ITEMS_AND_CHESTS_PLAN.md P1): never used from the Use Item menu;
     // carrying it unlocks every chest / door named in `opens`.
     // Wondrous = no Use Item effect of its own (a lute, an icon): it exists to carry
     // item_spells, whose spells bring their own casting time (ENSPELLED_ITEMS_PLAN.md D8).

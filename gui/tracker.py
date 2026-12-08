@@ -1,4 +1,4 @@
-"""Initiative tracker mode's turn order (plans/INITIATIVE_TRACKER_PLAN.md T2).
+"""Initiative tracker mode's turn order (plans/archive/INITIATIVE_TRACKER_PLAN.md T2).
 
 Pure Python: no pygame, no rpg. The table rolls real dice and the DM types the totals in;
 this model holds the order, whose turn it is and the round. main.py mirrors it into

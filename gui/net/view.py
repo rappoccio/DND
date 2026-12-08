@@ -651,7 +651,7 @@ def _terrain(app, is_dm: bool, hide_map: bool, explored) -> dict:
         ladders.append(rec)
     out["ladders"] = ladders
 
-    # Staircase ends on this page (plans/STAIRCASES_PLAN.md), under the ladders' fog rule.
+    # Staircase ends on this page (plans/archive/STAIRCASES_PLAN.md), under the ladders' fog rule.
     # Which way a stair goes is visible from its foot; the book key and the page it lands
     # on are DM information, like a ladder's target.
     staircases = []
@@ -668,7 +668,7 @@ def _terrain(app, is_dm: bool, hide_map: bool, explored) -> dict:
         staircases.append(rec)
     out["staircases"] = staircases
 
-    # Chests and floor items (plans/ITEMS_AND_CHESTS_PLAN.md I6), under the doors' fog
+    # Chests and floor items (plans/archive/ITEMS_AND_CHESTS_PLAN.md I6), under the doors' fog
     # rule. Lock DCs and a trap nobody has found are DM information; what is inside is
     # seen once the lid is up.
     chests = []

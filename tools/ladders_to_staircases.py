@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turn a dungeon's ladder pairs into staircases (step 4 of plans/STAIRCASES_PLAN.md).
+"""Turn a dungeon's ladder pairs into staircases (step 4 of plans/archive/STAIRCASES_PLAN.md).
 
 Every ladder is matched with its return: the ladder on the page it leads to that stands
 on its landing cell and leads back onto one of its own cells. Each pair becomes one

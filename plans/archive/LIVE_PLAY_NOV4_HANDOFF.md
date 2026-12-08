@@ -1,6 +1,8 @@
 # Handoff: live-play bugs, 2026-11-04 (remaining items)
 
-Source list: `plans/BUGS_FROM_LIVE_PLAY.md`, section "Live play, 2026-11-04".
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
+Source list: `plans/archive/BUGS_FROM_LIVE_PLAY.md`, section "Live play, 2026-11-04".
 
 ## Already done this session (uncommitted)
 
@@ -21,7 +23,7 @@ All of this is uncommitted on `main`. The full suite passed at **203/0** after t
 Files to stage by name: `gui/dialogs.py`, `gui/main.py`, `gui/spells.json`,
 `gui/combat_spells.cpp`, `tests/test_drawn_wall_detection.py`,
 `tests/test_toll_the_dead.py`, `tests/test_cantrip_scaling.py`, `tests/test_picks.py`,
-`tests/run_all_tests.py`, `plans/BUGS_FROM_LIVE_PLAY.md`, this file.
+`tests/run_all_tests.py`, `plans/archive/BUGS_FROM_LIVE_PLAY.md`, this file.
 
 ## 1. Phone max zoom 600% → ~1000%
 
@@ -86,7 +88,7 @@ Files to stage by name: `gui/dialogs.py`, `gui/main.py`, `gui/spells.json`,
 - Per-agent toggle and difficulty submenu (0–6): `gui/menus/board.py:251`
   `_npc_automation_menu`.
 - Turn-start hook that arms the driver: `main.py:5843` sets `self._npc_drive_idx`.
-- Difficulty is an override (plan: `plans/NPC_AUTOMATION_PLAN.md`). 0 = manual
+- Difficulty is an override (plan: `plans/archive/NPC_AUTOMATION_PLAN.md`). 0 = manual
   (per-agent strategy). 1–4 are implemented. 5 is the NN policy and, until trained,
   clamps to 4 with a one-time log line. So "5" works but behaves as 4.
 
@@ -125,4 +127,4 @@ More files to stage by name: `gui/net/static/app.js`, `gui/net/static/app.css`,
 `gui/net/static/index.html`, `gui/widgets.py`, `gui/menus/dm.py`,
 `tests/viewport_checks.js`, `tests/app_harness.js`, `tests/prompt_sheet_checks.js`,
 `tests/test_prompt_sheet.py`, `tests/test_npc_automation_slider.py`.
-Item 2 still needs a check by hand on a real phone (~390px wide).
+~~Item 2 still needs a check by hand on a real phone (~390px wide).~~ Checked 2026-12-08.

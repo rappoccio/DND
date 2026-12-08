@@ -793,7 +793,7 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
                          agentName(bm, action.caster_idx), sp.name);
             }
         } else if (const int ci = bm.chestAt(at); ci >= 0) {
-            // A chest (plans/ITEMS_AND_CHESTS_PLAN.md): Knock unlocks it (an Arcane Lock is
+            // A chest (plans/archive/ITEMS_AND_CHESTS_PLAN.md): Knock unlocks it (an Arcane Lock is
             // suppressed) but doesn't open it — opening it is what sets off a trap, and that
             // is for whoever lifts the lid.
             const Chest& c = bm.chests()[static_cast<std::size_t>(ci)];

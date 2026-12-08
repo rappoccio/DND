@@ -21,7 +21,7 @@ metadata:
 ## Architecture / Infrastructure
 
 ### Ladders and staircases: no crossing in combat [LIMITATION] (2026-10-22)
-Changing floors through a ladder (and, once built, a staircase; `plans/STAIRCASES_PLAN.md`)
+Changing floors through a ladder (and, once built, a staircase; `plans/archive/STAIRCASES_PLAN.md`)
 is refused while combat is running. Only one page is simulated at a time, so initiative,
 pursuit and attacks can't follow a creature to another floor. Both need adjusting together
 when cross-page combat exists.
@@ -634,7 +634,7 @@ Requires creature summoning system.
 </details>
 
 ### Grave Domain (Ravenloft: The Horrors Within) — IMPLEMENTED, with these limits (2026-11-04)
-See `plans/GRAVE_DOMAIN_PLAN.md`. Tests `tests/test_grave_domain.py`, `tests/test_grave_domain_gui.py`.
+See `plans/archive/GRAVE_DOMAIN_PLAN.md`. Tests `tests/test_grave_domain.py`, `tests/test_grave_domain_gui.py`.
 - **Detect Evil and Good, Gentle Repose, Dispel Evil and Good** are prepared but have no mechanics.
 - **Spare the Dying** now stabilizes for every caster (it previously did nothing). Range stays 15 ft.
 - **Path to the Grave, end-early damage on a spell attack** is taken automatically (GUI too): the
@@ -845,7 +845,7 @@ Spellcasting chassis (L3: third-caster INT/Wizard, `compute_third_caster_slots` 
 </details>
 
 ### Arcane Archer — IMPLEMENTED, with these limits (2026-11-24)
-See `plans/ARCANE_ARCHER_PLAN.md`. Tests `tests/test_banishment.py`, `tests/test_arcane_archer.py`,
+See `plans/archive/ARCANE_ARCHER_PLAN.md`. Tests `tests/test_banishment.py`, `tests/test_arcane_archer.py`,
 `tests/test_arcane_archer_high.py`. Implemented: Arcane Shot (Banishing, Beguiling, Bursting, Grasping,
 Piercing, Seeking, Shadow), Curving Shot, Ever-Ready Shot, Indomitable Teleport, Masterful Shots, and
 the Banishment spell the Banishing Shot is built on.
@@ -1333,7 +1333,7 @@ Planned in `EPIC_BOONS_PLAN.md` (SRD 5.2 p.88, 7 boons). Locked scope decisions:
 
 </details>
 
-## Enspelled items (plans/ENSPELLED_ITEMS_PLAN.md)
+## Enspelled items (plans/archive/ENSPELLED_ITEMS_PLAN.md)
 
 - **Item spells are cast at the spell's base level** (D6). Items whose text says "cast at Nth
   level" (e.g. the Icon of Ravenloft's Cure Wounds) are modeled at the catalog level; there is no
@@ -1359,7 +1359,7 @@ Planned in `EPIC_BOONS_PLAN.md` (SRD 5.2 p.88, 7 boons). Locked scope decisions:
   `net/view.py` and nothing renders it. Players see item spells only as cast-menu labels in
   prompts.
 
-## Ravenloft items (plans/RAVENLOFT_ITEMS_PLAN.md)
+## Ravenloft items (plans/archive/RAVENLOFT_ITEMS_PLAN.md)
 
 - **Postponed by the plan:** no item sheds light (Thighbone, Sunsword sunlight, the Helm's
   flaming weapon, the Holy Symbol's Sunlight: M3), and the Holy Symbol does not empower Turn

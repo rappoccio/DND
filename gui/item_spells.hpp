@@ -1,7 +1,7 @@
 #pragma once
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  item_spells.hpp  –  spells cast FROM an item (plans/ENSPELLED_ITEMS_PLAN.md)
+//  item_spells.hpp  –  spells cast FROM an item (plans/archive/ENSPELLED_ITEMS_PLAN.md)
 //
 //  Carried by value on Item, Weapon and Armor, so an item's remaining uses travel
 //  with it — to an ally, a chest, the floor, a save file — and dropping and picking

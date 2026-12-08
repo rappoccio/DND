@@ -1,4 +1,4 @@
-"""A campaign's PCs: one sheet each, play state per run (plans/NEW_DUNGEON_PLAN.md D3).
+"""A campaign's PCs: one sheet each, play state per run (plans/archive/NEW_DUNGEON_PLAN.md D3).
 
 Stdlib only, like ``run_state``: ``scene_store.CampaignStore`` calls it on every creature
 read and write, and the tools use it headless.

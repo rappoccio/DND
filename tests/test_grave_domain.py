@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Grave Domain Cleric (Ravenloft: The Horrors Within): Circle of Mortality, Path to the Grave,
-Sentinel at Death's Door, Divine Reaper. See plans/GRAVE_DOMAIN_PLAN.md."""
+Sentinel at Death's Door, Divine Reaper. See plans/archive/GRAVE_DOMAIN_PLAN.md."""
 
 import sys
 import os

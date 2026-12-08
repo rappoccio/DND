@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ravenloft items RI5 — M8 new spell records (plans/RAVENLOFT_ITEMS_PLAN.md).
+"""Ravenloft items RI5 — M8 new spell records (plans/archive/RAVENLOFT_ITEMS_PLAN.md).
 
 Disruption (Saint Markovia's Thighbone, 1/day, DC 15): a Fiend or Undead within reach makes a
 WIS save; a failure takes 25 Radiant, a success takes nothing and is Frightened (new spell field

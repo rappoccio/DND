@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move a campaign's runs to play-state-only PCs (plans/NEW_DUNGEON_PLAN.md D3, step 3).
+"""Move a campaign's runs to play-state-only PCs (plans/archive/NEW_DUNGEON_PLAN.md D3, step 3).
 
 The app already reads an old run's full PC records as play state over the sheet, and
 writes them back split on the next save, so this tool changes nothing the app would not.

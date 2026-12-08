@@ -940,7 +940,7 @@ def modal_select_items(app, title: str, items: list[str], selection: set[str] | 
 def modal_generate_dungeon(app, populate: bool = False, generate: bool = False) -> dict | None:
     """Blocking dialog for the Generate Dungeon (DM-mode) parameters.
 
-    ``populate`` is Dungeon → Populate Floor… (plans/DUNGEON_WIZARD_PLAN.md D3): the
+    ``populate`` is Dungeon → Populate Floor… (plans/archive/DUNGEON_WIZARD_PLAN.md D3): the
     same dialog, titled for it, with the carve rows (Floors, Rooms/map, N×M, Terrain)
     left out and carve forced off.
 
@@ -1383,7 +1383,7 @@ def on_generate_dungeon(app):
 
 
 def on_populate_floor(app):
-    """Dungeon → Populate Floor… (plans/DUNGEON_WIZARD_PLAN.md D3): fill the current
+    """Dungeon → Populate Floor… (plans/archive/DUNGEON_WIZARD_PLAN.md D3): fill the current
     floor's map of the open dungeon with a progressive encounter, keeping its terrain.
     This is the generator's old "Terrain: Keep (mobs only)"."""
     if app.dungeon is None:
@@ -1695,7 +1695,7 @@ def generate_named_dungeon(app, params, name, *, camp_root=None,
     return True
 
 
-# ── The New Dungeon wizard's Generate path (plans/DUNGEON_WIZARD_PLAN.md D8) ──
+# ── The New Dungeon wizard's Generate path (plans/archive/DUNGEON_WIZARD_PLAN.md D8) ──
 
 def loose_root() -> str:
     """Where a loose (no campaign) wizard dungeon gets its folder: the maps/ folder

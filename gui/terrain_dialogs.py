@@ -497,7 +497,7 @@ class TerrainEditorDialog:
         # Edge doors (2B step 4): with edges enabled, Door mode places doors on grid
         # lines. ``door_edge_drag`` is (start, end) in map px while the button is held.
         self.door_edge_drag = None
-        # Staircase tool (plans/STAIRCASES_PLAN.md step 3). ``dungeon`` is the app's live
+        # Staircase tool (plans/archive/STAIRCASES_PLAN.md step 3). ``dungeon`` is the app's live
         # manifest, edited in place like ``ladders``; ``page_id`` is the page this session
         # edits. Placement is two-phase (D6): a click places end A of a new staircase, or
         # end B of ``stair_finish_id`` when one is picked. ``stair_selected`` is the
@@ -2242,7 +2242,7 @@ class TerrainEditorDialog:
 
 
 def draw_chest_glyph(screen, x, y, size, chest, trap_mark=None):
-    """Draw a chest in the cell at (x, y) (plans/ITEMS_AND_CHESTS_PLAN.md I5).
+    """Draw a chest in the cell at (x, y) (plans/archive/ITEMS_AND_CHESTS_PLAN.md I5).
 
     `chest` is an rpg.Chest. Shut: a wooden box with a darker lid band and a brass
     clasp; open: the lid thrown back over a dark interior; broken: a red-brown outline

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Doors on a page's border (plans/DUNGEON_WIZARD_PLAN.md, after W9).
+"""Doors on a page's border (plans/archive/DUNGEON_WIZARD_PLAN.md, after W9).
 
 An edge door may sit on a page's outer grid line. It leads to the cell just past that line
 on the same floor, which the abutting page holds; the link is derived from where the door

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Strahd's Castle Ravenloft lair actions (plans/STRAHD_LAIR_PLAN.md), headless App.
+"""Strahd's Castle Ravenloft lair actions (plans/archive/STRAHD_LAIR_PLAN.md), headless App.
 
 L1: the Strahd Specter / Strahd Shadow stat blocks (+7 to hit, 30 HP, CR 5), the Shadow's
 Strength Drain rider (reduceStr1d4: Str −1d4, Str 0 → dead) and Strahd's lair_actions list.

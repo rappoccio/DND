@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ravenloft items RI6 — M6 luck, M10 Rod slot regain, M11 Potion of Heroism
-(plans/RAVENLOFT_ITEMS_PLAN.md; M7, Wish on the Luck Blade, is dropped).
+(plans/archive/RAVENLOFT_ITEMS_PLAN.md; M7, Wish on the Luck Blade, is dropped).
 
 The Luck Blade carries one Luck Point a day (`luck_points`), spent like the Lucky feat's for
 Advantage on the next D20 Test, only while attuned, refilled by a long rest and saved with the

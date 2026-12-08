@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Chests and placed items, engine side (plans/ITEMS_AND_CHESTS_PLAN.md I1 + I2).
+Chests and placed items, engine side (plans/archive/ITEMS_AND_CHESTS_PLAN.md I1 + I2).
 
 I1: MapItem kinds (weapon / armor / consumable), the Key item type, the Chest model on
 BattleMap (add / replace / remove, open / close / break / knock, contents), and a chest

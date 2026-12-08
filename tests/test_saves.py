@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Save files: step 4 of plans/DUNGEON_RELEASES_PLAN.md (D5–D8).
+"""Save files: step 4 of plans/archive/DUNGEON_RELEASES_PLAN.md (D5–D8).
 
   · every turn start writes a save, under the autosave switch, in a campaign only;
   · turn saves past the limit are pruned, oldest first; manual ones stay and do not count;

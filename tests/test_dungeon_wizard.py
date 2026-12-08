@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The New Dungeon wizard's shell (plans/DUNGEON_WIZARD_PLAN.md W4, D4–D8).
+"""The New Dungeon wizard's shell (plans/archive/DUNGEON_WIZARD_PLAN.md W4, D4–D8).
 
   · Dungeon → New Dungeon… opens the docked wizard, with no map needed (D4); it is
     refused in combat (D6);

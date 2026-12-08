@@ -1305,7 +1305,7 @@ def draw_doors(app, cpx: int):
 
 
 def draw_chests(app, cpx: int):
-    """Chests (plans/ITEMS_AND_CHESTS_PLAN.md I5), under the doors' fog rule. The DM
+    """Chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md I5), under the doors' fog rule. The DM
     console marks a live trap nobody has found with an amber ring, and a found one
     with the red "!" players see."""
     fog = app._fog_conceals()

@@ -1,5 +1,7 @@
 # More Species — Plan
 
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
 Drafted 2026-11-25. Follows `SPECIES_PLAN.md` (closed 7e4ed8d), which built the table-driven
 species framework this plan extends. Sources: trait text pasted by the user, 2026-11-25.
 Status: **Step 0 FROZEN 2026-11-25.** The user answered the open questions the same day; the
@@ -208,7 +210,7 @@ Per-step loop: implement → `./test.sh` in the container → fix → commit on 
   - `party_gen` species roll.
   - `known_limitations.md` gets the D14 list.
   - Update `memory/architecture_species.md`.
-- **MS7 — Live check.** A `run.sh` pass with one PC of each species, then close the plan.
+- **MS7 — Live check.** A `run.sh` pass with one PC of each species, then close the plan. **Done 2026-12-08; plan closed.**
 
 ## MS0 audit findings (2026-11-25)
 

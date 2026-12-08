@@ -1,4 +1,4 @@
-"""More species, MS4: Lupin Howl and Feral Pounce (plans/MORE_SPECIES_PLAN.md D8, D9).
+"""More species, MS4: Lupin Howl and Feral Pounce (plans/archive/MORE_SPECIES_PLAN.md D8, D9).
 
 Covered: Howl's DC is 8 + CON mod + PB; every hostile within 15 ft that fails its WIS save is
 Howled (howled_by), while an ally, a foe out of range and a Deafened foe are not; a Howled

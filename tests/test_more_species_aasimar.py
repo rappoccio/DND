@@ -1,4 +1,4 @@
-"""More species, MS5: Aasimar Healing Hands and Celestial Revelation (plans/MORE_SPECIES_PLAN.md D5, D6).
+"""More species, MS5: Aasimar Healing Hands and Celestial Revelation (plans/archive/MORE_SPECIES_PLAN.md D5, D6).
 
 Covered: Healing Hands heals a creature within 5 ft by PB d4, once per Long Rest; out of reach
 is refused with nothing spent; a creature that can't regain HP gets nothing; the tracker button

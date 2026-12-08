@@ -1,4 +1,4 @@
-"""More species, MS2: granted spells and the Enlarge/Reduce mode (plans/MORE_SPECIES_PLAN.md D4).
+"""More species, MS2: granted spells and the Enlarge/Reduce mode (plans/archive/MORE_SPECIES_PLAN.md D4).
 
 Covered: the table rows for Aasimar (Light with CHA), Hexblood (Disguise Self and Hex, one
 free cast each, the picked ability) and Fairy (Druidcraft; Faerie Fire at 3 and

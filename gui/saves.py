@@ -1,4 +1,4 @@
-"""Save files: one point in a run, kept by turn or by hand (plans/DUNGEON_RELEASES_PLAN.md
+"""Save files: one point in a run, kept by turn or by hand (plans/archive/DUNGEON_RELEASES_PLAN.md
 D5–D8).
 
     runs/<run>/saves/000042.save.json.gz

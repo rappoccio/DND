@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Initiative tracker mode, step T2: the turn-order model, gui/tracker.py
-(plans/INITIATIVE_TRACKER_PLAN.md). Pure Python, no engine.
+(plans/archive/INITIATIVE_TRACKER_PLAN.md). Pure Python, no engine.
 
   · totals sort high→low, blanks sink, ties keep entry order;
   · move() reorders by one, and refuses past either end;

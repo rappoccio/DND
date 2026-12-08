@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enspelled items E2 — engine cost path (plans/ENSPELLED_ITEMS_PLAN.md).
+"""Enspelled items E2 — engine cost path (plans/archive/ENSPELLED_ITEMS_PLAN.md).
 
 A spell tagged with its source item is paid for by that item's ItemSpells state, never by a
 slot, for PCs and NPCs alike: a PC with no slots casts Fear from the Mace of Terror; its 2/day

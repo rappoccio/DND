@@ -1,4 +1,4 @@
-"""The Items menu and chests in play (plans/ITEMS_AND_CHESTS_PLAN.md I4–I5).
+"""The Items menu and chests in play (plans/archive/ITEMS_AND_CHESTS_PLAN.md I4–I5).
 
 Functions take the app, the way ``menus/*`` do. The DM side (place items and chests,
 edit a chest's lock / trap / contents, delete) changes the **design** lists

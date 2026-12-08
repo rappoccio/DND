@@ -570,7 +570,7 @@ void bindBattleMap(py::module_& m) {
         .def("place_map_item", &BattleMap::placeMapItem, py::arg("item"),
              "Place a built MapItem of any kind; returns its new id.")
 
-        // Chests (plans/ITEMS_AND_CHESTS_PLAN.md)
+        // Chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md)
         .def_property_readonly("chests", [](const BattleMap& bm) {
             return std::vector<Chest>(bm.chests().begin(), bm.chests().end());
         }, "List of all chests (copies).")

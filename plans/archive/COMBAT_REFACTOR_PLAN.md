@@ -1453,7 +1453,7 @@ restored engine is indistinguishable from the one the snapshot came from":
 The R4 follow-on, taken as its own phase: split `combat_riders.cpp` and `combat_resources.cpp`
 by class into `combat_<class>.cpp` ×12 + `combat_feats.cpp`, shared code staying in
 `combat_resources.cpp`, riders deleted. Pure move. **The working plan, decisions D1–D13 and the
-method → file table live in `plans/COMBAT_CLASS_SPLIT_PLAN.md`.** Step 0 committed 57357f0
+method → file table live in `plans/archive/COMBAT_CLASS_SPLIT_PLAN.md`.** Step 0 committed 57357f0
 (baseline 285/0, with `tests/test_arcane_archer_direct.py`). The move landed as one commit on
 2026-11-24: line-identity proof passed, build clean with no new warnings, `./test.sh` 285/0, goldens
 byte-identical. R6b and R6c followed the same day; see that plan's *Follow-ups*.

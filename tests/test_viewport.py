@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The player board's zoom and pan (plans/QOL_PLAN.md Q1) and its wide layout (Q2).
+"""The player board's zoom and pan (plans/archive/QOL_PLAN.md Q1) and its wide layout (Q2).
 
 `viewport_checks.js` loads the real `app.js` under node with the stubbed browser
 (`app_harness.js`) and drives the viewport through it: the fit, zoom about a point, pan

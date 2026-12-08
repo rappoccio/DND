@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spell scrolls SS3 — play + NPCs (plans/SPELL_SCROLLS_PLAN.md).
+"""Spell scrolls SS3 — play + NPCs (plans/archive/SPELL_SCROLLS_PLAN.md).
 
 The spell menu labels a scroll 'Fear (scroll, DC 15)'; the Items dialog rows, side panel and
 player sheet show one 'DC 15 · +7' line, the sheet saying whether its holder can read it (S5).

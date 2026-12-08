@@ -703,7 +703,7 @@ def campaigns_root(app) -> str:
 
 
 def dungeon_new(app, anchor=None):
-    """New Dungeon (plans/NEW_DUNGEON_PLAN.md D1): campaign, then dungeon name, then
+    """New Dungeon (plans/archive/NEW_DUNGEON_PLAN.md D1): campaign, then dungeon name, then
     start map. Inside a campaign the campaign is fixed (U4) and the start map comes
     from its library (D5). Otherwise the list is every campaign under encounters/,
     "New campaign…", and "No campaign (loose)" for a version-1 dungeon (D7)."""
@@ -1102,7 +1102,7 @@ def open_campaign_dungeon(app, manifest: str, run_name: str = save_layout.DEFAUL
 
 
 def party_arrives(app):
-    """Party PCs the run has on no map yet join it (plans/NEW_DUNGEON_PLAN.md D3): on
+    """Party PCs the run has on no map yet join it (plans/archive/NEW_DUNGEON_PLAN.md D3): on
     the showing page's staging cells, else the entry page's, else on deck. A PC
     already somewhere in the run stays where it is."""
     missing = app.store.missing_party(app.dungeon)

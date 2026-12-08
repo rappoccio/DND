@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Placed items and chests through the app (plans/ITEMS_AND_CHESTS_PLAN.md I3–I5).
+"""Placed items and chests through the app (plans/archive/ITEMS_AND_CHESTS_PLAN.md I3–I5).
 
 I3 — persistence: design (map data) vs play state, through ``run_state`` and the app's
 terrain save / load; a reset (no state) puts the design back; agent reloads keep the

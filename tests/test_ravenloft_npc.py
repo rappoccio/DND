@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ravenloft items RI7 — NPC automation (plans/RAVENLOFT_ITEMS_PLAN.md).
+"""Ravenloft items RI7 — NPC automation (plans/archive/RAVENLOFT_ITEMS_PLAN.md).
 
 Automated creatures use the Ravenloft items through the existing chooser: Hold Vampires and
 Disruption sit on the control priority list, so a PreferControl holder of the Holy Symbol

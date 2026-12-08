@@ -1,4 +1,4 @@
-"""The Floors… checklist (plans/DUNGEON_WIZARD_PLAN.md D21, W7).
+"""The Floors… checklist (plans/archive/DUNGEON_WIZARD_PLAN.md D21, W7).
 
 One row per floor (page) of the open dungeon, top floor first:
 

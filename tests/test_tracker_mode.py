@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Initiative tracker mode, steps T1 and T3: the flag and the gate, then Begin Encounter
-and the typed-in order (plans/INITIATIVE_TRACKER_PLAN.md).
+and the typed-in order (plans/archive/INITIATIVE_TRACKER_PLAN.md).
 
   · with tracker mode on, an automated NPC's turn never runs;
   · the combat panel offers and draws no action rows, only the DM's session tools;

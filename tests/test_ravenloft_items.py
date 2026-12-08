@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ravenloft items RI1 — the data-only catalog entries (plans/RAVENLOFT_ITEMS_PLAN.md).
+"""Ravenloft items RI1 — the data-only catalog entries (plans/archive/RAVENLOFT_ITEMS_PLAN.md).
 
 Every new weapons.json / armor.json / items.json record parses into its engine object; each
 base weapon has a `<Weapon> (Vicious)` variant carrying an extra 2d6 of its own damage type

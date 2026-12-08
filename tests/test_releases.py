@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dungeon releases on disk: step 2 of plans/DUNGEON_RELEASES_PLAN.md (D1, D2).
+"""Dungeon releases on disk: step 2 of plans/archive/DUNGEON_RELEASES_PLAN.md (D1, D2).
 
   · releases number themselves V0, V1, … and a number is never reused;
   · a release holds the dungeon's design, with a library map.json copied in and library art

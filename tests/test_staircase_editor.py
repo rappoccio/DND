@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Staircase editor: step 3 of plans/STAIRCASES_PLAN.md.
+"""The Staircase editor: step 3 of plans/archive/STAIRCASES_PLAN.md.
 
 A headless App on a three-floor dungeon (B at z=-1, M at z=0, U at z=+1):
 

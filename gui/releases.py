@@ -1,4 +1,4 @@
-"""A dungeon's releases: numbered, read-only snapshots (plans/DUNGEON_RELEASES_PLAN.md D1–D2).
+"""A dungeon's releases: numbered, read-only snapshots (plans/archive/DUNGEON_RELEASES_PLAN.md D1–D2).
 
     <dungeon>/releases/V0/
       release.json        name, note, timestamp, the run it came from, current map

@@ -1,4 +1,4 @@
-"""Old-shape scene files → the campaign layout (plans/NEW_DUNGEON_PLAN.md, D6).
+"""Old-shape scene files → the campaign layout (plans/archive/NEW_DUNGEON_PLAN.md, D6).
 
 The conversion pieces ``tools/migrate_layout.py`` used for the three hand-run campaign
 migrations, moved here so New Dungeon can use them too. Stdlib only, like ``run_state``
@@ -218,7 +218,7 @@ def _place_map_file(camp, layout, map_name, filename, doc=None, src=None) -> Non
 def new_dungeon(campaign_root: str, name: str, scene: Scene | None = None, *,
                 library_map: str | None = None, cols: int = 0, rows: int = 0,
                 campaign_name: str | None = None, update_pcs=()) -> NewDungeon:
-    """Make a campaign dungeon of one map (plans/NEW_DUNGEON_PLAN.md D2 / D5).
+    """Make a campaign dungeon of one map (plans/archive/NEW_DUNGEON_PLAN.md D2 / D5).
 
     ``campaign_root`` is made a campaign (named ``campaign_name``) when it is not one yet.
     The dungeon's folder is ``name`` slugified, ``-2``, ``-3`` when taken.

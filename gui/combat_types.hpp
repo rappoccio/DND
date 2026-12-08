@@ -487,7 +487,7 @@ struct PickLockResult {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Chests (plans/ITEMS_AND_CHESTS_PLAN.md) — a trap going off, and the checks made
+//  Chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md) — a trap going off, and the checks made
 //  against a chest (Pick Lock, Break Open, Search for traps, Disarm).
 // ─────────────────────────────────────────────────────────────────────────────
 struct ChestTrapResult {

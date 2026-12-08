@@ -56,7 +56,7 @@ wraps the castle gets one label per stretch).
 
 Ladders and inter-map door staples live in the per-encounter ``_terrain.json`` files
 (Phases 4–5), NOT here, and door-staple adjacency is derived from page origins.
-Staircases are the exception (``plans/STAIRCASES_PLAN.md``): each one spans two pages,
+Staircases are the exception (``plans/archive/STAIRCASES_PLAN.md``): each one spans two pages,
 so the manifest owns both ends. An end is page-local (a page id and a local cell), so a
 page can move on its floor without breaking it. A staircase with one end is unfinished:
 the DM has placed end A and not yet end B on the floor above or below.
@@ -88,7 +88,7 @@ _DIR_DELTAS = {
 }
 
 
-# ── Source sheets and floor crops (plans/DUNGEON_WIZARD_PLAN.md W1) ─────────────────
+# ── Source sheets and floor crops (plans/archive/DUNGEON_WIZARD_PLAN.md W1) ─────────────────
 # A map's design document (``map.json`` in a campaign, ``_terrain.json`` when loose) may
 # carry two optional blocks the New Dungeon wizard writes. Both are absent from every
 # older file, which reads exactly as before (D26).
@@ -450,7 +450,7 @@ class Dungeon:
     next_staircase_id: int = 1
     version: int = DUNGEON_SCHEMA_VERSION
     # Campaign dungeons only: the PCs who join this dungeon's runs, overriding the
-    # campaign's party (plans/NEW_DUNGEON_PLAN.md D3). None ⇒ the campaign's.
+    # campaign's party (plans/archive/NEW_DUNGEON_PLAN.md D3). None ⇒ the campaign's.
     party: Optional[list[str]] = None
     # Loose (version 1) dungeons only: source sheets kept beside the manifest (D12), each
     # ``{"png": <path>, "terrain": <path>}``; the sheet's grid is in its terrain file.

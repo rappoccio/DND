@@ -696,7 +696,7 @@ class App:
 
         # ── Combat widget state ───────────────────────────────────────────
         self.combat_active        = False
-        # Initiative tracker mode (plans/INITIATIVE_TRACKER_PLAN.md): the table rolls real
+        # Initiative tracker mode (plans/archive/INITIATIVE_TRACKER_PLAN.md): the table rolls real
         # dice; player screens only broadcast the board, no NPC automation, no action rows.
         # Set via menus.dm.set_tracker_mode, which refuses mid-combat.
         self.tracker_mode         = False
@@ -1261,7 +1261,7 @@ class App:
         # D-M7-5: the Table menu shares the row. The combat panel has its own `table` tool.
         self.btn_table = Button(pygame.Rect(px, rs_y, W, B), "Table…",
                                 (95, 95, 75), (130, 130, 100), font=self.font_md)
-        # Campaign dungeons only; elsewhere they say so (plans/DUNGEON_RELEASES_PLAN.md D10).
+        # Campaign dungeons only; elsewhere they say so (plans/archive/DUNGEON_RELEASES_PLAN.md D10).
         rd_y = rs_y + B + self._BTN_GAP
         self.btn_reset_dungeon = Button(pygame.Rect(px, rd_y, HW, B), "Reset Dungeon",
                                         (120, 75, 70), (160, 100, 95), font=self.font_md)
@@ -1277,10 +1277,10 @@ class App:
         light_y = ter_y + B + self._BTN_GAP
         self.btn_lighting = Button(pygame.Rect(px, light_y, W, B), "Lighting…",
                                    (120, 100, 80), (160, 130, 110), font=self.font_md)
-        # Items… (plans/ITEMS_AND_CHESTS_PLAN.md I4) shares the Lighting row.
+        # Items… (plans/archive/ITEMS_AND_CHESTS_PLAN.md I4) shares the Lighting row.
         self.btn_items = Button(pygame.Rect(px, light_y, W, B), "Items…",
                                 (105, 95, 60), (145, 130, 85), font=self.font_md)
-        # One Dungeon button (plans/DUNGEON_WIZARD_PLAN.md D1): New / Open / Floors… /
+        # One Dungeon button (plans/archive/DUNGEON_WIZARD_PLAN.md D1): New / Open / Floors… /
         # Populate Floor… and the rest. It replaced Generate Dungeon and Dungeon
         # Configuration (W3).
         dung_y = light_y + B + self._BTN_GAP
@@ -3901,7 +3901,7 @@ class App:
         here = self.dungeon_page.z if self.dungeon_page is not None else 0
         return "Descend" if int(target_z) < here else "Ascend"
 
-    # ── Staircases (manifest portals; plans/STAIRCASES_PLAN.md) ──────────────
+    # ── Staircases (manifest portals; plans/archive/STAIRCASES_PLAN.md) ──────────────
     def _staircase_ends_here(self):
         """Every ``(staircase, end_index)`` with an end on the active page; [] without a
         dungeon. Unfinished staircases are included (they draw, but cannot be used)."""
@@ -5747,7 +5747,7 @@ class App:
             f"{self.bm.placed_agents[agent_idx].name}: Fiendish Resilience set (damage type {dmg_idx}, resistance).")
 
     # FLAG: Move to C++
-    # ── Enspelled items E3 (plans/ENSPELLED_ITEMS_PLAN.md) ─────────────────────
+    # ── Enspelled items E3 (plans/archive/ENSPELLED_ITEMS_PLAN.md) ─────────────────────
     def _sync_item_spells(self, agent_idx: int):
         return app_char_setup.sync_item_spells(self, agent_idx)
 
@@ -9697,7 +9697,7 @@ class App:
             on_map = not self._panel_rect().collidepoint(
                 *getattr(event, 'pos', (-1, -1)))
 
-            # Items… placement (plans/ITEMS_AND_CHESTS_PLAN.md I4): while armed, a left
+            # Items… placement (plans/archive/ITEMS_AND_CHESTS_PLAN.md I4): while armed, a left
             # click on the map places one; a right click or Esc stops.
             if self._item_placing is not None and not self.context_menu.visible:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PCs from the campaign's sheets, play state in the run (plans/NEW_DUNGEON_PLAN.md D3,
+"""PCs from the campaign's sheets, play state in the run (plans/archive/NEW_DUNGEON_PLAN.md D3,
 step 3).
 
 Pure ``pc_sheets``: a record splits into sheet + play state and builds back; HP and slots

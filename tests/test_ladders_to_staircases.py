@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for tools/ladders_to_staircases.py, step 4 of plans/STAIRCASES_PLAN.md. Pure
+Tests for tools/ladders_to_staircases.py, step 4 of plans/archive/STAIRCASES_PLAN.md. Pure
 Python: no engine / GUI.
 
 Covers: every ladder link survives as a staircase (each ladder's cell still leads to

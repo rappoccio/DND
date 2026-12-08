@@ -66,7 +66,7 @@ def start_combat(app):
 
 
 def begin_encounter(app):
-    """Tracker mode's Begin Encounter (plans/INITIATIVE_TRACKER_PLAN.md T3). Reveal and
+    """Tracker mode's Begin Encounter (plans/archive/INITIATIVE_TRACKER_PLAN.md T3). Reveal and
     bench as _begin_combat does, then open the initiative sheet: every in-play token
     gets an entry with a blank total for the DM to type in.
 

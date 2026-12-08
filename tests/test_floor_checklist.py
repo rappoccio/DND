@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Floors… checklist (plans/DUNGEON_WIZARD_PLAN.md W7, D21).
+"""The Floors… checklist (plans/archive/DUNGEON_WIZARD_PLAN.md W7, D21).
 
   · one row per floor, top floor first: grid · aligned · walls (none / detected /
     edited) · doors N · staircases N · creatures N, read from the saved files, and from

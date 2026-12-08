@@ -1352,7 +1352,7 @@ public:
                                        const std::string& source,
                                        const std::string& condition_name = "");
 
-    // ── Chests (plans/ITEMS_AND_CHESTS_PLAN.md) ─────────────────────────────
+    // ── Chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md) ─────────────────────────────
     // Pick a chest's lock: Sleight of Hand vs lock_dc, as attemptPickLock. An Arcane Lock
     // can't be picked. A failure by 5 or more sets off an armed trap on the picker.
     [[nodiscard]] ChestCheckResult attemptPickChestLock(BattleMap& bm, int agent_idx, int chest_id);

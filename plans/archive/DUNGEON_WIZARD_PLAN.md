@@ -1,5 +1,7 @@
 # Dungeon wizard: building multi-floor dungeons from premade maps
 
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
 **Status 2026-11-22: Step 0 frozen (signed off by the user, after a grilling session). W1 committed 0daac9a. W2 applied 2026-11-23 after the user checked the overlays (268/0), committed dc6021a. W3 committed a66a434 (269/0). W4 committed d7d6596 (270/0). W5 committed 6149629 (271/0). W6 committed a21e915 (272/0). W7 committed (273/0). W8 committed (273/0). W9 committed (273/0). W10 (live check) next.**
 
 The problem (user, 2026-11-22): building a multi-floor dungeon from published maps is
@@ -146,7 +148,7 @@ that's left.
 | W7 | **Checklist** (D21), on Finish and in Floors…. | ✅ |
 | W8 | **Floors… → Add** (D22), including re-cropping from a kept source. Replaces Add Page's v2 path. | ✅ |
 | W9 | **Staircase tool with the other floor faded in** (D23). | ✅ |
-| W10 | **Live check.** Build a dungeon from a fresh sheet in the real app, run by the user. | ☐ |
+| W10 | **Live check.** Build a dungeon from a fresh sheet in the real app, run by the user. | ☑ 2026-12-08 |
 
 ### W1 as built (2026-11-22)
 - `dungeon.py`: `SourceSheet` (`"source": {"square_ft": N}`; a bare `true` reads as 5 ft),

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Link a campaign dungeon's existing floors to the sheets they were cut from.
 
-W2 of plans/DUNGEON_WIZARD_PLAN.md (D24, "link, don't re-crop"). Floor images are never
+W2 of plans/archive/DUNGEON_WIZARD_PLAN.md (D24, "link, don't re-crop"). Floor images are never
 touched. For every floor of the dungeon the tool finds where its art sits on one of the
 given source sheets, searching over scale (the floors were enlarged or shrunk when they
 were cut), and records the result as the floor's ``crop`` block. A floor that matches no

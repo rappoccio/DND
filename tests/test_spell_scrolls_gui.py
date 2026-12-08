@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spell scrolls SS2 — making a scroll (plans/SPELL_SCROLLS_PLAN.md).
+"""Spell scrolls SS2 — making a scroll (plans/archive/SPELL_SCROLLS_PLAN.md).
 
 Picking the blank catalog "Spell Scroll" from the item picker (the one the Items dialog, chest
 contents and Place item all share) asks for its spell (only spells a scroll can hold), then

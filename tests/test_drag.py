@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drag to move on the player board (plans/QOL_PLAN.md Q5).
+"""Drag to move on the player board (plans/archive/QOL_PLAN.md Q5).
 
 `drag_checks.js` loads the real `app.js` under node with the stubbed browser
 (`app_harness.js`) and drives a token drag through it: no Move button, a drop on a listed

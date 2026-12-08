@@ -1,11 +1,13 @@
 # New Dungeon → campaign dungeons
 
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
 **Status 2026-11-16: Step 0 frozen (D1–D7; U5 reversed, version 1 kept). Step 1 done
 (`gui/campaign_import.py`, `tests/test_campaign_import.py`, 258/0, committed bc4dd64). Step 2 done
 (`campaign_import.new_dungeon` / `Scene` / `pc_conflicts`, 258/0). Step 3 done
 (`gui/pc_sheets.py`, `tools/migrate_pc_play_state.py`, 259/0; the three campaigns
 migrated 2026-11-16). Step 4 done (the dialog, `tests/test_new_dungeon_dialog.py`, 260/0).
-Step 5 (live check) next.** Came out of the request that New Dungeon
+Step 5 (live check) done 2026-12-08.** Came out of the request that New Dungeon
 create `encounters/<campaign>/<dungeon>/` and bring in the map, terrain and PCs, instead of
 writing an old-style `<map>.dungeon.json` next to the map.
 

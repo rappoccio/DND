@@ -4475,7 +4475,7 @@ class WeaponSelectionDialog:
 
 
 # ── Enspelled items E4: the Attuned toggle shared by the Armor / Weapons / Items dialogs ──
-# (plans/ENSPELLED_ITEMS_PLAN.md D5). A row's dict is the helpers' *_to_dict shape, so the
+# (plans/archive/ENSPELLED_ITEMS_PLAN.md D5). A row's dict is the helpers' *_to_dict shape, so the
 # toggle just flips its "attuned" key and the caller's _dict_to_* carries it onto the item.
 
 def _is_enspelled(d: dict) -> bool:

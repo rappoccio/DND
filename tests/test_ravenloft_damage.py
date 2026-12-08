@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ravenloft items RI3 — M2 weapon damage vs a creature type (plans/RAVENLOFT_ITEMS_PLAN.md).
+"""Ravenloft items RI3 — M2 weapon damage vs a creature type (plans/archive/RAVENLOFT_ITEMS_PLAN.md).
 
 A weapon damage entry may carry `vs_creature_types`: it is rolled only against those types.
 The Sunsword deals 1d8 Radiant (instead of Slashing) and +1d8 Radiant against Undead; Saint

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The player's combined initiative/health table and turn highlight (plans/QOL_PLAN.md Q3).
+"""The player's combined initiative/health table and turn highlight (plans/archive/QOL_PLAN.md Q3).
 
 `roster_checks.js` loads the real `app.js` under node with the stubbed browser
 (`app_harness.js`) and checks the table's rows and the token outline.

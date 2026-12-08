@@ -1,5 +1,7 @@
 # College of Whispers (Bard subclass) — Plan
 
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
 Drafted 2026-11-26. Source: Xanathar's College of Whispers text supplied by the user.
 
 ## Scope (user decision 2026-11-26)
@@ -23,4 +25,4 @@ are mostly out of combat and are not modelled; recorded in `memory/known_limitat
 
 - **CW1 — Psychic Blades.** Enum, flags, `applyPsychicBlades`, bindings, GUI prompt, importer,
   tests in `tests/test_bard.py`, docs. **Done 2026-11-26.**
-- **CW2 — Live check** in `./run.sh` (user-driven).
+- **CW2 — Live check** in `./run.sh` (user-driven). **Done 2026-12-08.**

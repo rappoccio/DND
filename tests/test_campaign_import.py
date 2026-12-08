@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for gui/campaign_import.py (plans/NEW_DUNGEON_PLAN.md D6, step 1). Pure Python.
+Tests for gui/campaign_import.py (plans/archive/NEW_DUNGEON_PLAN.md D6, step 1). Pure Python.
 
 Covers an old scene split into map / page / state / encounter / run section and rebuilt
 unchanged (terrain and roster), the rebuild check catching a lost key, PC records taken

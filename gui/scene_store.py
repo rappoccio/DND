@@ -208,7 +208,7 @@ class CampaignStore:
         rs.set_creatures(self.run, self._page(page).id, section)
         self.save_run()
 
-    # ── Party (plans/NEW_DUNGEON_PLAN.md D3) ──────────────────────────────
+    # ── Party (plans/archive/NEW_DUNGEON_PLAN.md D3) ──────────────────────────────
     def party(self, dungeon=None) -> list[str]:
         """The party's sheet slugs: the run's list, else the dungeon's, else the
         campaign's, else every sheet in pcs/."""

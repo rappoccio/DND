@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Restoring an autosave in a campaign dungeon keeps the current design
-(plans/DUNGEON_RELEASES_PLAN.md step 1, D3 and D7).
+(plans/archive/DUNGEON_RELEASES_PLAN.md step 1, D3 and D7).
 
 A slot is play state. A map edit made after the slot was written must survive the restore
 and the saves that follow it:

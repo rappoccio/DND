@@ -146,7 +146,7 @@ def show_restore_autosave_menu(app, anchor=None, parent=None):
 
 
 def show_load_save_menu(app, anchor=None, parent=None):
-    """Load Save File (plans/DUNGEON_RELEASES_PLAN.md D9): the saves kept by hand, then each
+    """Load Save File (plans/archive/DUNGEON_RELEASES_PLAN.md D9): the saves kept by hand, then each
     fight, newest first, as fight ▸ round ▸ turn. Picking a row loads it."""
     if not isinstance(app.store, CampaignStore):
         app._flash_status("Only a campaign dungeon has save files.")
@@ -227,7 +227,7 @@ def show_table_menu(app, anchor=None):
 
 
 def set_tracker_mode(app, on: bool) -> bool:
-    """Switch initiative tracker mode (plans/INITIATIVE_TRACKER_PLAN.md D2, T1). Refused
+    """Switch initiative tracker mode (plans/archive/INITIATIVE_TRACKER_PLAN.md D2, T1). Refused
     mid-combat. Returns True when the mode is now ``on``.
 
     The table rolls real dice and the DM enters everything, but the player server stays
@@ -273,7 +273,7 @@ SAVE_LIMIT_CHOICES = (10, 25, 50, 100, 500, 1000)
 
 
 def _save_limit_menu(app, anchor):
-    """How many turn saves a run keeps (plans/DUNGEON_RELEASES_PLAN.md D8). A lower limit
+    """How many turn saves a run keeps (plans/archive/DUNGEON_RELEASES_PLAN.md D8). A lower limit
     prunes on the next write."""
     def _set(n):
         app.roster.save_limit = n
@@ -436,7 +436,7 @@ def _dungeon_anchor(app):
 
 
 def show_dungeon_menu(app):
-    """Popup for the "Dungeon…" panel button (plans/DUNGEON_WIZARD_PLAN.md D1). The
+    """Popup for the "Dungeon…" panel button (plans/archive/DUNGEON_WIZARD_PLAN.md D1). The
     item set depends on whether a dungeon is open."""
     anchor = _dungeon_anchor(app)
     if app.dungeon is None:

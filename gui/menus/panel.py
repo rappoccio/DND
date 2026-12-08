@@ -615,7 +615,7 @@ def draw_on_deck_section(app, lx, W, px, y):
 
 
 def draw_tracker_section(app, lx, W, y):
-    """Tracker mode's initiative sheet (plans/INITIATIVE_TRACKER_PLAN.md T3), drawn in place
+    """Tracker mode's initiative sheet (plans/archive/INITIATIVE_TRACKER_PLAN.md T3), drawn in place
     of the engine's initiative list. Returns the new y.
 
     The DM view toggle (D1, T4b) heads it in either phase.

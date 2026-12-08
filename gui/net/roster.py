@@ -47,7 +47,7 @@ PROTOCOL_VERSION = 1
 MIN_AUTOSAVE_SLOTS = 1
 MAX_AUTOSAVE_SLOTS = 5
 DEFAULT_AUTOSAVE_SLOTS = 3
-# Turn saves kept per run (plans/DUNGEON_RELEASES_PLAN.md D8).
+# Turn saves kept per run (plans/archive/DUNGEON_RELEASES_PLAN.md D8).
 DEFAULT_SAVE_LIMIT = 10
 
 # How long a freshly minted credential is nominally good for. Credentials die with the

@@ -1,6 +1,8 @@
 # Staircases
 
-**Status 2026-10-22: Step 0 frozen (D1–D6 decided). Steps 1–3 done; step 4 converted (37 staircases) and labelled.** Came out of laddering
+**Live check validated by the user 2026-12-08; plan complete, archived.**
+
+**Status 2026-10-22: Step 0 frozen (D1–D6 decided). Steps 1–3 done; step 4 converted (37 staircases) and labelled; labels confirmed on screen 2026-12-08.** Came out of laddering
 Castle Ravenloft: every stair there is faked with ladder pairs, and the pairs keep colliding.
 
 ## Status and handoff (2026-10-22)

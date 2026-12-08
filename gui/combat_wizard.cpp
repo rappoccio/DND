@@ -7,7 +7,7 @@
 //  Contents: Portent dice.
 //
 //  Split out of combat_riders.cpp and combat_resources.cpp in COMBAT_REFACTOR_PLAN.md R6
-//  (plans/COMBAT_CLASS_SPLIT_PLAN.md).
+//  (plans/archive/COMBAT_CLASS_SPLIT_PLAN.md).
 //
 #include "combat.hpp"
 #include "battle_map.hpp"

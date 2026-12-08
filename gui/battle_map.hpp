@@ -92,7 +92,7 @@ struct Door {
     // ordinary door; a reset of the map hides it again.
     bool secret{false};
     bool hidden{false};
-    // Strahd's lair lock (plans/STRAHD_LAIR_PLAN.md D4): magically held shut until Strahd ends
+    // Strahd's lair lock (plans/archive/STRAHD_LAIR_PLAN.md D4): magically held shut until Strahd ends
     // it or uses the Doors lair action again. Opening, picking and Knock all fail; forcing it is
     // a DC 20 Strength (Athletics) check that opens the door and ends the lock (not broken).
     bool lair_lock{false};
@@ -104,7 +104,7 @@ struct Door {
     }
 };
 
-// ── Chest (plans/ITEMS_AND_CHESTS_PLAN.md) ─────────────────────────────────
+// ── Chest (plans/archive/ITEMS_AND_CHESTS_PLAN.md) ─────────────────────────────────
 // A lockable container on one cell. It blocks the cell like furniture (isBlocked; fliers
 // pass over it) but not line of sight. Locks work as a door's do: lock_dc for Pick Lock,
 // break_dc for Break Open (+10 under an active Arcane Lock), Knock suppresses an Arcane
@@ -421,7 +421,7 @@ struct PlacedAgent {
     // EXCLUDED from initiative (rollInitiative skips it) until the DM deploys
     // it. Deploying clears this flag and inserts the agent into the live order.
     bool        on_deck           = false;
-    // ── Phasing (Strahd's Castle Ravenloft lair action, plans/STRAHD_LAIR_PLAN.md) ──
+    // ── Phasing (Strahd's Castle Ravenloft lair action, plans/archive/STRAHD_LAIR_PLAN.md) ──
     // true = walls, wall edges and closed doors don't block this creature's paths (walk or
     // fly). A move still may not END in a blocked cell. The GUI clears it at the next Lair turn.
     bool        phasing           = false;
@@ -987,7 +987,7 @@ public:
     // Place a fully built item (any kind); its id is assigned here and returned.
     int placeMapItem(MapItem item);
 
-    // ── Chests (plans/ITEMS_AND_CHESTS_PLAN.md) ────────────────────────────
+    // ── Chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md) ────────────────────────────
     [[nodiscard]] const std::vector<Chest>& chests() const noexcept { return chests_; }
     // Index into chests_ for the chest on this cell, or -1.
     [[nodiscard]] int chestAt(Cell c) const noexcept;

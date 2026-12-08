@@ -2,7 +2,8 @@
 
 Checklist of all 12 (2024 PHB) classes and their subclasses. Verified against the
 C++ subclass enums (`gui/character_class.hpp`), the `gui/test_*.py` suite, and
-reference counts in the combat sources on 2026-07-07.
+reference counts in the combat sources on 2026-07-07. Remaining-work list re-checked
+2026-12-08 (Oath of Devotion is still open; only the Sacred Weapon attack bonus exists).
 
 **Legend:** `[x]` implemented + tested · `[~]` partial / in progress · `[ ]` enum-only stub or not started
 
@@ -84,7 +85,7 @@ reference counts in the combat sources on 2026-07-07.
 
 ## Paladin
 - [x] Base chassis (Lay on Hands, Divine Smite, Aura of Protection/Courage)
-- [~] **Oath of Devotion** (see `OATH_OF_DEVOTION_PLAN.md`)
+- [~] **Oath of Devotion** (see `archive/OATH_OF_DEVOTION_PLAN.md`)
   - [x] L3 Sacred Weapon — attack bonus
   - [ ] L3 Sacred Weapon — Radiant on-hit rider (Slice 1)
   - [ ] L7 Aura of Devotion — Charmed immunity in aura (Slice 2)
@@ -141,7 +142,7 @@ reference counts in the combat sources on 2026-07-07.
 
 ## Remaining work, prioritized
 
-1. ~~**Paladin — Oath of Devotion**: finish per `OATH_OF_DEVOTION_PLAN.md` (build order Slice 2 → 3 → 1 → 4 → 5).~~
+1. **Paladin — Oath of Devotion**: still open. Finish per `archive/OATH_OF_DEVOTION_PLAN.md` (build order Slice 2 → 3 → 1 → 4 → 5).
 2. ~~**Paladin — other 3 oaths**~~
 3. ~~**Warlock — Archfey** patron~~.
 4. ~~**Wizard — Illusionist**~~ — removed from the enums 2026-11-09 (see above).

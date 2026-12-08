@@ -22,7 +22,7 @@ encounter base at the slot, so the DM's next save would land in the ring and the
 autosave would nest a ring inside a slot, and a moved base re-points the roster, which logs
 every player out. The base, the roster and the DM's scene files stay exactly as they were.
 
-**In a campaign a slot is play state only** (plans/DUNGEON_RELEASES_PLAN.md D3, D7). The
+**In a campaign a slot is play state only** (plans/archive/DUNGEON_RELEASES_PLAN.md D3, D7). The
 slot's terrain gives the fog and door states; the design comes from the current ``map.json``,
 so a map edit made after the slot was written survives the restore and the next save.
 """

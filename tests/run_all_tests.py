@@ -152,7 +152,7 @@ test_scripts = [
     "test_reclaim.py",
     # M7, hardening: the roster lock, the limits, the session log, the DM's Table menu.
     "test_hardening.py",
-    # Initiative tracker mode (plans/INITIATIVE_TRACKER_PLAN.md T1): the flag and the gate.
+    # Initiative tracker mode (plans/archive/INITIATIVE_TRACKER_PLAN.md T1): the flag and the gate.
     "test_tracker_mode.py",
     # T2: the typed-in turn order (gui/tracker.py), pure Python.
     "test_tracker.py",

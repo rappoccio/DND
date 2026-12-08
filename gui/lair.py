@@ -1,4 +1,4 @@
-"""Lair actions on initiative count 20: Strahd's Castle Ravenloft lair (plans/STRAHD_LAIR_PLAN.md).
+"""Lair actions on initiative count 20: Strahd's Castle Ravenloft lair (plans/archive/STRAHD_LAIR_PLAN.md).
 
 A creature whose stat block lists ``legendary.lair_actions`` (Stats.lair_action_names) gets a
 Lair entry in initiative at count 20, after every combatant tied at 20 (a lair action loses

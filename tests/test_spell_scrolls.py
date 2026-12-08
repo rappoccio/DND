@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spell scrolls SS1 — model + engine (plans/SPELL_SCROLLS_PLAN.md).
+"""Spell scrolls SS1 — model + engine (plans/archive/SPELL_SCROLLS_PLAN.md).
 
 A made scroll is an items.json "Spell Scroll" holding one use of one spell at a fixed DC /
 attack, defaulting from the 2024 DMG table (S1, S2). Casting it spends no slot and uses the

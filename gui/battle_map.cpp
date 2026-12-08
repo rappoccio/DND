@@ -3057,7 +3057,7 @@ bool BattleMap::pickUpItem(int item_id, int agent_idx, int slot_idx) noexcept {
                                 [item_id](const MapItem& m){ return m.id == item_id; });
     if (item_it == mapItems_.end()) return false;
     // Armor and items.json entries go to the armor slots / inventory, which the GUI chooses
-    // (plans/ITEMS_AND_CHESTS_PLAN.md P2); only a weapon is taken into a weapon slot here.
+    // (plans/archive/ITEMS_AND_CHESTS_PLAN.md P2); only a weapon is taken into a weapon slot here.
     if (item_it->kind != MapItem::WeaponItem) return false;
 
     // Get agent's current weapons
@@ -3129,7 +3129,7 @@ void BattleMap::clearItems() noexcept {
 
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Chests (plans/ITEMS_AND_CHESTS_PLAN.md)
+//  Chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md)
 // ─────────────────────────────────────────────────────────────────────────────
 
 int BattleMap::chestAt(Cell c) const noexcept {

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for W1 of plans/DUNGEON_WIZARD_PLAN.md: source sheets and floor crop metadata.
+Tests for W1 of plans/archive/DUNGEON_WIZARD_PLAN.md: source sheets and floor crop metadata.
 
 Covers the ``source`` / ``crop`` blocks of a map's design document (read, written,
 malformed values ignored), the loose manifest's optional ``sources`` list, both terrain

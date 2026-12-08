@@ -1,0 +1,157 @@
+# Open items across `plans/`
+
+Swept 2026-12-07. Each item was checked against the code (grep of `gui/`, `spells.json`,
+`DND2024_MonsterStats.json`), not just the plan's own status line. Plans that are closed and
+verified complete are listed at the bottom so they need no re-check.
+
+Legend: **[code]** = work to do · **[live]** = only a DM live check (`./run.sh`) is owed ·
+**[decide]** = needs a user decision before any code · **[stale doc]** = the work is done, the
+plan text just wasn't updated.
+
+---
+
+## 1. Real work (code not written)
+
+### Paladin — Oath of Devotion (`plans/CLASS_STATUSES.md`, `plans/archive/OATH_OF_DEVOTION_PLAN.md`)
+Only the L3 Sacred Weapon attack bonus exists. Verified absent in the engine:
+- [code] L3 Sacred Weapon — weapon damage becomes Radiant while active (Slice 1)
+- [code] L7 Aura of Devotion — allies in aura immune to Charmed (Slice 2)
+- [code] L15 Smite of Protection — Half Cover after Divine Smite (Slice 3)
+- [code] L20 Holy Nimbus — bonus-action aura: radiant damage, advantage vs Fiend/Undead saves, sunlight (Slice 4)
+- [code] Oath spells always prepared (Slice 5)
+- [stale doc] `CLASS_STATUSES.md` "Remaining work" item 1 is struck through, but the slices are not done.
+
+### Multiclass completion (`plans/MULTICLASS_COMPLETION_PLAN.md`)
+Step 0 frozen 2026-11-16; **MC1–MC7 not started** (`tests/test_multiclass_pcs.py` doesn't exist).
+- [code] MC1 guard + leaks (allowlist test, G2 `classLevel(Barbarian)`, half-caster round-up, best-of AC)
+- [code] MC2/MC3 Python class-gate sweeps (`actions.py`, `menus/*`, `arena.py`, then `main.py`)
+- [code] MC4 "Wizard 7 / Fighter 1" displays
+- [code] MC5 per-class spellcasting ability
+- [code] MC6 pact-slot pool
+- [code] MC7 importer; re-import Ezmerelda and Keef against the oracles
+
+### Hover tooltips (`plans/TOOLTIPS_IMPLEMENTATION_PLAN.md`)
+- [code] Entire plan not started: no `TooltipManager`, no `gui/tooltips.json`; token hover still
+  shows only the name (`_draw_agent_hover_name`). 23 unchecked boxes.
+
+### Chasms and falling (`plans/CHASMS_AND_FALLING_PLAN.md`)
+- [decide→code] Plan only (2026-10-22), "Steps (when approved)". Chasm terrain exists as
+  impassable; no falling, no chasm death, no shaft bottoms. Ravenloft drops left unpainted.
+
+### NPC learning (`plans/NPC_LEARNING_PLAN.md`)
+- [code] Step 6 training + gate (beat Level 4 by 30 pts), then Step 7 training. Code and
+  machinery are committed; nothing is trained. The Ranger PIN is lifted, so Step 6 is unblocked.
+- (Supersedes `NPC_AUTOMATION_PLAN.md` Steps 11–13, which stay unbuilt by design.)
+
+### Multiplayer (`plans/MULTIPLAYER_PLAN.md`)
+- [code] **M8 — real authentication.** Plan says it gets its own document; none written yet.
+  (M0–M7 done; `MULTIPLAYER_PLAN_OWED.md` items all landed.)
+
+### General feats (`plans/GENERAL_FEATS_PLAN.md`)
+- [code] G6 spell-grant feats: Fey Touched, Shadow Touched (and Telepathic) — still tagged
+  "soon" in `dialogs.py:965`.
+- Deferred inside the plan (in `known_limitations.md`): Polearm Master Pole Strike / Reactive
+  Strike, Shield Master Interpose, Mage Slayer Guarded Mind, War Caster Reactive Spell, Poisoner
+  Brew, Charger, Mounted Combatant, Chef / Inspiring Leader.
+
+### Spells (`plans/SPELL_IMPLEMENTATION_PLAN.md`, `CANTRIP_SCALING_HANDOFF.md`)
+None of these have a name-keyed path or a special payload in `spells.json`:
+- [code] **Vicious Mockery bug**: still `attack_type: AttackRoll`, should be a WIS save.
+- [code] Tier 2 deferred: Holy Aura, Globe of Invulnerability, Antimagic Field, Time Stop
+- [code] Tier 3 transform: Animal Shapes, Shapechange (wire onto `activateWildShape`)
+- [code] Tier 3 companions: Find Familiar, Find Steed; Animate Objects (kept deferred)
+- [decide] Tier 4: Resurrection, True Resurrection, Reincarnate, True Seeing, Darkvision,
+  Pass without Trace, Goodberry
+- [code] Tier 5 A terrain: Move Earth, Passwall, Fabricate, Major Image
+- [code] Tier 5 B illusion lures: Minor Illusion, Project Image, Simulacrum (new NPC behavior)
+- [code] Tier 5 C: Mage Hand (utility uses)
+- [code] Tier 5 D: Wind Walk, Etherealness (the DM-set Untouchable condition partly covers it)
+- [code] Tier 5 F: Light (spell), Antipathy/Sympathy, Shillelagh, Absorb Elements (missing
+  from `spells.json` entirely)
+- Verify: the 7 conjure summons in `summons.json` are `"verified": false` approximations.
+
+### Monsters (`plans/Monster Functionality Needed.md`)
+- [code] Revenant: regain 10 HP/turn unless it took fire/radiant (no `regeneration` on any
+  Revenant stat block; the engine's regen machinery exists)
+- [code] Pack Tactics (wolves, Tough Boss): no implementation found
+
+### Barbarian (`plans/CLASS_STATUSES.md`)
+- [code] L14 subclass-capstone GUI buttons. Intimidating/Zealous Presence menu rows exist in
+  `actions.py`; check which L14 features still lack a button before treating as open.
+- Scope-deferred: Bard Countercharm, Dance/Lore L14; Warlock Lessons invocations.
+
+### QOL (`plans/QOL.md`, Open section)
+- [code] Wall detection re-runs on every floor load (`app_persist.py:112` always calls
+  `detect_walls()`); save resolved walls in `_terrain.json` and load them instead.
+- [code] Terrain editor zoom/pan doesn't match the main map view.
+- [x] [live] Player "Attack needs 2–3 clicks" — closed unreproduced with `QOL_PLAN.md` Q0.
+
+### App refactor (`plans/APP_REFACTOR_PLAN.md`)
+- [decide] A9 (deferred by user): split `_perform_action` and `_handle_events` into dispatch tables.
+
+### Save layout (`plans/SAVE_LAYOUT_PLAN.md`)
+- [stale doc / verify] Status line stops at "5c next". Steps 5c–10 (campaign Save/Load,
+  encounters into runs, PCs folder, session lifetime, autosave ring under the run, file
+  browsers, docs) appear to have been absorbed by later plans (New Dungeon, Dungeon Releases,
+  Join Code, wizard). Confirm and close, or list what's left.
+- [code] Open bug noted there: a creature on a blocked cell is skipped on load and dropped by
+  the next save (Ravenloft Swarm of Bats 9, Aodhan, Ireena, Sithicus Pixie 18).
+
+### Dungeon levels (`plans/DUNGEON_LEVELS_PLAN.md`)
+- [stale doc] Phase 3 (sheet → pages) and Phase 4 (custom exits) were superseded by the
+  Dungeon Wizard (crops) and Staircases plans; close the plan.
+- [code] Step 5 Ravenloft per-page cleanup; open bugs from memory: terrain-file wipe guard,
+  edge off-by-one, flood leak (verify still present).
+- [code] "Found along the way": grapple/shove measure origin-to-origin (Large creatures);
+  jump preview checks only the landing cell; zones along a move use a straight line;
+  "can see within X ft" checks only distance; item use at range checks only distance;
+  generated-dungeon regions possibly in fit-to-window vs native pixels.
+
+---
+
+## 2. Live checks owed (code committed)
+
+**All validated by the user 2026-12-08.** The plans whose only open item was a live check
+are complete and moved to `plans/archive/`.
+
+- [x] [live] Dungeon wizard — W10
+- [x] [live] Initiative tracker — T7
+- [x] [live] New Dungeon — step 5
+- [x] [live] Spell scrolls — SS4
+- [x] [live] More species — MS7
+- [x] [live] College of Whispers — CW1
+- [x] [live] Strahd lair actions — L1–L6b (headless check done)
+- [x] [live] Enspelled items — E6 DM pass (headless done)
+- [x] [live] Ravenloft items — DM pass
+- [x] [live] Untouchable condition
+- [x] [live] Secret doors (TestDNDMap party refilled)
+- [x] [live] Blank-map generation — multi-floor
+- [x] [live] Live-play Nov 4 — phone sheet on a real phone
+- [x] [live] Staircases — labels (step 4 says labelled; confirm on screen)
+
+---
+
+## 3. Stale docs — done 2026-12-08
+
+- [x] `BUGS_FROM_LIVE_PLAY.md` `self.hint` / `pending_*` entries struck (L35/L36 DONE); file archived.
+- [x] `CLASS_STATUSES.md`: Devotion un-struck in "Remaining work" and marked still open; re-check date added.
+- [x] `Spells to wire.md` and the empty `GENERAL_FEATURES_NEEDED.md` moved to `plans/archive/`.
+- [ ] `plans/BUGS_FROM_LIVE_PLAY.md~`, `plans/ITEMS_TO_ADD_TO_RAVENLOFT.md~`: git-ignored editor
+  backups, left for the user to delete.
+
+---
+
+## 4. Closed and complete — archived 2026-12-08
+
+All moved to `plans/archive/` (`git mv`); every `plans/X.md` path reference in code, tests,
+`memory/` and other plans was rewritten to `plans/archive/X.md`.
+
+Arcane Archer · Combat refactor + class split (R0–R6) · Dungeon releases · Grave Domain ·
+Items & chests · Join code · Live-play bugfix plan · Live-play Nov 4 · Known bugs & cleanup ·
+Multiplayer owed items · NPC automation (Steps 11–13 unbuilt by design, superseded) · QOL plan
+Q1–Q5 · Ranger subclasses · Ravenloft items · Species · Staircases · `ITEMS_TO_ADD_TO_RAVENLOFT.md`
+· `BUGS_FROM_LIVE_PLAY.md` — and, with their live checks now validated: Dungeon wizard ·
+Initiative tracker · New Dungeon · Spell scrolls · More species · College of Whispers · Strahd
+lair · Enspelled items.
+
+Not archived: App refactor (A9 still a [decide] item in section 1).

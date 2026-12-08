@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The DM's right-click "Send to floor…" (plans/STRAHD_LAIR_PLAN.md L6b).
+"""The DM's right-click "Send to floor…" (plans/archive/STRAHD_LAIR_PLAN.md L6b).
 
 Any creature can be sent to another page of the dungeon, in or out of combat, without the
 DM's view following it. It lands at the same global (X, Y) on the target page, off the

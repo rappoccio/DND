@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The New Dungeon dialog (plans/NEW_DUNGEON_PLAN.md D1, D4, D5, D7; step 4).
+"""The New Dungeon dialog (plans/archive/NEW_DUNGEON_PLAN.md D1, D4, D5, D7; step 4).
 
 A headless App on a loose map, with the dialog's menus and typed names scripted:
 

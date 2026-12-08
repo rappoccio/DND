@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Ranger subclasses — the gap-closing phases of plans/RANGER_SUBCLASSES_PLAN.md.
+Ranger subclasses — the gap-closing phases of plans/archive/RANGER_SUBCLASSES_PLAN.md.
 
 R1 — Hunter (D10):
   · Horde Breaker arms on making a weapon attack, hit OR miss, only on the Hunter's own turn,

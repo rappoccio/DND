@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Dungeon… panel button and its menu (plans/DUNGEON_WIZARD_PLAN.md W3, D1–D3).
+"""The Dungeon… panel button and its menu (plans/archive/DUNGEON_WIZARD_PLAN.md W3, D1–D3).
 
   · one Dungeon… button replaces Generate Dungeon and Dungeon Configuration;
   · with no dungeon open the menu offers New Dungeon… (the W4 wizard) / Open Campaign /

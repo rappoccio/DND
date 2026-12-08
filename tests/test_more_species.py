@@ -1,4 +1,4 @@
-"""More species, MS1: table rows and passives (plans/MORE_SPECIES_PLAN.md).
+"""More species, MS1: table rows and passives (plans/archive/MORE_SPECIES_PLAN.md).
 
 Covered: the six new rows (Aasimar, Hexblood, Lupin, Reborn, Bugbear, Fairy) with their
 sizes, options, skill picks and spell-ability flag; each one's Speed, Darkvision and

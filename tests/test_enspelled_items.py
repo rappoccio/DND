@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enspelled items E1 — data model + loaders (plans/ENSPELLED_ITEMS_PLAN.md).
+"""Enspelled items E1 — data model + loaders (plans/archive/ENSPELLED_ITEMS_PLAN.md).
 
 The three example items parse from the catalogs (Mace of Terror, Doss Lute, Icon of
 Ravenloft); every ItemSpells field round-trips through the dict helpers for items,

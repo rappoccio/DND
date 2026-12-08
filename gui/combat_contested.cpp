@@ -318,7 +318,7 @@ bool CombatEngine::rollFixedDcSave(BattleMap& bm, int saver_idx, SaveAbility_t a
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Objects — chests (plans/ITEMS_AND_CHESTS_PLAN.md)
+//  Objects — chests (plans/archive/ITEMS_AND_CHESTS_PLAN.md)
 // ─────────────────────────────────────────────────────────────────────────────
 
 namespace {
