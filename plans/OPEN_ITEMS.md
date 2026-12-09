@@ -83,7 +83,9 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 ### QOL (`plans/QOL.md`, Open section)
 - [code] Wall detection re-runs on every floor load (`app_persist.py:112` always calls
   `detect_walls()`); save resolved walls in `_terrain.json` and load them instead.
-- [code] Terrain editor zoom/pan doesn't match the main map view.
+  Plan drafted: `plans/WALL_CACHE_PLAN.md`.
+- [x] [code] Terrain editor zoom/pan matches the main map view — done in 152a62f
+  (`terrain_dialogs.py` `_handle_view`, `main.py` `set_view`); confirmed 2026-12-09.
 - [x] [live] Player "Attack needs 2–3 clicks" — closed unreproduced with `QOL_PLAN.md` Q0.
 
 ### App refactor (`plans/APP_REFACTOR_PLAN.md`)

@@ -7,13 +7,8 @@ Format: **[DM|Player|Both]** short title — what happened, what would be better
 
 ## Open
 
-- **[DM] Terrain editor zoom/pan doesn't match the main map view** (2026-10-22) — While
-  walling the Castle Ravenloft spire floors, the terrain editor's zoom and pan controls
-  behave differently from the main DM screen (the map view with the − / % / + / Fit bar).
-  They should be the same: same inputs, same zoom range and readout, and the editor
-  should open at the main view's current zoom/pan (and hand it back on close).
-
-- **[DM] Don't re-run wall detection every time a floor loads** (2026-10-22) — Paging
+- **[DM] Don't re-run wall detection every time a floor loads** (2026-10-22) — planned in
+  `plans/WALL_CACHE_PLAN.md` — Paging
   between dungeon floors calls `_load_map_png` → `bm.detect_walls()` (and
   `_redetect_walls` after the terrain loads), so every page's walls are rebuilt from its
   image each time. Once the DM has walled a floor by hand, that result should be
@@ -53,3 +48,6 @@ Format: **[DM|Player|Both]** short title — what happened, what would be better
   button; pressing your token opens Move and paints the reachable squares, the DM's ghost
   follows the pointer with a green/red outline, a drop on green moves, and your own move lands
   without replaying. Checked live.
+- **[DM] Terrain editor zoom/pan matches the main map view** — 152a62f: the editor takes the
+  main map's gestures (`terrain_dialogs.py` `_handle_view`), opens at the main view's zoom/pan
+  (`main.py` `set_view`) and hands its zoom back on close. Confirmed in source 2026-12-09.
