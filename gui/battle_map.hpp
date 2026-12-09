@@ -579,7 +579,13 @@ public:
     // route it actually walked (around walls), not a teleport.
     [[nodiscard]] const std::vector<Cell>& lastMovePath() const noexcept { return lastMovePath_; }
 
-    // Jump an agent to a new location (ignores walls, deducts from walk budget).
+    // Whether the straight-line leap from the agent's origin to newOrigin is clear: in bounds,
+    // not its own cell, and no step (landing footprint included) hits a wall cell or crosses an
+    // edge wall. Chasm/Water are cleared. Ignores distance and movement budget — jumpAgent checks
+    // those, then this. The GUI's jump overlay uses it so it offers exactly what jumpAgent accepts.
+    [[nodiscard]] bool canJumpTo(int idx, Cell newOrigin) const noexcept;
+
+    // Jump an agent to a new location (blocked by walls and edge walls, deducts from walk budget).
     // is_running: true for running jump (full strength), false for standing jump (half strength).
     bool jumpAgent(int idx, Cell newOrigin, bool is_running) noexcept;
 

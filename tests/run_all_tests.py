@@ -106,6 +106,7 @@ test_scripts = [
     "test_floor_align.py",
     # Edge walls block movement, sight and reach (DUNGEON_LEVELS_PLAN.md Phase 2A).
     "test_edge_walls.py",
+    "test_jump_preview.py",
     # Wall detection for drawn maps: dark fraction, edges, outside flood, Floor (Phase 2B).
     "test_drawn_wall_detection.py",
     # A new floor starts from the nearest edited floor's edges; disagreements are yellow.

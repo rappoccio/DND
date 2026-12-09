@@ -811,6 +811,35 @@ bool BattleMap::moveAgent(int idx, Cell newOrigin, MovementType type) noexcept
     return true;
 }
 
+bool BattleMap::canJumpTo(int idx, Cell newOrigin) const noexcept
+{
+    if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return false;
+    const auto& pa = placedAgents_[idx];
+    int agent_size = pa.agent->getSize();
+    if (!inBounds(newOrigin, agent_size))
+        return false;
+
+    // Jumping clears Chasms and Water but NOT walls. MovementType::Jump encodes exactly
+    // that in isBlocked (walls/disallowed → blocked; Chasm/Water → passable). Trace the
+    // straight line to the landing cell and fail if any step (incl. the landing footprint)
+    // is blocked by a wall cell or crosses an edge wall.
+    int oc = pa.origin.col, orow = pa.origin.row;
+    int steps = std::max(std::abs(newOrigin.col - oc), std::abs(newOrigin.row - orow));
+    if (steps == 0)
+        return false;
+    Cell prevStep = pa.origin;
+    for (int i = 1; i <= steps; ++i) {
+        Cell step{ oc   + (newOrigin.col - oc)   * i / steps,
+                   orow + (newOrigin.row - orow) * i / steps };
+        if (isBlocked(step, agent_size, MovementType::Jump))
+            return false;  // a wall blocks the leap
+        if (stepCrossesWall(prevStep, step, agent_size))
+            return false;  // so does an edge wall
+        prevStep = step;
+    }
+    return true;
+}
+
 bool BattleMap::jumpAgent(int idx, Cell newOrigin, bool is_running) noexcept
 {
     if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return false;
@@ -843,28 +872,8 @@ bool BattleMap::jumpAgent(int idx, Cell newOrigin, bool is_running) noexcept
     if (pa.agent->getWalkRemaining() < jump_dist_ft)
         return false;
 
-    int agent_size = pa.agent->getSize();
-    if (!inBounds(newOrigin, agent_size))
+    if (!canJumpTo(idx, newOrigin))
         return false;
-
-    // Jumping clears Chasms and Water but NOT walls. MovementType::Jump encodes exactly
-    // that in isBlocked (walls/disallowed → blocked; Chasm/Water → passable). Trace the
-    // straight line to the landing cell and fail if any step (incl. the landing footprint)
-    // is blocked by a wall. (Replaces the old flyTo, which ignored walls entirely.)
-    int oc = pa.origin.col, orow = pa.origin.row;
-    int steps = std::max(std::abs(newOrigin.col - oc), std::abs(newOrigin.row - orow));
-    if (steps == 0)
-        return false;
-    Cell prevStep = pa.origin;
-    for (int i = 1; i <= steps; ++i) {
-        Cell step{ oc   + (newOrigin.col - oc)   * i / steps,
-                   orow + (newOrigin.row - orow) * i / steps };
-        if (isBlocked(step, agent_size, MovementType::Jump))
-            return false;  // a wall blocks the leap
-        if (stepCrossesWall(prevStep, step, agent_size))
-            return false;  // so does an edge wall
-        prevStep = step;
-    }
 
     // Commit: jumping spends walk budget; move directly to the landing cell.
     pa.agent->addMovement(-jump_dist_ft, 0, 0, 0);

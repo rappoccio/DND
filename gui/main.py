@@ -3058,10 +3058,10 @@ class App:
         max_jump_cells = (max_jump_ft + 4) // 5
 
         # Calculate reachable cells (Manhattan distance from current position).
-        # Jumping clears Chasm/Water but is blocked by walls, so exclude wall cells
-        # (MovementType.Jump); the engine's jump_agent enforces the same on execution.
+        # Jumping clears Chasm/Water but is blocked by walls: can_jump_to runs the engine's
+        # own line trace (wall cells and edge walls along the way, landing footprint, bounds),
+        # so the overlay offers exactly the cells jump_agent will accept.
         origin = agent.origin
-        size = agent.size
         cols, rows = self.bm.grid_cols, self.bm.grid_rows
         for dr in range(-max_jump_cells, max_jump_cells + 1):
             for dc in range(-max_jump_cells, max_jump_cells + 1):
@@ -3075,8 +3075,8 @@ class App:
                 if not (0 <= tc < cols and 0 <= tr < rows):
                     continue
                 target_cell = rpg.Cell(tc, tr)
-                if self.bm.is_blocked(target_cell, size, rpg.MovementType.Jump):
-                    continue  # landing cell is a wall — not a valid jump target
+                if not self.bm.can_jump_to(idx, target_cell):
+                    continue  # a wall or edge wall on the way, or a walled landing
                 self.jump_reachable_cells.append(target_cell)
 
     def _execute_jump(self, agent_idx: int, target_cell):

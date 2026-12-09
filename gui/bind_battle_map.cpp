@@ -171,9 +171,14 @@ void bindBattleMap(py::module_& m) {
              py::arg("movement_type") = MovementType::Walk,
              "Move placed agent[idx] to new_origin using the given movement type.\n"
              "Returns False if the agent lacks sufficient movement budget.")
+        .def("can_jump_to",        &BattleMap::canJumpTo,
+             py::arg("idx"), py::arg("new_origin"),
+             "True if the straight-line leap from agent[idx]'s origin to new_origin is clear:\n"
+             "in bounds, not its own cell, no wall cell or edge wall on the way (Chasm/Water\n"
+             "are cleared). Ignores distance and movement budget; jump_agent checks those too.")
         .def("jump_agent",         &BattleMap::jumpAgent,
              py::arg("idx"), py::arg("new_origin"), py::arg("is_running"),
-             "Jump placed agent[idx] to new_origin (ignores walls, deducts from walk budget).\n"
+             "Jump placed agent[idx] to new_origin (blocked by walls and edge walls, deducts from walk budget).\n"
              "is_running: True for running jump (up to STR), False for standing jump (up to STR/2).\n"
              "Returns False if out of range or insufficient movement budget.")
         .def("force_move_agent",   &BattleMap::forceMoveAgent,
