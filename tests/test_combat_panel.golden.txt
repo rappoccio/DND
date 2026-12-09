@@ -133,6 +133,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -151,6 +152,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -299,6 +301,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -317,6 +320,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unarmed | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
@@ -464,6 +468,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -485,6 +490,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -630,6 +636,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -651,6 +658,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unarmed | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
@@ -800,6 +808,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -818,6 +827,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unarmed | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
@@ -968,6 +978,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -985,6 +996,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -1133,6 +1145,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -1151,6 +1164,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -1299,6 +1313,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -1317,6 +1332,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -1462,6 +1478,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -1483,6 +1500,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -1634,6 +1652,7 @@ btn  | -           | btn_cbt_psychic_teleport | - | - | no
 btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -1653,6 +1672,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -1802,6 +1822,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -1821,6 +1842,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -1971,6 +1993,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -1991,6 +2014,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -2141,6 +2165,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -2161,6 +2186,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -2308,6 +2334,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -2327,6 +2354,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -2475,6 +2503,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -2493,6 +2522,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -2644,6 +2674,7 @@ btn  | -           | btn_cbt_psychic_teleport | - | - | no
 btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -2663,6 +2694,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -2809,6 +2841,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -2828,6 +2861,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -2976,6 +3010,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -2994,6 +3029,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unarmed | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
@@ -3148,6 +3184,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -3167,6 +3204,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -3322,6 +3360,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -3341,6 +3380,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -3491,6 +3531,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -3510,6 +3551,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -3660,6 +3702,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -3679,6 +3722,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -3829,6 +3873,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -3848,6 +3893,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -3997,6 +4043,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -4015,6 +4062,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -4163,6 +4211,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -4181,6 +4230,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -4328,6 +4378,7 @@ btn  | -           | btn_cbt_psychic_teleport | - | - | no
 btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -4347,6 +4398,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -4495,6 +4547,7 @@ btn  | -           | btn_cbt_psychic_teleport | - | - | no
 btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -4514,6 +4567,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -4662,6 +4716,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -4681,6 +4736,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -4830,6 +4886,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -4849,6 +4906,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -4998,6 +5056,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -5017,6 +5076,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -5173,6 +5233,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -5192,6 +5253,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -5349,6 +5411,7 @@ btn  | -           | btn_cbt_psychic_teleport | - | - | no
 btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -5368,6 +5431,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -5519,6 +5583,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -5537,6 +5602,7 @@ btn  | -           | btn_cbt_telekinetic_feat | - | - | no
 btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -5692,6 +5758,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -5710,6 +5777,7 @@ btn  | -           | btn_cbt_telekinetic_feat | - | - | no
 btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -5866,6 +5934,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -5884,6 +5953,7 @@ btn  | -           | btn_cbt_telekinetic_feat | - | - | no
 btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -6044,6 +6114,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -6062,6 +6133,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -6209,6 +6281,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -6227,6 +6300,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -6375,6 +6449,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -6393,6 +6468,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -6542,6 +6618,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -6559,6 +6636,7 @@ btn  | -           | btn_cbt_telekinetic_feat | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -6709,6 +6787,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -6727,6 +6806,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -6883,6 +6963,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -6902,6 +6983,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -7056,6 +7138,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -7075,6 +7158,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -7230,6 +7314,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -7249,6 +7334,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -7399,6 +7485,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -7418,6 +7505,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -7569,6 +7657,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -7588,6 +7677,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -7736,6 +7826,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -7755,6 +7846,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -7908,6 +8000,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -7926,6 +8019,7 @@ btn  | -           | btn_cbt_telekinetic_feat | - | - | no
 btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -8075,6 +8169,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -8093,6 +8188,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -8242,6 +8338,7 @@ btn  | -           | btn_cbt_psychic_teleport | - | - | no
 btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -8260,6 +8357,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -8411,6 +8509,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -8430,6 +8529,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -8582,6 +8682,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -8600,6 +8701,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -8750,6 +8852,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -8769,6 +8872,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -8925,6 +9029,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -8944,6 +9049,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -9100,6 +9206,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -9119,6 +9226,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
 btn  | -           | btn_cbt_use_item | - | - | no
@@ -9266,6 +9374,7 @@ btn  | -           | btn_cbt_preserve_life | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -9284,6 +9393,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -9435,6 +9545,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -9451,6 +9562,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -9600,6 +9712,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -9618,6 +9731,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -9767,6 +9881,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -9785,6 +9900,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -9935,6 +10051,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -9953,6 +10070,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -10103,6 +10221,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -10121,6 +10240,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -10269,6 +10389,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -10287,6 +10408,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -10435,6 +10557,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -10453,6 +10576,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -10601,6 +10725,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -10619,6 +10744,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -10769,6 +10895,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -10785,6 +10912,7 @@ btn  | -           | btn_cbt_swap_duplicity | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -10935,6 +11063,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -10951,6 +11080,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -11098,6 +11228,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -11117,6 +11248,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -11269,6 +11401,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -11288,6 +11421,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -11440,6 +11574,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -11459,6 +11594,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -11612,6 +11748,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -11631,6 +11768,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -11784,6 +11922,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -11803,6 +11942,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -11951,6 +12091,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -11969,6 +12110,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -12117,6 +12259,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -12135,6 +12278,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -12283,6 +12427,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -12301,6 +12446,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no
@@ -12434,6 +12580,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -12455,6 +12602,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unarmed | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
@@ -12607,6 +12755,7 @@ btn  | -           | btn_cbt_psychic_veil | - | - | no
 btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
+btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
@@ -12625,6 +12774,7 @@ btn  | -           | btn_cbt_telekinetic_psi | - | - | no
 btn  | -           | btn_cbt_tides_of_chaos | - | - | no
 btn  | -           | btn_cbt_tireless | - | - | no
 btn  | -           | btn_cbt_trance_of_order | - | - | no
+btn  | -           | btn_cbt_travel_along_tree | - | - | no
 btn  | -           | btn_cbt_turn_undead | - | - | no
 btn  | -           | btn_cbt_unbreakable_majesty | - | - | no
 btn  | -           | btn_cbt_use_inspiration | - | - | no

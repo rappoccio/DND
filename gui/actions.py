@@ -106,6 +106,7 @@ _BONUS_ECONOMY = {
     "draconic_flight_end":   ECONOMY_FREE,     # Dragonborn: dismissing Draconic Flight is free
     "large_form_end":        ECONOMY_FREE,     # Goliath: ending Large Form is free
     "celestial_revelation_end": ECONOMY_FREE,  # Aasimar: dismissing Celestial Revelation is free
+    "rage_of_the_gods":      ECONOMY_FREE,     # Zealot L14: part of activating Rage, no cost of its own
     "healing_hands":         ECONOMY_ACTION,   # Aasimar: a Magic action, so outside the band
 
     # ── inside the band, and Action-costing with it ──
@@ -705,6 +706,14 @@ class ActionMenu:
                               f"✨ End Celestial Revelation ({stats.celestial_revelation_rounds} rds)",
                               GROUP_BONUS))
 
+        # Zealot L14 Rage of the Gods: taken as part of activating Rage, which has already spent
+        # the Bonus Action, so it sits outside the band. Once per Long Rest, while raging.
+        if (stats.has_class(rpg.CharacterClass.Barbarian)
+                and stats.barbarian_subclass == rpg.BarbianSubclass.Zealot
+                and stats.class_level(rpg.CharacterClass.Barbarian) >= 14
+                and cond.raging and not stats.rage_of_gods_used):
+            out.append(Action("rage_of_the_gods", "Rage of the Gods (divine form)", GROUP_BONUS))
+
         # ── F11, closed: Open Hand L11 Fleet Step ──
         # The one option in §7 whose gate is the OPPOSITE of the band's. Step of the
         # Wind is free — no Focus Point, no Bonus Action — once per turn when it rides
@@ -815,6 +824,13 @@ class ActionMenu:
                     and zp > 0):
                 out.append(Action("zealous_presence",
                                   f"Zealous Presence ({zp})", GROUP_BONUS))
+            # World Tree L14 Travel along the Tree: Bonus Action teleport while raging,
+            # 60 ft, or 150 ft once per Rage.
+            if (stats.barbarian_subclass == rpg.BarbianSubclass.WorldTree
+                    and stats.class_level(CC.Barbarian) >= 14 and cond.raging):
+                reach = "60 ft" if cond.world_tree_long_teleport_used else "60/150 ft"
+                out.append(Action("travel_along_tree",
+                                  f"Travel along the Tree ({reach})", GROUP_BONUS))
 
         # ── Warlock ──
         if cls == CC.Warlock:

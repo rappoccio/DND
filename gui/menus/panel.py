@@ -361,6 +361,13 @@ def init_combat_panel(app):
     app.btn_cbt_zealous_presence = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Zealous Presence (Bonus Action)",
                                      (140, 100, 180), (170, 130, 210), app.font_md)
+    # Barbarian L14: Zealot Rage of the Gods (free, with Rage), World Tree Travel along the Tree.
+    app.btn_cbt_rage_of_the_gods = Button(pygame.Rect(px, dummy_y, W, B),
+                                     "Rage of the Gods",
+                                     (140, 100, 180), (170, 130, 210), app.font_md)
+    app.btn_cbt_travel_along_tree = Button(pygame.Rect(px, dummy_y, W, B),
+                                     "Travel along the Tree (Bonus Action)",
+                                     (70, 130, 70), (100, 165, 100), app.font_md)
     app.btn_cbt_clairvoyant_combatant = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Clairvoyant Combatant (Bonus Action)",
                                      (90, 70, 150), (120, 100, 190), app.font_md)

@@ -707,6 +707,7 @@ def finish_attack(app):
     has_reckless_reroll = False
     has_heroic_reroll = False
     has_riposte = False
+    has_retaliation = False
     has_protective_field = False
     has_interception = False
     has_sentinel_guard = False
@@ -808,6 +809,12 @@ def finish_attack(app):
         elif (result.hit and result.total_damage > 0 and not result.target_down
               and app._find_interceptor(action, target_idx, result) >= 0):
             has_interception = True
+        # Berserker L10 Retaliation is a DEFENDER on-hit reaction: an adjacent creature damaged the
+        # Berserker, who may spend the reaction to make one melee attack back. Flagged on the target
+        # by the engine; offered after the on-hit reductions (a reduction shadows it this swing).
+        elif (result.hit and result.total_damage > 0 and not result.target_down and tgt_cond
+              and tgt_cond.retaliation_available and tgt_cond.retaliation_target_idx == atk_idx):
+            has_retaliation = True
         # Sentinel Guardian is a BYSTANDER reaction (a third creature near the attacker), fired on a
         # hit OR a miss. Flagged on the attacker; offered LAST among the v1 single-rider chain (an
         # attacker's own rider shadows it this swing — see known_limitations.md).
@@ -944,6 +951,8 @@ def finish_attack(app):
             reactions.offer_protective_field(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_interception:
             reactions.offer_interception(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
+        elif has_retaliation:
+            reactions.offer_retaliation(app, atk_idx, target_idx, atk_name, tgt_name, atk_msg)
         elif has_sentinel_guard:
             reactions.offer_sentinel_guard(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_soul_of_vengeance:
@@ -970,7 +979,7 @@ def finish_attack(app):
 
         # Only run this re-prompt logic if NO rider was offered. If a rider was offered,
         # the rider callback will handle re-prompting via _continue_attack_sequence_after_rider().
-        has_rider = has_cunning_strike or has_stunning_strike or has_open_hand_rider or has_quivering_palm or has_hand_of_harm or has_brutal_strike or has_divine_strike or has_psionic_strike or has_psychic_blades or has_guided_strike or has_peerless_aim or has_restore_balance_miss or has_push or has_topple or has_cleave or has_reckless_reroll or has_heroic_reroll or has_curving_shot or has_protective_field or has_interception or has_dreadful_strike or has_giant_ancestry
+        has_rider = has_cunning_strike or has_stunning_strike or has_open_hand_rider or has_quivering_palm or has_hand_of_harm or has_brutal_strike or has_divine_strike or has_psionic_strike or has_psychic_blades or has_guided_strike or has_peerless_aim or has_restore_balance_miss or has_push or has_topple or has_cleave or has_reckless_reroll or has_heroic_reroll or has_curving_shot or has_protective_field or has_interception or has_retaliation or has_dreadful_strike or has_giant_ancestry
         if not has_rider:
             # Check if more attacks are queued (action or bonus)
             if has_more_attacks:

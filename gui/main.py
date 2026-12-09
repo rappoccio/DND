@@ -3203,6 +3203,8 @@ class App:
             self._resolve_blink_steps(cell)
         elif self._picking("clouds_jaunt"):
             self._resolve_clouds_jaunt(cell)
+        elif self._picking("travel_along_tree"):
+            self._resolve_travel_along_tree(cell)
         # Psychic Teleportation (Soulknife L9): teleport up to 10×die ft.
         elif self._picking("psychic_teleport"):
             self._resolve_psychic_teleport(cell)
@@ -8318,6 +8320,33 @@ class App:
         else:
             self._combat_log_add("Cloud's Jaunt: pick an unoccupied cell within 30 ft you can see.")
 
+    def _resolve_travel_along_tree(self, cell):
+        """World Tree Barbarian L14 — Travel along the Tree: teleport to an unoccupied space the
+        Barbarian can see. Up to 60 ft; a farther click (up to 150 ft) spends the once-per-Rage
+        long jump. The engine validates and spends the Bonus Action. Click yourself to cancel."""
+        idx = self._current_agent_idx()
+        if idx < 0:
+            self._drop_pick("travel_along_tree")
+            return
+        pt = self.bm.placed_agents[idx]
+        if cell.col == pt.origin.col and cell.row == pt.origin.row:
+            self._drop_pick("travel_along_tree")
+            self._combat_log_add("Travel along the Tree cancelled.")
+            return
+        dist_ft = math.hypot(cell.col - pt.origin.col, cell.row - pt.origin.row) * 5.0
+        long_range = dist_ft > 60.0
+        if self.combat.travel_along_tree(self.bm, idx, cell.col, cell.row, long_range):
+            self._drop_pick("travel_along_tree")
+            self.bonus_used = True
+            self._mark_fog_dirty()
+            self._flush_combat_log()
+            self._update_reach()
+        else:
+            used = self.combat.get_agent_conditions(self.bm, idx).world_tree_long_teleport_used
+            limit = "60 ft (the 150-ft jump is spent this Rage)" if used else "150 ft"
+            self._combat_log_add(
+                f"Travel along the Tree: pick an unoccupied cell within {limit} you can see.")
+
     def _perform_action(self, action_id: str, anchor):
         """`perform`'s dispatch: the bodies that stood under `_action_clicked` in
         `_handle_events` until D-M5-1, moved verbatim with their guards. Only one id
@@ -8436,6 +8465,16 @@ class App:
             self._toggle_draconic_flight()
         if action_id == "large_form_end":
             self._toggle_large_form()
+        # Zealot L14 Rage of the Gods: no cost of its own (it rides on activating Rage).
+        if action_id == "rage_of_the_gods":
+            idx = self._current_agent_idx()
+            if 0 <= idx < len(self.bm.placed_agents):
+                if self.combat.activate_rage_of_the_gods(self.bm, idx):
+                    self._flush_combat_log()
+                    self._mark_fog_dirty()
+                    self._update_reach()
+                else:
+                    self._combat_log_add("Rage of the Gods unavailable.")
         # Ending Celestial Revelation is free (MS5, D6).
         if action_id == "celestial_revelation_end":
             idx = self._current_agent_idx()
@@ -8518,6 +8557,13 @@ class App:
                         self.bonus_used = True
                     else:
                         self._combat_log_add("Intimidating Presence unavailable.")
+            if action_id == "travel_along_tree":
+                idx = self._current_agent_idx()
+                if 0 <= idx < len(self.bm.placed_agents):
+                    self._arm_pick("travel_along_tree")
+                    self._combat_log_add(
+                        "Travel along the Tree: click a destination within 60 ft "
+                        "(or up to 150 ft, once per Rage) — click yourself to cancel.")
             if action_id == "zealous_presence":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):

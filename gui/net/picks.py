@@ -407,6 +407,9 @@ ARMS: tuple[Arm, ...] = (
         _drop("blink_steps", "Blink Steps")),
     Arm("clouds_jaunt", PICK, CELL, _t("Cloud's Jaunt: choose where to teleport (30 ft)"),
         _drop("clouds_jaunt", "Cloud's Jaunt")),
+    Arm("travel_along_tree", PICK, CELL,
+        _t("Travel along the Tree: choose where to teleport (60 ft, or 150 ft once per Rage)"),
+        _drop("travel_along_tree", "Travel along the Tree")),
     Arm("psychic_teleport", PICK, CELL, _t("Psychic Teleportation: choose a destination"),
         _drop("psychic_teleport", "Psychic Teleportation")),
     Arm("shadow_step", PICK, CELL, _t("Shadow Step: choose a destination"),
@@ -535,7 +538,7 @@ WIRED = frozenset({
     "vow_of_enmity", "inspiring_smite", "vitality_target",
     "path_to_the_grave", "move_hunters_mark",
     # M5d.3 — place picks
-    "arcane_charge", "blink_steps", "clouds_jaunt", "psychic_teleport",
+    "arcane_charge", "blink_steps", "clouds_jaunt", "travel_along_tree", "psychic_teleport",
     "shadow_step", "steps_of_fey", "misty_escape",
     "wild_magic_teleport", "warping_implosion", "shadow_darkness",
     "elemental_burst", "jump_overlay_active",

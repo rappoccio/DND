@@ -65,7 +65,7 @@ WIRED = frozenset({
     "inspiring_smite", "healing_light", "lay_on_hands", "grant_inspiration",
     "telekinetic_psi", "use_item", "bastion_of_law",
     # M5d.3 — place picks
-    "long_jump", "blink_steps", "clouds_jaunt", "psychic_teleport", "shadow_step", "shadow_arts_darkness",
+    "long_jump", "blink_steps", "clouds_jaunt", "travel_along_tree", "psychic_teleport", "shadow_step", "shadow_arts_darkness",
     "steps_of_fey", "misty_escape", "warping_implosion", "wild_magic_teleport",
     "elemental_burst", "misty_wanderer",
     # M5d.4 — multi-picks
@@ -123,6 +123,8 @@ CLASS: dict[str, str] = {
     "rage": I,
     "intimidating_presence": I,
     "zealous_presence": I,
+    "rage_of_the_gods": I,
+    "travel_along_tree": X,
     "clairvoyant_combatant": A,
     "vow_of_enmity": A,
     "path_to_the_grave": A,

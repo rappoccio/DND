@@ -42,6 +42,7 @@ test_scripts = [
     # availability rules that produced them, with no screen involved. Kept beside it
     # because the pair is only meaningful together.
     "test_action_menu.py",
+    "test_barbarian_l14_gui.py",
     # `App.perform` (M5b, D-M5-1): the action bodies behind the panel's buttons, run by
     # id with no pygame event. Beside the menu suite because it is the menu's other
     # half — what an offered id DOES — and because a remote submit reaches the game

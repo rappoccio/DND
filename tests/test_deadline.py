@@ -237,7 +237,7 @@ def test_every_gui_reaction_carries_its_skip():
                 and isinstance(node.args[1], ast.Constant) and node.args[1].value == "reaction"):
             kw = {k.arg: k.value for k in node.keywords}
             sites.append((node.lineno, kw.get("on_cancel")))
-    assert len(sites) == 5, f"{len(sites)} reaction sites, expected 5"
+    assert len(sites) == 6, f"{len(sites)} reaction sites, expected 6"   # + Retaliation
     missing = [line for line, cb in sites if not (isinstance(cb, ast.Name) and cb.id == "_skip")]
     assert not missing, f"reaction prompts with no Skip as on_cancel at lines {missing}"
     print("✅ test_every_gui_reaction_carries_its_skip")

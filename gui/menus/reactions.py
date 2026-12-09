@@ -1,9 +1,9 @@
 """The defender and third-party reactions — the choice a hit hands to someone else.
 
-Six builders, reached from the same post-hit dispatcher as `riders.py` and separated
+Seven builders, reached from the same post-hit dispatcher as `riders.py` and separated
 from it by one judgement, which is the whole reason they are their own module: the
 creature that ANSWERS is not the creature acting. `owner` follows the reactor — the
-defender for Riposte and Protective Field, the bystander who steps in for Interception,
+defender for Riposte, Retaliation and Protective Field, the bystander who steps in for Interception,
 Sentinel Guard and Soul of Vengeance, the Clockwork Sorcerer for Restore Balance — and
 the attacker's player is refused (M1 Step 0.2's G3, pinned by
 `test_prompts.test_defender_reaction_is_owned_by_the_defender`).
@@ -65,6 +65,52 @@ def offer_riposte(app, action, atk_idx, target_idx, atk_name, tgt_name, result, 
     # The reactor is the DEFENDER, so `owner` follows target_idx and not the actor —
     # _ask_actor derives it from whoever is anchored (Step 0.2's G3).
     app._ask_actor(target_idx, "reaction", f"{tgt_name} may Riposte {atk_name}", options,
+                   on_cancel=_skip)
+
+
+def offer_retaliation(app, atk_idx, target_idx, atk_name, tgt_name, atk_msg):
+    """Offer a Berserker DEFENDER (L10+) Retaliation after a creature within 5 ft damages them:
+    spend the reaction to make one melee weapon attack back. The engine flagged the offer on the
+    target (conditions.retaliation_available) and picks the weapon. Mirrors offer_riposte."""
+    def _apply():
+        app._combat_log_add(atk_msg)   # the original hit still happened
+        ret = app.combat.apply_retaliation(app.bm, target_idx)
+        if ret.valid and ret.hit:
+            dmg_parts = app._get_damage_type_names(ret.magic_damage_types, ret.physical_damage_types)
+            dmg_type_str = "/".join(dmg_parts) if dmg_parts else "untyped"
+            app._combat_log_add(
+                f"{tgt_name}→{atk_name}: Retaliation → HIT {ret.total_damage}"
+                f"{app._damage_breakdown_str(ret)} {dmg_type_str}"
+                f"{' CRIT!' if ret.critical else ''}{' — DOWN' if ret.target_down else ''}")
+            app._spawn_flash(atk_idx, f"Hit ({ret.total_damage})",
+                              FLASH_CRIT if ret.critical else FLASH_GOOD)
+            if ret.target_down:
+                app._drop_concentration_for_agent(atk_idx)
+        elif ret.valid:
+            app._combat_log_add(
+                f"{tgt_name}→{atk_name}: Retaliation → misses "
+                f"(roll {ret.total_roll} vs AC {ret.target_ac})")
+            app._spawn_flash(atk_idx, "Miss", FLASH_BAD)
+        app._flush_combat_log()
+        app._sync_spell_effect_cache()
+        app._update_attack_overlay()
+        app._continue_attack_sequence_after_rider(atk_idx)
+
+    def _skip():
+        # Declined: drop the offer, so a later hit this round (reaction still free) can re-offer.
+        cond = app.combat.get_agent_conditions(app.bm, target_idx)
+        cond.retaliation_available = False
+        cond.retaliation_target_idx = -1
+        app.combat.set_agent_conditions(app.bm, target_idx, cond)
+        app._combat_log_add(atk_msg)
+        app._flush_combat_log()
+        app._continue_attack_sequence_after_rider(atk_idx)
+
+    options = [
+        ("Retaliation — melee attack back (reaction)", _apply),
+        ("Skip", _skip),
+    ]
+    app._ask_actor(target_idx, "reaction", f"{tgt_name} may Retaliate against {atk_name}", options,
                    on_cancel=_skip)
 
 

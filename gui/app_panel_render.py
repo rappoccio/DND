@@ -62,7 +62,7 @@ _BON_RUN_ESCAPE    = ("grapple_esc", "telekinetic_feat")
 _BON_RUN_UNBANDED  = ("grapple_drop", "use_item", "extinguish", "escape_net", "healing_hands",
                       "haste_action", "horde_breaker", "sudden_strike", "beasts_strike",
                       "action_surge", "draconic_flight_end", "large_form_end",
-                      "celestial_revelation_end")
+                      "celestial_revelation_end", "rage_of_the_gods")
 
 # The Archfey trio, named on its own only because the rider selector's label is the one
 # thing in §7 the draw pass WRITES back to the app. See the draw site.
@@ -78,7 +78,7 @@ _BON_RUN_BAND      = (
     "clouds_jaunt",
     # Monk, Barbarian, Warlock — the class band
     "patient_defense", "step_of_wind", "hand_of_healing", "wholeness_of_body",
-    "rage", "intimidating_presence", "zealous_presence",
+    "rage", "intimidating_presence", "zealous_presence", "travel_along_tree",
     "clairvoyant_combatant", "magical_cunning", "healing_light",
     # Cleric: the Channel Divinity cluster, then Divine Intervention
     "turn_undead", "radiance", "preserve_life", "divine_intervention",

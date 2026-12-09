@@ -20,7 +20,7 @@ reference counts in the combat sources on 2026-07-07. Remaining-work list re-che
 
 | Class     | Chassis | Subclasses | Remaining                               |
 | --------- | :-----: | :--------: | --------------------------------------- |
-| Barbarian |   [x]   |    4/4     | L14 GUI buttons only                    |
+| Barbarian |   [x]   |    4/4     | Wild Heart choices: no setup picker     |
 | Bard      |   [x]   |    5/5     | Countercharm, Dance/Lore L14 (deferred); Whispers L3/L6/L14 non-combat |
 | Cleric    |   [x]   |    5/5     | —                                       |
 | Druid     |   [x]   |    4/4     | —                                       |
@@ -41,7 +41,9 @@ reference counts in the combat sources on 2026-07-07. Remaining-work list re-che
 - [x] Wild Heart
 - [x] World Tree
 - [x] Zealot
-- [ ] L14 subclass-capstone GUI buttons (logic done, buttons pending)
+- [x] L14 subclass-capstone GUI hooks (2026-12-09): Rage of the Gods (free, while raging),
+  Travel along the Tree (Bonus Action cell pick, 60/150 ft), Berserker L10 Retaliation (reaction prompt)
+- [ ] Wild Heart rage/aspect/power choices have no character-setup picker (JSON/import only)
 
 ## Bard
 - [x] Base chassis + Bardic Inspiration (Font / Superior)
@@ -146,4 +148,4 @@ reference counts in the combat sources on 2026-07-07. Remaining-work list re-che
 2. ~~**Paladin — other 3 oaths**~~
 3. ~~**Warlock — Archfey** patron~~.
 4. ~~**Wizard — Illusionist**~~ — removed from the enums 2026-11-09 (see above).
-5. **Cleanup:** Barbarian L14 GUI buttons; Bard Countercharm / Dance L14 (both scope-deferred).
+5. **Cleanup:** Barbarian Wild Heart setup picker; Bard Countercharm / Dance L14 (both scope-deferred).

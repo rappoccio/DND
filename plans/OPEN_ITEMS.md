@@ -76,8 +76,10 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 - [code] Pack Tactics (wolves, Tough Boss): no implementation found
 
 ### Barbarian (`plans/CLASS_STATUSES.md`)
-- [code] L14 subclass-capstone GUI buttons. Intimidating/Zealous Presence menu rows exist in
-  `actions.py`; check which L14 features still lack a button before treating as open.
+- ~~[code] L14 subclass-capstone GUI buttons~~ — done 2026-12-09: Rage of the Gods, Travel along
+  the Tree and Berserker Retaliation hooked up (`tests/test_barbarian_l14_gui.py`).
+- [code] Wild Heart rage/aspect/power choices have no character-setup picker; set only via
+  saved agent JSON / import.
 - Scope-deferred: Bard Countercharm, Dance/Lore L14; Warlock Lessons invocations.
 
 ### QOL (`plans/QOL.md`, Open section)
