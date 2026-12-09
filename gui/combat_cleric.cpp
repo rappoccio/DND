@@ -396,7 +396,7 @@ bool CombatEngine::canPathToTheGrave(const BattleMap& bm, int cleric_idx, int ta
     if (cc.incapacitated || cc.unconscious || cc.dead) return false;
     const PlacedAgent& tp = agents[static_cast<std::size_t>(target_idx)];
     if (tp.removed_from_play || bm.getAgentStats(target_idx).hp_cur <= 0) return false;
-    if (!canPerceiveTarget(bm, cleric_idx, target_idx)) return false;
+    if (!canSee(bm, cleric_idx, target_idx)) return false;
     const PlacedAgent& cp = agents[static_cast<std::size_t>(cleric_idx)];
     return footprintDistance(cp.origin, cp.agent->getSize(), tp.origin, tp.agent->getSize()) * 5 <= 30;
 }
@@ -433,7 +433,7 @@ int CombatEngine::pathToTheGraveCleric(const BattleMap& bm, int attacker_idx, in
     if (cc.incapacitated || cc.unconscious || cc.dead) return -1;
     if (attacker_idx != c) {
         // "you or an ally you can see"
-        if (!areAllies(bm, c, attacker_idx) || !canPerceiveTarget(bm, c, attacker_idx)) return -1;
+        if (!areAllies(bm, c, attacker_idx) || !canSee(bm, c, attacker_idx)) return -1;
     }
     return c;
 }
@@ -508,7 +508,7 @@ std::vector<int> CombatEngine::keeperOfSoulsTargets(const BattleMap& bm, int cle
         const PlacedAgent& p = agents[static_cast<std::size_t>(i)];
         if (p.removed_from_play || bm.getAgentConditions(i).dead) continue;
         if (i != cleric_idx) {
-            if (!areAllies(bm, cleric_idx, i) || !canPerceiveTarget(bm, cleric_idx, i)) continue;
+            if (!areAllies(bm, cleric_idx, i) || !canSee(bm, cleric_idx, i)) continue;
             if (footprintDistance(cp.origin, cp.agent->getSize(), p.origin, p.agent->getSize()) * 5 > 60) continue;
         }
         out.push_back(i);

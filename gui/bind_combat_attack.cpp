@@ -162,17 +162,17 @@ void bindCombatAttack(py::class_<CombatEngine>& engine) {
         .def("can_warding_flare", &CombatEngine::canWardingFlare,
              py::arg("battle_map"), py::arg("reactor_idx"), py::arg("roller_idx"), py::arg("target_idx"),
              "True iff reactor (L3+ Light Domain Cleric, >=1 Warding Flare use, reaction free, within\n"
-             "30ft + LoS of the roller) may use Warding Flare on the roller's attack roll. Team-gated:\n"
+             "30ft + can see the roller) may use Warding Flare on the roller's attack roll. Team-gated:\n"
              "the attack's target must be the reactor itself or one of its allies.")
         .def("can_restore_balance", &CombatEngine::canRestoreBalance,
              py::arg("battle_map"), py::arg("reactor_idx"), py::arg("roller_idx"), py::arg("result"),
              "True iff reactor (L3+ Clockwork Soul Sorcerer, >=1 Restore Balance use, reaction free,\n"
-             "within 60ft + LoS of the roller) may cancel advantage on the roller's attack roll. Offered\n"
+             "within 60ft + can see the roller) may cancel advantage on the roller's attack roll. Offered\n"
              "only when the roll was made at advantage (result.advantage && not result.disadvantage).")
         .def("can_restore_balance_miss", &CombatEngine::canRestoreBalanceMiss,
              py::arg("battle_map"), py::arg("reactor_idx"), py::arg("roller_idx"), py::arg("result"),
              "True iff reactor (L3+ Clockwork Soul Sorcerer, >=1 Restore Balance use, reaction free,\n"
-             "within 60ft + LoS) may cancel DISADVANTAGE on an ally's MISSED attack roll. Offered only\n"
+             "within 60ft + can see) may cancel DISADVANTAGE on an ally's MISSED attack roll. Offered only\n"
              "when result.disadvantage, the roll missed, and result.d20_primary > result.d20 (so the\n"
              "cancel actually raises the roll). The roller must be an ally of the reactor.")
         .def("apply_restore_balance_miss_to_attack", &CombatEngine::applyRestoreBalanceMissToAttack,

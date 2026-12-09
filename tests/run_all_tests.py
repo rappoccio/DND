@@ -107,6 +107,8 @@ test_scripts = [
     # Edge walls block movement, sight and reach (DUNGEON_LEVELS_PLAN.md Phase 2A).
     "test_edge_walls.py",
     "test_jump_preview.py",
+    # One sight rule, can_see (ADDRESSING_OPEN_ITEMS.md DL4).
+    "test_can_see.py",
     "test_route_zones.py",
     # Wall detection for drawn maps: dark fraction, edges, outside flood, Floor (Phase 2B).
     "test_drawn_wall_detection.py",

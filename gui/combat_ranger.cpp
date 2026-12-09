@@ -155,8 +155,7 @@ std::vector<int> CombatEngine::beguilingTwistTargets(const BattleMap& bm, int re
         if (rules::untouchableApart(bm, reactor, i)) continue;   // Untouchable: out of reach
         if (o.agent->getConditions().dead || o.agent->getStats().hp_cur <= 0) continue;
         if (footprintDistance(me.origin, me.agent->getSize(), o.origin, o.agent->getSize()) > 24) continue;
-        if (!bm.hasLineOfSight(me.origin, me.agent->getSize(), o.origin, o.agent->getSize())) continue;
-        if (!canPerceiveTarget(bm, reactor, i)) continue;
+        if (!canSee(bm, reactor, i)) continue;
         out.push_back(i);
     }
     return out;
@@ -177,8 +176,7 @@ bool CombatEngine::canBeguilingTwist(const BattleMap& bm, int reactor, int saver
     if (saver != reactor) {   // "you or a creature you can see within 120 feet of you"
         const PlacedAgent& sp = agents[static_cast<std::size_t>(saver)];
         if (footprintDistance(rp.origin, rp.agent->getSize(), sp.origin, sp.agent->getSize()) > 24) return false;
-        if (!bm.hasLineOfSight(rp.origin, rp.agent->getSize(), sp.origin, sp.agent->getSize())) return false;
-        if (!canPerceiveTarget(bm, reactor, saver)) return false;
+        if (!canSee(bm, reactor, saver)) return false;
     }
     return !beguilingTwistTargets(bm, reactor, saver).empty();
 }
@@ -488,7 +486,7 @@ std::vector<int> CombatEngine::mistyWandererAllies(const BattleMap& bm, int idx)
         if (o.removed_from_play || o.on_deck) continue;
         if (o.agent->getConditions().dead || o.agent->getStats().hp_cur <= 0) continue;
         if (footprintDistance(me.origin, ms, o.origin, o.agent->getSize()) != 1) continue;   // within 5 ft
-        if (!bm.hasLineOfSight(me.origin, ms, o.origin, o.agent->getSize())) continue;       // you can see
+        if (!canSee(bm, idx, i)) continue;                                                   // you can see
         out.push_back(i);
     }
     return out;

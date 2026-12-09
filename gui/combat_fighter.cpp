@@ -899,7 +899,7 @@ std::vector<int> CombatEngine::curvingShotTargets(const BattleMap& bm, int arche
         if (footprintDistance(opa.origin, opa.agent->getSize(), tpa.origin, tpa.agent->getSize()) * 5 > 60)
             continue;
         if (!canAttack(*w, bm, apa.origin, apa.agent->getSize(), tpa.origin, tpa.agent->getSize())) continue;
-        if (!canPerceiveTarget(bm, archer_idx, i)) continue;
+        if (!canSee(bm, archer_idx, i)) continue;
         out.push_back(i);
     }
     return out;
@@ -1000,7 +1000,7 @@ bool CombatEngine::canMasterfulShots(const BattleMap& bm, int archer_idx, int at
     if (tpa.removed_from_play || tpa.origin.z != apa.origin.z) return false;
     if (bm.getAgentStats(attacker_idx).hp_cur <= 0) return false;
     if (sealedApart(bm, archer_idx, attacker_idx)) return false;
-    if (!canPerceiveTarget(bm, archer_idx, attacker_idx)) return false;   // "a creature you can see"
+    if (!canSee(bm, archer_idx, attacker_idx)) return false;           // "a creature you can see"
     for (int w = 0; w < static_cast<int>(apa.weapons.size()); ++w)
         if (arcaneShotWeapon(apa, w)) return true;                         // something to shoot with
     return false;

@@ -78,6 +78,11 @@ public:
     // separately).
     [[nodiscard]] bool canPerceiveTarget(const BattleMap& bm, int viewer_idx, int target_idx) const noexcept;
 
+    // "A creature you can see" (plan D1): line of sight (hasLineOfSight: wall cells and edge walls)
+    // AND canPerceiveTarget, AND the viewer not Blinded unless its Blindsight reaches the target.
+    // False on bad indices; true for viewer == target.
+    [[nodiscard]] bool canSee(const BattleMap& bm, int viewer_idx, int target_idx) const noexcept;
+
     // True if magical darkness hides `target` from `viewer` standing at `viewer_origin`: the target's
     // whole footprint is in darkness the viewer can't pierce, and the viewer is outside it. Allies
     // always know where their friends are. Truesight, Blindsight and Devil's Sight in range pierce it,

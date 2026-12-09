@@ -683,6 +683,10 @@ public:
     // observation agree with the GUI.
     [[nodiscard]] bool canPerceiveTarget(const BattleMap& bm, int viewer_idx, int target_idx) const noexcept;
 
+    // "A creature you can see" (D1): line of sight + canPerceiveTarget + not Blinded (unless
+    // Blindsight reaches). The one sight rule for reactions and features. See VisibilityService.
+    [[nodiscard]] bool canSee(const BattleMap& bm, int viewer_idx, int target_idx) const noexcept;
+
     // True if magical darkness hides `target` from `viewer` standing at `viewer_origin`: the target is
     // wholly inside darkness the viewer can't pierce, and the viewer is outside it. Such an enemy
     // can't be targeted by an attack or a single-target spell. See VisibilityService.

@@ -909,7 +909,7 @@ bool CombatEngine::canSentinelAtDeathsDoor(const BattleMap& bm, int cleric_idx, 
     if (!areAllies(bm, cleric_idx, target_idx)) return false;
     const Agent::Stats ts = bm.getAgentStats(target_idx);
     if (bm.getAgentConditions(target_idx).dead || ts.hp_cur * 2 > ts.hp_max) return false;  // Bloodied
-    if (!canPerceiveTarget(bm, cleric_idx, target_idx)) return false;
+    if (!canSee(bm, cleric_idx, target_idx)) return false;
     const PlacedAgent& cp = agents[static_cast<std::size_t>(cleric_idx)];
     const PlacedAgent& tp = agents[static_cast<std::size_t>(target_idx)];
     return footprintDistance(cp.origin, cp.agent->getSize(), tp.origin, tp.agent->getSize()) * 5 <= 60;
@@ -1213,7 +1213,7 @@ bool CombatEngine::canGloriousDefense(const BattleMap& bm, const Attack& action,
         const PlacedAgent& tp = agents[static_cast<std::size_t>(tgt)];
         if (footprintDistance(pp.origin, pp.agent->getSize(), tp.origin, tp.agent->getSize()) * 5 > 10)
             return false;
-        if (!canPerceiveTarget(bm, pal_idx, tgt)) return false;
+        if (!canSee(bm, pal_idx, tgt)) return false;
     }
     return true;
 }
@@ -1656,7 +1656,7 @@ bool CombatEngine::canIntercept(const BattleMap& bm, const Attack& action,
     if (!armed) return false;
 
     // "A creature you can see hits…": the interceptor must be able to perceive the attacker.
-    if (!canPerceiveTarget(bm, interceptor_idx, atk)) return false;
+    if (!canSee(bm, interceptor_idx, atk)) return false;
 
     // Within 5 ft (1 cell) of the TARGET being hit. Footprint Chebyshev (mirrors threateningAgents).
     const PlacedAgent& tp = agents[static_cast<std::size_t>(tgt)];
@@ -1828,9 +1828,9 @@ bool CombatEngine::maybeGuidedStrikeInline(BattleMap& bm, const Attack& action, 
 //  d20 + attack_mod is maintained, so a later Silvery Barbs reroll carries any earlier penalty.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Shared "within 60 ft + line-of-sight to the roller, reaction free, alive, not the roller" gate
-// (mirrors canCastCounterspell's range check). Feature-specific requirements layer on top.
-static bool d20ReactorBase(const BattleMap& bm, int reactor, int roller)
+// Shared "within 60 ft + can see the roller (canSee: LoS + perception + not Blinded), reaction free,
+// alive, not the roller" gate. Feature-specific requirements layer on top.
+static bool d20ReactorBase(const CombatEngine& eng, const BattleMap& bm, int reactor, int roller)
 {
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
@@ -1843,12 +1843,12 @@ static bool d20ReactorBase(const BattleMap& bm, int reactor, int roller)
     const PlacedAgent& opa = agents[static_cast<std::size_t>(roller)];
     if (footprintDistance(rpa.origin, rpa.agent->getSize(),
                           opa.origin, opa.agent->getSize()) * 5 > 60) return false;
-    return bm.hasLineOfSight(rpa.origin, rpa.agent->getSize(), opa.origin, opa.agent->getSize());
+    return eng.canSee(bm, reactor, roller);
 }
 
 bool CombatEngine::canBendLuck(const BattleMap& bm, int reactor, int roller) const
 {
-    if (!d20ReactorBase(bm, reactor, roller)) return false;
+    if (!d20ReactorBase(*this, bm, reactor, roller)) return false;
     const Agent::Stats s = bm.getAgentStats(reactor);
     if (s.lacksClass(CharacterClass::Sorcerer) ||
         s.sorcerer_subclass != SorcererSubclass::WildMagicPath || s.classLevel(CharacterClass::Sorcerer) < 6) return false;
@@ -1858,7 +1858,7 @@ bool CombatEngine::canBendLuck(const BattleMap& bm, int reactor, int roller) con
 
 bool CombatEngine::canCuttingWords(const BattleMap& bm, int reactor, int roller) const
 {
-    if (!d20ReactorBase(bm, reactor, roller)) return false;
+    if (!d20ReactorBase(*this, bm, reactor, roller)) return false;
     const Agent::Stats s = bm.getAgentStats(reactor);
     if (s.lacksClass(CharacterClass::Bard) ||
         s.bard_subclass != BardCollege::LorePath || s.classLevel(CharacterClass::Bard) < 3) return false;
@@ -1868,7 +1868,7 @@ bool CombatEngine::canCuttingWords(const BattleMap& bm, int reactor, int roller)
 
 bool CombatEngine::canSilveryBarbs(const BattleMap& bm, int reactor, int roller) const
 {
-    if (!d20ReactorBase(bm, reactor, roller)) return false;
+    if (!d20ReactorBase(*this, bm, reactor, roller)) return false;
     const Agent::Stats s = bm.getAgentStats(reactor);
     bool has_slot = false;                                  // Silvery Barbs is a 1st-level spell
     for (int i = 0; i < 9; ++i)
@@ -1880,12 +1880,12 @@ bool CombatEngine::canSilveryBarbs(const BattleMap& bm, int reactor, int roller)
 }
 
 // Light Domain Cleric (L3+) Warding Flare: impose Disadvantage on an attack roll by a creature within
-// 30 ft it can see. Reuses d20ReactorBase (60 ft + LoS + reaction free + alive) then tightens to 30 ft.
+// 30 ft it can see. Reuses d20ReactorBase (60 ft + can see + reaction free + alive) then tightens to 30 ft.
 // Team-gated: only fires to protect the reactor itself or one of its allies (the attack's target must
 // be on the reactor's team); it never aids an enemy of the reactor.
 bool CombatEngine::canWardingFlare(const BattleMap& bm, int reactor, int roller, int target) const
 {
-    if (!d20ReactorBase(bm, reactor, roller)) return false;
+    if (!d20ReactorBase(*this, bm, reactor, roller)) return false;
     if (target != reactor && !areAllies(bm, reactor, target)) return false;  // only shield the reactor's team
     const Agent::Stats s = bm.getAgentStats(reactor);
     if (s.lacksClass(CharacterClass::Cleric) ||
@@ -1903,11 +1903,11 @@ bool CombatEngine::canWardingFlare(const BattleMap& bm, int reactor, int roller,
 // creature within 60 ft it can see. PB uses / long rest, no Sorcery Point cost. In this attack-roll
 // window it is offered only when the roll was made AT ADVANTAGE (and not also disadvantage): reverting
 // r.d20 to r.d20_primary then lowers max(d1,d2) → d1, fitting the lowering-only window (it can flip a
-// hit to a miss but never a miss to a hit). Reuses d20ReactorBase (60 ft + LoS + reaction free + alive).
+// hit to a miss but never a miss to a hit). Reuses d20ReactorBase (60 ft + can see + reaction free + alive).
 bool CombatEngine::canRestoreBalance(const BattleMap& bm, int reactor, int roller, const AttackResult& r) const
 {
     if (!r.advantage || r.disadvantage) return false;     // only an advantaged roll is a lowering revert
-    if (!d20ReactorBase(bm, reactor, roller)) return false;
+    if (!d20ReactorBase(*this, bm, reactor, roller)) return false;
     const Agent::Stats s = bm.getAgentStats(reactor);
     if (s.lacksClass(CharacterClass::Sorcerer) ||
         s.sorcerer_subclass != SorcererSubclass::ClockworkPath || s.classLevel(CharacterClass::Sorcerer) < 3) return false;
@@ -2231,7 +2231,7 @@ bool CombatEngine::applyRestoreBalanceToAttack(BattleMap& bm, int reactor, Attac
 // Restore Balance — OnMiss (raising) direction. The roller attacked AT DISADVANTAGE and missed; a
 // Clockwork ally cancels the Disadvantage by reverting the kept die to the first (primary) die. Only
 // eligible when r.d20_primary > r.d20 (the first die was the higher one disadvantage threw away), so it
-// can flip a miss → hit but is never a no-op. Reuses d20ReactorBase (60 ft + LoS + reaction free) and
+// can flip a miss → hit but is never a no-op. Reuses d20ReactorBase (60 ft + can see + reaction free) and
 // team-gates: the reactor only helps itself's allies (the roller must be an ally of the reactor).
 bool CombatEngine::canRestoreBalanceMiss(const BattleMap& bm, int reactor, int roller,
                                          const AttackResult& r) const
@@ -2239,7 +2239,7 @@ bool CombatEngine::canRestoreBalanceMiss(const BattleMap& bm, int reactor, int r
     if (!r.disadvantage || r.advantage) return false;     // only a disadvantaged roll is a raising revert
     if (r.hit) return false;                              // only a miss can be raised to a hit
     if (r.d20_primary <= r.d20) return false;             // reverting wouldn't change anything
-    if (!d20ReactorBase(bm, reactor, roller)) return false;
+    if (!d20ReactorBase(*this, bm, reactor, roller)) return false;
     if (!areAllies(bm, reactor, roller)) return false;    // cancel Disadvantage only to help your team
     const Agent::Stats s = bm.getAgentStats(reactor);
     if (s.lacksClass(CharacterClass::Sorcerer) ||

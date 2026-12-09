@@ -142,7 +142,7 @@ bool CombatEngine::canBranchesOfTree(const BattleMap& bm, int reactor, int sourc
     const Agent::Conditions c = bm.getAgentConditions(reactor);
     if (!canTakeReaction(c)) return false;
     if (!c.raging) return false;                                 // "While your Rage is active"
-    if (!canPerceiveTarget(bm, reactor, source)) return false;   // "a creature you can see"
+    if (!canSee(bm, reactor, source)) return false;           // "a creature you can see"
     // "starts its turn within 30 feet of you" — 30 ft = 6 cells (Chebyshev footprint distance).
     const auto in_range = threateningAgents(bm, source, 6);
     return std::find(in_range.begin(), in_range.end(), reactor) != in_range.end();

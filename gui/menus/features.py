@@ -605,6 +605,10 @@ def beguiling_pick_target(app, hit: int):
         app._combat_log_add("Beguiling Magic: that creature is more than 60 ft away.")
         app._flush_combat_log()
         return
+    if not app.combat.can_see(app.bm, bard_idx, hit):
+        app._combat_log_add("Beguiling Magic: you can't see that creature.")
+        app._flush_combat_log()
+        return
 
     def _on_choice(chosen, bard_idx=bard_idx, hit=hit):
         app._drop_pick("beguiling")

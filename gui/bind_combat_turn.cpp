@@ -740,6 +740,11 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "True unless the target has the Invisible condition and the viewer lacks\n"
              "Truesight/Blindsight in range, or magical darkness hides an enemy from a viewer\n"
              "outside it. Geometric line-of-sight is separate.")
+        .def("can_see",
+             &CombatEngine::canSee,
+             py::arg("battle_map"), py::arg("viewer_idx"), py::arg("target_idx"),
+             "\"A creature you can see\": line of sight (walls, edge walls) and\n"
+             "can_perceive_target, and the viewer not Blinded unless its Blindsight reaches.")
         .def("reseed", &CombatEngine::reseed, py::arg("seed"))
         // ── Snapshot / restore (COMBAT_REFACTOR_PLAN.md R5) ──────────────────
         // Strings, not dicts: the payload is written straight to a save file and read

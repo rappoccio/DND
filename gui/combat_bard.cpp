@@ -290,7 +290,11 @@ bool CombatEngine::bardBeguilingMagic(BattleMap& bm, int bard_idx, int target_id
         log_("{} has no Beguiling Magic use available", agentName(bm, bard_idx));
         return false;
     }
-    // Must be a creature the bard can see within 60 ft (the GUI also gates LOS/perception).
+    // Must be a creature the bard can see within 60 ft.
+    if (!canSee(bm, bard_idx, target_idx)) {
+        log_("Beguiling Magic: {} cannot see {}", agentName(bm, bard_idx), agentName(bm, target_idx));
+        return false;
+    }
     const int dist_ft = footprintDistance(agents[bard_idx].origin, agents[bard_idx].agent->getSize(),
                                           agents[target_idx].origin, agents[target_idx].agent->getSize()) * 5;
     if (dist_ft > 60) {
