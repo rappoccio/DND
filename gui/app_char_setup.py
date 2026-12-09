@@ -31,6 +31,53 @@ ORIGIN_FEATS = {"Alert", "Crafter", "Healer", "Lucky", "Magic Initiate", "Musici
                 "Savage Attacker", "Skilled", "Tavern Brawler", "Tough"}
 
 
+# Each class's subclass field on Stats, and its enum. `on_stats_ok` applies the dialog's
+# choice through it; `build_key` reads it to tell a re-class from a plain edit.
+SUBCLASS_FIELDS = {
+    "Barbarian": ("barbarian_subclass", rpg.BarbianSubclass),
+    "Fighter":   ("fighter_subclass",   rpg.FighterSubclass),
+    "Druid":     ("druid_circle",       rpg.DruidCircle),
+    "Monk":      ("monk_subclass",      rpg.MonkSubclass),
+    "Paladin":   ("paladin_oath",       rpg.PaladinOath),
+    "Wizard":    ("wizard_subclass",    rpg.WizardSubclass),
+    "Warlock":   ("warlock_subclass",   rpg.WarlockSubclass),
+    "Rogue":     ("rogue_subclass",     rpg.RogueSubclass),
+    "Cleric":    ("cleric_subclass",    rpg.ClericSubclass),
+    "Bard":      ("bard_subclass",      rpg.BardCollege),
+    "Sorcerer":  ("sorcerer_subclass",  rpg.SorcererSubclass),
+    "Ranger":    ("ranger_subclass",    rpg.RangerSubclass),
+}
+
+
+def build_key(stats):
+    """The agent's build: every class level plus every subclass field.
+
+    Edit Stats OK refills resources and spell slots only when this changes (a level-up,
+    a re-class, a new subclass, a first-time setup). Ability scores, feats, HP and
+    sub-choices such as the Wild Heart animals are not part of it."""
+    levels = tuple(stats.class_level(c) for c in rpg.CharacterClass.__members__.values())
+    subs = tuple(int(getattr(stats, f)) for f, _ in SUBCLASS_FIELDS.values())
+    return levels, subs
+
+
+def keep_spent_resources(stats, old_resources, old_slots):
+    """Put back spent resources and slots after a resource re-init, clamped to the new max.
+
+    `old_resources` is {name: (current, duration_remaining)}; `old_slots` the old
+    spell_slots_remaining. A resource that no longer exists is skipped. Resources are
+    written back through `stats.resources[name] = r` (the binding hands out copies)."""
+    for name, (cur, dur) in old_resources.items():
+        r = stats.get_resource(name)
+        if r is None:
+            continue
+        r.current = max(0, min(int(cur), r.max))
+        r.duration_remaining = dur
+        stats.resources[name] = r
+    old = list(old_slots)
+    stats.spell_slots_remaining = [min(int(old[i]), m) if i < len(old) else m
+                                   for i, m in enumerate(stats.spell_slots_max)]
+
+
 def load_npc_spells_from_record(app, agent_idx: int, mob_record: dict):
     """Auto-populate an NPC's innate spells from its bestiary record.
 
@@ -152,6 +199,10 @@ def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_nam
     single {class_name: char_level} build."""
     # Start from current stats so flags not shown in the dialog are preserved.
     stats = app.combat.get_agent_stats(app.bm, agent_idx)
+    # Snapshot the build and what is spent, so a plain edit doesn't refill (see build_key).
+    old_build = build_key(stats)
+    old_resources = {n: (r.current, r.duration_remaining) for n, r in dict(stats.resources).items()}
+    old_slots = list(stats.spell_slots_remaining)
     stats.str        = steppers["str"].value
     stats.dex        = steppers["dex"].value
     stats.con        = steppers["con"].value
@@ -200,22 +251,8 @@ def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_nam
 
     # Apply each membered class's subclass field FIRST (Draconic HP / Aberrant
     # resistance and other resource gates read the subclass in C++).
-    subclass_fields = {
-        "Barbarian": ("barbarian_subclass", rpg.BarbianSubclass),
-        "Fighter":   ("fighter_subclass",   rpg.FighterSubclass),
-        "Druid":     ("druid_circle",       rpg.DruidCircle),
-        "Monk":      ("monk_subclass",      rpg.MonkSubclass),
-        "Paladin":   ("paladin_oath",       rpg.PaladinOath),
-        "Wizard":    ("wizard_subclass",    rpg.WizardSubclass),
-        "Warlock":   ("warlock_subclass",   rpg.WarlockSubclass),
-        "Rogue":     ("rogue_subclass",     rpg.RogueSubclass),
-        "Cleric":    ("cleric_subclass",    rpg.ClericSubclass),
-        "Bard":      ("bard_subclass",      rpg.BardCollege),
-        "Sorcerer":  ("sorcerer_subclass",  rpg.SorcererSubclass),
-        "Ranger":    ("ranger_subclass",    rpg.RangerSubclass),
-    }
     for cls in cl_map:
-        field = subclass_fields.get(cls)
+        field = SUBCLASS_FIELDS.get(cls)
         sub = sub_map.get(cls, "NONE")
         if field and sub not in (None,):
             try:
@@ -266,6 +303,10 @@ def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_nam
     stats.initialize_multiclass_resources()
     # Restore remaining slots to max (set/add + resource init just recomputed them).
     stats.spell_slots_remaining = list(stats.spell_slots_max)
+    # Only a changed build (level-up, re-class, new subclass) refills; a plain edit keeps
+    # what has been spent. Long Rest is the refill otherwise.
+    if build_key(stats) == old_build:
+        keep_spent_resources(stats, old_resources, old_slots)
 
     # Origin feat (one per PC). Applied after stats/level/prof_bonus are set so Tough HP,
     # Alert initiative proficiency, and Lucky points compute from the final values.

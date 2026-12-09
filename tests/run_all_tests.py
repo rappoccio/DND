@@ -327,6 +327,7 @@ test_scripts = [
     "test_teleport_slot.py",
     "test_stats_initiative.py",
     "test_attack_bonuses.py",
+    "test_wild_heart.py",
     "test_xp_split.py",
     "test_general_feats.py",
     "test_general_feats_g4.py",
