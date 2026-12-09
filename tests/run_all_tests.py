@@ -106,6 +106,8 @@ test_scripts = [
     "test_floor_align.py",
     # Edge walls block movement, sight and reach (DUNGEON_LEVELS_PLAN.md Phase 2A).
     "test_edge_walls.py",
+    # Restore a saved wall set without re-detecting (WALL_CACHE_PLAN.md WC1).
+    "test_wall_cache.py",
     "test_jump_preview.py",
     # One sight rule, can_see (ADDRESSING_OPEN_ITEMS.md DL4).
     "test_can_see.py",

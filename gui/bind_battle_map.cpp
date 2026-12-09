@@ -72,6 +72,11 @@ void bindBattleMap(py::module_& m) {
         })
         .def("allow_cell", &BattleMap::allowCell, py::arg("cell"),
              "Remove a cell from the detected wall set (the Floor brush). Painted terrain is untouched.")
+        .def("disallow_cell", &BattleMap::disallowCell, py::arg("cell"),
+             "Add a cell to the wall set. Out-of-grid cells are ignored.")
+        .def("set_disallowed_cells", &BattleMap::setDisallowedCells, py::arg("cells"),
+             "Replace the wall set (restore a saved resolved set). Out-of-grid cells are dropped; "
+             "doors re-own their cells afterwards.")
         .def("is_blocked", &BattleMap::isBlocked,
              py::arg("origin"), py::arg("agent_size"), py::arg("movement_type") = MovementType::Walk)
         // Edge walls (walls on the grid line between two cells)

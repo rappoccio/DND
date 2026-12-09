@@ -511,6 +511,19 @@ public:
     [[nodiscard]] const CellSet&           disallowedCells() const noexcept { return disallowed_; }
     // Remove one cell from the detected set (the Floor brush). Painted terrain is untouched.
     void allowCell(Cell c) noexcept { disallowed_.erase(Cell{c.col, c.row}); }
+    // Add one cell to the wall set (mirror of allowCell). Out-of-grid cells are ignored.
+    void disallowCell(Cell c) noexcept {
+        if (c.col >= 0 && c.row >= 0 && c.col < cols_ && c.row < rows_)
+            disallowed_.insert(Cell{c.col, c.row});
+    }
+    // Replace the wall set wholesale (restoring a saved, already-resolved set instead of
+    // re-detecting). Out-of-grid cells are dropped; doors re-own their cells afterwards,
+    // as after detectWalls().
+    void setDisallowedCells(const std::vector<Cell>& cells) noexcept {
+        disallowed_.clear();
+        for (const Cell& c : cells) disallowCell(c);
+        resyncDoors();
+    }
     [[nodiscard]] bool isBlocked(Cell origin, int agentSize, MovementType mt = MovementType::Walk) const noexcept;
 
     // ── Edge walls (walls on the grid line between two cells) ─────────────

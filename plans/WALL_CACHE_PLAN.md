@@ -1,7 +1,7 @@
 # Wall cache — stop re-detecting walls on every floor load
 
 Drafted 2026-12-09 from `plans/QOL.md` (Open) / `plans/OPEN_ITEMS.md` (QOL).
-**Status: draft — Step 0 not frozen.**
+**Status: Step 0 FROZEN 2026-12-09 (D1–D5 as recommended; D3 resolved below).**
 
 ## Problem
 
@@ -49,7 +49,7 @@ whether anything still reads it once the cells are restored (D3).
   state → load → same cells/edges, `detect_walls` not called). Live: page through the
   Ravenloft spire floors; padding stays open.
 
-## Step 0 — decisions to freeze
+## Step 0 — decisions (frozen 2026-12-09)
 
 - **D1 — trigger to cache.** Write `resolved_walls` on every terrain save (simple), or only
   once the DM has touched walls on that page (`detection`/`edge_overrides`/Floor regions
@@ -57,7 +57,8 @@ whether anything still reads it once the cells are restored (D3).
   "walled" from then on.
 - **D2 — first load of a never-walled page.** Keep detecting (as today) and don't write the
   cache until the DM saves? Recommendation: yes.
-- **D3 — `bm.walls` (`Wall` list).** Restore it too, or confirm nothing needs it after load.
+- **D3 — `bm.walls` (`Wall` list).** Not restored. Only the detector's own flood fill
+  (`battle_map.cpp` `floodFillPassable`) reads `walls_`; no Python reads `bm.walls`.
 - **D4 — stale cache.** If the grid changes (Set Grid…, Rescale) the cache is invalid; those
   paths already re-detect (WC4). Add a grid fingerprint (cols×rows + cell size) to the key and
   ignore a mismatched cache? Recommendation: yes, cheap insurance.
