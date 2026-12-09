@@ -100,14 +100,28 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 ### Dungeon levels — found along the way (plan itself complete 2026-12-08)
 `DUNGEON_LEVELS_PLAN.md` is closed: 0.2, Phase 2B step 5 and the Ravenloft acceptance walk
 confirmed by the user; Phases 3–4 superseded (Dungeon Wizard, Staircases). Separate work left
-from its *Found along the way* list (checked against code 2026-12-08):
+from its *Found along the way* list (re-checked against code 2026-12-09). Fix plan:
+`plans/ADDRESSING_OPEN_ITEMS.md`, *Dungeon levels open items*.
 - [code] Grapple/shove measure origin-to-origin (`combat_contested.cpp` ~L69, ~L658), not
   `footprintDistance`; Large creatures refused targets they touch.
-- [code] Jump preview checks only the landing cell (`main.py` `_update_jump_reachable`).
-- [code] Zones along a move use a straight line (`getCellsAlongPath` in `combat_movement.cpp`).
-- [code] Item use at range: now footprint distance, but no line-of-sight check.
-- [code] "Can see within X ft" rules check only distance (not re-verified).
-- [verify] Generated-dungeon regions: native vs fit-to-window pixels (not re-verified).
+- [code] Jump preview checks only the landing cell (`main.py` `_update_jump_reachable`); the
+  engine's `BattleMap::jumpAgent` traces the line and refuses walls/edge walls on the way.
+- [code] Zones along a move use a straight line (`getCellsAlongPath` in `combat_movement.cpp`
+  L205, L287, L504; opportunity attacks at L616 too), though `bm.lastMovePath()` holds the
+  real route.
+- [code] Item use at range: footprint distance, but no line-of-sight check
+  (`combat_resources.cpp` ~L136–140).
+- "Can see within X ft" rules, per rule:
+  - [x] Warding Flare, Cutting Words, Bend Luck, Silvery Barbs, Restore Balance — LoS checked
+    via `d20ReactorBase` (`combat_attack.cpp` ~L1846).
+  - [code] Beguiling Magic — distance only, GUI (`menus/features.py` ~L604) and engine
+    (`combat_bard.cpp` ~L294).
+  - [code] Interception — `canPerceiveTarget` checks conditions (Blinded, Invisible…) but not
+    walls.
+  - [defer] Protection fighting style — not implemented (`dialogs.py:991` "soon"); out of the
+    fix plan, recorded in `memory/known_limitations.md`.
+- [x] Generated-dungeon regions in native vs fit-to-window pixels — fixed `7d46c9d`
+  (`regions_from_grid` scales by `base_map_scale`, single- and multi-floor).
 
 ---
 

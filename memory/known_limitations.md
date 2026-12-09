@@ -395,6 +395,13 @@ Reroll a failed save (+Fighter level); uses regain on long rest (1/2/3 at L9/13/
 **Rule**: Advantage on next attack roll against a creature you missed with a weapon attack.
 Will reuse the existing `vex_target_idx` flag — trivial but out of scope for this pass.
 
+### Protection fighting style [DEFER] (2026-12-09)
+**Rule**: Reaction, while holding a Shield: impose Disadvantage on an attack roll against a
+creature other than you within 5 ft, by an attacker you can see.
+Not implemented: the feat picker lists it as "soon" (`dialogs.py` ~L991). When built, gate
+"you can see" with the shared `canSee` helper (`plans/ADDRESSING_OPEN_ITEMS.md`, D1/DL4), and
+model it on Interception (`canIntercept`, `combat_attack.cpp`).
+
 ---
 
 ## Paladin
