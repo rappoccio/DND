@@ -834,6 +834,7 @@ struct InFlightAttack {
     bool tgt_unconscious_at_attack{false};
     bool consume_vex{false};
     bool consume_sap{false};
+    bool consume_mocked{false};     // Vicious Mockery: this attack used the attacker's Mocked Disadvantage
     bool consume_distracted{false}; // Distracting Strike: this attack used the target's distracted_by Advantage
     bool attacker_was_hidden{false};
     int  atk_sz{1};

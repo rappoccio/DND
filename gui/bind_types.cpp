@@ -1237,6 +1237,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("staggered_next_save", &Agent::Conditions::staggered_next_save)
         .def_readwrite("sapped", &Agent::Conditions::sapped)
         .def_readwrite("slowed", &Agent::Conditions::slowed)
+        .def_readwrite("mocked", &Agent::Conditions::mocked)
         .def_readwrite("outlined", &Agent::Conditions::outlined)
         .def_readwrite("giant_ancestry_available", &Agent::Conditions::giant_ancestry_available)
         .def_readwrite("giant_ancestry_target", &Agent::Conditions::giant_ancestry_target)

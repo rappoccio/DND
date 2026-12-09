@@ -86,3 +86,89 @@ confirmed by the user.
   **Done 2026-12-09** — docs updated, live check confirmed by the user.
 
 Already done, no step: generated-dungeon region units (fixed `7d46c9d`).
+
+---
+
+## Spells open items
+
+Drafted 2026-12-09 from the *Spells* list in `OPEN_ITEMS.md` and the open tiers of
+`SPELL_IMPLEMENTATION_PLAN.md`. Re-checked against the code the same day: none of the
+spells below has a payload in `spells.json` or a name-keyed path (Absorb Elements is not in
+`spells.json` at all). Rules text is the 2024 PHB / `SRD_CC_v5.2.pdf` unless noted.
+
+**Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
+drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
+Celestial too (Radiant) as drafted. SP1 done 2026-12-09. **Next: SP2.**
+
+### Step 0: decisions
+
+- **D1. Scope of this pass — decided 2026-12-09 (user).** Out of this pass and recorded in
+  `memory/known_limitations.md` (*Spell mechanics → Spells left unwired*): Group B illusion
+  lures (Minor Illusion, Project Image, Simulacrum), Mage Hand utility uses, Animate Objects,
+  Antimagic Field.
+- **D2. Tier 4 — decided 2026-12-09 (user): all out**, no combat utility. Resurrection, True
+  Resurrection, Reincarnate, True Seeing, Darkvision, Pass without Trace, Goodberry recorded in
+  `memory/known_limitations.md` beside D1's list.
+- **D3. Vicious Mockery** (2024): WIS save, 1d6 psychic (scaling as now), and on a failed save
+  Disadvantage on the target's next attack roll before the end of its next turn — a new
+  one-shot condition, `Mocked`.
+- **D4. Shillelagh** (2024): bonus action, club or quarterstaff held; for 1 minute its attack
+  and damage use the spellcasting ability, its die becomes d8 (d10 at L5, d12 at L11, 2d6 at
+  L17), and damage may be Force. Needs a spell-ability override on the weapon attack.
+- **D5. Absorb Elements** (XGE; not in the 2024 PHB): added to `spells.json` as a L1 reaction
+  on taking acid/cold/fire/lightning/thunder damage: Resistance to that damage (the
+  triggering hit included) until the start of the caster's next turn, and the first melee hit
+  on its next turn adds 1d6 of that type (+1d6 per slot level). Druid, Ranger, Sorcerer,
+  Wizard. Offered through the existing reaction prompt.
+- **D6. Terrain (Group A) — agreed 2026-12-09 (user)**, all DM-click placements through the terrain-paint machinery:
+  - Passwall — removes wall cells along a line from the clicked wall cell, up to 20 ft deep;
+    the cells come back when the spell ends (1 hour = the rest of the encounter).
+  - Fabricate — paints floor over Water/Chasm cells in the clicked area (permanent).
+  - Major Image — paints an illusory wall (blocks sight, not movement) in a 20 ft cube;
+    concentration; gone when it ends.
+  - Move Earth — two clicks: a 40 ft-square source area, then a destination; wall cells in
+    the source move to the destination. Concentration; one move per cast (the "action to
+    move again" each turn is not modeled).
+- **D7. Wind Walk:** caster + up to 10 willing creatures within 30 ft gain Fly 300 ft + hover
+  and immunity to Prone; while in cloud form they can take only Dash/Disengage. Reverting is a
+  click (the 1-minute revert is not modeled).
+- **D8. Etherealness:** self-cast applies the existing DM `Untouchable` condition; ends by the
+  same toggle.
+- **D9. Transforms on `activateWildShape`:** Animal Shapes — up to N willing creatures within
+  30 ft, each picks a Beast of CR ≤ 4 from `beast_forms.json`. Shapechange — self, any
+  creature of CR ≤ caster level from the bestiary (`DND2024_MonsterStats.json`), so
+  `activateWildShape` learns a second form source. HP handling follows the 2024 text,
+  checked against the SRD in SP5.
+- **D10. Tier 2:** Holy Aura (30 ft emanation: allies get Advantage on saves, attackers have
+  Disadvantage; a Fiend/Undead that hits one in melee makes a CON save or is Blinded),
+  Globe of Invulnerability (10 ft emanation; spells of level ≤ 5, +1 per slot above 6,
+  cast from outside cannot affect anything inside), Time Stop (caster takes 1d4+1 turns in a
+  row; ends early if an action or effect touches another creature).
+- **D11. Companions via `summons.json`:** Find Steed (2024 Otherworldly Steed block, scales
+  with slot; fights as an ally — no mounting), Find Familiar (form picker over the existing
+  familiar list in `menus/features.py`; can't attack, Help/deliver-touch not modeled).
+- **D12. Conjure summons check — agreed 2026-12-09 (user), amended.** The seven
+  `"verified": false` blocks are checked against `SRD_CC_v5.2.pdf` and corrected where the SRD
+  has them. Conjure Elemental / Conjure Celestial stay summons, and are brought closer to 2024
+  by a new action on the summon, **Engulf** (a grapple-like spell action): one creature within
+  reach makes a DEX save vs the caster's spell DC; on a fail it takes 8d8 damage of the
+  spirit's type and is Restrained. It repeats the save each turn: a success ends it, a fail
+  deals another 4d8. Spirit types: Air → Lightning, Earth → Thunder, Fire → Fire,
+  Water → Cold (2024); Celestial → Radiant.
+
+### Steps (proposed; each leaves `./test.sh` green with a regression test)
+
+- **SP1** Vicious Mockery (D3). **Done 2026-12-09** (313/0): `spells.json` → WIS save; one-shot
+  `Agent::Conditions::mocked` set on a failed save, consumed by the next weapon or spell attack
+  roll, cleared at the end of the target's turn; `tests/test_vicious_mockery.py`.
+- **SP2** Group F: Shillelagh (D4), Absorb Elements (D5), Antipathy/Sympathy (WIS save →
+  Frightened / Charmed), Light (cast → a torch light source on the target via
+  `app_lighting.py`).
+- **SP3** Etherealness + Wind Walk (D7, D8).
+- **SP4** Terrain group (D6).
+- **SP5** Transforms (D9).
+- **SP6** Holy Aura, Globe of Invulnerability (D10).
+- **SP7** Time Stop (D10).
+- **SP8** Find Steed, Find Familiar (D11); conjure summons check + Engulf (D12).
+- **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;
+  `SPELL_IMPLEMENTATION_PLAN.md` and `OPEN_ITEMS.md` ticked; one live check on `./run.sh`.

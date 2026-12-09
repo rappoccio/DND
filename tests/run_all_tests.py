@@ -454,6 +454,7 @@ test_scripts = [
     # Cantrip damage scaling by character level (5/11/17): opt-in cantrip_dice_per_tier,
     # monster level-0 pseudo-spells don't scale, True Strike's Radiant rider
     "test_cantrip_scaling.py",
+    "test_vicious_mockery.py",
 
     # Sorcerous Burst's bonus d8 on an 8, capped at the spellcasting ability modifier
     "test_sorcerous_burst.py",

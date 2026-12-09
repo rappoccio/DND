@@ -147,7 +147,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     d20_reactors, d20_cursor, d20_window_built,
     sentinel_reactors, sentinel_cursor, sentinel_window_built, sentinel_parked,
     can_use_brutal_strike, tgt_incapacitated_at_attack, tgt_unconscious_at_attack,
-    consume_vex, consume_sap, consume_distracted, attacker_was_hidden,
+    consume_vex, consume_sap, consume_mocked, consume_distracted, attacker_was_hidden,
     atk_sz, tgt_sz, was_thrown)
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(

@@ -1636,6 +1636,8 @@ namespace rpg {
       // ── Weapon Mastery (2024) ──────────────────────────────────────────────
       bool sapped{false};                   // Sap: disadvantage on this creature's next attack roll
       bool sap_used_this_turn{false};       // Sap: once per turn
+      bool mocked{false};                   // Vicious Mockery (failed WIS save): Disadvantage on this creature's
+                                            //   next attack roll; consumed by it, or cleared at the end of its turn
       bool outlined{false};                 // Faerie Fire: attacks against it have Advantage; it can't benefit from Invisible
       bool giant_ancestry_available{false}; // Goliath Fire/Frost/Hill: this hit may take the Giant Ancestry rider (GUI prompt / auto)
       int  giant_ancestry_target{-1};       // the creature that hit struck

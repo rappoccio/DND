@@ -56,12 +56,14 @@ Step 0 frozen 2026-11-16; **MC1–MC7 not started** (`tests/test_multiclass_pcs.
 
 ### Spells (`plans/SPELL_IMPLEMENTATION_PLAN.md`, `CANTRIP_SCALING_HANDOFF.md`)
 None of these have a name-keyed path or a special payload in `spells.json`:
-- [code] **Vicious Mockery bug**: still `attack_type: AttackRoll`, should be a WIS save.
+- [done 2026-12-09, SP1] ~~**Vicious Mockery bug**: still `attack_type: AttackRoll`, should be a WIS save.~~
 - [code] Tier 2 deferred: Holy Aura, Globe of Invulnerability, Antimagic Field, Time Stop
 - [code] Tier 3 transform: Animal Shapes, Shapechange (wire onto `activateWildShape`)
 - [code] Tier 3 companions: Find Familiar, Find Steed; Animate Objects (kept deferred)
-- [decide] Tier 4: Resurrection, True Resurrection, Reincarnate, True Seeing, Darkvision,
-  Pass without Trace, Goodberry
+- ~~[decide] Tier 4: Resurrection, True Resurrection, Reincarnate, True Seeing, Darkvision,
+  Pass without Trace, Goodberry~~ — decided 2026-12-09: not planned (no combat utility);
+  in `memory/known_limitations.md`. Same for Group B lures, Mage Hand, Animate Objects,
+  Antimagic Field (deferred to a later pass). Rest: `plans/ADDRESSING_OPEN_ITEMS.md` *Spells*.
 - [code] Tier 5 A terrain: Move Earth, Passwall, Fabricate, Major Image
 - [code] Tier 5 B illusion lures: Minor Illusion, Project Image, Simulacrum (new NPC behavior)
 - [code] Tier 5 C: Mage Hand (utility uses)

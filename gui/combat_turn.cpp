@@ -1222,6 +1222,16 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
         }
     }
 
+    // Vicious Mockery: an unused Mocked lapses at the end of the creature's own turn.
+    {
+        Agent::Conditions mc = bm.getAgentConditions(agent_idx);
+        if (mc.mocked) {
+            mc.mocked = false;
+            bm.setAgentConditions(agent_idx, mc);
+            log_("{} is no longer Mocked (turn ends)", agentName(bm, agent_idx));
+        }
+    }
+
     // ── Aasimar Celestial Revelation (MS5, D6) ───────────────────────────────────
     // Inner Radiance sears each non-ally within 10 ft as the Aasimar's turn ends.
     (void)innerRadianceTick(bm, agent_idx);
@@ -3918,6 +3928,7 @@ NpcAttackAnalysis CombatEngine::npcAnalyzeAttack(const BattleMap& bm, int attack
     if (ranged && isThreatened(bm, attacker_idx)) dis = true;                  // firing in melee
     if (ac.blinded || ac.poisoned || ac.restrained) dis = true;
     if (ac.frightened) dis = true;                       // estimate: assume the fear source is visible
+    if (ac.sapped || ac.mocked) dis = true;              // one-shot Disadvantage on the next attack
     if (ac.grappled && ac.grappler_idx != target_idx) dis = true;   // grappled: dis unless striking the grappler
     if (ac.hidden) adv = true;
     if (ac.invisible && !canPerceiveTarget(bm, target_idx, attacker_idx)) adv = true;

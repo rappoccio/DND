@@ -3097,6 +3097,12 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         dis = true; consume_sap = true;
         log_("Disadvantage: attacker was Sapped");
     }
+    // Vicious Mockery: the next attack roll this creature makes has Disadvantage (one-shot).
+    const bool consume_mocked = atk_cond.mocked;
+    if (consume_mocked) {
+        dis = true;
+        log_("Disadvantage: attacker was Mocked (Vicious Mockery)");
+    }
 
     // ── Battle Master maneuvers carried from a prior hit ──
     // Goading Attack: the attacker is Goaded and is striking someone other than the goader → Disadvantage.
@@ -3180,7 +3186,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     s.can_use_brutal_strike       = can_use_brutal_strike;
     s.tgt_incapacitated_at_attack = tgt_incapacitated_at_attack;
     s.tgt_unconscious_at_attack   = tgt_unconscious_at_attack;
-    s.consume_vex = consume_vex; s.consume_sap = consume_sap;
+    s.consume_vex = consume_vex; s.consume_sap = consume_sap; s.consume_mocked = consume_mocked;
     s.consume_distracted = consume_distracted;
     s.attacker_was_hidden = attacker_was_hidden;
     s.atk_sz = atk_sz; s.tgt_sz = tgt_sz;
@@ -3301,6 +3307,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     const bool tgt_incapacitated_at_attack = s.tgt_incapacitated_at_attack;
     const bool tgt_unconscious_at_attack   = s.tgt_unconscious_at_attack;
     bool consume_vex = s.consume_vex, consume_sap = s.consume_sap;
+    const bool consume_mocked = s.consume_mocked;
     bool consume_distracted = s.consume_distracted;
     bool attacker_was_hidden = s.attacker_was_hidden;
     int atk_sz = s.atk_sz, tgt_sz = s.tgt_sz;
@@ -4616,6 +4623,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             bm.setAgentConditions(action.target_idx, tdc);
         }
         if (consume_sap) { updated_atk_cond.sapped = false;       dirty_atk = true; }
+        if (consume_mocked) { updated_atk_cond.mocked = false;    dirty_atk = true; }
 
         if (atk_stats.weapon_mastery > 0 && w.proficient &&
             w.mastery != WeaponMastery::None) {

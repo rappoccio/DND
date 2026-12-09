@@ -144,7 +144,8 @@ class ConditionsDialog:
                                    cond_dict.frightened or cond_dict.grappled or
                                    cond_dict.incapacitated or cond_dict.invisible or cond_dict.paralyzed or
                                    cond_dict.petrified or cond_dict.poisoned or cond_dict.prone or
-                                   cond_dict.restrained or cond_dict.stunned or cond_dict.unconscious)
+                                   cond_dict.restrained or cond_dict.stunned or cond_dict.unconscious or
+                                   cond_dict.mocked)
 
         if not has_other_conditions:
             no_cond = self.font_sm.render("No other active conditions", True, (100, 100, 120))
@@ -183,6 +184,8 @@ class ConditionsDialog:
                 condition_names.append("Stunned")
             if cond_dict.unconscious:
                 condition_names.append("Unconscious")
+            if cond_dict.mocked:
+                condition_names.append("Mocked")
 
             if condition_names:
                 for cond_name in condition_names:

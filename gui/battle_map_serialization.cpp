@@ -201,7 +201,7 @@ namespace {
     X(restore_balance_miss_available) X(maneuver_available) \
     X(maneuver_precision_available) X(goaded_by) X(distracted_by) X(disarmed) \
     X(disarmed_by) X(feint_target_idx) X(quick_toss_die_pending) X(sapped) \
-    X(sap_used_this_turn) X(outlined) X(giant_ancestry_available) X(giant_ancestry_target) X(slowed) X(slow_used_this_turn) X(vex_target_idx) \
+    X(sap_used_this_turn) X(mocked) X(outlined) X(giant_ancestry_available) X(giant_ancestry_target) X(slowed) X(slow_used_this_turn) X(vex_target_idx) \
     X(vex_used_this_turn) X(push_available) X(push_used_this_turn) \
     X(poison_used_this_turn) X(topple_available) X(topple_used_this_turn) \
     X(savage_attacker_used_this_turn) X(tavern_brawler_push_used_this_turn) \

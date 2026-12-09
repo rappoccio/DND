@@ -224,6 +224,14 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         caster_dis = true;
         log_("Disadvantage: caster is Howled");
     }
+    // Vicious Mockery: a spell attack roll is an attack roll too — Disadvantage, and it is used up.
+    if (caster_pa.agent->getConditions().mocked) {
+        caster_dis = true;
+        Agent::Conditions mc = bm.getAgentConditions(action.caster_idx);
+        mc.mocked = false;
+        bm.setAgentConditions(action.caster_idx, mc);
+        log_("Disadvantage: caster was Mocked (Vicious Mockery)");
+    }
 
     // Grappled: caster has disadvantage on spell attacks except against the grappler
     if (caster_pa.agent->getConditions().grappled) {
@@ -2641,6 +2649,19 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
         if (sp.name == "Command" && !tr.saved && tgt_idx >= 0 &&
             tgt_idx < static_cast<int>(agents.size())) {
             applyCommandEffect(bm, action.caster_idx, tgt_idx, action.command_word);
+        }
+
+        // Vicious Mockery (2024): on a failed WIS save the target is Mocked — Disadvantage on the
+        // next attack roll it makes before the end of its next turn (consumed by that roll, or
+        // cleared in endTurn when that turn ends).
+        if (sp.name == "Vicious Mockery" && sp.attack_type == Spell::Save && !tr.saved &&
+            tgt_idx >= 0 && tgt_idx < static_cast<int>(agents.size())) {
+            Agent::Conditions vc = bm.getAgentConditions(tgt_idx);
+            if (!vc.dead) {
+                vc.mocked = true;
+                bm.setAgentConditions(tgt_idx, vc);
+                log_("{} is Mocked (Disadvantage on its next attack roll)", agentName(bm, tgt_idx));
+            }
         }
 
         // Forcecage: the Box form (action.forcecage_sealed) upgrades the just-applied Forcecaged
