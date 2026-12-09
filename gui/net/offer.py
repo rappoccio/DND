@@ -141,6 +141,7 @@ CLASS: dict[str, str] = {
     "howl": I,
     "celestial_revelation": C_I,
     "celestial_revelation_end": I,
+    "wind_walk_end": I,
     "healing_hands": A,
     "healing_light": A,
     "turn_undead": I,

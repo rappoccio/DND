@@ -8481,6 +8481,13 @@ class App:
             idx = self._current_agent_idx()
             if 0 <= idx < len(self.bm.placed_agents):
                 self._end_celestial_revelation(idx)
+        # Reverting from Wind Walk's cloud form is free (SP3, D7).
+        if action_id == "wind_walk_end":
+            idx = self._current_agent_idx()
+            if 0 <= idx < len(self.bm.placed_agents):
+                self.combat.end_wind_walk(self.bm, idx)
+                self._flush_combat_log()
+                self._update_reach()
         if not self.bonus_used:
             # `spell_bonus` stays behind the gate, and that is D-M2-4 rather
             # than F14: it is `spell_action`'s mirror, drawn mid-sequence with

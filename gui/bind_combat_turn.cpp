@@ -675,6 +675,11 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "Decrement condition durations for conditions cast by the given caster.\n"
              "Duration is counted in the caster's turns, not absolute turns.\n"
              "Returns list of expired condition IDs.")
+        .def("end_wind_walk",
+             &CombatEngine::endWindWalk,
+             py::arg("battle_map"), py::arg("agent_idx"),
+             "Wind Walk (SP3, D7): revert agent_idx from its cloud form (free; the 1-minute revert\n"
+             "is not modeled). Restores its pre-form speeds. False if it was not in cloud form.")
         .def("remove_agent_condition",
              &CombatEngine::removeAgentCondition,
              py::arg("battle_map"), py::arg("condition_id"),

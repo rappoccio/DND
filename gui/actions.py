@@ -106,6 +106,7 @@ _BONUS_ECONOMY = {
     "draconic_flight_end":   ECONOMY_FREE,     # Dragonborn: dismissing Draconic Flight is free
     "large_form_end":        ECONOMY_FREE,     # Goliath: ending Large Form is free
     "celestial_revelation_end": ECONOMY_FREE,  # Aasimar: dismissing Celestial Revelation is free
+    "wind_walk_end":         ECONOMY_FREE,     # Wind Walk (SP3, D7): reverting is a free click
     "rage_of_the_gods":      ECONOMY_FREE,     # Zealot L14: part of activating Rage, no cost of its own
     "healing_hands":         ECONOMY_ACTION,   # Aasimar: a Magic action, so outside the band
 
@@ -705,6 +706,10 @@ class ActionMenu:
             out.append(Action("celestial_revelation_end",
                               f"✨ End Celestial Revelation ({stats.celestial_revelation_rounds} rds)",
                               GROUP_BONUS))
+        # Wind Walk (SP3, D7): reverting from the cloud form is a free click (the 1-minute
+        # revert, Stunned, is not modeled).
+        if cond.wind_walk:
+            out.append(Action("wind_walk_end", "☁ End Wind Walk", GROUP_BONUS))
 
         # Zealot L14 Rage of the Gods: taken as part of activating Rage, which has already spent
         # the Bonus Action, so it sits outside the band. Once per Long Rest, while raging.

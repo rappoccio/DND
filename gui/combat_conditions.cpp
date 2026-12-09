@@ -660,7 +660,7 @@ void CombatEngine::applyUnconscious(BattleMap& bm, int idx) noexcept
         endGaseousForm(bm, idx);
         std::vector<int> gaseous_ids;
         for (const auto& ac : conditions_.all())
-            if (ac.agent_idx == idx && ac.condition_name == "Gaseous")
+            if (ac.agent_idx == idx && (ac.condition_name == "Gaseous" || ac.condition_name == "WindWalk"))
                 gaseous_ids.push_back(ac.condition_id);
         for (int gid : gaseous_ids) removeAgentCondition(bm, gid);
     }
@@ -845,7 +845,7 @@ void CombatEngine::applyPetrified(BattleMap& bm, int idx) noexcept
     log_("Agent is Petrified: incapacitated, speed 0, resistance to all damage (0.5x), immune to poisoned, auto-fail STR/DEX saves, attacks have advantage");
 }
 
-void CombatEngine::applyGaseousForm(BattleMap& bm, int idx, bool physical_immune) noexcept
+void CombatEngine::applyGaseousForm(BattleMap& bm, int idx, bool physical_immune, int fly_speed) noexcept
 {
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return;
@@ -868,14 +868,15 @@ void CombatEngine::applyGaseousForm(BattleMap& bm, int idx, bool physical_immune
         conditions_.storeGaseousSnapshot(idx, snap);
     }
 
-    // Fly-only movement: Fly Speed 20 ft, all other speeds 0. Also zero this turn's remaining walk
-    // budget and seed the fly budget so the change takes effect immediately (mirrors applyPetrified).
+    // Fly-only movement: Fly Speed 20 ft (300 for Wind Walk), all other speeds 0. Also zero this
+    // turn's remaining walk budget and seed the fly budget so the change takes effect immediately
+    // (mirrors applyPetrified).
     stats.speed_walk = 0;
-    stats.speed_fly = 20;
+    stats.speed_fly = fly_speed;
     stats.speed_swim = 0;
     stats.speed_burrow = 0;
     stats.speed_walk_remaining = 0;
-    stats.speed_fly_remaining = 20;
+    stats.speed_fly_remaining = fly_speed;
     stats.speed_swim_remaining = 0;
     stats.speed_burrow_remaining = 0;
 
@@ -885,8 +886,21 @@ void CombatEngine::applyGaseousForm(BattleMap& bm, int idx, bool physical_immune
         stats.physical_damage_multipliers[static_cast<std::size_t>(t)] = mult;
 
     bm.setAgentStats(idx, stats);
-    log_("{} assumes gaseous form: Fly 20 ft, can't attack or cast, {} to Bludgeoning/Piercing/Slashing, immune to Prone",
-         agentName(bm, idx), physical_immune ? "Immunity" : "Resistance");
+    log_("{} assumes gaseous form: Fly {} ft, can't attack or cast, {} to Bludgeoning/Piercing/Slashing, immune to Prone",
+         agentName(bm, idx), fly_speed, physical_immune ? "Immunity" : "Resistance");
+}
+
+bool CombatEngine::endWindWalk(BattleMap& bm, int idx) noexcept
+{
+    if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
+    std::vector<int> ids;
+    for (const auto& ac : conditions_.all())
+        if (ac.agent_idx == idx && ac.condition_name == "WindWalk") ids.push_back(ac.condition_id);
+    const bool was = bm.getAgentConditions(idx).wind_walk;
+    for (int id : ids) removeAgentCondition(bm, id);   // teardown → endGaseousForm
+    if (bm.getAgentConditions(idx).wind_walk) endGaseousForm(bm, idx);   // untracked (loaded mid-form)
+    if (was || !ids.empty()) log_("{} reverts from Wind Walk's cloud form", agentName(bm, idx));
+    return was || !ids.empty();
 }
 
 void CombatEngine::endGaseousForm(BattleMap& bm, int idx) noexcept
@@ -897,6 +911,7 @@ void CombatEngine::endGaseousForm(BattleMap& bm, int idx) noexcept
     Agent::Conditions cond = bm.getAgentConditions(idx);
     if (!cond.gaseous_form) return;
     cond.gaseous_form = false;
+    cond.wind_walk    = false;   // Wind Walk's cloud form is this gaseous form
     bm.setAgentConditions(idx, cond);
 
     // Restore the pre-form speeds + physical multipliers from the snapshot (fall back to a plain
@@ -1267,6 +1282,14 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                 // is intrinsic to being a vampire rather than keyed off the spell name.
                 const bool physical_immune = bm.getAgentStats(cond.agent_idx).is_vampire;
                 applyGaseousForm(bm, cond.agent_idx, physical_immune);
+            } else if (cond.condition_name == "WindWalk") {
+                // Wind Walk (SP3, D7): the cloud form is a gaseous form with Fly 300 ft — the same
+                // attack/cast lockout (only Dash/Disengage-style actions remain), Prone immunity and
+                // B/P/S Resistance (2024 text). Reverting is a free click: endWindWalk.
+                applyGaseousForm(bm, cond.agent_idx, false, 300);
+                auto ac = bm.getAgentConditions(cond.agent_idx);
+                ac.wind_walk = ac.gaseous_form;
+                bm.setAgentConditions(cond.agent_idx, ac);
             } else if (cond.condition_name == "Blessed") {
                 // Bless (Phase 1) — flag lives on Stats so it reaches rollToHit/rollSpellAttack
                 // (const Agent::Stats&) and saveModFor. Cleared via clearSpellConditionEffect.

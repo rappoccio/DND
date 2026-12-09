@@ -169,7 +169,7 @@ namespace {
     X(deafened) X(stunned) X(prone) X(charmed) X(charmed_by) X(frightened) \
     X(slipped_this_turn) X(restrained) X(netted) X(net_escape_dc) X(forcecaged) \
     X(forcecage_dc) X(forcecage_sealed) X(untouchable) X(burning) X(poisoned) X(petrified) \
-    X(gaseous_form) X(unconscious) X(dead) X(death_save_successes) \
+    X(gaseous_form) X(wind_walk) X(unconscious) X(dead) X(death_save_successes) \
     X(death_save_failures) X(stabilized) X(grappled) X(grappler_idx) \
     X(grapple_escape_dc) X(grapple_range_ft) X(exhaustion_level) X(raging) \
     X(lion_aura_active) X(rage_of_gods_active) X(world_tree_long_teleport_used) \

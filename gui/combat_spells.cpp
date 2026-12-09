@@ -2902,6 +2902,15 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
         }
     }
 
+    // Etherealness (SP3, D8): the caster steps into the Border Ethereal — the DM's Untouchable
+    // two-way seal. It ends by the same toggle (the DM's condition menu), not by a timer.
+    if (result.valid && sp.name == "Etherealness") {
+        Agent::Conditions ec = bm.getAgentConditions(action.caster_idx);
+        ec.untouchable = true;
+        bm.setAgentConditions(action.caster_idx, ec);
+        log_("Etherealness: {} steps into the Border Ethereal (Untouchable)", agentName(bm, action.caster_idx));
+    }
+
     // Light (SP2): the touched creature sheds Bright Light 20 ft and Dim Light 20 ft more, carried
     // with it (anchored light). Casting it again ends the caster's earlier Light.
     if (result.valid && sp.name == "Light" && !action.target_indices.empty()) {
@@ -4560,7 +4569,7 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
     else if (n == "Outlined")      { ac.outlined = false; }   // Faerie Fire
     else if (n == "Invisible" || n == "GreaterInvisible") { ac.invisible = false; ac.invisible_persists_on_action = false; }
     else if (n == "Sanctuary")     { ac.sanctuary_active = false; ac.sanctuary_dc = 0; }
-    else if (n == "Gaseous")       { endGaseousForm(bm, cond.agent_idx); return; }  // restores speeds/multipliers + clears the flag
+    else if (n == "Gaseous" || n == "WindWalk") { endGaseousForm(bm, cond.agent_idx); return; }  // restores speeds/multipliers + clears the flag(s)
     bm.setAgentConditions(cond.agent_idx, ac);
     // Give back the Speed applyIncapacitated zeroed (Paralyzed/Stunned/Incapacitated only). Done after
     // the conditions are written so the creature is no longer flagged incapacitated when its budget is

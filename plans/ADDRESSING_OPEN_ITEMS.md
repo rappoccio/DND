@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1, SP2 done 2026-12-09. **Next: SP3.**
+Celestial too (Radiant) as drafted. SP1–SP3 done 2026-12-09. **Next: SP4.**
 
 ### Step 0: decisions
 
@@ -132,6 +132,8 @@ Celestial too (Radiant) as drafted. SP1, SP2 done 2026-12-09. **Next: SP3.**
 - **D7. Wind Walk:** caster + up to 10 willing creatures within 30 ft gain Fly 300 ft + hover
   and immunity to Prone; while in cloud form they can take only Dash/Disengage. Reverting is a
   click (the 1-minute revert is not modeled).
+  *Amended 2026-12-09 (SP3):* the cloud form also has Resistance to Bludgeoning/Piercing/Slashing,
+  per the 2024 text; D7 left it out by oversight, and it comes free with the Gaseous Form machinery.
 - **D8. Etherealness:** self-cast applies the existing DM `Untouchable` condition; ends by the
   same toggle.
 - **D9. Transforms on `activateWildShape`:** Animal Shapes — up to N willing creatures within
@@ -178,7 +180,16 @@ Celestial too (Radiant) as drafted. SP1, SP2 done 2026-12-09. **Next: SP3.**
   - Light: placed by the engine, not `app_lighting.py` — two light effects anchored to the
     touched creature (Bright 20 ft, Dim 40 ft) so the light moves with it and saves with the map;
     a recast ends the caster's earlier Light.
-- **SP3** Etherealness + Wind Walk (D7, D8).
+- **SP3** Etherealness + Wind Walk (D7, D8). **Done 2026-12-09** (315/0), `tests/test_spells_sp3.py`:
+  - Etherealness: self-cast (L7, `Help`, range 0) sets the caster's `untouchable`, by name in
+    `executeSpell`; no timer, the DM's Untouchable toggle ends it.
+  - Wind Walk: `Help`/`Multiple`, 11 targets within 30 ft, a tracked `WindWalk` condition (4800
+    rounds, not concentration) → `applyGaseousForm(…, fly_speed = 300)` plus the new
+    `Conditions::wind_walk` flag (saved, bound). Fly 300 only, Prone immunity, B/P/S Resistance, no
+    attacks or casts. The bonus menu offers a free **☁ End Wind Walk** (`wind_walk_end` →
+    `CombatEngine::endWindWalk`), which restores that creature's own speeds; 0 HP ends it too.
+    Hover is not modeled separately (no hover flag in the engine), and like Gaseous Form only attacks
+    and casts are blocked, not every action other than Dash/Disengage.
 - **SP4** Terrain group (D6).
 - **SP5** Transforms (D9).
 - **SP6** Holy Aura, Globe of Invulnerability (D10).

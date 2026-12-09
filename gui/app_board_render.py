@@ -885,7 +885,8 @@ def draw_one_agent(app, pt, screen_x, screen_y, cpx, alpha=255, tint=None, agent
         badge_x = int(screen_x + 4)
         badge_y = int(screen_y + 40)  # Below grappled/frightened badges if present
         app.screen.blit(mist_badge, (badge_x, badge_y))
-        cond_labels.append(("Gaseous Form", (170, 210, 230)))
+        wind = getattr(pt.conditions, "wind_walk", False)   # Wind Walk's cloud form (SP3)
+        cond_labels.append(("Wind Walk" if wind else "Gaseous Form", (170, 210, 230)))
 
     # Burning indicator (orange "BURN" badge) — Alchemist's Fire
     if getattr(pt.conditions, "burning", False):

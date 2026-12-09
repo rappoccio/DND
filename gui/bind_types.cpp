@@ -1112,6 +1112,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("poisoned",      &Agent::Conditions::poisoned)
         .def_readwrite("petrified",     &Agent::Conditions::petrified)
         .def_readwrite("gaseous_form",  &Agent::Conditions::gaseous_form)
+        .def_readwrite("wind_walk",     &Agent::Conditions::wind_walk)
         .def_readwrite("prone",         &Agent::Conditions::prone)
         .def_readwrite("unconscious",   &Agent::Conditions::unconscious)
         .def_readwrite("dead",          &Agent::Conditions::dead)

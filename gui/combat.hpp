@@ -533,8 +533,12 @@ public:
     // multipliers, then set fly-only Speed 20 and Resistance (physical_immune ⇒ Immunity) to B/P/S and
     // raise the gaseous_form flag (the attack/cast lockout). endGaseousForm restores the snapshot and
     // clears the flag. Driven by the "Gaseous" ActiveAgentCondition (apply on add, end on expiry).
-    void applyGaseousForm(BattleMap& bm, int idx, bool physical_immune) noexcept;
+    // fly_speed: 20 for Gaseous Form / Misty Escape, 300 for Wind Walk's cloud form (SP3, D7).
+    void applyGaseousForm(BattleMap& bm, int idx, bool physical_immune, int fly_speed = 20) noexcept;
     void endGaseousForm(BattleMap& bm, int idx) noexcept;
+    // Wind Walk (SP3, D7): revert idx from its cloud form — drops the tracked "WindWalk" condition
+    // (which restores the pre-form speeds). The 1-minute revert is not modeled. False if not in it.
+    bool endWindWalk(BattleMap& bm, int idx) noexcept;
     void rollDeathSave(BattleMap& bm, int idx) noexcept;  // roll a death save for unconscious agent
     void standup(BattleMap& bm, int idx) noexcept;  // stand up from prone, costs half speed
 

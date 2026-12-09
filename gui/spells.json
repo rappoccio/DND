@@ -2970,7 +2970,7 @@
   {
     "name": "Etherealness",
     "description": "You step into the border regions of the Ethereal Plane, where it overlaps with your current plane. You remain in the Border Ethereal for the duration. During this time, you can move in any direction. If you move up or down, every foot of movement costs an extra foot. You can perceive the plane you left, which looks gray, and you can't see anything there more than 60 feet away. While on the Ethereal Plane, you can affect and be affected only by creatures, objects, and effects on that plane. Creatures that aren't on the Ethereal Plane can't perceive or interact with you unless a feature gives them the ability to do so. When the spell ends, you return to the plane you left in the spot that corresponds to your space in the Border Ethereal. If you appear in an occupied space, you are shunted to the nearest unoccupied space and take Force damage equal to twice the number of feet you are moved. This spell ends instantly if you cast it while you are on the Ethereal Plane or a plane that doesn't border it, such as one of the Outer Planes.",
-    "type": "Harm",
+    "type": "Help",
     "geometry": "Single",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
@@ -2978,7 +2978,7 @@
     "radius": 0,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 4800,
     "magic_damage_types": [],
     "physical_damage_types": [],
     "level": 7,
@@ -8956,15 +8956,16 @@
   {
     "name": "Wind Walk",
     "description": "You and up to ten willing creatures of your choice within range assume gaseous forms for the duration, appearing as wisps of cloud. While in this cloud form, a target has a Fly Speed of 300 feet and can hover; it has Immunity to the Prone condition; and it has Resistance to Bludgeoning, Piercing, and Slashing damage. The only actions a target can take in this form are the Dash action or a Magic action to begin reverting to its normal form. Reverting takes 1 minute, during which the target has the Stunned condition. Until the spell ends, the target can revert to cloud form, which also requires a Magic action followed by a 1-minute transformation. If a target is in cloud form and flying when the effect ends, the target descends 60 feet per round for 1 minute until it lands, which it does safely. If it can't land after 1 minute, it falls the remaining distance.",
-    "type": "Harm",
-    "geometry": "Single",
+    "type": "Help",
+    "geometry": "Multiple",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
     "range": 30,
     "radius": 0,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 4800,
+    "num_targets": 11,
     "magic_damage_types": [],
     "physical_damage_types": [],
     "level": 6,
@@ -8972,7 +8973,8 @@
     "requires_concentration": false,
     "requires_los": false,
     "check_los_on_center": true,
-    "school": "transmutation"
+    "school": "transmutation",
+    "conditions": [{"condition_name": "WindWalk", "requires_save": false, "condition_duration": 4800, "save_repeat_turns": -1}]
   },
   {
     "name": "Wind Wall",
