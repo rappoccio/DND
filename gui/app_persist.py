@@ -83,12 +83,16 @@ _DISPLAY_WINDOW = None
 
 
 # ─────────────────────────────────────────────────────────────────────
-def load_map_png(app, path, keep_window=False):
+def load_map_png(app, path, keep_window=False, detect=True):
     """Load (or swap to) the PNG at ``path`` as the active battle map.
 
     ``keep_window`` leaves an existing window at its size: a dungeon sizes the window
     once, to the whole dungeon, and every floor is placed inside it
     (``app_dungeon_pages.size_window_to_dungeon``).
+
+    ``detect=False`` skips ``detect_walls``: for a caller that runs ``load_terrain``
+    next, which either restores the page's saved walls or re-detects anyway
+    (WALL_CACHE_PLAN WC3, D2), so a detection here would only be thrown away.
 
     Rebuilds ``app.bm`` (running ``analyze_grid`` / ``detect_walls``),
     ``app.map_surf``, ``app.map_scale``, ``app.map_rect`` and
@@ -109,7 +113,8 @@ def load_map_png(app, path, keep_window=False):
         # from a uniform 16 px grid; the page's saved manual_grid replaces it when
         # _load_terrain runs.
         app.bm.set_uniform_grid(16, 0, 0)
-    app.bm.detect_walls()
+    if detect:
+        app.bm.detect_walls()
 
     # ── Load image to get size BEFORE creating/resizing the display ────
     # convert_alpha() requires a display surface to exist first, so we
@@ -1337,6 +1342,7 @@ def load_terrain(app, path: str | None = None, blank: bool = False):
     app._edge_review = None
     app._edges_carried_from = None
     app._manual_grid = None
+    saved_walls = None    # "resolved_walls": the page's final wall set (WALL_CACHE_PLAN)
     app.bm.reset_terrain_multipliers()
     # Doors live in BattleMap.doors. Clear any from the previous encounter; saved
     # doors are collected here and re-applied AFTER wall detection below (their closed
@@ -1385,6 +1391,7 @@ def load_terrain(app, path: str | None = None, blank: bool = False):
             app._edge_overrides = data.get("edge_overrides")
             app._edge_review = data.get("edge_review")
             app._edges_carried_from = data.get("edges_carried_from")
+            saved_walls = data.get("resolved_walls")
         except Exception:
             pass
     elif have:
@@ -1411,6 +1418,7 @@ def load_terrain(app, path: str | None = None, blank: bool = False):
             app._edge_overrides = data.get("edge_overrides")
             app._edge_review = data.get("edge_review")
             app._edges_carried_from = data.get("edges_carried_from")
+            saved_walls = data.get("resolved_walls")
             doors_data = data.get("doors", [])
             app._ladders = normalize_ladders(data.get("ladders", []))
             explored_data = data.get("explored")  # None if absent → stays fully fogged
@@ -1474,10 +1482,11 @@ def load_terrain(app, path: str | None = None, blank: bool = False):
     placed_items.place_chests(app.bm, app._design_chests, chests_state)
     placed_items.place_floor_items(app.bm, app._design_items, items_state)
 
-    # Honour the walls preference: ON re-detects from a clean slate; OFF drops every
-    # auto-detected obstacle so a map the detector mis-read isn't blocked. (On first
-    # load detect_walls already ran in __init__; clear+detect reproduces that result.)
-    app._redetect_walls()
+    # Honour the walls preference. ON restores the page's saved wall set when it has one
+    # for this grid (WALL_CACHE_PLAN WC3), else re-detects from a clean slate; OFF drops
+    # every auto-detected obstacle so a map the detector mis-read isn't blocked.
+    if not restore_resolved_walls(app, saved_walls):
+        app._redetect_walls()
 
     # Grid (re)analysis in C++ resets the explored mask to fully fogged. Restore the
     # persisted mask here (after all grid/wall/door processing that would clear it), so
@@ -1522,6 +1531,31 @@ def restore_secret_door(app, did: int, rec: dict):
         app.bm.set_door_secret(did, True)
         if not rec.get("hidden", True):
             app.bm.set_door_hidden(did, False)
+
+
+def restore_resolved_walls(app, saved) -> bool:
+    """Put a saved ``resolved_walls`` block back on the engine in place of detection.
+    False (engine untouched) when walls are off, there is no block, or it belongs to
+    another grid (D4) or is malformed: the caller re-detects then, as before WC3."""
+    if not app._walls_enabled or not isinstance(saved, dict):
+        return False
+    bm = app.bm
+    try:
+        if [int(v) for v in saved.get("grid", [])] != \
+                [int(bm.grid_cols), int(bm.grid_rows), int(bm.cell_pixel_size)]:
+            return False
+        cells = [rpg.Cell(int(c[0]), int(c[1])) for c in saved.get("cells", [])]
+        edges = [edge_from_key(e) for e in saved.get("edges", [])]
+    except (TypeError, ValueError, IndexError, KeyError):
+        return False
+    bm.clear_walls()
+    # The detector's settings still go on the engine: nothing re-detects here, but the
+    # page's Wall Detection… dialog and edge editing start from them.
+    app._apply_detection_params()
+    for e in edges:
+        bm.set_edge_wall(e.cell, e.side, True)
+    bm.set_disallowed_cells(cells)      # resyncs every door's terrain, as detection does
+    return True
 
 
 def resolved_walls(bm) -> dict:

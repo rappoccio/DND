@@ -45,6 +45,11 @@ whether anything still reads it once the cells are restored (D3).
   `_redetect_walls()`. Without the key (never-walled page, old file) behaviour is unchanged.
   Drop or guard the unconditional `detect_walls()` in `load_map_png` so it doesn't run
   only to be thrown away (D2).
+  *Done:* `app_persist.restore_resolved_walls` (grid must match, else falls back);
+  `load_map_png(..., detect=True)` — callers that run `load_terrain` next pass
+  `detect=False` (startup, page switch, Rescale, blank dungeon, arena with terrain);
+  playback and terrain-less arena still detect. The blank startup load also restores the
+  cache (walls are map-intrinsic). Test: `tests/test_wall_cache_load.py`.
 - **WC4 — explicit re-detect.** Wall Detection…, Set Grid…, Rescale, and the terrain
   editor's Floor/edge callbacks still call `_redetect_walls()`; their save then rewrites
   `resolved_walls`. Any action that re-detects but is cancelled leaves the file untouched.

@@ -344,7 +344,7 @@ class Arena:
         """Fresh ``bm`` and a bare ``CombatEngine(seed)`` (no RecordingCombat: nothing is
         written to the checked replay log) with its own logger, on the loader App."""
         app = self.app
-        app._load_map_png(_abs(map_path))
+        app._load_map_png(_abs(map_path), detect=not terrain)
         if terrain:
             app._load_terrain(_abs(terrain))
         app.combat = rpg.CombatEngine(int(seed) % (2 ** 32))

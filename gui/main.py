@@ -408,7 +408,7 @@ class App:
         # Builds self.bm, map_surf, map_scale, map_rect, overlay and (re)creates
         # the display window. Callable at runtime to swap the active PNG (floor
         # paging — see FLOORS_IMPLEMENTATION_PLAN.md Phase 0).
-        self._load_map_png(map_path)
+        self._load_map_png(map_path, detect=False)    # _load_terrain below does walls
 
         # ── Sprite cache  {sprite_path: pygame.Surface} ───────────────────
         self.sprites: dict[str, pygame.Surface] = {}
@@ -899,8 +899,8 @@ class App:
         # <base>.dungeon.json sits beside this map's encounter.
 
     # ── Save / load (gui/app_persist.py, APP_REFACTOR_PLAN A7) ──
-    def _load_map_png(self, path, keep_window=False):
-        return app_persist.load_map_png(self, path, keep_window)
+    def _load_map_png(self, path, keep_window=False, detect=True):
+        return app_persist.load_map_png(self, path, keep_window, detect)
 
     def _save_session(self):
         return app_persist.save_session(self)
@@ -7283,7 +7283,7 @@ class App:
             self.dungeon_page = None                # don't write the old scene back
             app_dungeon_pages.switch_to_page(self, page, force=True)
         else:
-            self._load_map_png(self._map_path)
+            self._load_map_png(self._map_path, detect=False)
             self._load_terrain()
             self._load_lighting()
             self._load_spell_effects()

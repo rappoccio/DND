@@ -463,7 +463,7 @@ def switch_to_page(app, page: MapPage, drop_cell=None, carry=None, force=False):
         keep_view = (app.bm.cell_pixel_size * app.map_scale,
                      _global_origin_on_screen(app, app.dungeon_page))
     if not already_here:
-        app._load_map_png(png, keep_window=True)
+        app._load_map_png(png, keep_window=True, detect=False)
     apply_page_origin(app, page)
 
     # ── 3. Re-point the sidecars and reload the target scene ───────────────

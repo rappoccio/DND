@@ -1714,7 +1714,7 @@ def load_blank_scene(app) -> None:
     app.dungeon = None
     app.dungeon_page = None
     app._dungeon_manifest_path = None
-    app._load_map_png(BLANK_MAP)
+    app._load_map_png(BLANK_MAP, detect=False)
     app._set_encounter_base(os.path.splitext(BLANK_MAP)[0] + "_agents.json")
     app._load_terrain()
     app._load_lighting()
