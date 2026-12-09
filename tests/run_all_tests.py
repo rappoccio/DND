@@ -108,6 +108,7 @@ test_scripts = [
     "test_edge_walls.py",
     # Restore a saved wall set without re-detecting (WALL_CACHE_PLAN.md WC1).
     "test_wall_cache.py",
+    "test_wall_cache_save.py",
     "test_jump_preview.py",
     # One sight rule, can_see (ADDRESSING_OPEN_ITEMS.md DL4).
     "test_can_see.py",

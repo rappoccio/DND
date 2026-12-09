@@ -37,6 +37,9 @@ whether anything still reads it once the cells are restored (D3).
 - **WC2 — save.** `save_terrain` writes `"resolved_walls": {"cells": [[c,r],…],
   "edges": [[c,r,"E"|"S"],…]}` from the engine, only when walls are enabled. Floor regions
   are already applied at that point, so the saved set is the final one.
+  *Done:* `app_persist.resolved_walls(bm)` also writes `"grid": [cols, rows, cell_px]` (D4),
+  lists sorted so an unchanged set re-saves identically; `resolved_walls` added to
+  `run_state.MAP_KEYS` so it lands in map.json. Test: `tests/test_wall_cache_save.py`.
 - **WC3 — load.** `load_terrain`: if `resolved_walls` is present and walls are enabled,
   `clear_walls` + `set_disallowed_cells` + `set_edge_wall` for each edge, instead of
   `_redetect_walls()`. Without the key (never-walled page, old file) behaviour is unchanged.

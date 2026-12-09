@@ -1524,6 +1524,17 @@ def restore_secret_door(app, did: int, rec: dict):
             app.bm.set_door_hidden(did, False)
 
 
+def resolved_walls(bm) -> dict:
+    """The engine's resolved wall set in terrain-file form: blocked cells, static edge
+    walls (doors excluded) and the grid they belong to (WALL_CACHE_PLAN D4: a cache from
+    another grid is ignored on load). Sorted, so an unchanged set writes unchanged JSON."""
+    return {
+        "grid": [int(bm.grid_cols), int(bm.grid_rows), int(bm.cell_pixel_size)],
+        "cells": sorted([int(c.col), int(c.row)] for c in bm.disallowed_cells),
+        "edges": sorted(list(edge_key(e)) for e in bm.edge_walls),
+    }
+
+
 def save_terrain(app, path: str | None = None):
     """Save terrain data to JSON file (defaults to the active encounter's path)."""
     path = path or app._terrain_path
@@ -1571,6 +1582,10 @@ def save_terrain(app, path: str | None = None):
         data["edge_overrides"] = app._edge_overrides
     if app._edge_review:
         data["edge_review"] = app._edge_review
+    # The final wall set (detection + Floor brush + edge overrides), so the next load
+    # restores it instead of re-detecting from pixels (WALL_CACHE_PLAN WC2, D1).
+    if app._walls_enabled:
+        data["resolved_walls"] = resolved_walls(app.bm)
     if app._edges_carried_from:
         data["edges_carried_from"] = app._edges_carried_from
     # Walk-order rooms from the terrain carver — the link between the terrain

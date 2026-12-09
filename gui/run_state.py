@@ -49,7 +49,8 @@ RUN_VERSION = 1
 
 # Terrain keys that describe the drawing, copied to map.json as they are.
 MAP_KEYS = ("regions", "walls_enabled", "walls_shown", "manual_grid", "detection",
-            "edge_overrides", "edge_review", "edges_carried_from", "rooms", "items", "chests")
+            "edge_overrides", "edge_review", "edges_carried_from", "rooms", "items", "chests",
+            "resolved_walls")
 # Placed items / chests: the terrain document's play-state key ⇄ the run state's key.
 PLACED_STATE = (("items_state", "items"), ("chests_state", "chests"))
 # Door fields: the designed door (map.json) and what play changes (run.json).
