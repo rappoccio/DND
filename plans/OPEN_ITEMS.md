@@ -97,11 +97,12 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 - [code] Open bug noted there: a creature on a blocked cell is skipped on load and dropped by
   the next save (Ravenloft Swarm of Bats 9, Aodhan, Ireena, Sithicus Pixie 18).
 
-### Dungeon levels — found along the way (plan itself complete 2026-12-08)
+### Dungeon levels — found along the way — COMPLETE 2026-12-09 (plan itself complete 2026-12-08)
 `DUNGEON_LEVELS_PLAN.md` is closed: 0.2, Phase 2B step 5 and the Ravenloft acceptance walk
 confirmed by the user; Phases 3–4 superseded (Dungeon Wizard, Staircases). Separate work left
 from its *Found along the way* list (re-checked against code 2026-12-09). Fix plan:
-`plans/ADDRESSING_OPEN_ITEMS.md`, *Dungeon levels open items* — DL1–DL5 done 2026-12-09.
+`plans/ADDRESSING_OPEN_ITEMS.md`, *Dungeon levels open items* — DL1–DL6 done 2026-12-09, live check confirmed; section
+complete (only Protection deferred, as new feature work).
 - [x] Grapple/shove measure origin-to-origin, not `footprintDistance` — fixed DL1 `bbc9224`.
 - [x] Jump preview checks only the landing cell — now uses the engine's line trace
   (`can_jump_to`), DL2 `0272f89`.

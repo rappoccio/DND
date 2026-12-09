@@ -12,7 +12,10 @@ Drafted 2026-12-09 from the *Found along the way* list of the closed
 `DUNGEON_LEVELS_PLAN.md`, re-checked against the code the same day.
 
 **Step 0 FROZEN 2026-12-09** (user): D1, D2, D3 agreed; DL4 includes `d20ReactorBase`;
-DL5 uses the full `canSee` check. DL1 next.
+DL5 uses the full `canSee` check.
+
+**Status 2026-12-09: COMPLETE.** DL1–DL6 committed (`bbc9224` … `dcb2ade`), live check
+confirmed by the user.
 
 ### Step 0: decisions (frozen 2026-12-09)
 

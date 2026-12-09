@@ -3,7 +3,9 @@
 **Status 2026-12-08: COMPLETE (user).** Step 0.2 closed, Phase 2B step 5 (per-page
 Ravenloft cleanup) done, and the acceptance walk (catacombs → High Tower Peak) passed.
 Phase 3 was superseded by the Dungeon Wizard's crops and Phase 4 by the Staircases plan.
-The *Found along the way* items stay separate work, tracked in `plans/OPEN_ITEMS.md`.
+The *Found along the way* items were done as separate work, DL1–DL6 in
+`plans/ADDRESSING_OPEN_ITEMS.md`: **COMPLETE 2026-12-09** (Protection fighting style deferred
+as new feature work).
 
 **Earlier status 2026-10-19: Step 0.1, 0.3 and 0.6 agreed. Phase 1 done, committed `16a0d88`. O1
 decided (b): C1 amended, edge walls block. 0.4 and 0.5 approved. Phase 2A done 2026-10-19
