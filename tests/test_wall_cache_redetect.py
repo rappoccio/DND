@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Wall cache: explicit re-detect (plans/WALL_CACHE_PLAN.md WC4).
+Wall cache: explicit re-detect (plans/archive/WALL_CACHE_PLAN.md WC4).
 
 Terrain… → Wall Detection… re-detects live while open. Cancel puts back the walls the
 page had (its cache), not a fresh detection, and leaves the file untouched; Save writes

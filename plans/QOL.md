@@ -7,18 +7,6 @@ Format: **[DM|Player|Both]** short title — what happened, what would be better
 
 ## Open
 
-- **[DM] Don't re-run wall detection every time a floor loads** (2026-10-22) — planned in
-  `plans/WALL_CACHE_PLAN.md` — Paging
-  between dungeon floors calls `_load_map_png` → `bm.detect_walls()` (and
-  `_redetect_walls` after the terrain loads), so every page's walls are rebuilt from its
-  image each time. Once the DM has walled a floor by hand, that result should be
-  fixed: save the resolved walls in the page's `_terrain.json` (static edge walls via
-  `bm.edge_walls`, plus the blocked/disallowed cell set) and load them back instead of
-  detecting. Detection runs only when the DM asks for it (Wall Detection…, Set Grid…,
-  Rescale) or the page has never been walled. Needs a binding to set disallowed cells
-  (today there is only `allow_cell`). Found while padding the Castle Ravenloft pages to one
-  frame: new padding was re-detected as blocked on the next load.
-
 ## Bugs
 
 - **[Player] Attack button needs 2–3 clicks to register** — On the player screen, clicking
@@ -29,6 +17,9 @@ Format: **[DM|Player|Both]** short title — what happened, what would be better
 
 ## Done
 
+- **[DM] Don't re-run wall detection every time a floor loads** — `plans/archive/WALL_CACHE_PLAN.md`
+  (2026-12-09): the resolved walls are saved in map.json and restored on load; detection
+  runs only on a never-walled page or when the DM asks. Ravenloft padding checked live.
 - **[Player] No zoom on the player screen** — QOL_PLAN Q1 (2026-10-21): wheel/trackpad,
   pinch, drag-to-pan, + / − / Fit and a % readout; range 50–600% like the DM. Checked live.
 - **[Both] Homogenize layout / map zoom across DM and player screens** — QOL_PLAN Q2

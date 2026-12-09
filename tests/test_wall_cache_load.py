@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Wall cache load (plans/WALL_CACHE_PLAN.md WC3).
+Wall cache load (plans/archive/WALL_CACHE_PLAN.md WC3).
 
 ``load_terrain`` restores a saved ``resolved_walls`` block instead of re-detecting:
 the engine ends up with exactly the saved cells and edges and ``_redetect_walls`` is

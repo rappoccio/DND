@@ -1,7 +1,8 @@
 # Wall cache — stop re-detecting walls on every floor load
 
 Drafted 2026-12-09 from `plans/QOL.md` (Open) / `plans/OPEN_ITEMS.md` (QOL).
-**Status: Step 0 FROZEN 2026-12-09 (D1–D5 as recommended; D3 resolved below).**
+**Status: COMPLETE 2026-12-09.** Step 0 frozen (D1–D5 as recommended; D3 resolved below);
+WC1–WC5 done, live check of the Ravenloft spire floors passed.
 
 ## Problem
 
@@ -65,6 +66,12 @@ whether anything still reads it once the cells are restored (D3).
 - **WC5 — tests + live check.** Round-trip test (detect → save → alter image-independent
   state → load → same cells/edges, `detect_walls` not called). Live: page through the
   Ravenloft spire floors; padding stays open.
+  *Test done:* `tests/test_wall_cache_roundtrip.py` — art with a drawn wall is detected,
+  saved, repainted blank; a page switch and a fresh App's dungeon open both restore the
+  detected set with `BattleMap.detect_walls` never called; with the cache deleted the
+  blank art detects differently. Found: `App.__init__`'s blank startup scene still runs
+  one detection before the dungeon opens (thrown away; once per launch, not per page).
+  *Live:* Ravenloft spire floors paged through, padding stays open — confirmed 2026-12-09.
 
 ## Step 0 — decisions (frozen 2026-12-09)
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Wall cache save (plans/WALL_CACHE_PLAN.md WC2).
+Wall cache save (plans/archive/WALL_CACHE_PLAN.md WC2).
 
 A terrain save with walls enabled writes ``resolved_walls`` to map.json: the engine's
 blocked cells, its static edge walls (not doors) and the grid fingerprint (D4). With

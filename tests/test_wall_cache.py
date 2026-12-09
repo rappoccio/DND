@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Wall cache engine surface (plans/WALL_CACHE_PLAN.md WC1).
+Wall cache engine surface (plans/archive/WALL_CACHE_PLAN.md WC1).
 
 disallow_cell / set_disallowed_cells restore a saved, already-resolved wall set without
 re-running detection: what is set reads back, is_blocked agrees, out-of-grid cells are

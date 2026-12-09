@@ -81,9 +81,9 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 - Scope-deferred: Bard Countercharm, Dance/Lore L14; Warlock Lessons invocations.
 
 ### QOL (`plans/QOL.md`, Open section)
-- [code] Wall detection re-runs on every floor load (`app_persist.py:112` always calls
-  `detect_walls()`); save resolved walls in `_terrain.json` and load them instead.
-  Plan drafted: `plans/WALL_CACHE_PLAN.md`.
+- [x] [code] Wall detection re-runs on every floor load — done, `plans/archive/WALL_CACHE_PLAN.md`
+  (WC1–WC5, 2026-12-09). Left over: the blank startup scene in `App.__init__` still detects
+  once per launch before a dungeon opens (result discarded).
 - [x] [code] Terrain editor zoom/pan matches the main map view — done in 152a62f
   (`terrain_dialogs.py` `_handle_view`, `main.py` `set_view`); confirmed 2026-12-09.
 - [x] [live] Player "Attack needs 2–3 clicks" — closed unreproduced with `QOL_PLAN.md` Q0.
