@@ -1033,9 +1033,9 @@ Deliberate DM-call simplifications (deferred):
 - **Disadvantage when attacking an unseen attacker is NOT modeled.** RAW, attacking a
   creature you can't see is at disadvantage; here, targeting an unseen creature is simply
   blocked, so that case doesn't arise. (DM-interpretation call — left out intentionally.)
-- **Reaction eligibility** (`d20ReactorBase`, the save-reactor gate) still uses raw
-  geometric `hasLineOfSight` and does NOT consult `canPerceiveTarget` — so an invisible
-  creature can still be the subject of those reaction windows. Left out pending a rules call.
+- **Reaction eligibility** (`d20ReactorBase`) — resolved 2026-12-09 (DL4 `482414d`): it now
+  uses `CombatEngine::canSee` (LoS + `canPerceiveTarget` + Blinded), so an unseen roller opens
+  no reaction window.
 
 <details>
 <summary><b>Invisibility / Greater Invisibility spells (data-driven)</b></summary>

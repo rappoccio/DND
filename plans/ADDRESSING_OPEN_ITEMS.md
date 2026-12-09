@@ -80,5 +80,6 @@ DL5 uses the full `canSee` check. DL1 next.
 
 - Tick the items in `OPEN_ITEMS.md`; `memory/known_limitations.md` entries for any of these
   removed; one live check on `./run.sh` (jump preview round a wall, Large grapple).
+  **Done 2026-12-09** — docs updated, live check confirmed by the user.
 
 Already done, no step: generated-dungeon region units (fixed `7d46c9d`).

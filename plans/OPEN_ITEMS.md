@@ -101,23 +101,18 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 `DUNGEON_LEVELS_PLAN.md` is closed: 0.2, Phase 2B step 5 and the Ravenloft acceptance walk
 confirmed by the user; Phases 3–4 superseded (Dungeon Wizard, Staircases). Separate work left
 from its *Found along the way* list (re-checked against code 2026-12-09). Fix plan:
-`plans/ADDRESSING_OPEN_ITEMS.md`, *Dungeon levels open items*.
-- [code] Grapple/shove measure origin-to-origin (`combat_contested.cpp` ~L69, ~L658), not
-  `footprintDistance`; Large creatures refused targets they touch.
-- [code] Jump preview checks only the landing cell (`main.py` `_update_jump_reachable`); the
-  engine's `BattleMap::jumpAgent` traces the line and refuses walls/edge walls on the way.
-- [code] Zones along a move use a straight line (`getCellsAlongPath` in `combat_movement.cpp`
-  L205, L287, L504; opportunity attacks at L616 too), though `bm.lastMovePath()` holds the
-  real route.
-- [code] Item use at range: footprint distance, but no line-of-sight check
-  (`combat_resources.cpp` ~L136–140).
+`plans/ADDRESSING_OPEN_ITEMS.md`, *Dungeon levels open items* — DL1–DL5 done 2026-12-09.
+- [x] Grapple/shove measure origin-to-origin, not `footprintDistance` — fixed DL1 `bbc9224`.
+- [x] Jump preview checks only the landing cell — now uses the engine's line trace
+  (`can_jump_to`), DL2 `0272f89`.
+- [x] Zones along a move use a straight line — zones, slipping terrain and opportunity attacks
+  follow the walked route (`walkRoute`), DL3 `512ac99`.
+- [x] Item use at range: no line-of-sight check — now needs `canSee`, DL5 `d2ac083`.
 - "Can see within X ft" rules, per rule:
-  - [x] Warding Flare, Cutting Words, Bend Luck, Silvery Barbs, Restore Balance — LoS checked
-    via `d20ReactorBase` (`combat_attack.cpp` ~L1846).
-  - [code] Beguiling Magic — distance only, GUI (`menus/features.py` ~L604) and engine
-    (`combat_bard.cpp` ~L294).
-  - [code] Interception — `canPerceiveTarget` checks conditions (Blinded, Invisible…) but not
-    walls.
+  - [x] Warding Flare, Cutting Words, Bend Luck, Silvery Barbs, Restore Balance — `d20ReactorBase`
+    now uses `canSee` (LoS + perception + Blinded), DL4 `482414d`.
+  - [x] Beguiling Magic — `canSee` in engine and GUI picker, DL4 `482414d`.
+  - [x] Interception — `canSee`, walls included, DL4 `482414d`.
   - [defer] Protection fighting style — not implemented (`dialogs.py:991` "soon"); out of the
     fix plan, recorded in `memory/known_limitations.md`.
 - [x] Generated-dungeon regions in native vs fit-to-window pixels — fixed `7d46c9d`
