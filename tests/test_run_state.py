@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for gui/run_state.py (plans/SAVE_LAYOUT_PLAN.md D3–D6). Pure Python.
+Tests for gui/run_state.py (plans/archive/SAVE_LAYOUT_PLAN.md D3–D6). Pure Python.
 
 Covers terrain split into map / page / state and merged back unchanged (cell doors, edge
 doors, staples, ladders, staging, fog), doors matched by key across a map edit, a fresh

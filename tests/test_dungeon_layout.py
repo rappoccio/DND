@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for dungeon.json version 2 (plans/SAVE_LAYOUT_PLAN.md D4) in gui/dungeon.py.
+Tests for dungeon.json version 2 (plans/archive/SAVE_LAYOUT_PLAN.md D4) in gui/dungeon.py.
 Pure Python: no engine / GUI.
 
 Covers a lone map opened as a one-map dungeon, the v2 round trip (maps named by their

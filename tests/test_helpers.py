@@ -120,7 +120,7 @@ def create_armor(ac_base=10):
     return armor
 
 
-# ── Fixture campaign (plans/SAVE_LAYOUT_PLAN.md, D12) ───────────────────────
+# ── Fixture campaign (plans/archive/SAVE_LAYOUT_PLAN.md, D12) ───────────────────────
 FIXTURE_MAP = "test-grid"          # library map name in the fixture campaign
 FIXTURE_DUNGEON = "test-dungeon"   # one-map dungeon over FIXTURE_MAP
 

@@ -1,4 +1,4 @@
-"""Where every saved file lives (plans/SAVE_LAYOUT_PLAN.md, D12).
+"""Where every saved file lives (plans/archive/SAVE_LAYOUT_PLAN.md, D12).
 
 Stdlib only, like ``atomic_io``: the tools and the roster use it without the GUI. This
 module is the only place that builds a save path; nothing else concatenates sidecar

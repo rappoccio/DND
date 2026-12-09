@@ -1,4 +1,4 @@
-"""Map facts, dungeon facts and play state (plans/SAVE_LAYOUT_PLAN.md D3–D6).
+"""Map facts, dungeon facts and play state (plans/archive/SAVE_LAYOUT_PLAN.md D3–D6).
 
 Stdlib only. The app today keeps one ``_terrain.json`` per scene that mixes three kinds
 of data; the new layout stores each where it belongs:

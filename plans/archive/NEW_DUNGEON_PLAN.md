@@ -11,7 +11,7 @@ Step 5 (live check) done 2026-12-08.** Came out of the request that New Dungeon
 create `encounters/<campaign>/<dungeon>/` and bring in the map, terrain and PCs, instead of
 writing an old-style `<map>.dungeon.json` next to the map.
 
-Builds on plans/SAVE_LAYOUT_PLAN.md (D1–D12). That plan already has the layout,
+Builds on plans/archive/SAVE_LAYOUT_PLAN.md (D1–D12). That plan already has the layout,
 `save_layout.Campaign` / `DungeonLayout` and `CampaignStore`. New maps reached the layout
 only through the hand-run `tools/migrate_layout.py`. This plan gives the app its own way
 to create campaign dungeons. Version 1 dungeons stay (U5, reversed): a random encounter

@@ -72,7 +72,7 @@ from typing import Iterable, Optional
 from atomic_io import atomic_write_json
 
 DUNGEON_SCHEMA_VERSION = 1
-# plans/SAVE_LAYOUT_PLAN.md D4: ``<campaign>/<dungeon>/dungeon.json``. A page is named by
+# plans/archive/SAVE_LAYOUT_PLAN.md D4: ``<campaign>/<dungeon>/dungeon.json``. A page is named by
 # its map (``maps/<map>/`` in the dungeon and in the library), so a map appears at most
 # once per dungeon and the page id IS the map name. Version 1 (``<name>.dungeon.json``,
 # pages naming a PNG and an encounter file) is still read and written until the app is

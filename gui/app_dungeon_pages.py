@@ -1068,7 +1068,7 @@ def on_open_dungeon_chosen(app, path: str):
 
 
 def open_campaign_dungeon(app, manifest: str, run_name: str = save_layout.DEFAULT_RUN):
-    """Open a dungeon of a campaign (plans/SAVE_LAYOUT_PLAN.md D4/D6) on the map its
+    """Open a dungeon of a campaign (plans/archive/SAVE_LAYOUT_PLAN.md D4/D6) on the map its
     run was last on, else its entry map. Everything the scene reads and writes then
     goes through a CampaignStore: map.json, dungeon.json and the run."""
     try:

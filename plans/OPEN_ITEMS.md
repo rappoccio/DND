@@ -89,13 +89,15 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 ### App refactor (`plans/APP_REFACTOR_PLAN.md`)
 - [decide] A9 (deferred by user): split `_perform_action` and `_handle_events` into dispatch tables.
 
-### Save layout (`plans/SAVE_LAYOUT_PLAN.md`)
-- [stale doc / verify] Status line stops at "5c next". Steps 5c–10 (campaign Save/Load,
-  encounters into runs, PCs folder, session lifetime, autosave ring under the run, file
-  browsers, docs) appear to have been absorbed by later plans (New Dungeon, Dungeon Releases,
-  Join Code, wizard). Confirm and close, or list what's left.
-- [code] Open bug noted there: a creature on a blocked cell is skipped on load and dropped by
-  the next save (Ravenloft Swarm of Bats 9, Aodhan, Ireena, Sithicus Pixie 18).
+### Save layout (`plans/archive/SAVE_LAYOUT_PLAN.md`) — CLOSED 2026-12-09
+Steps 5c–10 checked against code: absorbed by Dungeon Releases, New Dungeon, Dungeon Wizard and
+`pc_sheets.py` (details in the plan's status line).
+- [x] Blocked-cell load bug — fixed `aaba9a6` (creature moved to nearest open cell, named in the
+  log; `tests/test_load_blocked_alignment.py`). Swarm of Bats 9 / Pixie 18, lost earlier, not
+  restored (user's call).
+- [new work] Save run as / run picker: `DungeonLayout.list_runs()` exists, the app only uses `main`.
+- [new work] Encounters added to the run with On Deck by encounter: `run_state.add_encounter` is
+  never called; Load Encounter replaces a page's creatures instead.
 
 ### Dungeon levels — found along the way — COMPLETE 2026-12-09 (plan itself complete 2026-12-08)
 `DUNGEON_LEVELS_PLAN.md` is closed: 0.2, Phase 2B step 5 and the Ravenloft acceptance walk

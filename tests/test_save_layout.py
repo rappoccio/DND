@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Tests for gui/save_layout.py, step 1 of plans/SAVE_LAYOUT_PLAN.md (D1–D12 paths).
+Tests for gui/save_layout.py, step 1 of plans/archive/SAVE_LAYOUT_PLAN.md (D1–D12 paths).
 
 Covers slugs, finding the campaign from anywhere inside it, the campaign's fixed paths,
 listing dungeons / PCs / encounters / runs, the child-first lookup of a dungeon map's

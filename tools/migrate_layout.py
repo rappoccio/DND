@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Move the three campaigns to the new save layout (plans/SAVE_LAYOUT_PLAN.md, step 4).
+"""Move the three campaigns to the new save layout (plans/archive/SAVE_LAYOUT_PLAN.md, step 4).
 
 One recipe per campaign, because the choices are per campaign (which roster is the live
 run, which terrain is the map, which images are originals and which are a dungeon's

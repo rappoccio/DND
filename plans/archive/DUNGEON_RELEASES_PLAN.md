@@ -3,7 +3,7 @@
 **Status 2026-11-06: complete. Step 0 frozen (D1–D10), steps 1–7 done.** These decisions change
 only by a dated amendment with a reason, agreed with the user.
 
-Builds on `plans/SAVE_LAYOUT_PLAN.md` (a dungeon's design is `dungeon.json` + `maps/`, play
+Builds on `plans/archive/SAVE_LAYOUT_PLAN.md` (a dungeon's design is `dungeon.json` + `maps/`, play
 state is `runs/<run>/run.json`). `CampaignStore` already keeps the two apart, which is what
 makes these features cheap.
 

@@ -97,7 +97,7 @@ class LegacyStore:
 
 
 class CampaignStore:
-    """A run of a dungeon in a campaign (plans/SAVE_LAYOUT_PLAN.md D3–D6).
+    """A run of a dungeon in a campaign (plans/archive/SAVE_LAYOUT_PLAN.md D3–D6).
 
     The run document is held in memory and written whole on every change; ``map.json``
     is written to the dungeon's copy (D3) only when its content changed, and

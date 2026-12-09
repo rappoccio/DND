@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Opening and playing a campaign dungeon: step 5b of plans/SAVE_LAYOUT_PLAN.md.
+"""Opening and playing a campaign dungeon: step 5b of plans/archive/SAVE_LAYOUT_PLAN.md.
 
 A headless App on a fixture campaign with a two-map dungeon (``hall`` on z=0, ``tower``
 on z=1), both maps' art and map.json in the campaign library:

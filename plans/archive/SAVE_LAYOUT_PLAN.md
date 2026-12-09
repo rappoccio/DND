@@ -1,6 +1,8 @@
 # Save layout: campaigns, maps, encounters, PCs
 
-**Status 2026-11-05: Step 0 frozen (D1–D12). Steps 1–3 done (c8914a9, e6211d4); step 4 applied 2026-11-05; step 5a–5b done (committed 9059b50, 214/0).** Came out of the Sithicus folder: seven
+**Status 2026-12-09: CLOSED.** Steps 1–5b done here (c8914a9, e6211d4, migration applied 2026-11-05, 9059b50). The rest was absorbed by later plans, checked against code 2026-12-09: campaign Save/Load → Dungeon Releases (Save Game / Load Save File, `runs/<run>/saves/`); PCs folder (6) → `pc_sheets.py` + Load PCs; session (7) → 5b; autosave (8) lands under the run as `runs/<run>/<map>_autosave/`; Generate Dungeon → Dungeon Wizard / New Dungeon; v1 reading kept on purpose (New Dungeon). Not built, moved to OPEN_ITEMS as new work: Save run as / run picker, and encounters added to the run with On Deck by encounter. The blocked-cell load bug below was fixed in aaba9a6; Swarm of Bats 9 and Pixie 18, lost before the fix, are not restored (user's call).
+
+_Earlier: Step 0 frozen (D1–D12)._ Came out of the Sithicus folder: seven
 copies of one map's terrain, names compounding (`_dungeon_dungeon_dungeon_agents.json`),
 and edge doors "missing" from generated encounters.
 
