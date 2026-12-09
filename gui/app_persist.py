@@ -560,6 +560,8 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
             "agent_class_levels": {rpg.CharacterClass(i).name: lvl
                                    for i, lvl in enumerate(s.class_levels) if lvl > 0},
             "agent_barbarian_subclass": s.barbarian_subclass.name,
+            "agent_wild_heart_rage_choice": s.wild_heart_rage_choice.name,
+            "agent_wild_heart_aspect": s.wild_heart_aspect.name,
             "agent_wild_heart_power": s.wild_heart_power.name,
             "agent_rage_of_gods_used": s.rage_of_gods_used,
             "agent_fighter_subclass": s.fighter_subclass.name,

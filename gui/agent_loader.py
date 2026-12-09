@@ -321,6 +321,12 @@ def restore_class_resources(stats, agent_dict, rpg_module=None):
     # OR with the loaded value so an explicitly-saved True is never clobbered.
     stats.has_branches_of_the_tree = (
         stats.has_branches_of_the_tree or (barb == "WorldTree" and char_level >= 6))
+    whr = agent_dict.get("agent_wild_heart_rage_choice", "NONE")
+    if whr != "NONE":
+        stats.wild_heart_rage_choice = getattr(rpg_module.WildHeartRageChoice, whr)
+    wha = agent_dict.get("agent_wild_heart_aspect", "NONE")
+    if wha != "NONE":
+        stats.wild_heart_aspect = getattr(rpg_module.WildHeartAspect, wha)
     whp = agent_dict.get("agent_wild_heart_power", "NONE")
     if whp != "NONE":
         stats.wild_heart_power = getattr(rpg_module.WildHeartPower, whp)

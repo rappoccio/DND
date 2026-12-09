@@ -77,9 +77,12 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 
 ### Barbarian (`plans/CLASS_STATUSES.md`)
 - ~~[code] L14 subclass-capstone GUI buttons~~ — done 2026-12-09: Rage of the Gods, Travel along
-  the Tree and Berserker Retaliation hooked up (`tests/test_barbarian_l14_gui.py`).
-- [code] Wild Heart rage/aspect/power choices have no character-setup picker; set only via
-  saved agent JSON / import.
+  the Tree and Berserker Retaliation hooked up (`tests/test_barbarian_l14_gui.py`), committed
+  7504aca, live-checked 2026-12-09. COMPLETE.
+- ~~[code] Wild Heart rage/aspect/power choices have no character-setup picker~~ — done
+  2026-12-09: Edit Stats rows (Rage form L3, Aspect L6, Power L14, locked while raging), all
+  three saved/loaded, and Edit Stats OK no longer refills unless the build changes (d0d6104).
+  `tests/test_wild_heart.py`. Live-checked 2026-12-09. COMPLETE.
 - Scope-deferred: Bard Countercharm, Dance/Lore L14; Warlock Lessons invocations.
 
 ### QOL (`plans/QOL.md`, Open section)

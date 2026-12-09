@@ -77,6 +77,12 @@ def show_agent_menu(app, hit, pos):
         is_hunter = (stats.has_class(rpg.CharacterClass.Ranger) and stats.ranger_subclass.name == "Hunter")
         hunter_prey_name = stats.hunter_prey.name if is_hunter else "NONE"
         defensive_tactics_name = stats.defensive_tactics.name if is_hunter else "NONE"
+        is_wild_heart = (stats.has_class(rpg.CharacterClass.Barbarian)
+                         and stats.barbarian_subclass.name == "WildHeart")
+        wh_rage = stats.wild_heart_rage_choice.name if is_wild_heart else "NONE"
+        wh_aspect = stats.wild_heart_aspect.name if is_wild_heart else "NONE"
+        wh_power = stats.wild_heart_power.name if is_wild_heart else "NONE"
+        wh_locked = is_wild_heart and app.combat.get_agent_conditions(app.bm, h).raging
         app.stats_dialog.open(
             app.screen, h, pt2.name, stats,
             class_name, char_level,
@@ -89,7 +95,9 @@ def show_agent_menu(app, hit, pos):
             hunter_prey_name=hunter_prey_name,
             defensive_tactics_name=defensive_tactics_name,
             weapon=next((w for w in app.combat.get_agent_weapons(app.bm, h) if w.name), None),
-            item_bonuses=app.combat.carried_item_bonuses(app.bm, h))
+            item_bonuses=app.combat.carried_item_bonuses(app.bm, h),
+            wild_heart_rage_name=wh_rage, wild_heart_aspect_name=wh_aspect,
+            wild_heart_power_name=wh_power, wild_heart_locked=wh_locked)
     def _open_weapons(h=hit):
         pt2 = app.bm.placed_agents[h]
         weapon_array = app.combat.get_agent_weapons(app.bm, h)

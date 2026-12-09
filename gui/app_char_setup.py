@@ -188,7 +188,7 @@ def set_general_feats(stats, names):
         stats.add_feat(n)
 
 
-def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_name: str = "None", char_level: int = 1, npc_data: dict = None, subclass_name: str = "NONE", eldritch_invocations: list = None, blessed_strike_name: str = "NONE", origin_feat: str = "NONE", general_feats: list = None, elemental_adept_types: list = None, hunter_prey_name: str = "NONE", defensive_tactics_name: str = "NONE", draconic_affinity_type: int = -1, metamagic_options: list = None, irresistible_offense_ability: int = 0, class_levels: dict = None, subclasses: dict = None, species: str = None, arcane_shot_options: list = None, species_option: str = None, species_size: str = None, species_spell_ability: int = None, species_skill: str = None, versatile_feat: str = "NONE"):
+def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_name: str = "None", char_level: int = 1, npc_data: dict = None, subclass_name: str = "NONE", eldritch_invocations: list = None, blessed_strike_name: str = "NONE", origin_feat: str = "NONE", general_feats: list = None, elemental_adept_types: list = None, hunter_prey_name: str = "NONE", defensive_tactics_name: str = "NONE", draconic_affinity_type: int = -1, metamagic_options: list = None, irresistible_offense_ability: int = 0, class_levels: dict = None, subclasses: dict = None, species: str = None, arcane_shot_options: list = None, species_option: str = None, species_size: str = None, species_spell_ability: int = None, species_skill: str = None, versatile_feat: str = "NONE", wild_heart_rage_name: str = "NONE", wild_heart_aspect_name: str = "NONE", wild_heart_power_name: str = "NONE"):
     """Called by StatsDialog when the user clicks OK.
 
     Multiclassing (MULTICLASSING_PLAN.md Phase 5): `class_levels` ({class:level})
@@ -274,6 +274,19 @@ def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_nam
     if "Barbarian" in cl_map:
         stats.has_branches_of_the_tree = (
             sub_map.get("Barbarian") == "WorldTree" and cl_map["Barbarian"] >= 6)
+    # Wild Heart choices (L3 Rage of the Wilds, L6 Aspect, L14 Power): an explicit choice wins,
+    # else the existing value is kept. Any other build clears them, so a re-classed barbarian
+    # doesn't carry stale choices. Build choices only: they don't change build_key (no refill).
+    if "Barbarian" in cl_map and sub_map.get("Barbarian") == "WildHeart":
+        for field, enum, name in (("wild_heart_rage_choice", rpg.WildHeartRageChoice, wild_heart_rage_name),
+                                  ("wild_heart_aspect", rpg.WildHeartAspect, wild_heart_aspect_name),
+                                  ("wild_heart_power", rpg.WildHeartPower, wild_heart_power_name)):
+            if name not in (None, "NONE"):
+                setattr(stats, field, getattr(enum, name))
+    else:
+        stats.wild_heart_rage_choice = rpg.WildHeartRageChoice.NONE
+        stats.wild_heart_aspect = rpg.WildHeartAspect.NONE
+        stats.wild_heart_power = rpg.WildHeartPower.NONE
     # Ranger Hunter / Beast Master defaults.
     if "Ranger" in cl_map:
         rlvl = cl_map["Ranger"]

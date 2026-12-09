@@ -2168,6 +2168,16 @@ class StatsDialog:
         self._hunter_prey_rects: dict = {}
         self._defensive_tactics_name = "NONE"    # Hunter L7 Defensive Tactics choice
         self._defensive_tactics_rects: dict = {}
+        # Wild Heart Barbarian choices (L3 Rage of the Wilds, L6 Aspect, L14 Power). The table
+        # adjusts them here; they're read-only while raging, since the engine applies the choice
+        # at Rage start and undoes whatever is set at Rage end.
+        self._wild_heart_rage_name = "NONE"
+        self._wild_heart_rage_rects: dict = {}
+        self._wild_heart_aspect_name = "NONE"
+        self._wild_heart_aspect_rects: dict = {}
+        self._wild_heart_power_name = "NONE"
+        self._wild_heart_power_rects: dict = {}
+        self._wild_heart_locked = False
         self._char_level         = 1
         # Multiclassing (MULTICLASSING_PLAN.md Phase 5): the class cycle + level
         # stepper + subclass picker edit ONE *focused* class at a time; these two
@@ -2217,7 +2227,9 @@ class StatsDialog:
 
     # ── public API ───────────────────────────────────────────────────────────
     def open(self, screen, agent_idx: int, agent_name: str, stats, class_name: str, char_level: int, callback, is_npc=False, npc_spell_groups=None, armor_list=None, subclass_name: str = "NONE", blessed_strike_name: str = "NONE", hunter_prey_name: str = "NONE", defensive_tactics_name: str = "NONE",
-             weapon=None, item_bonuses=None):
+             weapon=None, item_bonuses=None, wild_heart_rage_name: str = "NONE",
+             wild_heart_aspect_name: str = "NONE", wild_heart_power_name: str = "NONE",
+             wild_heart_locked: bool = False):
         self.active             = True
         # Live totals in the +Hit / +Spell labels (like Armor Class): the stats object is
         # this dialog's own copy (on OK the app re-reads the engine's), so _bonus_totals
@@ -2232,6 +2244,11 @@ class StatsDialog:
         self._blessed_strike_name = blessed_strike_name
         self._hunter_prey_name  = hunter_prey_name
         self._defensive_tactics_name = defensive_tactics_name
+        self._wild_heart_rage_name = wild_heart_rage_name
+        self._wild_heart_aspect_name = wild_heart_aspect_name
+        self._wild_heart_power_name = wild_heart_power_name
+        self._wild_heart_locked = bool(wild_heart_locked)
+        self._wild_heart_rage_rects = {}; self._wild_heart_aspect_rects = {}; self._wild_heart_power_rects = {}
         # Build the multiclass maps straight off the stats object (class_levels is a
         # list indexed by the CharacterClass enum). class_name/char_level passed in
         # are the PRIMARY class / TOTAL level; the focused stepper edits the focused
@@ -2676,7 +2693,10 @@ class StatsDialog:
             # Hunter's Prey / Defensive Tactics cycle buttons (Hunter Ranger). Each picker stores its
             # current name in an attribute; cycle it left/right within the available list.
             for rects, attr in ((self._hunter_prey_rects, "_hunter_prey_name"),
-                                (self._defensive_tactics_rects, "_defensive_tactics_name")):
+                                (self._defensive_tactics_rects, "_defensive_tactics_name"),
+                                (self._wild_heart_rage_rects, "_wild_heart_rage_name"),
+                                (self._wild_heart_aspect_rects, "_wild_heart_aspect_name"),
+                                (self._wild_heart_power_rects, "_wild_heart_power_name")):
                 if not rects:
                     continue
                 available = rects.get("available", [])
@@ -2688,7 +2708,8 @@ class StatsDialog:
                     setattr(self, attr, available[(idx - 1) % len(available)])
                     return True
                 if available and right_rect and right_rect.collidepoint(event.pos):
-                    idx = available.index(cur) if cur in available else 0
+                    # From a value not in the list (Wild Heart's "None"), > lands on the first.
+                    idx = available.index(cur) if cur in available else -1
                     setattr(self, attr, available[(idx + 1) % len(available)])
                     return True
 
@@ -2855,7 +2876,10 @@ class StatsDialog:
                      species_option=self._species_option, species_size=self._species_size,
                      species_spell_ability=self._species_ability,
                      species_skill=self._species_skill or "",
-                     versatile_feat=self._versatile_feat)
+                     versatile_feat=self._versatile_feat,
+                     wild_heart_rage_name=self._wild_heart_rage_name,
+                     wild_heart_aspect_name=self._wild_heart_aspect_name,
+                     wild_heart_power_name=self._wild_heart_power_name)
         self.active = False
 
     def _normalize_species_choices(self):
@@ -3236,6 +3260,7 @@ class StatsDialog:
                     _rt = self.font_sm.render(">", True, (220, 210, 240)); screen.blit(_rt, _rt.get_rect(center=right_bs_r.center))
                     self._blessed_strike_rects = {"left": left_bs_r, "right": right_bs_r,
                                                   "available": ["NONE", "DivineStrike", "PotentSpellcasting"]}
+                    self._wild_heart_rage_rects = {}; self._wild_heart_aspect_rects = {}; self._wild_heart_power_rects = {}
                     npc_checkbox_y = bs_y + 24
                 # Hunter's Prey (L3) + Defensive Tactics (L7) pickers (Hunter Ranger only). Each is a
                 # left/right cycle picker like Blessed Strikes; the chosen enum names round-trip to the
@@ -3266,6 +3291,45 @@ class StatsDialog:
                         self._defensive_tactics_rects = {}
                         npc_checkbox_y = hp_y + 24
                     self._blessed_strike_rects = {}
+                    self._wild_heart_rage_rects = {}; self._wild_heart_aspect_rects = {}; self._wild_heart_power_rects = {}
+                # Wild Heart Barbarian: Rage of the Wilds (L3), Aspect of the Wilds (L6), Power of
+                # the Wilds (L14). `lvl` is the focused class's own level, i.e. the Barbarian level.
+                # Locked rows draw without arrows and keep no rects, so clicks don't reach them.
+                elif self._class_name == "Barbarian" and self._subclass_name == "WildHeart" and lvl >= 3:
+                    locked = self._wild_heart_locked
+                    def _wh_row(name, label, available, y):
+                        screen.blit(self.font_sm.render(label, True, self.C_LABEL), (dlg.x + PAD, y))
+                        l_r = pygame.Rect(dlg.x + PAD + 95, y, 20, 16)
+                        r_r = pygame.Rect(dlg.right - PAD - 20, y, 20, 16)
+                        t_r = pygame.Rect(l_r.right + 4, y, r_r.left - l_r.right - 8, 16)
+                        shown = "None" if name == "NONE" else name
+                        if locked:
+                            t_r = pygame.Rect(l_r.left, y, r_r.right - l_r.left, 16)
+                            shown += " (locked while raging)"
+                        cells = [(t_r, shown)] if locked else [(l_r, "<"), (t_r, shown), (r_r, ">")]
+                        for rr, txt in cells:
+                            pygame.draw.rect(screen, (60, 55, 80), rr, border_radius=2)
+                            pygame.draw.rect(screen, (120, 100, 150), rr, 1, border_radius=2)
+                            _s = self.font_sm.render(txt, True, (150, 145, 165) if locked else (220, 210, 240))
+                            screen.blit(_s, _s.get_rect(center=rr.center))
+                        return {} if locked else {"left": l_r, "right": r_r, "available": available}
+                    row_y = subclass_y + 24
+                    self._wild_heart_rage_rects = _wh_row(
+                        self._wild_heart_rage_name, "Rage form:", ["Bear", "Eagle", "Wolf"], row_y)
+                    self._wild_heart_aspect_rects = {}
+                    self._wild_heart_power_rects = {}
+                    if lvl >= 6:
+                        row_y += 24
+                        self._wild_heart_aspect_rects = _wh_row(
+                            self._wild_heart_aspect_name, "Aspect:", ["Owl", "Panther", "Salmon"], row_y)
+                    if lvl >= 14:
+                        row_y += 24
+                        self._wild_heart_power_rects = _wh_row(
+                            self._wild_heart_power_name, "Power:", ["Falcon", "Lion", "Ram"], row_y)
+                    npc_checkbox_y = row_y + 24
+                    self._blessed_strike_rects = {}
+                    self._hunter_prey_rects = {}
+                    self._defensive_tactics_rects = {}
                 elif self._class_name == "Sorcerer" and self._subclass_name == "Draconic" and lvl >= 6:
                     # Dragon Ancestry picker: single-select button showing current choice (or "None").
                     btn_y = subclass_y + 24
@@ -3280,11 +3344,17 @@ class StatsDialog:
                     self._blessed_strike_rects = {}
                     self._hunter_prey_rects = {}
                     self._defensive_tactics_rects = {}
+                    self._wild_heart_rage_rects = {}
+                    self._wild_heart_aspect_rects = {}
+                    self._wild_heart_power_rects = {}
                     npc_checkbox_y = btn_y + 28
                 else:
                     self._blessed_strike_rects = {}
                     self._hunter_prey_rects = {}
                     self._defensive_tactics_rects = {}
+                    self._wild_heart_rage_rects = {}
+                    self._wild_heart_aspect_rects = {}
+                    self._wild_heart_power_rects = {}
                     self._draconic_affinity_btn_rect = None
                     npc_checkbox_y = subclass_y + 24
             else:
@@ -3292,6 +3362,9 @@ class StatsDialog:
                 self._blessed_strike_rects = {}
                 self._hunter_prey_rects = {}
                 self._defensive_tactics_rects = {}
+                self._wild_heart_rage_rects = {}
+                self._wild_heart_aspect_rects = {}
+                self._wild_heart_power_rects = {}
                 npc_checkbox_y = class_y + 24
         else:
             self._class_rects = {}
@@ -3299,6 +3372,9 @@ class StatsDialog:
             self._blessed_strike_rects = {}
             self._hunter_prey_rects = {}
             self._defensive_tactics_rects = {}
+            self._wild_heart_rage_rects = {}
+            self._wild_heart_aspect_rects = {}
+            self._wild_heart_power_rects = {}
             npc_checkbox_y = dlg.y + self.HDR_H + self.PAD + 300
 
         # ── Warlock Eldritch Invocations ──────────────────────────────────
