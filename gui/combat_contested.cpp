@@ -65,11 +65,10 @@ ShoveResult CombatEngine::executeShove(BattleMap& bm, const ShoveAction& action)
     auto& attacker = agents[action.attacker_idx];
     auto& target = agents[action.target_idx];
 
-    // Check adjacency (within 5ft = 1 cell in any direction)
-    int dx = std::abs(target.origin.col - attacker.origin.col);
-    int dy = std::abs(target.origin.row - attacker.origin.row);
-    int distance_cells = std::max(dx, dy);  // Chebyshev distance
-    if (distance_cells > 1) {
+    // Check adjacency (within 5ft), measured between the two footprints so a
+    // Large or bigger creature reaches from every edge, not just its origin cell.
+    if (footprintDistance(attacker.origin, attacker.agent->getSize(),
+                          target.origin, target.agent->getSize()) > 1) {
         result.log_message = "Target is not adjacent (within 5 feet).";
         return result;
     }
@@ -654,11 +653,10 @@ GrappleResult CombatEngine::executeGrapple(BattleMap& bm, const GrappleAction& a
     auto& attacker = agents[action.attacker_idx];
     auto& target = agents[action.target_idx];
 
-    // Check adjacency (within 5ft = 1 cell in any direction)
-    int dx = std::abs(target.origin.col - attacker.origin.col);
-    int dy = std::abs(target.origin.row - attacker.origin.row);
-    int distance_cells = std::max(dx, dy);  // Chebyshev distance
-    if (distance_cells > 1) {
+    // Check adjacency (within 5ft), measured between the two footprints so a
+    // Large or bigger creature reaches from every edge, not just its origin cell.
+    if (footprintDistance(attacker.origin, attacker.agent->getSize(),
+                          target.origin, target.agent->getSize()) > 1) {
         result.log_message = "Target is not adjacent (within 5 feet).";
         return result;
     }

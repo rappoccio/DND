@@ -108,6 +108,35 @@ def test_grapple_requires_adjacency():
     assert not result.valid, "Grapple requires adjacency (within 1 cell)"
     print("✅ Grapple requires adjacency")
 
+def test_grapple_and_shove_measure_full_footprint():
+    """DL1: a Large attacker reaches from its far edge, not only its origin cell."""
+    far_msg = "Target is not adjacent (within 5 feet)."
+    # Large attacker at col 5 covers cols 5-6. A target at col 7 touches its far
+    # side (origin distance 2, footprint distance 1); col 8 is one cell beyond.
+    for tgt_col, reachable in ((7, True), (8, False)):
+        for kind in ("grapple", "shove"):
+            bm = setup_battle_map()
+            engine = setup_combat_engine()
+            atk = create_test_agent("Ogre", 5, 5)
+            atk.size = 2
+            atk_idx = add_agent_to_battle(engine, bm, atk)
+            tgt_idx = add_agent_to_battle(engine, bm, create_test_agent("Target", tgt_col, 5))
+            if kind == "grapple":
+                action = rpg.GrappleAction()
+            else:
+                action = rpg.ShoveAction()
+                action.knock_prone = True
+            action.attacker_idx = atk_idx
+            action.target_idx = tgt_idx
+            res = (engine.execute_grapple if kind == "grapple" else engine.execute_shove)(bm, action)
+            if reachable:
+                assert res.valid and res.log_message != far_msg, \
+                    f"{kind} at footprint distance 1 should be accepted: {res.log_message}"
+            else:
+                assert not res.valid and res.log_message == far_msg, \
+                    f"{kind} at footprint distance 2 should be refused: {res.log_message}"
+    print("✅ Grapple and shove measure the full footprint")
+
 def test_grapple_escape_success():
     """Test successful escape from grapple."""
     bm = setup_battle_map()
@@ -427,6 +456,7 @@ def run_all_tests():
         test_grapple_invalid_target_index,
         test_grapple_cannot_self_target,
         test_grapple_requires_adjacency,
+        test_grapple_and_shove_measure_full_footprint,
         test_grapple_escape_success,
         test_grapple_escape_not_grappled,
         test_grappled_agent_cannot_move,
