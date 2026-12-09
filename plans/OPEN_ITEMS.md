@@ -70,13 +70,13 @@ None of these have a name-keyed path or a special payload in `spells.json`:
   from `spells.json` entirely)
 - Verify: the 7 conjure summons in `summons.json` are `"verified": false` approximations.
 
-### Monsters (`plans/Monster Functionality Needed.md`)
+### Monsters (`plans/Monster Functionality Needed.md`) — COMPLETE 2026-12-09
 - ~~[code] Revenant: regain 10 HP/turn unless it took fire/radiant~~ — already in the data
   (Revenant + Vladimir Horngaard: `regeneration_amount` 10, interrupted by Fire/Radiant, since
-  90901b2); regression test added to `tests/test_regeneration.py` 2026-12-09. COMPLETE.
+  90901b2); regression test added to `tests/test_regeneration.py` 2026-12-09 (c6e00ee). COMPLETE.
 - ~~[code] Pack Tactics (wolves, Tough Boss)~~ — done 2026-12-09: `Stats.pack_tactics`, set on
   all 23 stat blocks with the trait; Advantage when a non-Incapacitated ally is within 5 ft of
-  the target (`tests/test_pack_tactics.py`, 312/0). Creatures saved before this keep no flag
+  the target (`tests/test_pack_tactics.py`, 312/0), committed c6e00ee. Creatures saved before this keep no flag
   until re-added from the monster list.
 
 ### Barbarian (`plans/CLASS_STATUSES.md`)
