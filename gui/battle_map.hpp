@@ -248,6 +248,16 @@ struct ActiveTerrainEffect {
     // cell_indices and records each cell's pre-override TerrainType (as int) for exact restoration.
     bool                sets_wall{false};
     std::vector<int>    saved_terrain;
+    // Terrain-shaping spells (SP4: Passwall, Fabricate, Move Earth): the TerrainType (as int) each
+    // cell is painted to, parallel to cell_indices. Empty = no per-cell paint (sets_wall still paints
+    // every cell Wall). Painted and restored by the same applyWallOverride / restoreWallOverride pair.
+    // A cell painted to anything but Wall also counts as open where the image's auto-detection saw a
+    // wall (BattleMap::openedWall_), so Passwall can tunnel through a detected wall as well.
+    std::vector<int>    set_terrain;
+    // Major Image (SP4): the cells block line of sight (an illusory wall) but not movement.
+    bool                blocks_sight{false};
+
+    [[nodiscard]] bool overridesTerrain() const noexcept { return sets_wall || !set_terrain.empty(); }
 };
 
 // ── Active temporary light effect ──────────────────────────────────────────
@@ -861,6 +871,18 @@ public:
                                          bool ward_all_living = false,
                                          bool sets_wall = false);
 
+    // Terrain-shaping spells (SP4). Places a terrain effect that paints each cell to the matching
+    // set_terrain entry (TerrainType as int; parallel to cells, or empty for none) and/or blocks
+    // line of sight over its cells (blocks_sight). Ends like any terrain effect, restoring what it
+    // painted. Cells outside the grid are dropped with their entries. Returns the id, or -1.
+    int placeTerrainShape(std::string name, std::vector<Cell> cells, std::vector<int> set_terrain,
+                          bool blocks_sight, int turns_remaining, int source_agent_idx,
+                          int spell_idx = -1, int cast_level = 0,
+                          bool requires_concentration = false);
+    // A cell walls block for sight or movement: auto-detected (and not opened by a terrain-shaping
+    // effect) or painted Wall terrain.
+    [[nodiscard]] bool isWallCell(Cell c) const noexcept;
+
     // Re-point an anchored terrain effect's footprint (moving emanation follows the caster).
     void setTerrainEffectCells(int effect_id, std::vector<Cell> cells) noexcept;
 
@@ -1162,7 +1184,9 @@ private:
 
     // Temporary terrain effects (spells, items, etc. with duration)
     std::vector<ActiveTerrainEffect> activeTerrainEffects_;
-    std::vector<TerrainDifficulty>   tempTerrainDiff_;  // pre-computed overlay per cell (default Normal)
+    std::vector<TerrainDifficulty>   tempTerrainDiff_;
+    std::vector<uint8_t>             openedWall_;  // per cell: a terrain-shaping effect painted it open (overrides disallowed_)
+    std::vector<uint8_t>             sightBlock_;  // per cell: an illusory wall (Major Image) blocks line of sight  // pre-computed overlay per cell (default Normal)
     int nextEffectId_{0};  // monotonically increasing terrain effect id generator
 
     // Dynamic light effects (spells, DM-placed lights, etc.)

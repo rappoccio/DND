@@ -589,6 +589,8 @@ def dispatch_spell_geometry(app, s, si_, sp_, slot_level_, idx):
             # Oriented wall: click an anchor, then click again to set
             # direction/length (up to the spell's max length).
             hint = "click the wall's start point"
+        elif sp_.name == "Move Earth":
+            hint = "click the area to move, then its destination"
         else:
             hint = "click a map location"
 
@@ -776,8 +778,10 @@ def resolve_spell_cast_aoe(app, cell):
         # Magic Circle / Hallow: the warded types + direction chosen at cast time (see _activate_spell).
         action.ward_creature_mask = getattr(app, "pending_ward_mask", 0)
         action.ward_traps         = getattr(app, "pending_ward_traps", False)
-    if sp.geometry == rpg.SpellGeometry.Rectangle and app.spell_anchor_cell is not None:
-        # Oriented wall: anchor is the first click, `cell` is the endpoint.
+    if ((sp.geometry == rpg.SpellGeometry.Rectangle or sp.name == "Move Earth")
+            and app.spell_anchor_cell is not None):
+        # Oriented wall: anchor is the first click, `cell` is the endpoint. Move Earth: the
+        # anchor is the area to move, `cell` is where it goes.
         action.aoe_col  = app.spell_anchor_cell.col
         action.aoe_row  = app.spell_anchor_cell.row
         action.aoe_col2 = cell.col
@@ -1349,6 +1353,12 @@ def pending_spell_is_wall(app) -> bool:
     """True when the pending AoE spell is an oriented Rectangle 'wall'."""
     sp = app._pending_spell()
     return sp is not None and sp.geometry == rpg.SpellGeometry.Rectangle
+
+
+def pending_spell_is_move_earth(app) -> bool:
+    """True when the pending spell is Move Earth: two clicks, the area then its destination."""
+    sp = app._pending_spell()
+    return sp is not None and sp.name == "Move Earth"
 
 
 def pending_spell_is_harm(app) -> bool:

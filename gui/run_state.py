@@ -182,12 +182,15 @@ def keep_current_design(board: dict, live: dict, wall: int) -> dict:
     terrain = list(live["terrain_type"])
     effects = copy.deepcopy(board.get("terrain_effects", []))
     for e in effects:
-        if e.get("sets_wall"):
+        paint = e.get("set_terrain") or []
+        if e.get("sets_wall") or paint:
+            # Wall of Stone paints every cell Wall; Passwall / Fabricate / Move Earth paint each
+            # cell to its own set_terrain entry. Either remembers what it covered.
             cells = e.get("cell_indices", [])
             e["saved_terrain"] = [terrain[i] if 0 <= i < len(terrain) else 0 for i in cells]
-            for i in cells:
+            for k, i in enumerate(cells):
                 if 0 <= i < len(terrain):
-                    terrain[i] = wall
+                    terrain[i] = paint[k] if k < len(paint) else wall
     out["terrain_effects"] = effects
     out["terrain_type"] = terrain
     out["terrain_mult"] = live["terrain_mult"]

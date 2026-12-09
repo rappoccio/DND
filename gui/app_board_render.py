@@ -174,6 +174,10 @@ def draw_spell_aoe_preview(app, cpx: int):
         caster = app.bm.placed_agents[caster_idx]
         cells = app.bm.prune_blocked_cells(cells, sp, caster.origin, caster.size,
                                             app.spell_anchor_cell)
+    elif sp.name == "Move Earth" and app.spell_anchor_cell is not None:
+        # Move Earth, area chosen: show the area and where it would land.
+        cells = (list(app._area_template(caster_idx, sp, app.spell_anchor_cell))
+                 + list(app._area_template(caster_idx, sp, app.spell_hover_cell)))
     else:
         cells = app._area_template(caster_idx, sp, app.spell_hover_cell)
 
@@ -209,7 +213,8 @@ def draw_spell_aoe_preview(app, cpx: int):
                      pygame.Rect(ax, ay, cpx, cpx), 2)
 
     # Green marker on a wall's anchor (the committed first click)
-    if sp.geometry == rpg.SpellGeometry.Rectangle and app.spell_anchor_cell is not None:
+    if ((sp.geometry == rpg.SpellGeometry.Rectangle or sp.name == "Move Earth")
+            and app.spell_anchor_cell is not None):
         gx, gy = app._cell_to_screen(app.spell_anchor_cell.col,
                                       app.spell_anchor_cell.row)
         pygame.draw.rect(app.screen, (60, 220, 90),

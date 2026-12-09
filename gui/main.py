@@ -3301,7 +3301,17 @@ class App:
                 # chosen effect is cast via _cast_dispel_selection.
                 features.begin_dispel_pick(self, hit, cell, anchor)
             elif self.pending.is_aoe:
-                if self._pending_spell_is_wall():
+                if app_spells.pending_spell_is_move_earth(self):
+                    if self.spell_anchor_cell is None:
+                        # First click: the area to move (its center must be in range).
+                        if app_spells.wall_anchor_in_range(self, cell):
+                            self.spell_anchor_cell = cell
+                            self._combat_log_add("Move Earth: area chosen — click its destination.")
+                        else:
+                            self._combat_log_add("Out of range — pick a closer area.")
+                    else:
+                        self._resolve_spell_cast_aoe(cell)
+                elif self._pending_spell_is_wall():
                     if self.spell_anchor_cell is None:
                         # First click: anchor the wall (must be in range).
                         if app_spells.wall_anchor_in_range(self, cell):

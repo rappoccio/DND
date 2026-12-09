@@ -465,6 +465,18 @@ void bindBattleMap(py::module_& m) {
              "sets_wall=True is a Wall of Stone: each cell becomes solid Wall terrain (impassable +\n"
              "LOS-blocking) for the duration, restored to its original type on removal.\n"
              "Returns unique effect id (for later removal/metadata).")
+        .def("place_terrain_shape", &BattleMap::placeTerrainShape,
+             py::arg("name"), py::arg("cells"), py::arg("set_terrain"), py::arg("blocks_sight"),
+             py::arg("turns_remaining"), py::arg("source_agent_idx"),
+             py::arg("spell_idx") = -1, py::arg("cast_level") = 0,
+             py::arg("requires_concentration") = false,
+             "Terrain-shaping spells (SP4): a terrain effect painting each cell to the matching\n"
+             "set_terrain entry (TerrainType as int; empty list = no paint) and/or, with\n"
+             "blocks_sight, blocking line of sight over its cells. Restored when it ends.\n"
+             "Returns the effect id, or -1 if no cell is on the grid.")
+        .def("is_wall_cell", &BattleMap::isWallCell, py::arg("cell"),
+             "True if the cell is a wall: auto-detected (and not opened by Passwall/Move Earth)\n"
+             "or Wall terrain.")
         .def("set_terrain_effect_cells", &BattleMap::setTerrainEffectCells,
              py::arg("effect_id"), py::arg("cells"),
              "Re-point an anchored terrain effect's footprint (moving emanation).")

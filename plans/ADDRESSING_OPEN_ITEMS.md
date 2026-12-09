@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP3 done 2026-12-09. **Next: SP4.**
+Celestial too (Radiant) as drafted. SP1–SP4 done 2026-12-09. **Next: SP5.**
 
 ### Step 0: decisions
 
@@ -190,7 +190,26 @@ Celestial too (Radiant) as drafted. SP1–SP3 done 2026-12-09. **Next: SP4.**
     `CombatEngine::endWindWalk`), which restores that creature's own speeds; 0 HP ends it too.
     Hover is not modeled separately (no hover flag in the engine), and like Gaseous Form only attacks
     and casts are blocked, not every action other than Dash/Disengage.
-- **SP4** Terrain group (D6).
+- **SP4** Terrain group (D6). **Done 2026-12-09** (316/0), live-checked, `tests/test_spells_sp4.py`:
+  - One engine path, `BattleMap::placeTerrainShape` (`place_terrain_shape`): a terrain effect with a
+    per-cell `set_terrain` paint (parallel to `cell_indices`) and/or `blocks_sight`, painted and
+    restored by the Wall of Stone override pair. A cell painted to anything but Wall also opens an
+    auto-detected wall (`openedWall_`; `is_wall_cell`), so Passwall and Move Earth work on image
+    walls too. `blocks_sight` cells block `hasLineOfSight` (so combat sight and fog reveal), not
+    movement. Both fields are saved; `run_state.keep_current_design` re-paints `set_terrain`.
+    Cast branches are name-keyed (`isTerrainShapingSpell`), like Etherealness.
+  - Passwall: Rectangle aim (wall cell, then direction), 5 ft × 20 ft (`length` 15 in
+    `spells.json`, since `wallCells` counts both ends); wall cells only, doors skipped; 600 rounds,
+    not concentration. Creatures still inside when it ends are not ejected.
+  - Fabricate: Square 10 ft at the click (3×3 cells: odd squares only); Water/Chasm → floor;
+    permanent (`turns -1`), not concentration. It lives in the run, not the dungeon design.
+  - Major Image: Square 20 ft (5×5 cells), concentration, 100 rounds. It also blocks spell-area
+    pruning through it (the illusion is believed); Investigation to see through is not modeled.
+  - Move Earth: two clicks (area, destination) through the wall anchor flow; Square 40 ft (9×9
+    cells); wall cells in the area open and rise at the same offset, skipping occupied, door and
+    off-grid cells; concentration, 1200 rounds.
+  - Fix on the way: a new concentration cast removed **all** the caster's terrain effects
+    (`removeTerrainEffectsBySource`); it now removes only concentration ones, as `dropConcentration` does.
 - **SP5** Transforms (D9).
 - **SP6** Holy Aura, Globe of Invulnerability (D10).
 - **SP7** Time Stop (D10).

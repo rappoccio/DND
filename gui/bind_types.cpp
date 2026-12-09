@@ -3128,7 +3128,12 @@ void bindTypes(py::module_& m) {
         .def_readonly("ward_all_living",   &ActiveTerrainEffect::ward_all_living,
              "Antilife Shell: True if this ward blocks any non-Undead mover (by 'alive?').")
         .def_readonly("sets_wall",         &ActiveTerrainEffect::sets_wall,
-             "Wall of Stone: True if this effect turns its cells into solid Wall terrain.");
+             "Wall of Stone: True if this effect turns its cells into solid Wall terrain.")
+        .def_readonly("set_terrain",       &ActiveTerrainEffect::set_terrain,
+             "Terrain-shaping spells (Passwall, Fabricate, Move Earth): the TerrainType (int) each\n"
+             "cell is painted to, parallel to cell_indices; empty = no per-cell paint.")
+        .def_readonly("blocks_sight",      &ActiveTerrainEffect::blocks_sight,
+             "Major Image: True if the cells block line of sight (an illusory wall), not movement.");
 
     // ── ActiveLightEffect struct ────────────────────────────────────────────
     py::class_<ActiveLightEffect>(m, "ActiveLightEffect")

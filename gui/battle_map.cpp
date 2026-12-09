@@ -420,8 +420,10 @@ bool BattleMap::isBlocked(Cell origin, int size, MovementType mt) const noexcept
             // left as it was; the GUI moves off-grid creatures back on when it loads them.
             if (c.col < 0 || c.row < 0 || c.col >= cols_ || c.row >= rows_) continue;
 
-            // Check if cell is in disallowed_ (auto-detected walls)
-            if (disallowed_.contains(c)) {
+            // Check if cell is in disallowed_ (auto-detected walls), unless a terrain-shaping
+            // effect (Passwall, Move Earth) has opened it
+            const auto ci = static_cast<std::size_t>(c.row * cols_ + c.col);
+            if (disallowed_.contains(c) && !(ci < openedWall_.size() && openedWall_[ci])) {
                 // Walls are passable only to burrowers
                 if (mt != MovementType::Burrow) return true;
                 continue;
@@ -1534,9 +1536,10 @@ bool BattleMap::hasLineOfSight(Cell from, int fromSize,
         const bool inT = (c >= to.col   && c < to.col   + toSize   &&
                           r >= to.row   && r < to.row   + toSize);
         if (inF || inT) return false;
-        // Check both auto-detected walls and manually-set Wall terrain
-        if (disallowed_.contains({c, r})) return true;
-        return terrainType_[r * cols_ + c] == TerrainType::Wall;
+        // Auto-detected walls (unless opened), Wall terrain, and an illusory wall (Major Image)
+        const auto i = static_cast<std::size_t>(r * cols_ + c);
+        if (i < sightBlock_.size() && sightBlock_[i]) return true;
+        return isWallCell(Cell{c, r});
     };
 
     // Test a single 1×1 pair (fc,fr) → (tc,tr).
@@ -2569,15 +2572,69 @@ void BattleMap::initNpcSpellGroups(int agent_idx,
 void BattleMap::updateTerrain() {
     // Reset to Normal (no effect)
     std::fill(tempTerrainDiff_.begin(), tempTerrainDiff_.end(), TerrainDifficulty::Normal);
+    const std::size_t n = static_cast<std::size_t>(std::max(0, rows_)) * static_cast<std::size_t>(std::max(0, cols_));
+    openedWall_.assign(n, 0);
+    sightBlock_.assign(n, 0);
 
     // Apply all active effects, keeping the most restrictive per cell
     for (const auto& effect : activeTerrainEffects_) {
-        for (int idx : effect.cell_indices) {
-            if (idx >= 0 && static_cast<std::size_t>(idx) < tempTerrainDiff_.size()) {
-                tempTerrainDiff_[idx] = std::max(tempTerrainDiff_[idx], effect.difficulty);
-            }
+        for (std::size_t k = 0; k < effect.cell_indices.size(); ++k) {
+            const int idx = effect.cell_indices[k];
+            if (idx < 0) continue;
+            const auto i = static_cast<std::size_t>(idx);
+            if (i < tempTerrainDiff_.size())
+                tempTerrainDiff_[i] = std::max(tempTerrainDiff_[i], effect.difficulty);
+            if (i >= n) continue;
+            if (effect.blocks_sight) sightBlock_[i] = 1;
+            if (k < effect.set_terrain.size() &&
+                effect.set_terrain[k] != static_cast<int>(TerrainType::Wall))
+                openedWall_[i] = 1;
         }
     }
+}
+
+bool BattleMap::isWallCell(Cell c) const noexcept {
+    if (c.col < 0 || c.row < 0 || c.col >= cols_ || c.row >= rows_) return false;
+    const auto i = static_cast<std::size_t>(c.row) * static_cast<std::size_t>(cols_)
+                 + static_cast<std::size_t>(c.col);
+    if (i < terrainType_.size() && terrainType_[i] == TerrainType::Wall) return true;
+    if (i < openedWall_.size() && openedWall_[i]) return false;
+    return disallowed_.contains(c);
+}
+
+int BattleMap::placeTerrainShape(std::string name, std::vector<Cell> cells,
+                                 std::vector<int> set_terrain, bool blocks_sight,
+                                 int turns_remaining, int source_agent_idx,
+                                 int spell_idx, int cast_level, bool requires_concentration) {
+    ActiveTerrainEffect effect{};
+    effect.name = std::move(name);
+    effect.difficulty = TerrainDifficulty::Normal;
+    effect.turns_remaining = turns_remaining;
+    effect.source_agent_idx = source_agent_idx;
+    effect.slip_save_dc = 10;
+    effect.slip_distance_feet = 5;
+    effect.spell_idx = spell_idx;
+    effect.cast_level = cast_level;
+    effect.requires_concentration = requires_concentration;
+    effect.anchor_agent_idx = -1;
+    effect.blocks_sight = blocks_sight;
+    const bool paint = !set_terrain.empty();
+    for (std::size_t k = 0; k < cells.size(); ++k) {
+        const Cell& c = cells[k];
+        if (c.col < 0 || c.col >= cols_ || c.row < 0 || c.row >= rows_) continue;
+        effect.cell_indices.push_back(c.row * cols_ + c.col);
+        if (paint)
+            effect.set_terrain.push_back(k < set_terrain.size() ? set_terrain[k]
+                                                                : static_cast<int>(TerrainType::Standard));
+    }
+    if (effect.cell_indices.empty())
+        return -1;
+    effect.id = nextEffectId_++;
+    if (effect.overridesTerrain())
+        applyWallOverride(effect);
+    activeTerrainEffects_.push_back(effect);
+    updateTerrain();
+    return effect.id;
 }
 
 int BattleMap::placeTerrainEffect(std::string name,
@@ -2629,11 +2686,13 @@ int BattleMap::placeTerrainEffect(std::string name,
         ward_traps,
         ward_all_living,
         sets_wall,
-        {}                       // saved_terrain filled in by applyWallOverride below
+        {},                      // saved_terrain filled in by applyWallOverride below
+        {},                      // set_terrain: none (sets_wall paints every cell Wall)
+        false                    // blocks_sight
     };
     // Wall of Stone: overwrite the effect's cells with solid Wall terrain (saving originals so
     // removal restores them). Done before push_back so the pushed copy carries saved_terrain.
-    if (effect.sets_wall)
+    if (effect.overridesTerrain())
         applyWallOverride(effect);
     activeTerrainEffects_.push_back(effect);
 
@@ -2653,7 +2712,9 @@ void BattleMap::applyWallOverride(ActiveTerrainEffect& e) {
             continue;
         }
         e.saved_terrain.push_back(static_cast<int>(terrainType_[static_cast<std::size_t>(idx)]));
-        terrainType_[static_cast<std::size_t>(idx)] = TerrainType::Wall;
+        const std::size_t k = e.saved_terrain.size() - 1;
+        terrainType_[static_cast<std::size_t>(idx)] =
+            k < e.set_terrain.size() ? static_cast<TerrainType>(e.set_terrain[k]) : TerrainType::Wall;
     }
 }
 
@@ -2693,7 +2754,7 @@ std::vector<int> BattleMap::tickTerrainEffects(int source_agent_idx) {
 
         --effect.turns_remaining;
         if (effect.turns_remaining <= 0) {
-            if (effect.sets_wall) restoreWallOverride(effect);
+            if (effect.overridesTerrain()) restoreWallOverride(effect);
             expired.push_back(effect.id);
             return true;
         }
@@ -2719,7 +2780,7 @@ std::vector<int> BattleMap::tickDMTerrainEffects() {
 
         --effect.turns_remaining;
         if (effect.turns_remaining <= 0) {
-            if (effect.sets_wall) restoreWallOverride(effect);
+            if (effect.overridesTerrain()) restoreWallOverride(effect);
             expired.push_back(effect.id);
             return true;
         }
@@ -2737,7 +2798,7 @@ std::vector<int> BattleMap::removeTerrainEffectsBySource(int source_agent_idx) {
 
     std::erase_if(activeTerrainEffects_, [&](const ActiveTerrainEffect& effect) {
         if (effect.source_agent_idx == source_agent_idx) {
-            if (effect.sets_wall) restoreWallOverride(effect);
+            if (effect.overridesTerrain()) restoreWallOverride(effect);
             removed.push_back(effect.id);
             return true;
         }
@@ -2753,7 +2814,7 @@ std::vector<int> BattleMap::removeTerrainEffectsBySource(int source_agent_idx) {
 void BattleMap::removeTerrainEffect(int effect_id) {
     std::erase_if(activeTerrainEffects_, [&](const ActiveTerrainEffect& effect) {
         if (effect.id != effect_id) return false;
-        if (effect.sets_wall) restoreWallOverride(effect);
+        if (effect.overridesTerrain()) restoreWallOverride(effect);
         return true;
     });
     updateTerrain();
@@ -2761,9 +2822,11 @@ void BattleMap::removeTerrainEffect(int effect_id) {
 
 void BattleMap::clearTerrainEffects() noexcept {
     for (const auto& effect : activeTerrainEffects_)
-        if (effect.sets_wall) restoreWallOverride(effect);
+        if (effect.overridesTerrain()) restoreWallOverride(effect);
     activeTerrainEffects_.clear();
     std::fill(tempTerrainDiff_.begin(), tempTerrainDiff_.end(), TerrainDifficulty::Normal);
+    std::fill(openedWall_.begin(), openedWall_.end(), std::uint8_t{0});
+    std::fill(sightBlock_.begin(), sightBlock_.end(), std::uint8_t{0});
 }
 
 std::vector<ActiveTerrainEffect> BattleMap::activeTerrainEffects() const {

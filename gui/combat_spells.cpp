@@ -537,6 +537,13 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
 }
 
 // Display name for a Metamagic option (combat-log messages only).
+// Terrain group (SP4, D6): spells that reshape the map through BattleMap::placeTerrainShape rather
+// than lay a damage zone. Name-keyed, like Etherealness.
+static bool isTerrainShapingSpell(const std::string& name) noexcept
+{
+    return name == "Passwall" || name == "Fabricate" || name == "Major Image" || name == "Move Earth";
+}
+
 static const char* metamagicName(MetamagicOption opt) noexcept
 {
     switch (opt) {
@@ -1057,8 +1064,13 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
             cond.concentrating    = false;
             cond.concentrating_on = {};
             bm.setAgentConditions(action.caster_idx, cond);
-            // Remove old spell's terrain when dropping concentration
-            [[maybe_unused]] auto removed_ids = bm.removeTerrainEffectsBySource(action.caster_idx);
+            // Remove old spell's terrain when dropping concentration — its concentration terrain
+            // only: a Passwall or a Fabricate bridge from the same caster is not tied to it.
+            std::vector<int> conc_ids;
+            for (const auto& eff : bm.activeTerrainEffects())
+                if (eff.source_agent_idx == action.caster_idx && eff.requires_concentration)
+                    conc_ids.push_back(eff.id);
+            for (int tid : conc_ids) bm.removeTerrainEffect(tid);
         }
     }
 
@@ -2996,7 +3008,8 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
     // effect would only spam "took 0" each turn — its behavior and rendered footprint both ride on
     // the terrain ward placed further below.
     if (result.valid && sp.duration > 1 && sp.geometry != Spell::Single &&
-        !sp.creates_movement_ward && !sp.ward_blocks_living && !sp.creates_wall_terrain) {
+        !sp.creates_movement_ward && !sp.ward_blocks_living && !sp.creates_wall_terrain &&
+        !isTerrainShapingSpell(sp.name)) {
         std::vector<Cell> effect_cells;
 
         // Calculate cells based on spell geometry
@@ -3208,6 +3221,101 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
                      agentName(bm, action.caster_idx), sp.name);
             }
         }
+    }
+
+    // Terrain group (SP4, D6): DM-click placements that reshape the map through terrain effects
+    // (BattleMap::placeTerrainShape), each restored when the effect ends.
+    if (result.valid && isTerrainShapingSpell(sp.name)) {
+        const Cell aim{action.aoe_col, action.aoe_row};
+        const Cell aim2{action.aoe_col2, action.aoe_row2};
+        const auto& shaper_pa = bm.placedAgents()[static_cast<std::size_t>(action.caster_idx)];
+        const int cast_lvl = std::max(action.slot_level, sp.level);
+        const auto wall_i  = static_cast<int>(TerrainType::Wall);
+        const auto floor_i = static_cast<int>(TerrainType::Standard);
+        const std::string who = agentName(bm, action.caster_idx);
+        int eff_id = -1;
+        if (sp.name == "Passwall") {
+            // A passage up to 5 ft wide and 20 ft deep, from the clicked wall cell toward the
+            // second click: every wall cell in that strip opens for the hour (no concentration).
+            // spells.json gives length 15: wallCells counts both ends, so 15 ft is 4 cells, 20 ft.
+            std::vector<Cell> cells;
+            std::vector<int>  paint;
+            for (const Cell& c : bm.wallCells(aim, aim2, sp.width, sp.length))
+                if (bm.isWallCell(c) && bm.doorAt(c) < 0) { cells.push_back(c); paint.push_back(floor_i); }
+            if (!cells.empty())
+                eff_id = bm.placeTerrainShape(sp.name, cells, paint, false, sp.duration,
+                                              action.caster_idx, action.spell_idx, cast_lvl, false);
+            if (eff_id >= 0) log_("{} casts Passwall — a passage opens through {} wall cell{}.",
+                                  who, cells.size(), cells.size() == 1 ? "" : "s");
+            else             log_("{} casts Passwall — there is no wall there to open.", who);
+        } else if (sp.name == "Fabricate") {
+            // Floor over the Water / Chasm cells in the clicked area: a bridge or a causeway. It
+            // is permanent (turns -1) and not concentration.
+            std::vector<Cell> cells;
+            std::vector<int>  paint;
+            for (const Cell& c : bm.aoeCells(aim, sp, shaper_pa.origin, aim2, shaper_pa.agent->getSize())) {
+                const TerrainType t = bm.getTerrainType(c);
+                if (t == TerrainType::Water || t == TerrainType::Chasm) { cells.push_back(c); paint.push_back(floor_i); }
+            }
+            if (!cells.empty())
+                eff_id = bm.placeTerrainShape(sp.name, cells, paint, false, -1,
+                                              action.caster_idx, action.spell_idx, cast_lvl, false);
+            if (eff_id >= 0) log_("{} casts Fabricate — {} cell{} of water or chasm become solid floor.",
+                                  who, cells.size(), cells.size() == 1 ? "" : "s");
+            else             log_("{} casts Fabricate — no water or chasm there to cover.", who);
+        } else if (sp.name == "Major Image") {
+            // An illusory wall: blocks sight over its cube, not movement. Concentration.
+            const auto cells = bm.aoeCells(aim, sp, shaper_pa.origin, aim2, shaper_pa.agent->getSize());
+            if (!cells.empty())
+                eff_id = bm.placeTerrainShape(sp.name, cells, {}, true, sp.duration,
+                                              action.caster_idx, action.spell_idx, cast_lvl,
+                                              sp.requires_concentration);
+            if (eff_id >= 0) log_("{} casts Major Image — an illusory wall rises; it blocks sight but not movement.", who);
+        } else if (sp.name == "Move Earth") {
+            // Two clicks: the source area (first) and where it goes (second). The wall cells in the
+            // source open, and the same pattern of walls rises at the destination, skipping
+            // occupied and off-grid cells. Concentration; one move per cast.
+            if (aim2.col < 0 || aim2.row < 0) {
+                log_("{} casts Move Earth — no destination chosen.", who);
+            } else {
+                const int dc = aim2.col - aim.col, dr = aim2.row - aim.row;
+                auto occupied = [&](Cell c) {
+                    for (const auto& pa : bm.placedAgents()) {
+                        if (pa.removed_from_play || !pa.agent) continue;
+                        const int sz = pa.agent->getSize();
+                        if (c.col >= pa.origin.col && c.col < pa.origin.col + sz &&
+                            c.row >= pa.origin.row && c.row < pa.origin.row + sz) return true;
+                    }
+                    return false;
+                };
+                std::vector<Cell> cells;
+                std::vector<int>  paint;
+                auto put = [&](Cell c, int t) {
+                    for (std::size_t k = 0; k < cells.size(); ++k)
+                        if (cells[k].col == c.col && cells[k].row == c.row) { paint[k] = t; return; }
+                    cells.push_back(c); paint.push_back(t);
+                };
+                std::vector<Cell> moved;
+                for (const Cell& c : bm.aoeCells(aim, sp, shaper_pa.origin, aim2, shaper_pa.agent->getSize()))
+                    if (bm.isWallCell(c) && bm.doorAt(c) < 0) { put(c, floor_i); moved.push_back(c); }
+                int raised = 0;
+                for (const Cell& c : moved) {
+                    const Cell d{c.col + dc, c.row + dr};
+                    if (d.col < 0 || d.row < 0 || d.col >= bm.gridCols() || d.row >= bm.gridRows()) continue;
+                    if (occupied(d) || bm.doorAt(d) >= 0) continue;
+                    put(d, wall_i);
+                    ++raised;
+                }
+                if (!moved.empty())
+                    eff_id = bm.placeTerrainShape(sp.name, cells, paint, false, sp.duration,
+                                                  action.caster_idx, action.spell_idx, cast_lvl,
+                                                  sp.requires_concentration);
+                if (eff_id >= 0) log_("{} casts Move Earth — {} wall cell{} shift; {} rise at the destination.",
+                                      who, moved.size(), moved.size() == 1 ? "" : "s", raised);
+                else             log_("{} casts Move Earth — no walls in that area to move.", who);
+            }
+        }
+        if (eff_id >= 0) result.terrain_effect_ids.push_back(eff_id);
     }
 
     // Light effect placement: if spell creates a light effect (e.g., Daylight, Light, Darkness)

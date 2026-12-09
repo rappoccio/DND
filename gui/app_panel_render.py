@@ -823,7 +823,11 @@ def draw_combat_panel(app):
         txt(_atk_hint, lx, y, COL_INITIATIVE_CUR)
         y += 14
     elif app._armed_slot(pending.Spell):
-        if app._pending_spell_is_wall():
+        if getattr(app._pending_spell(), "name", "") == "Move Earth":
+            hint = ("Click the destination"
+                    if app.spell_anchor_cell is not None
+                    else "Click the area to move")
+        elif app._pending_spell_is_wall():
             hint = ("Click the wall's end (sets direction & length)"
                     if app.spell_anchor_cell is not None
                     else "Click the wall's start point")

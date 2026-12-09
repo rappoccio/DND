@@ -72,7 +72,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     id, name, cell_indices, difficulty, turns_remaining, source_agent_idx,
     slip_save_dc, slip_distance_feet, spell_idx, cast_level, requires_concentration,
     anchor_agent_idx, anchor_radius_ft, spares_source_allies,
-    ward_creature_mask, ward_traps, ward_all_living, sets_wall, saved_terrain)
+    ward_creature_mask, ward_traps, ward_all_living, sets_wall, saved_terrain,
+    set_terrain, blocks_sight)
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     ActiveLightEffect,
