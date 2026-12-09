@@ -53,6 +53,15 @@ whether anything still reads it once the cells are restored (D3).
 - **WC4 — explicit re-detect.** Wall Detection…, Set Grid…, Rescale, and the terrain
   editor's Floor/edge callbacks still call `_redetect_walls()`; their save then rewrites
   `resolved_walls`. Any action that re-detects but is cancelled leaves the file untouched.
+  *Done:* audit — every re-detecting path saves after it (Toggle walls, edge carry, the
+  terrain editor's confirmed close, Wall Detection… Save); Set Grid forces walls off, so
+  its save drops the cache; page switch saves the scene it leaves. Fixed: Wall Detection…
+  Cancel restored the settings but re-detected, so a later save (page switch, quit)
+  overwrote the cache with detection — it now puts back the walls it opened with
+  (`restore_resolved_walls` on a snapshot). Rescale: `grid_rescale.apply` drops the old
+  image's `resolved_walls` (same cell size, so the grid fingerprint could still match),
+  and `_apply_rescale` saves after the reload. Tests: `tests/test_wall_cache_redetect.py`,
+  `test_rescale_to_grid.py` (menu path).
 - **WC5 — tests + live check.** Round-trip test (detect → save → alter image-independent
   state → load → same cells/edges, `detect_walls` not called). Live: page through the
   Ravenloft spire floors; padding stays open.

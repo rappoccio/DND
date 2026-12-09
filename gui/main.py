@@ -7289,6 +7289,10 @@ class App:
             self._load_spell_effects()
             self._load_agents()
             self._mark_fog_dirty()
+        # apply() dropped the old image's resolved_walls, so the reload re-detected on
+        # the new image; save now so the file caches that result (WC4).
+        if self._walls_enabled:
+            self._save_terrain()
         self._build_overlay()
         src = os.path.basename(r["source"])
         self._flash_status(f"Rescaled from {src} to {r['size'][0]}×{r['size'][1]} "
@@ -7557,6 +7561,11 @@ class App:
         original = dict(self._detection) if self._detection else None
         if original is not None:
             original["outside_seeds"] = [list(c) for c in original.get("outside_seeds", [])]
+        # The walls as the page has them (restored from the file's cache, or detected):
+        # Cancel puts these back rather than re-detecting, so the engine still matches
+        # the file and a later save (page switch, quit) doesn't swap in detection's
+        # result for the DM's cached walls (WALL_CACHE_PLAN WC4).
+        walls_at_open = app_persist.resolved_walls(self.bm) if self._walls_enabled else None
 
         def on_change(settings):
             self._detection = settings
@@ -7587,7 +7596,9 @@ class App:
                 self._detection = None      # nothing was switched on: the file stays as it was
             else:
                 self._detection = settings
-            self._redetect_walls()
+            if settings is not None or \
+                    not app_persist.restore_resolved_walls(self, walls_at_open):
+                self._redetect_walls()
             self._build_overlay()
             if settings is not None:
                 self._save_terrain()

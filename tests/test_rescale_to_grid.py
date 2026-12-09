@@ -154,7 +154,18 @@ def test_from_the_terrain_menu():
         app._rescale_image_to_grid()
         (title, items), = seen.items()
         assert title.startswith("Squares 31.") and items[-1][0] == "Cancel", title
+        calls = []
+        real = app._redetect_walls
+        app._redetect_walls = lambda *a, **k: (calls.append(1), real(*a, **k))
         items[0][1]()                             # "Rescale image ×…"
+        # The old image's cached walls were dropped: the reload re-detected, and the
+        # save after it cached the new image's walls (WALL_CACHE_PLAN WC4).
+        assert calls, "the rescaled image was re-detected, not restored from the cache"
+        with open(os.path.join(tmp, "foo_32px_terrain.json")) as f:
+            saved = json.load(f)["resolved_walls"]
+        bm = app.bm
+        assert saved["grid"] == [bm.grid_cols, bm.grid_rows, bm.cell_pixel_size], saved["grid"]
+        assert saved["cells"] == sorted([c.col, c.row] for c in bm.disallowed_cells)
         new_anchor = app._manual_grid["anchor"]
         assert [a // CELL for a in new_anchor] == [a // CELL for a in anchor]
         assert Image.open(png).size != (900, 700), "the image was re-rendered"

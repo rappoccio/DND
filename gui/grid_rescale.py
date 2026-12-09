@@ -190,6 +190,9 @@ def apply(p, backup_dir):
 
     doc = p["terrain_doc"]
     doc["manual_grid"]["anchor"] = [nax, nay]
+    # The cached wall set was resolved on the old image; the grid fingerprint may still
+    # match (same cell size), so drop it and let the reload re-detect (WALL_CACHE_PLAN WC4).
+    doc.pop("resolved_walls", None)
     sx, sy = p["scale"]
     for r in doc.get("regions", []):         # pixel-space regions follow the image
         if all(k in r for k in ("x", "y", "width", "height")):

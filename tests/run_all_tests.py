@@ -110,6 +110,7 @@ test_scripts = [
     "test_wall_cache.py",
     "test_wall_cache_save.py",
     "test_wall_cache_load.py",
+    "test_wall_cache_redetect.py",
     "test_jump_preview.py",
     # One sight rule, can_see (ADDRESSING_OPEN_ITEMS.md DL4).
     "test_can_see.py",
