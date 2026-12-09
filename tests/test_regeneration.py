@@ -268,6 +268,37 @@ def test_vampire_outside_sunlight_regenerates():
     print("✅ Vampire outside Sunlight regenerates normally (60 -> 80)")
 
 
+def test_revenant_data_regenerates_and_fire_radiant_interrupt():
+    """Revenant (2024 MM): regains 10 HP at turn start unless it took Fire or Radiant damage.
+    Uses the real stat block's regen fields from DND2024_MonsterStats.json."""
+    import json
+    from test_helpers import STATS_PATH
+    with open(STATS_PATH) as f:
+        rs = json.load(f)["Revenant"]["stats"]
+    assert rs["regeneration_amount"] == 10
+    assert sorted(rs["regen_interrupt_damage_types"]) == sorted([FIRE, RADIANT])
+
+    for dtype, expect_suppressed in ((FIRE, True), (RADIANT, True), (COLD, False)):
+        bm = setup_battle_map()
+        engine = setup_combat_engine()
+        rev = add_agent_to_battle(engine, bm, create_test_agent("Revenant", 5, 5))
+        attacker = add_agent_to_battle(engine, bm, create_test_agent("Cleric", 6, 5))
+        _make_regenerator(engine, bm, rev, amount=rs["regeneration_amount"],
+                          interrupts=rs["regen_interrupt_damage_types"], hp_cur=100, hp_max=136)
+        engine.set_agent_weapons(bm, attacker, _fire_weapon(dtype=dtype))
+        engine.begin_turn(bm, attacker)
+        res = engine.execute_action(bm, rpg.Attack(attacker, rev, 0))
+        assert res.hit
+        assert engine.get_agent_stats(bm, rev).regen_suppressed is expect_suppressed, dtype
+        hp_before = engine.get_agent_stats(bm, rev).hp_cur
+        engine.begin_turn(bm, rev)
+        hp_after = engine.get_agent_stats(bm, rev).hp_cur
+        gained = hp_after - hp_before
+        assert gained == (0 if expect_suppressed else 10), \
+            f"damage type {dtype}: expected regen {0 if expect_suppressed else 10}, got {gained}"
+    print("✅ Revenant regenerates 10; Fire/Radiant shut it off for a turn, Cold doesn't")
+
+
 if __name__ == "__main__":
     test_regeneration_heals_at_turn_start()
     test_regeneration_caps_at_max_hp()
@@ -278,4 +309,5 @@ if __name__ == "__main__":
     test_noninterrupting_damage_does_not_suppress()
     test_vampire_in_sunlight_takes_radiant_and_skips_regen()
     test_vampire_outside_sunlight_regenerates()
+    test_revenant_data_regenerates_and_fire_radiant_interrupt()
     print("\n✅ All regeneration tests passed!")

@@ -495,6 +495,7 @@ test_scripts = [
 
     # --- Previously unregistered suites (added during the tests/ reorg) ---
     "test_advantage_aura.py",
+    "test_pack_tactics.py",
     "test_aoe_shared_roll.py",
     "test_balor_attacks.py",
     "test_pit_fiend.py",

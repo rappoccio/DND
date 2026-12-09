@@ -126,7 +126,7 @@ namespace {
     X(lunar_radiance_available) X(improved_lunar_radiance_available) \
     X(primal_strike_active) X(primal_strike_damage_type) X(is_undead) X(is_fiend) \
     X(is_celestial) X(is_elemental) X(is_fey) X(is_aberration) X(is_vampire) X(is_construct) \
-    X(magic_resistance) X(cant_heal) X(death_burst_spell) X(regeneration_amount) \
+    X(magic_resistance) X(pack_tactics) X(cant_heal) X(death_burst_spell) X(regeneration_amount) \
     X(regen_interrupt_damage_types) X(regen_suppressed) X(legendary_resistance_max) \
     X(legendary_resistance_current) X(legendary_actions_max) \
     X(legendary_actions_current) X(has_legendary_actions) X(is_in_lair) \

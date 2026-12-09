@@ -5968,6 +5968,7 @@
     "name": "Baboon",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 8,
       "dex": 14,
       "con": 10,
@@ -8750,6 +8751,7 @@
     "name": "Blood Hawk",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 6,
       "dex": 14,
       "con": 10,
@@ -14411,6 +14413,7 @@
     "name": "Daask Raider",
     "size": "Medium",
     "stats": {
+      "pack_tactics": true,
       "str": 16,
       "dex": 12,
       "con": 12,
@@ -16079,6 +16082,7 @@
     "name": "Demodog",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 16,
       "dex": 14,
       "con": 12,
@@ -16529,6 +16533,7 @@
     "name": "Dire Wolf",
     "size": "Large",
     "stats": {
+      "pack_tactics": true,
       "str": 16,
       "dex": 14,
       "con": 14,
@@ -24730,6 +24735,7 @@
     "name": "Giant Rat",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 6,
       "dex": 16,
       "con": 10,
@@ -25493,6 +25499,7 @@
     "name": "Giant Vulture",
     "size": "Large",
     "stats": {
+      "pack_tactics": true,
       "str": 14,
       "dex": 10,
       "con": 16,
@@ -30122,6 +30129,7 @@
     "name": "Hell Hound",
     "size": "Medium",
     "stats": {
+      "pack_tactics": true,
       "str": 16,
       "dex": 12,
       "con": 14,
@@ -30939,6 +30947,7 @@
     "name": "Hobgoblin Warrior",
     "size": "Medium",
     "stats": {
+      "pack_tactics": true,
       "str": 12,
       "dex": 12,
       "con": 12,
@@ -31607,6 +31616,7 @@
     "name": "Hyena",
     "size": "Medium",
     "stats": {
+      "pack_tactics": true,
       "str": 10,
       "dex": 12,
       "con": 12,
@@ -32909,6 +32919,7 @@
     "name": "Jackalwere",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 10,
       "dex": 14,
       "con": 12,
@@ -33705,6 +33716,7 @@
     "name": "Kobold Warrior",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 6,
       "dex": 14,
       "con": 8,
@@ -47224,6 +47236,7 @@
     "name": "Reef Shark",
     "size": "Medium",
     "stats": {
+      "pack_tactics": true,
       "str": 14,
       "dex": 14,
       "con": 12,
@@ -56939,6 +56952,7 @@
     "name": "Tough",
     "size": "Medium or Small",
     "stats": {
+      "pack_tactics": true,
       "str": 14,
       "dex": 12,
       "con": 14,
@@ -57043,6 +57057,7 @@
     "name": "Tough Boss",
     "size": "Medium or Small",
     "stats": {
+      "pack_tactics": true,
       "str": 16,
       "dex": 14,
       "con": 16,
@@ -57714,6 +57729,7 @@
     "name": "Twig Blight",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 6,
       "dex": 14,
       "con": 10,
@@ -58412,6 +58428,7 @@
     "name": "Vadalis Heir",
     "size": "Medium and Small",
     "stats": {
+      "pack_tactics": true,
       "str": 12,
       "dex": 16,
       "con": 14,
@@ -60789,6 +60806,7 @@
     "name": "Vulture",
     "size": "Medium",
     "stats": {
+      "pack_tactics": true,
       "str": 6,
       "dex": 12,
       "con": 12,
@@ -61157,6 +61175,7 @@
     "name": "Warrior Infantry",
     "size": "Medium or Small",
     "stats": {
+      "pack_tactics": true,
       "str": 12,
       "dex": 10,
       "con": 10,
@@ -62290,6 +62309,7 @@
     "name": "Werewolf",
     "size": "Medium or Small",
     "stats": {
+      "pack_tactics": true,
       "str": 16,
       "dex": 14,
       "con": 14,
@@ -62882,6 +62902,7 @@
     "name": "Winged Kobold",
     "size": "Small",
     "stats": {
+      "pack_tactics": true,
       "str": 6,
       "dex": 16,
       "con": 8,
@@ -62990,6 +63011,7 @@
     "name": "Winter Wolf",
     "size": "Large",
     "stats": {
+      "pack_tactics": true,
       "str": 18,
       "dex": 12,
       "con": 14,
@@ -63079,6 +63101,7 @@
     "name": "Wolf",
     "size": "Large",
     "stats": {
+      "pack_tactics": true,
       "str": 14,
       "dex": 14,
       "con": 12,

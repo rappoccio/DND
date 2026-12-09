@@ -833,6 +833,9 @@ void bindTypes(py::module_& m) {
              "Creature type is Construct (a Dhampir's Vampiric Bite can't empower off one).")
         .def_readwrite("magic_resistance", &Agent::Stats::magic_resistance,
              "Magic Resistance trait: Advantage on saving throws against spells and other magical effects.")
+        .def_readwrite("pack_tactics", &Agent::Stats::pack_tactics,
+             "Pack Tactics trait: Advantage on an attack roll against a creature if at least one "
+             "of this creature's allies is within 5 ft of it and isn't Incapacitated.")
         .def_readwrite("cant_heal", &Agent::Stats::cant_heal,
              "Derived: true while a prevents_healing condition is active (Pit Fiend poison). Blocks "
              "healAgent + Regeneration. Set/recomputed by the condition lifecycle — not authored.")

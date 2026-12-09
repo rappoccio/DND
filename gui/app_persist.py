@@ -408,6 +408,8 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
                 # Magic Resistance trait (Advantage on saves vs spells/magical effects). Must
                 # round-trip or a reloaded Pit Fiend/Balor loses it (dict_to_stats reads it back).
                 "magic_resistance": s.magic_resistance,
+                # Pack Tactics trait (Wolf, Tough Boss, …): must round-trip like magic_resistance.
+                "pack_tactics": s.pack_tactics,
                 # On-death AoE (Balor Death Throes): names a spell in this creature's own list.
                 # Must round-trip or a reloaded exploder stops detonating. dict_to_stats reads it back.
                 "death_burst_spell": s.death_burst_spell,

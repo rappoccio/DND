@@ -2798,6 +2798,27 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         }
     }
 
+    // Pack Tactics (Wolf, Tough Boss, …): Advantage on an attack roll against a creature if at
+    // least one of the attacker's allies is within 5 ft of that creature and isn't Incapacitated.
+    // Allies are the attacker's faction (rules::alliedFactions); the downed and creatures off the
+    // map don't count, nor does the target itself.
+    if (atk_pt.agent->getStats().pack_tactics) {
+        for (int i = 0; i < n; ++i) {
+            if (i == action.attacker_idx || i == action.target_idx) continue;
+            if (!rules::alliedFactions(bm, action.attacker_idx, i)) continue;
+            const PlacedAgent& al = agents[static_cast<std::size_t>(i)];
+            if (al.removed_from_play || al.on_deck) continue;
+            const Agent::Conditions& alc = al.agent->getConditions();
+            if (alc.incapacitated || alc.unconscious || alc.dead || alc.petrified ||
+                alc.stunned || alc.paralyzed) continue;
+            if (al.agent->getStats().hp_cur <= 0) continue;
+            if (footprintDistance(al.origin, al.agent->getSize(), tgt_pt.origin, tgt_sz) > 1) continue;
+            adv = true;
+            log_("Pack Tactics: Advantage — {} is next to the target", agentName(bm, i));
+            break;
+        }
+    }
+
     // Attacker blinded: attacks have disadvantage
     if (atk_cond.blinded) {
         dis = true;

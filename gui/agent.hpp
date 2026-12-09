@@ -799,6 +799,7 @@ namespace rpg {
           return m;
       }
       bool magic_resistance{false};                              // Magic Resistance trait: Advantage on saves vs spells & other magical effects (Pit Fiend, Balor, many fiends/elementals)
+      bool pack_tactics{false};                                  // Pack Tactics trait (Wolf, Tough Boss, …): Advantage on attacks vs a creature with a non-Incapacitated ally of this one within 5 ft of it
       bool cant_heal{false};                                     // derived: ≥1 active condition with prevents_healing (Pit Fiend poison). Blocks healAgent + Regeneration. Set in addAgentCondition, recomputed in onConditionEnded — NOT authored/serialized.
 
       // ── Death Burst (Balor Death Throes, and any "explodes on death" monster) ──

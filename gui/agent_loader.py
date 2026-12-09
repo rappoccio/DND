@@ -51,6 +51,7 @@ def dict_to_stats(stats_dict):
     stats.is_vampire = bool(stats_dict.get("is_vampire", False))
     stats.is_construct = bool(stats_dict.get("is_construct", False))
     stats.magic_resistance = bool(stats_dict.get("magic_resistance", False))
+    stats.pack_tactics = bool(stats_dict.get("pack_tactics", False))
     stats.death_burst_spell = str(stats_dict.get("death_burst_spell", ""))
     stats.regeneration_amount = int(stats_dict.get("regeneration_amount", 0))
     # Assign a whole list (pybind returns a copy on read, so in-place append wouldn't stick).
