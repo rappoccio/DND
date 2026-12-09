@@ -138,6 +138,10 @@ UseItemResult CombatEngine::useItem(BattleMap& bm, int user_idx, int item_slot, 
         const PlacedAgent& tpa = agents[static_cast<std::size_t>(target_idx)];
         if (footprintDistance(upa.origin, upa.agent->getSize(),
                               tpa.origin, tpa.agent->getSize()) * 5 > item.range) return res;
+        // …and the user has to see it (DL5): line of sight past wall cells and edge walls, a
+        // perceivable target (not Invisible), and a user who isn't Blinded unless its Blindsight
+        // reaches. No pouring a potion through a wall, no hurling a flask at an unseen foe.
+        if (!canSee(bm, user_idx, target_idx)) return res;
     }
 
     // Action economy. (An Action-cost item is gated by the GUI's action budget, as spellcasting is,

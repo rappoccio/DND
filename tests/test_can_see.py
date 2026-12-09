@@ -5,6 +5,7 @@ DL4 (plans/ADDRESSING_OPEN_ITEMS.md): one sight rule, CombatEngine.can_see.
 "A creature you can see" = line of sight (wall cells, edge walls) + can_perceive_target, and the
 viewer not Blinded unless its Blindsight reaches. Beguiling Magic, Interception and the d20
 reactions (d20ReactorBase: Warding Flare here) all use it.
+DL5: so does item use at range (use_item).
 """
 
 import sys
@@ -146,10 +147,56 @@ def test_warding_flare_needs_sight_of_roller():
     print("✅ test_warding_flare_needs_sight_of_roller passed")
 
 
+# ── DL5: item use at range ──────────────────────────────────────────────────
+
+def _potion(reach=30):
+    import json
+    from helpers import _dict_to_item
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gui", "items.json")
+    with open(path) as f:
+        rec = next(r for r in json.load(f) if r["name"] == "Potion of Healing")
+    it = _dict_to_item(rec)
+    it.range = reach   # a long reach, so only sight can refuse
+    return it
+
+
+def _try_potion(engine, bm, user, target):
+    engine.set_agent_items(bm, user, [_potion()])
+    engine.begin_turn(bm, user)
+    return engine.use_item(bm, user, 0, target).valid
+
+
+def test_item_use_needs_sight():
+    bm, engine = board()
+    u = add_agent_to_battle(engine, bm, create_test_agent("User", 4, 5))
+    a = add_agent_to_battle(engine, bm, create_test_agent("Ally", 7, 5))
+    assert _try_potion(engine, bm, u, a), "ally in the open: valid"
+
+    bm.set_terrain_type(C(5, 5), rpg.TerrainType.Wall)
+    assert not _try_potion(engine, bm, u, a), "ally behind a wall cell: invalid"
+    assert engine.get_agent_items(bm, u)[0].quantity == 1, "a refused use spends no charge"
+    assert engine.get_agent_stats(bm, u).bonus_actions_remaining == 1, "…nor the Bonus Action"
+    bm.set_terrain_type(C(5, 5), rpg.TerrainType.Standard)
+
+    bm.set_edge_wall(C(5, 5), rpg.EdgeSide.East)
+    assert not _try_potion(engine, bm, u, a), "ally behind an edge wall: invalid"
+    bm.clear_edge_walls()
+
+    c = engine.get_agent_conditions(bm, a); c.invisible = True; engine.set_agent_conditions(bm, a, c)
+    assert not _try_potion(engine, bm, u, a), "Invisible ally: invalid"
+    c.invisible = False; engine.set_agent_conditions(bm, a, c)
+
+    blind(engine, bm, u)
+    assert not _try_potion(engine, bm, u, a), "Blinded user: invalid"
+    assert _try_potion(engine, bm, u, u), "self-use needs no sight"
+    print("✅ test_item_use_needs_sight passed")
+
+
 if __name__ == "__main__":
     test_can_see_rule()
     test_can_see_blinded_and_blindsight()
     test_beguiling_magic_needs_sight()
     test_interception_needs_sight_of_attacker()
     test_warding_flare_needs_sight_of_roller()
+    test_item_use_needs_sight()
     print("All can-see tests passed.")
