@@ -3214,7 +3214,8 @@ private:
     void clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCondition& cond) noexcept;
 
     // Check for slipping terrain (ice/grease) and trigger saves/prone as needed.
-    void checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOrigin, Cell newOrigin) noexcept;
+    void checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOrigin, Cell newOrigin,
+                              const std::vector<Cell>& pathCells) noexcept;
 
     // Roll + apply a delayed-trigger condition's stored damage to its affected agent (save honored).
     // Shared by triggerDelayedEffect (owner detonates) and tickAgentConditions (auto-on-expire).

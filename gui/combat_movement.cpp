@@ -194,15 +194,18 @@ bool CombatEngine::moveAgent(BattleMap& bm, int idx, Cell newOrigin, MovementTyp
     if (!bm.moveAgent(idx, newOrigin, type))
         return false;
 
+    // The cells this move passed through (plan D3): the route walked, or the straight line for
+    // flight. Copied now, before anything else can move a creature and replace lastMovePath().
+    const std::vector<Cell> pathCells = movedThrough(bm.lastMovePath(), oldOrigin, newOrigin, type);
+
     if (newOrigin != oldOrigin) detonateBoomingBlade(bm, idx);
 
     // NPC turn playback: record the route actually taken (no-op unless an automated turn is
     // recording) so the GUI can slide the token along it instead of teleporting.
     recordNpcMove(idx, bm.lastMovePath());
 
-    // Check for spell effects along the path from old to new position. A creature that
+    // Check for spell effects along the route from old to new position. A creature that
     // enters a zone is affected at most once per turn (see applyZoneIfNewThisTurn).
-    std::vector<Cell> pathCells = getCellsAlongPath(oldOrigin, newOrigin);
     for (const auto& pathCell : pathCells) {
         for (const auto& effect : bm.activeSpellEffects()) {
             if (!effect.spell.effects_on_enter) continue;     // cast-time-only area (Entangle)
@@ -216,7 +219,7 @@ bool CombatEngine::moveAgent(BattleMap& bm, int idx, Cell newOrigin, MovementTyp
     followAnchoredEffects(bm, idx);
 
     // Check for slipping terrain (ice/grease) along the path
-    checkSlippingTerrain(bm, idx, oldOrigin, newOrigin);
+    checkSlippingTerrain(bm, idx, oldOrigin, newOrigin, pathCells);
 
     // Update darkness-based blinding after movement
     updateDarknessBlinding(bm, idx);
@@ -489,7 +492,8 @@ int CombatEngine::placeTeleportedAgents(BattleMap& bm, const std::vector<int>& a
 //  Terrain
 // ─────────────────────────────────────────────────────────────────────────────
 
-void CombatEngine::checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOrigin, Cell newOrigin) noexcept
+void CombatEngine::checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOrigin, Cell newOrigin,
+                                        const std::vector<Cell>& pathCells) noexcept
 {
     const auto& agents = bm.placedAgents();
     if (agent_idx < 0 || agent_idx >= static_cast<int>(agents.size()))
@@ -500,8 +504,7 @@ void CombatEngine::checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOr
         if (terrain.difficulty != TerrainDifficulty::Slipping)
             continue;
 
-        // Check if the agent moved into a cell with this slipping terrain
-        std::vector<Cell> pathCells = getCellsAlongPath(oldOrigin, newOrigin);
+        // Check if the agent moved into a cell with this slipping terrain (along the route taken)
         bool on_slipping_terrain = false;
         for (const auto& cell : pathCells) {
             int cell_idx = cell.row * bm.gridCols() + cell.col;
@@ -601,7 +604,7 @@ void CombatEngine::standup(BattleMap& bm, int idx) noexcept
 
 std::vector<ProvokeEvent>
 CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
-                             Cell origin, Cell dest, MovementType /*type*/) const
+                             Cell origin, Cell dest, MovementType type) const
 {
     std::vector<ProvokeEvent> events;
     const auto& agents = bm.placedAgents();
@@ -613,7 +616,12 @@ CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
     const bool disengaging = bm.getAgentConditions(mover_idx).disengaging;
 
     const int moverSize = agents[static_cast<std::size_t>(mover_idx)].agent->getSize();
-    const std::vector<Cell> path = getCellsAlongPath(origin, dest);  // straight-line (interim; plan §11)
+    // The route the move will take (plan D3): the walk route moveAgent will follow, computed now
+    // because the move hasn't happened yet; the straight line for flight or if no route is found.
+    std::vector<Cell> path;
+    if (type != MovementType::Fly && origin == agents[static_cast<std::size_t>(mover_idx)].origin)
+        path = bm.walkRoute(mover_idx, dest, type);
+    if (path.empty()) path = getCellsAlongPath(origin, dest);
     const int reach = 1;  // 5-ft melee reach, in cells
 
     for (int r = 0; r < static_cast<int>(agents.size()); ++r) {

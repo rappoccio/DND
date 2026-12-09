@@ -135,6 +135,17 @@ inline std::vector<Cell> getCellsAlongPath(Cell start, Cell end) noexcept
     return cells;
 }
 
+// The cells a completed move passed through (plan D3): the route BattleMap::moveAgent recorded
+// (lastMovePath) when it is a walk/swim/burrow route from `from` to `to`; otherwise — flight,
+// whose recorded path is only the two endpoints, or no route — the straight line.
+inline std::vector<Cell> movedThrough(const std::vector<Cell>& route, Cell from, Cell to,
+                                      MovementType type) noexcept
+{
+    if (type != MovementType::Fly && !route.empty() && route.front() == from && route.back() == to)
+        return route;
+    return getCellsAlongPath(from, to);
+}
+
 // True if any cell of the agent's NxN footprint lies within the given cell set.
 inline bool footprintOverlapsCells(const PlacedAgent& pa, const std::vector<Cell>& cells)
 {

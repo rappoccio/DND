@@ -710,55 +710,10 @@ bool BattleMap::moveAgent(int idx, Cell newOrigin, MovementType type) noexcept
     if (phasing && isBlocked(newOrigin, pa.agent->getSize(), type))
         return false;
 
-    // For walk/swim/burrow, calculate actual path cost using Dijkstra
-    // Find the cheapest path cost from origin to newOrigin
-    using PQItem = std::pair<int, Cell>;
-    auto cmp = [](const PQItem& a, const PQItem& b) { return a.first > b.first; };
-    std::priority_queue<PQItem, std::vector<PQItem>, decltype(cmp)> pq(cmp);
-    std::unordered_map<Cell, int, CellHash> dist;
-    std::unordered_map<Cell, Cell, CellHash> prev;   // predecessor map → lastMovePath_ reconstruction
-
-    dist[pa.origin] = 0;
-    pq.push({0, pa.origin});
-
+    // For walk/swim/burrow, the cheapest route and its cost (shared with walkRoute()).
     int actual_cost = -1;  // -1 means unreachable
-    while (!pq.empty()) {
-        auto [cost, cell] = pq.top();
-        pq.pop();
-
-        if (cell == newOrigin) {
-            actual_cost = cost;
-            break;
-        }
-
-        if (dist.count(cell) && dist[cell] < cost) continue;
-
-        for (int dr = -1; dr <= 1; ++dr) {
-            for (int dc = -1; dc <= 1; ++dc) {
-                if (dr == 0 && dc == 0) continue;
-                Cell next{cell.col + dc, cell.row + dr};
-
-                if (!inBounds(next, pa.agent->getSize())) continue;
-                if (!phasing && isBlocked(next, pa.agent->getSize(), type)) continue;
-                if (!phasing && edgesActive_ && type != MovementType::Burrow && stepCrossesWall(cell, next, pa.agent->getSize())) continue;
-                // Enemy footprints block the path; allies may be passed through (but not stopped on,
-                // which is enforced by the destination check below).
-                if (agentOccupancy(next, pa.agent->getSize(), idx) == 2) continue;
-                // Magic Circle / Hallow: a creature-type ward bars this creature from crossing the
-                // zone boundary (entering, or leaving in reverse mode). Blocks the directed edge.
-                if (movementWardBlocks(idx, cell, next)) continue;
-
-                // Prone crawling and terrain both priced by stepCostFor (shared with the overlay).
-                int new_cost = cost + stepCostFor(next, (dr != 0 && dc != 0) ? 10 : 5, type, idx);
-
-                if (!dist.count(next) || dist[next] > new_cost) {
-                    dist[next] = new_cost;
-                    prev[next] = cell;
-                    pq.push({new_cost, next});
-                }
-            }
-        }
-    }
+    std::vector<Cell> route = walkRoute(idx, newOrigin, type, &actual_cost);
+    if (route.empty()) actual_cost = -1;
 
     if (actual_cost < 0 || actual_cost > 200)  // 200 is practical max
         return false;
@@ -796,19 +751,81 @@ bool BattleMap::moveAgent(int idx, Cell newOrigin, MovementType type) noexcept
         (type == MovementType::Burrow ? -charge : 0)
     );
 
-    // Reconstruct the actual cell route (origin → … → dest, inclusive) for lastMovePath().
-    // The GUI's NPC-turn playback animates the token along this route.
-    lastMovePath_.push_back(newOrigin);
-    for (Cell c = newOrigin; c != pa.origin; ) {
-        auto it = prev.find(c);
-        if (it == prev.end()) { lastMovePath_.clear(); break; }   // defensive: unreachable if cost resolved
-        c = it->second;
-        lastMovePath_.push_back(c);
-    }
-    std::reverse(lastMovePath_.begin(), lastMovePath_.end());
+    // The route actually taken (origin → … → dest, inclusive) for lastMovePath(). The GUI's
+    // NPC-turn playback animates the token along it; zones and slipping terrain read it too.
+    lastMovePath_ = std::move(route);
 
     pa.origin = newOrigin;
     return true;
+}
+
+std::vector<Cell> BattleMap::walkRoute(int idx, Cell dest, MovementType type, int* costOut) const noexcept
+{
+    if (costOut) *costOut = -1;
+    if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return {};
+    const auto& pa = placedAgents_[idx];
+    const bool phasing = pa.phasing;
+
+    using PQItem = std::pair<int, Cell>;
+    auto cmp = [](const PQItem& a, const PQItem& b) { return a.first > b.first; };
+    std::priority_queue<PQItem, std::vector<PQItem>, decltype(cmp)> pq(cmp);
+    std::unordered_map<Cell, int, CellHash> dist;
+    std::unordered_map<Cell, Cell, CellHash> prev;   // predecessor map → route reconstruction
+
+    dist[pa.origin] = 0;
+    pq.push({0, pa.origin});
+
+    int actual_cost = -1;  // -1 means unreachable
+    while (!pq.empty()) {
+        auto [cost, cell] = pq.top();
+        pq.pop();
+
+        if (cell == dest) {
+            actual_cost = cost;
+            break;
+        }
+
+        if (dist.count(cell) && dist[cell] < cost) continue;
+
+        for (int dr = -1; dr <= 1; ++dr) {
+            for (int dc = -1; dc <= 1; ++dc) {
+                if (dr == 0 && dc == 0) continue;
+                Cell next{cell.col + dc, cell.row + dr};
+
+                if (!inBounds(next, pa.agent->getSize())) continue;
+                if (!phasing && isBlocked(next, pa.agent->getSize(), type)) continue;
+                if (!phasing && edgesActive_ && type != MovementType::Burrow && stepCrossesWall(cell, next, pa.agent->getSize())) continue;
+                // Enemy footprints block the path; allies may be passed through (but not stopped on,
+                // which is enforced by the destination check below).
+                if (agentOccupancy(next, pa.agent->getSize(), idx) == 2) continue;
+                // Magic Circle / Hallow: a creature-type ward bars this creature from crossing the
+                // zone boundary (entering, or leaving in reverse mode). Blocks the directed edge.
+                if (movementWardBlocks(idx, cell, next)) continue;
+
+                // Prone crawling and terrain both priced by stepCostFor (shared with the overlay).
+                int new_cost = cost + stepCostFor(next, (dr != 0 && dc != 0) ? 10 : 5, type, idx);
+
+                if (!dist.count(next) || dist[next] > new_cost) {
+                    dist[next] = new_cost;
+                    prev[next] = cell;
+                    pq.push({new_cost, next});
+                }
+            }
+        }
+    }
+
+    if (actual_cost < 0) return {};
+
+    std::vector<Cell> route{dest};
+    for (Cell c = dest; c != pa.origin; ) {
+        auto it = prev.find(c);
+        if (it == prev.end()) return {};   // defensive: unreachable if cost resolved
+        c = it->second;
+        route.push_back(c);
+    }
+    std::reverse(route.begin(), route.end());
+    if (costOut) *costOut = actual_cost;
+    return route;
 }
 
 bool BattleMap::canJumpTo(int idx, Cell newOrigin) const noexcept

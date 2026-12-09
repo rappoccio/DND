@@ -579,6 +579,13 @@ public:
     // route it actually walked (around walls), not a teleport.
     [[nodiscard]] const std::vector<Cell>& lastMovePath() const noexcept { return lastMovePath_; }
 
+    // The cheapest Walk/Swim/Burrow route moveAgent would take from the agent's origin to dest
+    // (origin → … → dest, inclusive), with its cost in *costOut. Empty (cost -1) if unreachable.
+    // Ignores the movement budget and the destination checks moveAgent adds. moveAgent uses it,
+    // and so does detectProvokes, which needs the route before the move is made.
+    [[nodiscard]] std::vector<Cell> walkRoute(int idx, Cell dest, MovementType type,
+                                              int* costOut = nullptr) const noexcept;
+
     // Whether the straight-line leap from the agent's origin to newOrigin is clear: in bounds,
     // not its own cell, and no step (landing footprint included) hits a wall cell or crosses an
     // edge wall. Chasm/Water are cleared. Ignores distance and movement budget — jumpAgent checks
