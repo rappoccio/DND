@@ -702,6 +702,91 @@ bool CombatEngine::applyHellishRebuke(BattleMap& bm, int reactor_idx, int attack
     return true;
 }
 
+// ── Absorb Elements (SP2, D5) ─────────────────────────────────────────────────
+
+namespace {
+constexpr std::string_view kAbsorbElements = "Absorb Elements";
+
+bool knowsAbsorbElements(const PlacedAgent& pa) noexcept
+{
+    if (pa.agent->getStats().grantedSpell(kAbsorbElements)) return true;
+    for (const auto& sp : pa.spells)
+        if (sp.name == kAbsorbElements) return true;
+    return false;
+}
+
+// The hit's elemental type Absorb Elements reacts to: the Acid/Cold/Fire/Lightning/Thunder type
+// that dealt the most damage, or -1 when it dealt none of them.
+int absorbableType(const AttackResult& r) noexcept
+{
+    int best = -1, best_dmg = 0;
+    for (MagicDamage_t t : {Acid, Cold, Fire, Lightning, Thunder}) {
+        const int d = r.magic_damage_dealt[static_cast<std::size_t>(t)];
+        if (d > best_dmg) { best_dmg = d; best = static_cast<int>(t); }
+    }
+    return best;
+}
+
+const char* elementName(int t) noexcept
+{
+    switch (static_cast<MagicDamage_t>(t)) {
+        case Acid:      return "Acid";
+        case Cold:      return "Cold";
+        case Fire:      return "Fire";
+        case Lightning: return "Lightning";
+        case Thunder:   return "Thunder";
+        default:        return "elemental";
+    }
+}
+} // namespace
+
+bool CombatEngine::canAbsorbElements(const BattleMap& bm, int reactor_idx, const AttackResult& r) const
+{
+    if (!r.hit || r.total_damage <= 0 || absorbableType(r) < 0) return false;
+    if (!featureReady(bm, reactor_idx)) return false;
+    if (!canTakeReaction(bm.getAgentConditions(reactor_idx))) return false;
+    const PlacedAgent& me = bm.placedAgents()[static_cast<std::size_t>(reactor_idx)];
+    if (!knowsAbsorbElements(me)) return false;
+    const Agent::Stats s = me.agent->getStats();
+    return s.grantedFreeLeft(kAbsorbElements) > 0 || lowestSlot(s) > 0;
+}
+
+bool CombatEngine::applyAbsorbElements(BattleMap& bm, int reactor_idx, AttackResult& r)
+{
+    if (!canAbsorbElements(bm, reactor_idx, r)) return false;
+    const int type = absorbableType(r);
+    Agent::Stats s = bm.getAgentStats(reactor_idx);
+    int level = 1;
+    if (!s.spendGrantedFree(kAbsorbElements)) {
+        level = lowestSlot(s);
+        s.spell_slots_remaining[static_cast<std::size_t>(level - 1)] -= 1;
+    }
+    bm.setAgentStats(reactor_idx, s);
+
+    Agent::Conditions c = bm.getAgentConditions(reactor_idx);
+    c.reaction_used      = true;
+    c.absorb_resist_type = type;
+    c.absorb_rider_type  = type;
+    c.absorb_rider_dice  = level;      // 1d6, +1d6 per slot level above 1
+    c.absorb_rider_armed = false;      // usable on the caster's next turn
+    bm.setAgentConditions(reactor_idx, c);
+
+    // The triggering hit is resisted too: halve that type's share (unless it was already resisted).
+    auto& dealt = r.magic_damage_dealt[static_cast<std::size_t>(type)];
+    const int before = r.total_damage;
+    const float mult = bm.getAgentStats(reactor_idx).magic_damage_multipliers[static_cast<std::size_t>(type)];
+    if (mult > 0.5f) {
+        const int cut = dealt - dealt / 2;
+        dealt        -= cut;
+        r.total_damage = std::max(0, r.total_damage - cut);
+        r.damage_breakdown.push_back({"absorb elements", r.total_damage - before});   // negative
+    }
+    log_("{} casts Absorb Elements at level {}: Resistance to {} ({} -> {}); +{}d6 {} on its next melee hit",
+         agentName(bm, reactor_idx), level, elementName(type), before, r.total_damage, level,
+         elementName(type));
+    return true;
+}
+
 AttackResult CombatEngine::applyHeroicReroll(BattleMap& bm, int attacker_idx, int target_idx,
                                              int weapon_idx)
 {

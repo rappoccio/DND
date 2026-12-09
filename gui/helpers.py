@@ -1550,6 +1550,7 @@ SCROLL_DC_TABLE = {0: (13, 5), 1: (13, 5), 2: (13, 5), 3: (15, 7), 4: (15, 7),
 
 # Class lists for real spells in spells.json that spells_raw.json (the SRD import) lacks.
 _EXTRA_SPELL_CLASSES = {
+    "Absorb Elements":    {"Druid", "Ranger", "Sorcerer", "Wizard"},
     "Arms of Hadar":      {"Warlock"},
     "Blade Ward":         {"Bard", "Sorcerer", "Warlock", "Wizard"},
     "Crusader's Mantle":  {"Paladin"},

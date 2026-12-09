@@ -68,8 +68,8 @@ None of these have a name-keyed path or a special payload in `spells.json`:
 - [code] Tier 5 B illusion lures: Minor Illusion, Project Image, Simulacrum (new NPC behavior)
 - [code] Tier 5 C: Mage Hand (utility uses)
 - [code] Tier 5 D: Wind Walk, Etherealness (the DM-set Untouchable condition partly covers it)
-- [code] Tier 5 F: Light (spell), Antipathy/Sympathy, Shillelagh, Absorb Elements (missing
-  from `spells.json` entirely)
+- [done 2026-12-09, SP2] ~~Tier 5 F: Light (spell), Antipathy/Sympathy, Shillelagh, Absorb Elements (missing
+  from `spells.json` entirely)~~
 - Verify: the 7 conjure summons in `summons.json` are `"verified": false` approximations.
 
 ### Monsters (`plans/Monster Functionality Needed.md`) — COMPLETE 2026-12-09

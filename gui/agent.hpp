@@ -732,6 +732,15 @@ namespace rpg {
       int  weapon_rider_damage_type{2};                          // MagicDamage_t (2 = Fire)
       int  weapon_rider_turns{0};
 
+      // ── Shillelagh (SP2, D4) ─────────────────────────────────────────────
+      // While shillelagh_turns > 0 the melee weapon named shillelagh_weapon (a Club or Quarterstaff)
+      // attacks and deals damage with the spellcasting ability (if better), its primary damage die
+      // becomes d8 / d10 (L5) / d12 (L11) / 2d6 (L17), and it may deal Force instead. The stored
+      // weapon is never altered: rules::shillelaghOn reads these at use time. 1 minute = 10 rounds,
+      // ticked at the holder's turn start; a long rest or a recast clears it.
+      int  shillelagh_turns{0};
+      std::string shillelagh_weapon;
+
       // ── Gloom Stalker (Ranger subclass) — Dread Ambusher ────────────────
       // Initiative Bonus (passive) + Dreadful Strike (an on-hit Psychic rider, "Dread Ambusher" uses).
       bool dread_ambusher{false};        // +WIS modifier to Initiative rolls (set at GloomStalker L3+)
@@ -1638,6 +1647,14 @@ namespace rpg {
       bool sap_used_this_turn{false};       // Sap: once per turn
       bool mocked{false};                   // Vicious Mockery (failed WIS save): Disadvantage on this creature's
                                             //   next attack roll; consumed by it, or cleared at the end of its turn
+      // Absorb Elements (SP2, D5): Resistance to absorb_resist_type (MagicDamage_t; -1 none) until the
+      // start of this creature's next turn; absorb_rider_dice d6 of absorb_rider_type on its first melee
+      // hit on that next turn. absorb_rider_armed turns on as that turn begins and the rider lapses
+      // when it ends.
+      int  absorb_resist_type{-1};
+      int  absorb_rider_type{-1};
+      int  absorb_rider_dice{0};
+      bool absorb_rider_armed{false};
       bool outlined{false};                 // Faerie Fire: attacks against it have Advantage; it can't benefit from Invisible
       bool giant_ancestry_available{false}; // Goliath Fire/Frost/Hill: this hit may take the Giant Ancestry rider (GUI prompt / auto)
       int  giant_ancestry_target{-1};       // the creature that hit struck

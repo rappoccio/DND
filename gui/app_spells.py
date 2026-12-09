@@ -117,6 +117,9 @@ CURSE_CHOICE_SPELLS = {
     "Curse of Vulnerability": CURSE_VULNERABILITY_OPTIONS,
     "Curse of Weakness":      CURSE_WEAKNESS_OPTIONS,
     "Curse of Affliction":    CURSE_AFFLICTION_OPTIONS,
+    # Not a curse, but the same one-choice-then-target flow (SP2): SpellAction.curse_choice
+    # 0 = Antipathy (Frightened), 1 = Sympathy (Charmed).
+    "Antipathy/Sympathy":     [("Antipathy (Frightened)", 0), ("Sympathy (Charmed)", 1)],
 }
 
 

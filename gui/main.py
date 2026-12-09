@@ -6167,6 +6167,7 @@ class App:
                          "DefensiveDuelist": "Defensive Duelist", "Parry": "Parry",
                          "StonesEndurance": "Stone's Endurance",
                          "StormsThunder": "Storm's Thunder", "HellishRebuke": "Hellish Rebuke",
+                         "AbsorbElements": "Absorb Elements",
                          "GloriousDefense": "Glorious Defense",
                          "SentinelAtDeathsDoor": "Sentinel at Death's Door"}
                 choices = " / ".join(names.get(f, f) for f in feats) or "Shield"

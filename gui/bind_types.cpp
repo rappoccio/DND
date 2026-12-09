@@ -767,6 +767,8 @@ void bindTypes(py::module_& m) {
         .def_readwrite("weapon_rider_damage_type", &Agent::Stats::weapon_rider_damage_type,
              "MagicDamage_t of the weapon rider (2 = Fire)")
         .def_readwrite("weapon_rider_turns", &Agent::Stats::weapon_rider_turns)
+        .def_readwrite("shillelagh_turns", &Agent::Stats::shillelagh_turns)
+        .def_readwrite("shillelagh_weapon", &Agent::Stats::shillelagh_weapon)
         .def_readwrite("dread_ambusher", &Agent::Stats::dread_ambusher,
              "Gloom Stalker: add WIS modifier to Initiative rolls (Dread Ambusher Initiative Bonus)")
         .def_readwrite("dreadful_strike_dice", &Agent::Stats::dreadful_strike_dice,
@@ -1238,6 +1240,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("sapped", &Agent::Conditions::sapped)
         .def_readwrite("slowed", &Agent::Conditions::slowed)
         .def_readwrite("mocked", &Agent::Conditions::mocked)
+        .def_readwrite("absorb_resist_type", &Agent::Conditions::absorb_resist_type)
+        .def_readwrite("absorb_rider_type", &Agent::Conditions::absorb_rider_type)
+        .def_readwrite("absorb_rider_dice", &Agent::Conditions::absorb_rider_dice)
+        .def_readwrite("absorb_rider_armed", &Agent::Conditions::absorb_rider_armed)
         .def_readwrite("outlined", &Agent::Conditions::outlined)
         .def_readwrite("giant_ancestry_available", &Agent::Conditions::giant_ancestry_available)
         .def_readwrite("giant_ancestry_target", &Agent::Conditions::giant_ancestry_target)

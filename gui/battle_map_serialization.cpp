@@ -117,7 +117,7 @@ namespace {
     X(ranger_subclass) X(hunter_prey) X(defensive_tactics) X(primal_companion) \
     X(hunters_mark_target) X(hunters_mark_dice) X(hunters_mark_die_size) \
     X(hunters_mark_damage_type) X(weapon_rider_dice) X(weapon_rider_die_size) \
-    X(weapon_rider_damage_type) X(weapon_rider_turns) X(dread_ambusher) X(dreadful_strike_dice) \
+    X(weapon_rider_damage_type) X(weapon_rider_turns) X(shillelagh_turns) X(shillelagh_weapon) X(dread_ambusher) X(dreadful_strike_dice) \
     X(dreadful_strike_die_size) X(umbral_sight_dv) X(fey_dreadful_strikes) \
     X(fey_dreadful_strikes_die_size) X(wild_shape_active) X(wild_shape_form_name) \
     X(wild_shape_saved_ac) X(wild_shape_saved_str) X(wild_shape_saved_dex) \
@@ -201,7 +201,7 @@ namespace {
     X(restore_balance_miss_available) X(maneuver_available) \
     X(maneuver_precision_available) X(goaded_by) X(distracted_by) X(disarmed) \
     X(disarmed_by) X(feint_target_idx) X(quick_toss_die_pending) X(sapped) \
-    X(sap_used_this_turn) X(mocked) X(outlined) X(giant_ancestry_available) X(giant_ancestry_target) X(slowed) X(slow_used_this_turn) X(vex_target_idx) \
+    X(sap_used_this_turn) X(mocked) X(absorb_resist_type) X(absorb_rider_type) X(absorb_rider_dice) X(absorb_rider_armed) X(outlined) X(giant_ancestry_available) X(giant_ancestry_target) X(slowed) X(slow_used_this_turn) X(vex_target_idx) \
     X(vex_used_this_turn) X(push_available) X(push_used_this_turn) \
     X(poison_used_this_turn) X(topple_available) X(topple_used_this_turn) \
     X(savage_attacker_used_this_turn) X(tavern_brawler_push_used_this_turn) \

@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1 done 2026-12-09. **Next: SP2.**
+Celestial too (Radiant) as drafted. SP1, SP2 done 2026-12-09. **Next: SP3.**
 
 ### Step 0: decisions
 
@@ -163,7 +163,21 @@ Celestial too (Radiant) as drafted. SP1 done 2026-12-09. **Next: SP2.**
   roll, cleared at the end of the target's turn; `tests/test_vicious_mockery.py`.
 - **SP2** Group F: Shillelagh (D4), Absorb Elements (D5), Antipathy/Sympathy (WIS save →
   Frightened / Charmed), Light (cast → a torch light source on the target via
-  `app_lighting.py`).
+  `app_lighting.py`). **Done 2026-12-09** (314/0), `tests/test_spells_group_f.py`:
+  - Shillelagh: Bonus Action; `Stats::shillelagh_turns/_weapon` (10 rounds, ticked at turn start,
+    cleared by a long rest); `rules::shillelaghOn` gives the imbued Club/Quarterstaff the spell
+    ability (if better) and the scaled die at use time — the stored weapon is never altered.
+    Force vs the weapon's type is picked automatically (Force when the target takes more from it).
+  - Absorb Elements: new `spells.json` entry (Druid/Ranger/Sorcerer/Wizard via
+    `helpers._EXTRA_SPELL_CLASSES`), offered in the defender OnHit window like Hellish Rebuke.
+    Like Hellish Rebuke it triggers on **weapon attack hits only** — spell damage (Fireball) opens
+    no reaction window yet.
+  - Antipathy/Sympathy: Frightened on a failed WIS save; the cast-time picker (the curse-choice
+    flow, `curse_choice == 1`) swaps it to Charmed. The creature-kind and 120 ft trigger are not
+    modeled — the save happens at cast.
+  - Light: placed by the engine, not `app_lighting.py` — two light effects anchored to the
+    touched creature (Bright 20 ft, Dim 40 ft) so the light moves with it and saves with the map;
+    a recast ends the caster's earlier Light.
 - **SP3** Etherealness + Wind Walk (D7, D8).
 - **SP4** Terrain group (D6).
 - **SP5** Transforms (D9).

@@ -23,6 +23,7 @@
 #include "rules.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <numeric>
@@ -71,6 +72,11 @@ float CombatEngine::effectiveMagicDamageMult(const Agent::Stats& caster, const A
     // Superior Hunter's Defense (Hunter L15): Resistance to a type that already hit this turn.
     if (bm && target_idx >= 0 && m > 0.5f && m != 2.0f &&
         (bm->getAgentConditions(target_idx).shd_resist_magic_mask & (1 << static_cast<int>(type)))) {
+        m = 0.5f;
+    }
+    // Absorb Elements (SP2, D5): Resistance to the absorbed type until the start of its next turn.
+    if (bm && target_idx >= 0 && m > 0.5f && m != 2.0f &&
+        bm->getAgentConditions(target_idx).absorb_resist_type == static_cast<int>(type)) {
         m = 0.5f;
     }
     if (m > 0.0f && m < 1.0f) {  // Resistance only — leave Immunity (0.0) and Vulnerability untouched
@@ -724,6 +730,12 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
             sp.attack_type = Spell::Automatic;
             for (auto& c : sp.conditions) c.requires_save = false;
         }
+    }
+    // Antipathy/Sympathy (SP2): the stored spell is Antipathy (Frightened on a failed WIS save);
+    // the cast-time choice 1 is Sympathy (Charmed). Rides on SpellAction.curse_choice.
+    if (sp.name == "Antipathy/Sympathy" && action.curse_choice == 1) {
+        for (auto& c : sp.conditions)
+            if (c.condition_name == "Frightened") c.condition_name = "Charmed";
     }
     // Breath Weapon (SPECIES_PLAN.md D7): the type is the caster's Draconic Ancestry's.
     if (sp.resource_name == kBreathWeaponPool) {
@@ -2863,6 +2875,56 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
         cond.concentrating    = true;
         cond.concentrating_on = sp.name;
         bm.setAgentConditions(action.caster_idx, cond);
+    }
+
+    // Shillelagh (SP2, D4): imbue the caster's Club or Quarterstaff for 1 minute (a recast restarts
+    // it). rules::shillelaghOn applies the spellcasting ability, the die and the Force option.
+    if (result.valid && sp.name == "Shillelagh") {
+        Agent::Stats cs = bm.getAgentStats(action.caster_idx);
+        std::string held;
+        for (const Weapon& w : bm.getAgentWeapons(action.caster_idx)) {
+            if (w.type != WeaponType::Melee) continue;
+            std::string n = w.name;
+            std::transform(n.begin(), n.end(), n.begin(), [](unsigned char ch) { return std::tolower(ch); });
+            const bool club = n == "club" || (n.find("club") != std::string::npos && n.find("greatclub") == std::string::npos);
+            if (club || n.find("quarterstaff") != std::string::npos) { held = w.name; break; }
+        }
+        if (held.empty()) {
+            log_("Shillelagh: {} holds no Club or Quarterstaff — the spell has nothing to imbue",
+                 agentName(bm, action.caster_idx));
+        } else {
+            cs.shillelagh_turns  = 10;   // 1 minute
+            cs.shillelagh_weapon = held;
+            bm.setAgentStats(action.caster_idx, cs);
+            const auto [nd, ds] = rules::shillelaghDie(cs);
+            log_("Shillelagh: {}'s {} uses the spellcasting ability and deals {}d{} (Force or its own type) for 1 minute",
+                 agentName(bm, action.caster_idx), held, nd, ds);
+        }
+    }
+
+    // Light (SP2): the touched creature sheds Bright Light 20 ft and Dim Light 20 ft more, carried
+    // with it (anchored light). Casting it again ends the caster's earlier Light.
+    if (result.valid && sp.name == "Light" && !action.target_indices.empty()) {
+        const int t = action.target_indices[0];
+        if (t >= 0 && t < static_cast<int>(bm.placedAgents().size())) {
+            std::vector<int> old_ids;
+            for (const auto& le : bm.activeLightEffects())
+                if (le.source_agent_idx == action.caster_idx &&
+                    (le.name == "Light" || le.name == "Light (dim)"))
+                    old_ids.push_back(le.id);
+            for (int id : old_ids) bm.removeLightEffect(id);
+            const PlacedAgent& tp = bm.placedAgents()[static_cast<std::size_t>(t)];
+            const AreaOrigin ao{tp.origin, tp.agent->getSize()};
+            const int dim_id = bm.placeLightEffect(
+                "Light (dim)", bm.pruneBlockedCells(ao, sphereCellsAround(tp.origin.col, tp.origin.row, 40)),
+                VisibilityLevel::Dim, -1, action.caster_idx, -1, t, 40);
+            const int bright_id = bm.placeLightEffect(
+                "Light", bm.pruneBlockedCells(ao, sphereCellsAround(tp.origin.col, tp.origin.row, 20)),
+                VisibilityLevel::Clear, -1, action.caster_idx, -1, t, 20);
+            if (dim_id >= 0)    result.light_effect_ids.push_back(dim_id);
+            if (bright_id >= 0) result.light_effect_ids.push_back(bright_id);
+            log_("Light: {} sheds Bright Light 20 ft and Dim Light 20 ft beyond", agentName(bm, t));
+        }
     }
 
     // Weapon damage rider (RAVENLOFT M5: the Helm of Brilliance's flaming weapon): every weapon hit

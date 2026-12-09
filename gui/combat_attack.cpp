@@ -389,13 +389,23 @@ void CombatEngine::rollDamage(const Weapon& w,
     auto unarmedType = [feral_slash](PhysicalDamage_t t) {
         return (feral_slash && t == Bludgeoning) ? Slashing : t;
     };
+    // Shillelagh (SP2, D4): the imbued weapon's primary die becomes the spell's, and its damage may
+    // be Force instead of the weapon's type. The caster picks; the engine takes Force when the target
+    // takes more from it than from the weapon's own type.
+    const bool shill = rules::shillelaghOn(w, attacker);
+    const bool shill_force = shill && !w.physicalDamageRolls.empty() &&
+        effectiveMagicDamageMult(attacker, target, Force, false, bm, target_idx) >
+        effectivePhysicalDamageMult(attacker, target, unarmedType(w.physicalDamageRolls.front().type), bm, target_idx);
     for (const auto& dmg_roll : w.physicalDamageRolls) {
         if (!damageAppliesTo(dmg_roll.vs_creature_mask, target_types)) continue;
-        const int num_dice = result.critical ? dmg_roll.num_dice * 2 : dmg_roll.num_dice;
+        const bool shill_primary = shill && &dmg_roll == &w.physicalDamageRolls.front();
+        const int base_dice = shill_primary ? rules::shillelaghDie(attacker).first  : dmg_roll.num_dice;
+        const int die_size  = shill_primary ? rules::shillelaghDie(attacker).second : dmg_roll.die_size;
+        const int num_dice = result.critical ? base_dice * 2 : base_dice;
         int type_damage = 0;
         std::vector<int> type_dice;
         for (int i = 0; i < num_dice; ++i) {
-            int d = roll(dmg_roll.die_size);
+            int d = roll(die_size);
             if (gwf && d < 3) d = 3;   // Great Weapon Fighting: 1 or 2 → 3
             result.dice_results.push_back(d);
             type_dice.push_back(d);
@@ -408,14 +418,16 @@ void CombatEngine::rollDamage(const Weapon& w,
                              attacker.unarmed_damage_override >= 0 &&
                              attacker.unarmed_damage_override < NumMagicDamage_t);
 
-        if (use_override) {
-            auto mt = static_cast<MagicDamage_t>(attacker.unarmed_damage_override);
-            float multiplier = target.magic_damage_multipliers[mt];
+        if (use_override || (shill_primary && shill_force)) {
+            const auto mt = use_override ? static_cast<MagicDamage_t>(attacker.unarmed_damage_override)
+                                         : Force;
+            float multiplier = use_override ? target.magic_damage_multipliers[mt]
+                                            : effectiveMagicDamageMult(attacker, target, mt, false, bm, target_idx);
             int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
             raw += modified_damage;
             result.magic_damage_dealt[mt] += modified_damage;
             result.magic_damage_types.push_back(mt);
-            format_type(num_dice, dmg_roll.die_size, type_damage, multiplier, type_dice, magicDamageName(mt));
+            format_type(num_dice, die_size, type_damage, multiplier, type_dice, magicDamageName(mt));
             if (&dmg_roll == &w.physicalDamageRolls.front()) mark_primary(type_damage, modified_damage);
         } else {
             // Normal physical damage
@@ -424,7 +436,7 @@ void CombatEngine::rollDamage(const Weapon& w,
             int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
             raw += modified_damage;
             result.physical_damage_types.push_back(pt);
-            format_type(num_dice, dmg_roll.die_size, type_damage, multiplier, type_dice,
+            format_type(num_dice, die_size, type_damage, multiplier, type_dice,
                         physicalDamageName(pt));
             if (&dmg_roll == &w.physicalDamageRolls.front()) mark_primary(type_damage, modified_damage);
         }
@@ -533,6 +545,8 @@ void CombatEngine::rollDamage(const Weapon& w,
         if (unarmed_override) {
             mod_mult = target.magic_damage_multipliers[
                 static_cast<std::size_t>(attacker.unarmed_damage_override)];
+        } else if (shill_force) {
+            mod_mult = effectiveMagicDamageMult(attacker, target, Force, false, bm, target_idx);
         } else if (!w.physicalDamageRolls.empty()) {
             mod_mult = effectivePhysicalDamageMult(attacker, target, unarmedType(w.physicalDamageRolls.front().type),
                                                    bm, target_idx);
@@ -1466,6 +1480,9 @@ std::vector<ReactionOption> CombatEngine::defenderOnHitOptions(const BattleMap& 
         if (canHellishRebuke(bm, action.target_idx, action.attacker_idx))
             opts.push_back(ReactionOption{ReactionOption::Feature, -1,
                                           "Hellish Rebuke (2d10 Fire, DEX save for half)", "HellishRebuke"});
+        if (canAbsorbElements(bm, action.target_idx, r))
+            opts.push_back(ReactionOption{ReactionOption::Feature, -1,
+                                          "Absorb Elements (resist the elemental damage)", "AbsorbElements"});
     }
     if (!opts.empty())
         opts.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
@@ -1514,6 +1531,8 @@ bool CombatEngine::maybeDefenderOnHitInline(BattleMap& bm, const Attack& action,
         return applyStormsThunder(bm, action.target_idx, action.attacker_idx);
     if (opt.feature == "HellishRebuke")
         return applyHellishRebuke(bm, action.target_idx, action.attacker_idx);
+    if (opt.feature == "AbsorbElements")
+        return applyAbsorbElements(bm, action.target_idx, r);
     if (opt.feature == "DefensiveDuelist") {
         if (applyDefensiveDuelist(bm, action.target_idx)) {
             r.hit = false;                  // DM ruling: a Defensive-Duelist-negated hit is a genuine miss.
@@ -2438,6 +2457,8 @@ void CombatEngine::applyAttackReaction(BattleMap& bm, const ReactionCtx& ctx, co
         applyStormsThunder(bm, ctx.reactor_idx, rx_.attack().action.attacker_idx);
     } else if (opt.feature == "HellishRebuke") {
         applyHellishRebuke(bm, ctx.reactor_idx, rx_.attack().action.attacker_idx);
+    } else if (opt.feature == "AbsorbElements") {
+        applyAbsorbElements(bm, ctx.reactor_idx, rx_.attack().r);
     } else if (opt.feature == "DefensiveDuelist") {
         if (applyDefensiveDuelist(bm, ctx.reactor_idx))
             rx_.attack().r.hit = false;
@@ -4264,6 +4285,18 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         w.droppable() && !w.is_shield)
         apply_rider(atk_stats.weapon_rider_dice, atk_stats.weapon_rider_die_size,
                     atk_stats.weapon_rider_damage_type, "weapon rider");
+    // Absorb Elements (SP2, D5): the first melee hit on the caster's next turn carries the stored
+    // energy — 1d6 per slot level of the absorbed type — and the spell ends.
+    if (r.hit && w.type == WeaponType::Melee && !action.thrown && !w.is_shield &&
+        updated_atk_cond.absorb_rider_armed && updated_atk_cond.absorb_rider_dice > 0 &&
+        updated_atk_cond.absorb_rider_type >= 0) {
+        apply_rider(updated_atk_cond.absorb_rider_dice, 6, updated_atk_cond.absorb_rider_type,
+                    "absorb elements");
+        updated_atk_cond.absorb_rider_armed = false;
+        updated_atk_cond.absorb_rider_dice  = 0;
+        updated_atk_cond.absorb_rider_type  = -1;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
+    }
     if (r.hit && !w.is_shield) {
         const MagicDamageRoll aura = rules::weaponRiderAura(bm, action.attacker_idx);
         if (aura.num_dice > 0)

@@ -2574,6 +2574,12 @@ public:
     // first, else the lowest slot.
     [[nodiscard]] bool canHellishRebuke(const BattleMap& bm, int reactor_idx, int attacker_idx) const;
     bool applyHellishRebuke(BattleMap& bm, int reactor_idx, int attacker_idx);
+    // Absorb Elements (SP2, D5): reaction to an attack hit that deals Acid/Cold/Fire/Lightning/Thunder
+    // damage. Offered in the defender OnHit window to a creature that knows it with a free cast or a
+    // slot. Resistance to that type (the triggering hit included) until the start of the caster's
+    // next turn, and its first melee hit on that turn adds 1d6 of the type per slot level.
+    [[nodiscard]] bool canAbsorbElements(const BattleMap& bm, int reactor_idx, const AttackResult& r) const;
+    bool applyAbsorbElements(BattleMap& bm, int reactor_idx, AttackResult& r);
     // ── More species (MORE_SPECIES_PLAN.md MS3) ──────────────────────────────────────────────
     // Bugbear Surprise Attack (D13): when a hit with an attack roll lands on a creature that
     // hasn't taken a turn this combat, 2d6 extra damage of the attack's type, once per combat.

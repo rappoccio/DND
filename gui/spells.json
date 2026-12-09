@@ -1,5 +1,27 @@
 [
   {
+    "name": "Absorb Elements",
+    "description": "The spell captures some of the incoming energy, lessening its effect on you and storing it for your next melee attack. You have Resistance to the triggering damage type until the start of your next turn. Also, the first time you hit with a melee attack on your next turn, the target takes an extra 1d6 damage of the triggering type, and the spell ends. Using a Higher-Level Spell Slot: the extra damage increases by 1d6 for each spell slot level above 1. (Xanathar's Guide; cast as a reaction to taking Acid, Cold, Fire, Lightning, or Thunder damage.)",
+    "type": "Help",
+    "casting_time": "Reaction",
+    "geometry": "Single",
+    "attack_type": "Automatic",
+    "save_ability": "SaveDex",
+    "range": 0,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 1,
+    "upcast_dice_bonus": 1,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "abjuration"
+  },
+  {
     "name": "Acid Arrow",
     "description": "A shimmering green arrow streaks toward a target within range and bursts in a spray of acid. Make a ranged spell attack against the target. On a hit, the target takes 4d4 Acid damage and 2d4 Acid damage at the end of its next turn. On a miss, the arrow splashes the target with acid for half as much of the initial damage only.",
     "type": "Harm",
@@ -286,9 +308,18 @@
     "radius": 0,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 100,
     "magic_damage_types": [],
     "physical_damage_types": [],
+    "conditions": [
+      {
+        "condition_name": "Frightened",
+        "condition_duration": 0,
+        "requires_save": true,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
     "level": 8,
     "upcast_dice_bonus": 0,
     "requires_concentration": false,
@@ -5040,7 +5071,7 @@
   {
     "name": "Light",
     "description": "You touch one Large or smaller object that isn't being worn or carried by someone else. Until the spell ends, the object sheds Bright Light in a 20-foot radius and Dim Light for an additional 20 feet. The light can be colored as you like. Covering the object with something opaque blocks the light. The spell ends if you cast it again.",
-    "type": "Harm",
+    "type": "Help",
     "geometry": "Single",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
@@ -7241,7 +7272,8 @@
   {
     "name": "Shillelagh",
     "description": "A Club or Quarterstaff you are holding is imbued with nature's power. For the duration, you can use your spellcasting ability instead of Strength for the attack and damage rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8. If the attack deals damage, it can be Force damage or the weapon's normal damage type (your choice). The spell ends early if you cast it again or if you let go of the weapon.",
-    "type": "Harm",
+    "type": "Help",
+    "casting_time": "BonusAction",
     "geometry": "Single",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
@@ -7249,7 +7281,7 @@
     "radius": 0,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 10,
     "magic_damage_types": [],
     "physical_damage_types": [],
     "level": 0,

@@ -125,6 +125,27 @@ inline int rollDisadvantage(CombatContext& ctx, int sides, int modifier = 0)
 //  Modifiers
 // ─────────────────────────────────────────────────────────────────────────────
 
+inline int spellcastingAbilityMod(const Agent::Stats& s) noexcept;
+
+// Shillelagh (SP2, D4): is this the weapon the holder's active Shillelagh imbues? A melee
+// attack with the named Club / Quarterstaff while shillelagh_turns > 0.
+inline bool shillelaghOn(const Weapon& w, const Agent::Stats& s) noexcept
+{
+    return s.shillelagh_turns > 0 && !s.shillelagh_weapon.empty() &&
+           w.type == WeaponType::Melee && w.name == s.shillelagh_weapon;
+}
+
+// Shillelagh's damage die by character level: 1d8, 1d10 at 5, 1d12 at 11, 2d6 at 17.
+// Returns {num_dice, die_size}.
+inline std::pair<int, int> shillelaghDie(const Agent::Stats& s) noexcept
+{
+    const int lvl = s.totalLevel();
+    if (lvl >= 17) return {2, 6};
+    if (lvl >= 11) return {1, 12};
+    if (lvl >= 5)  return {1, 10};
+    return {1, 8};
+}
+
 inline int attackModifier(const Weapon& w, const Agent::Stats& s) noexcept
 {
     int base;
@@ -139,6 +160,9 @@ inline int attackModifier(const Weapon& w, const Agent::Stats& s) noexcept
     // pact weapon's attack rolls (modeled as "whichever is best" — never worse).
     if (w.pact_weapon)
         base = std::max(base, abilityMod(s.cha));
+    // Shillelagh: the spellcasting ability instead of Strength (never worse).
+    if (shillelaghOn(w, s))
+        base = std::max(base, spellcastingAbilityMod(s));
 
     // Archery fighting style: +2 to attack rolls with Ranged weapons (not thrown
     // melee weapons, which are Melee-type with the Thrown property).
@@ -166,6 +190,8 @@ inline int damageAbilityMod(const Weapon& w, const Agent::Stats& s) noexcept
     // Pact of the Blade: CHA option for the pact weapon's damage rolls (never worse).
     if (w.pact_weapon)
         base = std::max(base, abilityMod(s.cha));
+    if (shillelaghOn(w, s))
+        base = std::max(base, spellcastingAbilityMod(s));
 
     return base;
 }

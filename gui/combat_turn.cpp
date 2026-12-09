@@ -208,6 +208,24 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         bm.setAgentStats(agent_idx, rs);
     }
 
+    // Shillelagh (SP2, D4): 1 minute, counted down at its holder's turn start.
+    if (Agent::Stats ss = bm.getAgentStats(agent_idx); ss.shillelagh_turns > 0) {
+        if (--ss.shillelagh_turns == 0) {
+            log_("{}'s Shillelagh ends", agentName(bm, agent_idx));
+            ss.shillelagh_weapon.clear();
+        }
+        bm.setAgentStats(agent_idx, ss);
+    }
+
+    // Absorb Elements (SP2, D5): the Resistance lasts until the start of this turn, and the stored
+    // melee rider becomes usable for this turn only.
+    if (Agent::Conditions ae = bm.getAgentConditions(agent_idx);
+        ae.absorb_resist_type >= 0 || (ae.absorb_rider_dice > 0 && !ae.absorb_rider_armed)) {
+        ae.absorb_resist_type = -1;
+        if (ae.absorb_rider_dice > 0) ae.absorb_rider_armed = true;
+        bm.setAgentConditions(agent_idx, ae);
+    }
+
     // Dragonborn Draconic Flight (SP5, D8): counts down one per round at its owner's turn start,
     // and lapses on Incapacitated.
     if (Agent::Stats fs = bm.getAgentStats(agent_idx); fs.draconic_flight_rounds > 0) {
@@ -1230,6 +1248,15 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
             bm.setAgentConditions(agent_idx, mc);
             log_("{} is no longer Mocked (turn ends)", agentName(bm, agent_idx));
         }
+    }
+
+    // Absorb Elements: a stored melee rider not spent on this turn is gone.
+    if (Agent::Conditions ae = bm.getAgentConditions(agent_idx); ae.absorb_rider_armed) {
+        ae.absorb_rider_armed = false;
+        ae.absorb_rider_dice  = 0;
+        ae.absorb_rider_type  = -1;
+        bm.setAgentConditions(agent_idx, ae);
+        log_("{}'s Absorb Elements charge fades unused", agentName(bm, agent_idx));
     }
 
     // ── Aasimar Celestial Revelation (MS5, D6) ───────────────────────────────────
