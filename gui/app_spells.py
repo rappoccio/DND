@@ -35,6 +35,7 @@ from helpers import _INT_TO_ABILITY, _dict_to_spell, is_item_spell, item_spell_l
 from menus import features
 from net import picks as net_picks
 from app_summons import SUMMON_SPELL_TO_MONSTER, SUMMON_SPELL_TO_SPIRIT
+import app_transforms
 from prompts import SPELL_BROWSER_RENDER
 
 
@@ -321,6 +322,7 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     app.cast_setup.curse_choice = -1
     app.cast_setup.forcecage_sealed   = False   # Forcecage form: False = Cage (20 ft), True = Box (10 ft)
     app.cast_setup.enlarge            = False   # Enlarge/Reduce mode: False = Reduce
+    app.cast_setup.shape_form         = ""      # Shapechange form (SP5)
     # A new cast always starts with no leftover Chromatic Orb leap chain (e.g. if a prior
     # chain was abandoned by a turn change), so stale hops can't hijack this cast's clicks.
     app._drop_pick("chromatic")
@@ -415,6 +417,17 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
                         [(lbl, (lambda v=val: _on_size([v]))) for lbl, val in size_opts],
                         render="picker", on_cancel=lambda: _on_size([]),
                         cancellable=False)
+        return
+
+    # Cast-time form choice (Shapechange, SP5): the bestiary form is picked first, in the
+    # searchable browser, then the cast targets the caster as usual (range Self). The form is
+    # applied after the cast resolves (finish_cast → app_transforms.after_cast).
+    if sp_.name == app_transforms.SHAPECHANGE:
+        def _on_form(key, s=s, si_=si_, sp_=sp_, slot_level_=slot_level_):
+            app.cast_setup.shape_form = key
+            app._combat_log_add(f"Shapechange: {key} — click yourself to cast.")
+            dispatch_spell_geometry(app, s, si_, sp_, slot_level_, idx)
+        app_transforms.ask_shapechange_form(app, idx, _on_form)
         return
 
     # Cast-time form choice (Forcecage): Cage (20-ft barred cube — the occupant is trapped but
@@ -727,7 +740,8 @@ def resolve_spell_cast(app, target_idx: int | None):
     app._cast_post = dict(caster_idx=caster_idx, slot=slot, spell_idx=ps.idx,
                            aoe=False,
                            slot_level=ps.slot_level,
-                           free_cast=action.free_cast or action.use_grant)
+                           free_cast=action.free_cast or action.use_grant,
+                           shape_form=app.cast_setup.shape_form)
     app._reaction_finish = app._finish_cast
 
     app._disarm(pending.Spell)
@@ -1103,6 +1117,8 @@ def finish_cast(app):
         app._combat_log_add(f"{cast_name}: {result.spell_name} — no targets in area")
     else:
         log_spell_results(app, result, cast_name, caster_idx, ctx["spell_idx"])
+    # Animal Shapes / Shapechange (SP5): the forms go on once the cast has landed.
+    app_transforms.after_cast(app, caster_idx, cast_spell.name, result, ctx.get("shape_form", ""))
     # Clear spell effect cache entries for any removed effects (e.g., from concentration loss)
     app._sync_spell_effect_cache()
     app._consume_cast_slot(ctx["slot"], caster_idx, cast_spell)

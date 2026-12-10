@@ -616,7 +616,11 @@ class ActionMenu:
                 # "ward active" flag to read.
                 out.append(Action("charge_arcane_ward", "🔮 Ward", GROUP_BONUS))
 
-            if (stats.character_class == rpg.CharacterClass.Druid and
+            # A spell form (Animal Shapes / Shapechange, SP5) is ended on the same button,
+            # by any creature: the target ends it as a Bonus Action.
+            if stats.wild_shape_active and stats.transform_spell:
+                out.append(Action("wild_shape", f"🐾 End {stats.transform_spell}", GROUP_BONUS))
+            elif (stats.character_class == rpg.CharacterClass.Druid and
                     stats.char_level >= 2):
                 out.append(Action("wild_shape",
                                   "Exit Wild Shape" if stats.wild_shape_active

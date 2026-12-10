@@ -163,4 +163,5 @@ class CastSetup:
     curse_choice: int = -1                      # Vistani Curse sub-choice; -1 = n/a
     forcecage_sealed: bool = False              # Forcecage: False = Cage, True = Box
     enlarge: bool = False                       # Enlarge/Reduce: False = Reduce, True = Enlarge
+    shape_form: str = ""                        # Shapechange: the bestiary key picked at cast (SP5)
     fey_reinforcements: bool = False            # the slotless Summon Fey spends "Fey Reinforcements"

@@ -122,7 +122,9 @@ namespace {
     X(dreadful_strike_die_size) X(umbral_sight_dv) X(fey_dreadful_strikes) \
     X(fey_dreadful_strikes_die_size) X(wild_shape_active) X(wild_shape_form_name) \
     X(wild_shape_saved_ac) X(wild_shape_saved_str) X(wild_shape_saved_dex) \
-    X(wild_shape_saved_con) X(wild_shape_saved_weapons) X(starry_form_active) \
+    X(wild_shape_saved_con) X(wild_shape_saved_weapons) X(transform_spell) X(transform_thp) \
+    X(transform_saved_walk) X(transform_saved_fly) X(transform_saved_swim) X(transform_saved_burrow) \
+    X(transform_saved_num_attacks) X(transform_saved_magic_mult) X(transform_saved_phys_mult) X(starry_form_active) \
     X(starry_constellation) X(land_type) X(wrath_of_sea_active) \
     X(lunar_radiance_available) X(improved_lunar_radiance_available) \
     X(primal_strike_active) X(primal_strike_damage_type) X(is_undead) X(is_fiend) \

@@ -109,14 +109,19 @@ def show_wild_shape_menu(app, anchor=None):
     if idx < 0:
         return
     stats = app.combat.get_agent_stats(app.bm, idx)
-    if stats.character_class != rpg.CharacterClass.Druid or stats.char_level < 2:
-        app._combat_log_add("Cannot use Wild Shape!")
+    # Any form ends here, Wild Shape or a spell's (Animal Shapes / Shapechange, SP5): the
+    # engine drops the spell's tracked condition too, so nothing reverts it a second time.
+    if stats.wild_shape_active:
+        what = stats.transform_spell or "Wild Shape"
+        app.combat.end_shape_form(app.bm, idx)
+        app._flush_combat_log()
+        app._combat_log_add(f"{app.bm.placed_agents[idx].name}: ends {what}")
+        app._update_reach()
+        app.bonus_used = True
         return
 
-    if stats.wild_shape_active:
-        app.combat.deactivate_wild_shape(app.bm, idx)
-        app._combat_log_add(f"{app.bm.placed_agents[idx].name}: Exits Wild Shape")
-        app.bonus_used = True
+    if stats.character_class != rpg.CharacterClass.Druid or stats.char_level < 2:
+        app._combat_log_add("Cannot use Wild Shape!")
         return
 
     ws_resource = stats.get_resource("Wild Shape")

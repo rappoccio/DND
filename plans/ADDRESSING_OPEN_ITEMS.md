@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP4 done 2026-12-09. **Next: SP5.**
+Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09. **Next: SP6.**
 
 ### Step 0: decisions
 
@@ -210,7 +210,25 @@ Celestial too (Radiant) as drafted. SP1–SP4 done 2026-12-09. **Next: SP5.**
     off-grid cells; concentration, 1200 rounds.
   - Fix on the way: a new concentration cast removed **all** the caster's terrain effects
     (`removeTerrainEffectsBySource`); it now removes only concentration ones, as `dropConcentration` does.
-- **SP5** Transforms (D9).
+- **SP5** Transforms (D9). **Done 2026-12-09** (317/0), live-checked, `tests/test_spells_sp5.py`; HP rule checked
+  against the 2024 text (SRD 5.2): the target keeps its own HP, INT/WIS/CHA and creature type, and gains
+  Temporary HP equal to the first form's HP, which vanish when the spell ends.
+  - Engine: `CombatEngine::applyShapeForm` (`apply_shape_form`) puts a creature into a form on the Wild
+    Shape machinery without spending a use: STR/DEX/CON, final AC, speeds, attack count, damage
+    multipliers and weapons come from the form; the originals are saved (`Stats::transform_*`, saved) and
+    restored by `deactivateWildShape`. Re-shaping keeps the first form's THP. The tracked conditions
+    `AnimalShapes` (14400 rounds, not concentration) and `Shapechange` (concentration) revert the form
+    when they end; `endShapeForm` (`end_shape_form`) is the Bonus Action end, on the Wild Shape button
+    (any class shows "🐾 End <spell>" while in a spell form). A Beast form from Animal Shapes can't cast;
+    Shapechange keeps Spellcasting.
+  - GUI (`app_transforms.py`): Animal Shapes — Help/Multiple, 12 targets within 30 ft (Enter casts on
+    fewer); after the cast the caster picks a Beast per target from `beast_forms.json` (CR ≤ 4), built
+    from the bestiary record of the same name (all six have one). Shapechange — the form is picked
+    before the cast in the searchable spell browser (render `form_browser`): bestiary, CR ≤ caster
+    level (an NPC's own CR), no Construct/Undead; then the caster clicks itself.
+  - Not modeled: "must have seen the creature", the form's anatomy limits on actions, Shapechange's
+    equipment choice, the form's condition immunities and traits. `beast_forms.json` holds six beasts, so
+    Animal Shapes offers six (D9 named that file; the bestiary has 91 Beasts if it should widen).
 - **SP6** Holy Aura, Globe of Invulnerability (D10).
 - **SP7** Time Stop (D10).
 - **SP8** Find Steed, Find Familiar (D11); conjure summons check + Engulf (D12).

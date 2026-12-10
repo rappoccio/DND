@@ -793,6 +793,10 @@ void bindTypes(py::module_& m) {
              "True when Druid is in an active Wild Shape form.")
         .def_readwrite("wild_shape_form_name", &Agent::Stats::wild_shape_form_name,
              "Beast form name (e.g., 'Brown Bear') when wild_shape_active is true.")
+        .def_readwrite("transform_spell", &Agent::Stats::transform_spell,
+             "Spell behind the current form ('Animal Shapes' / 'Shapechange'); empty for Wild Shape.")
+        .def_readwrite("transform_thp", &Agent::Stats::transform_thp,
+             "Temporary HP the spell form granted (its first form's HP); they vanish when it ends.")
         .def_readwrite("wild_shape_saved_ac", &Agent::Stats::wild_shape_saved_ac,
              "Saved AC before entering Wild Shape (to restore on exit).")
         .def_readwrite("wild_shape_saved_str", &Agent::Stats::wild_shape_saved_str,

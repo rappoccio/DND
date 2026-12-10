@@ -1818,6 +1818,18 @@ public:
 
     bool deactivateWildShape(BattleMap& bm, int idx) noexcept;
 
+    // Animal Shapes / Shapechange (ADDRESSING_OPEN_ITEMS.md SP5, D9): put idx into `form_name` on the
+    // Wild Shape machinery. `form` carries the form's STR/DEX/CON, AC (base_ac, final), HP (hp_max →
+    // Temporary HP, 2024: the first form's HP), speeds, attack count and damage multipliers; the
+    // creature keeps its own HP, INT/WIS/CHA and creature type. A creature already in a form reverts
+    // first (re-shaping keeps the first form's THP). Spends no Wild Shape use. The spell's tracked
+    // condition ("AnimalShapes" / "Shapechange") ends the form when it ends.
+    bool applyShapeForm(BattleMap& bm, int idx, const std::string& spell, const std::string& form_name,
+                        const Agent::Stats& form, std::vector<Weapon> weapons) noexcept;
+    // End idx's form, whatever made it: drops the spell's tracked condition for idx (whose teardown
+    // reverts) and reverts any form left untracked. The bonus-action "end it" and the DM's click.
+    bool endShapeForm(BattleMap& bm, int idx) noexcept;
+
     bool activateStarryForm(BattleMap& bm, int idx, int constellation) noexcept;
 
     bool deactivateStarryForm(BattleMap& bm, int idx) noexcept;

@@ -193,15 +193,16 @@
   {
     "name": "Animal Shapes",
     "description": "Choose any number of willing creatures that you can see within range. Each target shape-shifts into a Large or smaller Beast of your choice that has a Challenge Rating of 4 or lower. You can choose a different form for each target. On later turns, you can take a Magic action to transform the targets again. A target's game statistics are replaced by the chosen Beast's statistics, but the target retains its creature type; Hit Points; Hit Point Dice; alignment; ability to communicate; and Intelligence, Wisdom, and Charisma scores. The target's actions are limited by the Beast form's anatomy, and it can't cast spells. The target's equipment melds into the new form, and the target can't use any of that equipment while in that form. The target gains a number of Temporary Hit Points equal to the Hit Points of the first form into which it shape-shifts. These Temporary Hit Points vanish if any remain when the spell ends. The transformation lasts for the duration or until the target ends it as a Bonus Action.",
-    "type": "Harm",
-    "geometry": "Single",
+    "type": "Help",
+    "geometry": "Multiple",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
     "range": 30,
     "radius": 0,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 14400,
+    "num_targets": 12,
     "magic_damage_types": [],
     "physical_damage_types": [],
     "level": 8,
@@ -209,7 +210,15 @@
     "requires_concentration": false,
     "requires_los": true,
     "check_los_on_center": true,
-    "school": "transmutation"
+    "school": "transmutation",
+    "conditions": [
+      {
+        "condition_name": "AnimalShapes",
+        "requires_save": false,
+        "condition_duration": 14400,
+        "save_repeat_turns": -1
+      }
+    ]
   },
   {
     "name": "Animate Dead",
@@ -7164,7 +7173,7 @@
   {
     "name": "Shapechange",
     "description": "You shape-shift into another creature for the duration or until you take a Magic action to shape-shift into a different eligible form. The new form must be of a creature that has a Challenge Rating no higher than your level or Challenge Rating. You must have seen the sort of creature before, and it can't be a Construct or an Undead. When you cast the spell, you gain a number of Temporary Hit Points equal to the Hit Points of the first form into which you shape-shift. These Temporary Hit Points vanish if any remain when the spell ends. Your game statistics are replaced by the stat block of the chosen form, but you retain your creature type; alignment; personality; Intelligence, Wisdom, and Charisma scores; Hit Points; Hit Point Dice; proficiencies; and ability to communicate. If you have the Spellcasting feature, you retain it too. Upon shape-shifting, you determine whether your equipment drops to the ground or changes in size and shape to fit the new form while you're in it.",
-    "type": "Harm",
+    "type": "Help",
     "geometry": "Single",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
@@ -7172,7 +7181,7 @@
     "radius": 0,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 600,
     "magic_damage_types": [],
     "physical_damage_types": [],
     "level": 9,
@@ -7180,7 +7189,15 @@
     "requires_concentration": true,
     "requires_los": false,
     "check_los_on_center": true,
-    "school": "transmutation"
+    "school": "transmutation",
+    "conditions": [
+      {
+        "condition_name": "Shapechange",
+        "requires_save": false,
+        "condition_duration": 600,
+        "save_repeat_turns": -1
+      }
+    ]
   },
   {
     "name": "Shatter",

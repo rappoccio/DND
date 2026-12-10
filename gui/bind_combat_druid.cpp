@@ -34,6 +34,16 @@ void bindCombatDruid(py::class_<CombatEngine>& engine) {
         .def("deactivate_wild_shape", &CombatEngine::deactivateWildShape,
              py::arg("battle_map"), py::arg("agent_idx"),
              "Deactivate Druid Wild Shape: restore original AC, STR, DEX, CON, and weapons.")
+        .def("apply_shape_form", &CombatEngine::applyShapeForm,
+             py::arg("battle_map"), py::arg("agent_idx"), py::arg("spell"), py::arg("form_name"),
+             py::arg("form"), py::arg("weapons"),
+             "Animal Shapes / Shapechange (SP5): put agent_idx into form_name on the Wild Shape machinery.\n"
+             "form: Stats carrying the form's STR/DEX/CON, base_ac (final AC), hp_max (→ Temporary HP),\n"
+             "speeds, num_attacks and damage multipliers. Keeps the creature's HP and INT/WIS/CHA. No Wild\n"
+             "Shape use is spent; the spell's tracked condition reverts the form when it ends.")
+        .def("end_shape_form", &CombatEngine::endShapeForm,
+             py::arg("battle_map"), py::arg("agent_idx"),
+             "End agent_idx's form (spell or Wild Shape): drops the spell's tracked condition, then reverts.")
         .def("activate_starry_form", &CombatEngine::activateStarryForm,
              py::arg("battle_map"), py::arg("agent_idx"), py::arg("constellation"),
              "Activate Druid Starry Form (Circle of the Stars): spend 1 Wild Shape use.\n"

@@ -579,6 +579,12 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
         log_("{} is in gaseous form and can't cast spells", agentName(bm, action.caster_idx));
         return result;
     }
+    // Animal Shapes (SP5, D9): a Beast form can't cast spells. (Shapechange keeps Spellcasting.)
+    if (caster_pa.agent->getStats().wild_shape_active &&
+        caster_pa.agent->getStats().transform_spell == "Animal Shapes") {
+        log_("{} is in Beast form (Animal Shapes) and can't cast spells", agentName(bm, action.caster_idx));
+        return result;
+    }
 
     const auto& spells = bm.getAgentSpells(action.caster_idx);
     if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size()))
@@ -4678,6 +4684,13 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
     else if (n == "Invisible" || n == "GreaterInvisible") { ac.invisible = false; ac.invisible_persists_on_action = false; }
     else if (n == "Sanctuary")     { ac.sanctuary_active = false; ac.sanctuary_dc = 0; }
     else if (n == "Gaseous" || n == "WindWalk") { endGaseousForm(bm, cond.agent_idx); return; }  // restores speeds/multipliers + clears the flag(s)
+    else if (n == "AnimalShapes" || n == "Shapechange") {   // SP5: the spell ends → the form reverts
+        const Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+        if (st.wild_shape_active &&
+            st.transform_spell == (n == "AnimalShapes" ? std::string("Animal Shapes") : n))
+            deactivateWildShape(bm, cond.agent_idx);
+        return;
+    }
     bm.setAgentConditions(cond.agent_idx, ac);
     // Give back the Speed applyIncapacitated zeroed (Paralyzed/Stunned/Incapacitated only). Done after
     // the conditions are written so the creature is no longer flagged incapacitated when its budget is

@@ -762,6 +762,16 @@ namespace rpg {
       int wild_shape_saved_dex{0};
       int wild_shape_saved_con{0};
       std::vector<Weapon> wild_shape_saved_weapons{};           // original weapons to restore on deactivate
+      // Spell transforms on the Wild Shape machinery (ADDRESSING_OPEN_ITEMS.md SP5, D9): Animal
+      // Shapes / Shapechange. Empty transform_spell = a plain Wild Shape. A spell form also
+      // replaces speeds, attack count and damage multipliers, saved here and restored on revert;
+      // transform_thp is the first form's HP, granted as Temporary HP that vanish when it ends.
+      std::string transform_spell{};
+      int transform_thp{0};
+      int transform_saved_walk{0}, transform_saved_fly{0}, transform_saved_swim{0}, transform_saved_burrow{0};
+      int transform_saved_num_attacks{0};
+      std::array<float, NumMagicDamage_t> transform_saved_magic_mult{};
+      std::array<float, NumPhysicalDamage_t> transform_saved_phys_mult{};
 
       bool starry_form_active{false};
       int starry_constellation{0};                               // 0=none, 1=Archer, 2=Chalice, 3=Dragon

@@ -95,6 +95,7 @@ import app_attacks
 import app_spells
 from app_spells import CLERIC_DI_SPELL_NAMES
 import app_summons
+import app_transforms
 import app_dungeon_gen
 from dungeon_wizard import DungeonWizard
 from floor_checklist import FloorChecklist
@@ -257,6 +258,7 @@ class App:
 
         # ── Load spells from spells.json ──────────────────────────────────
         self.all_spells = []  # list of spell dicts from spells.json
+        self.shape_form_catalogue = []  # Shapechange form browser rows (app_transforms, SP5)
         possible_spell_paths = [
             os.path.join(script_dir, "spells.json"),
             os.path.join(script_dir, "..", "spells.json"),
@@ -535,6 +537,10 @@ class App:
                 # M5e E-5: Wish's and Divine Intervention's spell lists.
                 SPELL_BROWSER_RENDER: SpellBrowserRenderer(self.spell_selection_dialog,
                                                            lambda: self.all_spells),
+                # SP5: Shapechange's bestiary forms, drawn in the same searchable browser
+                # (app_transforms.ask_shapechange_form fills the catalogue before asking).
+                app_transforms.FORM_BROWSER_RENDER: SpellBrowserRenderer(
+                    self.spell_selection_dialog, lambda: self.shape_form_catalogue),
                 # D-M5-2: the player's action offer. Drawn only in their browser.
                 net_offer.OFFER_RENDER: RemoteRenderer(),
             })

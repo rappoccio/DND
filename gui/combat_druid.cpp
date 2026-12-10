@@ -134,12 +134,113 @@ bool CombatEngine::deactivateWildShape(BattleMap& bm, int idx) noexcept {
   // Restore original weapons
   bm.setAgentWeapons(idx, stats.wild_shape_saved_weapons);
 
+  // A spell form (Animal Shapes / Shapechange, SP5) also swapped speeds, attack count and damage
+  // multipliers; its Temporary HP vanish if any remain (2024). Temporary HP don't stack, so what is
+  // left up to the form's grant is the form's.
+  if (!stats.transform_spell.empty()) {
+    stats.speed_walk   = stats.transform_saved_walk;
+    stats.speed_fly    = stats.transform_saved_fly;
+    stats.speed_swim   = stats.transform_saved_swim;
+    stats.speed_burrow = stats.transform_saved_burrow;
+    stats.num_attacks  = stats.transform_saved_num_attacks;
+    stats.magic_damage_multipliers    = stats.transform_saved_magic_mult;
+    stats.physical_damage_multipliers = stats.transform_saved_phys_mult;
+    if (stats.temp_hp <= stats.transform_thp) stats.temp_hp = 0;
+    log_("[SHAPE] {} reverts from {} ({})", agentName(bm, idx), stats.wild_shape_form_name, stats.transform_spell);
+    stats.transform_spell.clear();
+    stats.transform_thp = 0;
+  }
+
   stats.wild_shape_active = false;
   stats.wild_shape_form_name = "";
   stats.lunar_radiance_available = false;
 
   bm.setAgentStats(idx, stats);
   log_("[WILD_SHAPE] Deactivated Wild Shape");
+  return true;
+}
+
+bool CombatEngine::applyShapeForm(BattleMap& bm, int idx, const std::string& spell, const std::string& form_name,
+                                  const Agent::Stats& form, std::vector<Weapon> weapons) noexcept {
+  if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size()) || spell.empty()) return false;
+
+  // Re-shaping (the spell's Magic action) reverts the old form first; the THP stay the first form's.
+  int kept_thp = -1, kept_temp_hp = 0;
+  if (bm.getAgentStats(idx).wild_shape_active) {
+    const Agent::Stats before = bm.getAgentStats(idx);
+    if (before.transform_spell == spell) {
+      kept_thp     = before.transform_thp;
+      kept_temp_hp = before.temp_hp;     // the revert below drops them; the new form keeps them
+    }
+    deactivateWildShape(bm, idx);
+  }
+
+  Agent::Stats stats = bm.getAgentStats(idx);
+  if (kept_thp >= 0) stats.temp_hp = kept_temp_hp;
+  stats.wild_shape_saved_weapons = getAgentWeapons(bm, idx);
+  stats.wild_shape_saved_ac  = stats.base_ac;
+  stats.wild_shape_saved_str = stats.str;
+  stats.wild_shape_saved_dex = stats.dex;
+  stats.wild_shape_saved_con = stats.con;
+  stats.transform_saved_walk   = stats.speed_walk;
+  stats.transform_saved_fly    = stats.speed_fly;
+  stats.transform_saved_swim   = stats.speed_swim;
+  stats.transform_saved_burrow = stats.speed_burrow;
+  stats.transform_saved_num_attacks = stats.num_attacks;
+  stats.transform_saved_magic_mult  = stats.magic_damage_multipliers;
+  stats.transform_saved_phys_mult   = stats.physical_damage_multipliers;
+
+  // The form's physical statistics; INT/WIS/CHA, HP and creature type stay the creature's own.
+  stats.str = form.str;
+  stats.dex = form.dex;
+  stats.con = form.con;
+  stats.base_ac = form.base_ac;
+  stats.speed_walk   = form.speed_walk;
+  stats.speed_fly    = form.speed_fly;
+  stats.speed_swim   = form.speed_swim;
+  stats.speed_burrow = form.speed_burrow;
+  stats.num_attacks  = std::max(1, form.num_attacks);
+  stats.magic_damage_multipliers    = form.magic_damage_multipliers;
+  stats.physical_damage_multipliers = form.physical_damage_multipliers;
+
+  // Temporary HP equal to the first form's HP (they don't stack: the larger pool stays).
+  const int thp = kept_thp >= 0 ? kept_thp : std::max(0, form.hp_max);
+  if (kept_thp < 0) stats.temp_hp = std::max(stats.temp_hp, thp);
+  stats.rage_thp_source_idx = -1;
+  stats.transform_thp   = thp;
+  stats.transform_spell = spell;
+  stats.wild_shape_active    = true;
+  stats.wild_shape_form_name = form_name;
+  const int desired_ac = stats.base_ac;
+  bm.setAgentStats(idx, stats);
+  bm.setAgentWeapons(idx, weapons);
+
+  // The form's AC is final: undo calculateAC layering the form's DEX / any armor on a PC (as Wild Shape).
+  {
+    Agent::Stats st2 = bm.getAgentStats(idx);
+    const int effective = calculateAC(bm, idx);
+    if (effective != desired_ac) {
+      st2.base_ac -= (effective - desired_ac);
+      bm.setAgentStats(idx, st2);
+    }
+  }
+  log_("[SHAPE] {} becomes a {} ({}): AC {}, {} Temporary HP", agentName(bm, idx), form_name, spell,
+       desired_ac, thp);
+  return true;
+}
+
+bool CombatEngine::endShapeForm(BattleMap& bm, int idx) noexcept {
+  if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
+  const Agent::Stats st = bm.getAgentStats(idx);
+  if (!st.wild_shape_active) return false;
+  if (!st.transform_spell.empty()) {
+    const std::string cond_name = st.transform_spell == "Animal Shapes" ? "AnimalShapes" : st.transform_spell;
+    std::vector<int> ids;
+    for (const auto& ac : conditions_.all())
+      if (ac.agent_idx == idx && ac.condition_name == cond_name) ids.push_back(ac.condition_id);
+    for (int id : ids) removeAgentCondition(bm, id);   // teardown → deactivateWildShape
+  }
+  if (bm.getAgentStats(idx).wild_shape_active) deactivateWildShape(bm, idx);   // Wild Shape / untracked
   return true;
 }
 
