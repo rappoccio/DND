@@ -539,6 +539,15 @@ public:
     // Wind Walk (SP3, D7): revert idx from its cloud form — drops the tracked "WindWalk" condition
     // (which restores the pre-form speeds). The 1-minute revert is not modeled. False if not in it.
     bool endWindWalk(BattleMap& bm, int idx) noexcept;
+    // Time Stop (SP7, D10): the caster takes 1d4+1 turns in a row after the casting turn. startTimeStop
+    // rolls them and freezes everyone else (time_frozen: no reactions). takesTimeStopTurn is the GUI's
+    // question before ending idx's turn — true means the next turn is idx's again (endTurn counts it
+    // down). endTimeStop clears the caster and every frozen creature; noteTimeStopTouch ends it when an
+    // action or effect of the caster's affects another creature (attacks, shoves, grapples, spells).
+    void startTimeStop(BattleMap& bm, int caster) noexcept;
+    void endTimeStop(BattleMap& bm, int caster, const std::string& why) noexcept;
+    [[nodiscard]] bool takesTimeStopTurn(const BattleMap& bm, int idx) const noexcept;
+    void noteTimeStopTouch(BattleMap& bm, int actor, int target) noexcept;
     void rollDeathSave(BattleMap& bm, int idx) noexcept;  // roll a death save for unconscious agent
     void standup(BattleMap& bm, int idx) noexcept;  // stand up from prone, costs half speed
 
@@ -1237,6 +1246,8 @@ public:
     // Returns an invalid SpellResult (valid==false) if the action is illegal.
     [[nodiscard]] SpellResult executeSpell(BattleMap& bm,
                                            const SpellAction& action);
+    // executeSpell's body; executeSpell adds the Time Stop check on the resolved targets (SP7).
+    [[nodiscard]] SpellResult executeSpellBody(BattleMap& bm, const SpellAction& action);
 
     // Drop concentration for the given agent: removes terrain, spell effects, conditions.
     [[nodiscard]] DropConcentrationResult dropConcentration(BattleMap& bm, int agent_idx);

@@ -567,7 +567,19 @@ static const char* metamagicName(MetamagicOption opt) noexcept
     }
 }
 
-SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_in)
+SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action)
+{
+    SpellResult r = executeSpellBody(bm, action);
+    // Time Stop (SP7): a spell of the caster's that reaches another creature ends it — a chosen target
+    // (a heal or buff lands there without a target_results row) or one an area rolled against.
+    if (r.valid) {
+        for (int t : action.target_indices) noteTimeStopTouch(bm, action.caster_idx, t);
+        for (const auto& tr : r.target_results) noteTimeStopTouch(bm, action.caster_idx, tr.target_idx);
+    }
+    return r;
+}
+
+SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& action_in)
 {
     SpellResult result;
     // Local copy: an item cast is pinned to its spell's base level below (ENSPELLED D6).
@@ -2932,6 +2944,9 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
         }
     }
 
+    // Time Stop (SP7, D10): the caster takes 1d4+1 turns in a row after this one.
+    if (result.valid && sp.name == "Time Stop") startTimeStop(bm, action.caster_idx);
+
     // Etherealness (SP3, D8): the caster steps into the Border Ethereal — the DM's Untouchable
     // two-way seal. It ends by the same toggle (the DM's condition menu), not by a timer.
     if (result.valid && sp.name == "Etherealness") {
@@ -4867,6 +4882,7 @@ static bool saveReactorBase(const BattleMap& bm, int reactor, int save_target,
     if (bm.isAgentOnDeck(reactor)) return false;          // On Deck reserves take no reactions until deployed
     const Agent::Conditions cond = bm.getAgentConditions(reactor);
     if (cond.incapacitated) return false;
+    if (cond.time_frozen) return false;                   // Time Stop: no time passes for it
     if (require_reaction && (cond.reaction_used || cond.reactions_denied)) return false;
     if (bm.getAgentStats(reactor).hp_cur <= 0) return false;
     if (reactor == save_target) return true;                      // self — no range/LoS needed

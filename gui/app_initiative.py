@@ -915,6 +915,16 @@ def advance_turn(app):
         return
     if not app.initiative_order:
         return
+    # Time Stop (SP7): the caster's next turn is its own again — no initiative step, no round
+    # tick, no legendary phase (no time passes for anyone else). end_turn counts the turn down.
+    ts_idx = app._current_agent_idx()
+    if ts_idx >= 0 and app.combat.takes_time_stop_turn(app.bm, ts_idx):
+        app._mark_fog_dirty()
+        app.combat_panel_scroll = 0
+        app._combat_log_add(f"[END TURN] {app.bm.placed_agents[ts_idx].name}")
+        app.combat.end_turn(app.bm, ts_idx)
+        app._proceed_to_new_turn()
+        return
     app._mark_fog_dirty()   # lights tick + positions settle at each turn boundary
     # The new combatant's action buttons are at the top of the panel, and their panel
     # may be far shorter than the outgoing one — start each turn at the top.

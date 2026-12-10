@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6 done 2026-12-10. **Next: SP7.**
+Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7 done 2026-12-10. **Next: SP8.**
 
 ### Step 0: decisions
 
@@ -243,7 +243,22 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6 done 2026-12-
     target loop (direct targets and areas) and `zoneSparesTarget` (persistent zones). Name-keyed spell
     paths that bypass the target loop are not covered. The GUI casts a range-0 `Help` Sphere on the
     caster's cell without a click (`_centered_on_caster`).
-- **SP7** Time Stop (D10).
+- **SP7** Time Stop (D10). **Done 2026-12-10** (319/0), `tests/test_spells_sp7.py`, live-checked:
+  - `Help`, range 0, self (as Etherealness); name-keyed in `executeSpell` → `CombatEngine::startTimeStop`:
+    rolls 1d4+1 extra turns **after** the casting turn (`Conditions::time_stop`, `time_stop_turns` on the
+    caster) and sets `time_frozen` on everyone else, which `canTakeReaction` / `saveReactorBase` refuse —
+    no OAs, Shield, Counterspell etc. while time is stopped. All three fields saved and bound.
+  - Turns: `advance_turn` (and `arena.py`) asks `takes_time_stop_turn` before ending a turn; True ends it
+    and begins the caster's next one at the same `turn_idx` (no round tick, no DM-effect tick, no
+    legendary phase). `endTurn` counts the turn down; after the last one (or with the caster at 0 HP)
+    `endTimeStop` clears the caster and every frozen creature.
+  - Ending early: `noteTimeStopTouch` — an attack roll on another creature (`rollInFlightAttack`, hit or
+    miss), a shove or grapple, or a spell whose chosen targets or rolled-against targets include
+    another creature (`executeSpell`, now a wrapper over `executeSpellBody`). The spell ends at once;
+    the current turn plays out and the remaining extra turns are lost.
+  - Not modeled: the 1,000 ft limit; objects carried by others; effects created during it that hit
+    someone later (zones only tick on others' turns, which don't happen while time is stopped);
+    name-keyed spell paths that bypass the target loop.
 - **SP8** Find Steed, Find Familiar (D11); conjure summons check + Engulf (D12).
 - **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;
   `SPELL_IMPLEMENTATION_PLAN.md` and `OPEN_ITEMS.md` ticked; one live check on `./run.sh`.

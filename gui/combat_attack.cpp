@@ -2474,6 +2474,7 @@ void CombatEngine::rollInFlightAttack(BattleMap& bm, InFlightAttack& s)
     auto agents = bm.placedAgents();
     const PlacedAgent& atk_pt = agents[static_cast<std::size_t>(s.action.attacker_idx)];
     const PlacedAgent& tgt_pt = agents[static_cast<std::size_t>(s.action.target_idx)];
+    noteTimeStopTouch(bm, s.action.attacker_idx, s.action.target_idx);   // Time Stop (SP7): an attack on another ends it
     // Vampiric Bite Strengthen: the held bonus rides the shared one-shot d20 bonus into this roll.
     ctx_.pending_roll_bonus_ += consumeStrengthenBonus(bm, s.action.attacker_idx);
     s.r = resolveAttack(s.w, *atk_pt.agent, *tgt_pt.agent, s.adv, s.dis, s.action.no_ability_damage,

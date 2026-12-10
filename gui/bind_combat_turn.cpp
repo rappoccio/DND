@@ -680,6 +680,15 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("agent_idx"),
              "Wind Walk (SP3, D7): revert agent_idx from its cloud form (free; the 1-minute revert\n"
              "is not modeled). Restores its pre-form speeds. False if it was not in cloud form.")
+        .def("start_time_stop", &CombatEngine::startTimeStop, py::arg("battle_map"), py::arg("caster_idx"),
+             "Time Stop (SP7, D10): roll the caster's 1d4+1 extra turns and freeze everyone else (no\n"
+             "reactions). Called by execute_spell on a Time Stop cast.")
+        .def("end_time_stop", &CombatEngine::endTimeStop, py::arg("battle_map"), py::arg("caster_idx"),
+             py::arg("why"), "Time Stop: end it now — clear the caster and every frozen creature.")
+        .def("takes_time_stop_turn", &CombatEngine::takesTimeStopTurn, py::arg("battle_map"),
+             py::arg("agent_idx"),
+             "Time Stop: ask before ending agent_idx's turn. True — its next turn is its own again\n"
+             "(no initiative advance, no round tick); end_turn counts the extra turn down.")
         .def("remove_agent_condition",
              &CombatEngine::removeAgentCondition,
              py::arg("battle_map"), py::arg("condition_id"),

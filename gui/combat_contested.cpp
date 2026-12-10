@@ -98,6 +98,7 @@ ShoveResult CombatEngine::executeShove(BattleMap& bm, const ShoveAction& action)
     int target_acrobatic = target_d20 + target_dex_mod;
     int defender_total = std::max(target_athletic, target_acrobatic);
 
+    noteTimeStopTouch(bm, action.attacker_idx, action.target_idx);   // Time Stop (SP7)
     result.valid = true;
     result.attacker_roll = attacker_total;
     result.defender_roll = defender_total;
@@ -594,6 +595,7 @@ GrappleResult CombatEngine::resolveGrapple(BattleMap& bm, int attacker_idx, int 
     auto attacker_stats = getAgentStats(bm, attacker_idx);
     int attacker_prof = attacker_stats.prof_bonus;
 
+    noteTimeStopTouch(bm, attacker_idx, target_idx);   // Time Stop (SP7)
     result.valid = true;
     if (contested) {
         // Halfling Luck; Goliath Large Form: Advantage on Strength checks.

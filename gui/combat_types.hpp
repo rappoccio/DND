@@ -1109,9 +1109,9 @@ struct WildMagicSurgeOffer {
 // Lightning Blade → reactions_denied, which unlike reaction_used survives the target's own turn
 // reset). A namespace-scope free function so both CombatEngine members and the file-local reaction
 // helpers (d20ReactorBase, …) can call it. New reaction windows must gate through this so
-// DenyReactions blocks them too.
+// DenyReactions blocks them too. Time Stop (SP7) freezes everyone but its caster (time_frozen).
 [[nodiscard]] inline bool canTakeReaction(const Agent::Conditions& c) noexcept {
-    return !c.reaction_used && !c.incapacitated && !c.reactions_denied;
+    return !c.reaction_used && !c.incapacitated && !c.reactions_denied && !c.time_frozen;
 }
 
 

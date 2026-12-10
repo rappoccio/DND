@@ -809,6 +809,10 @@ class _Fight:
         bm, eng = self.bm, self.eng
         n = len(self.order)
         prev_turn, prev_idx = self.turn_idx, self.order[self.turn_idx].agent_idx
+        if eng.takes_time_stop_turn(bm, prev_idx):   # Time Stop (SP7): the caster goes again
+            eng.end_turn(bm, prev_idx)
+            self._flush()
+            return True
         for _ in range(n):
             self.turn_idx = (self.turn_idx + 1) % n
             idx = self.order[self.turn_idx].agent_idx

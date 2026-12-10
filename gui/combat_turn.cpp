@@ -1250,6 +1250,18 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
         }
     }
 
+    // Time Stop (SP7): one of the caster's extra turns is used up — or, the last one over (or the
+    // caster down), time resumes. The GUI asked takesTimeStopTurn before this to keep the turn.
+    if (Agent::Conditions tc = bm.getAgentConditions(agent_idx); tc.time_stop) {
+        if (tc.time_stop_turns > 0 && bm.getAgentStats(agent_idx).hp_cur > 0) {
+            --tc.time_stop_turns;
+            bm.setAgentConditions(agent_idx, tc);
+            log_("Time Stop: {} takes another turn ({} more after it)", agentName(bm, agent_idx), tc.time_stop_turns);
+        } else {
+            endTimeStop(bm, agent_idx, std::format("{}'s last turn ends", agentName(bm, agent_idx)));
+        }
+    }
+
     // Absorb Elements: a stored melee rider not spent on this turn is gone.
     if (Agent::Conditions ae = bm.getAgentConditions(agent_idx); ae.absorb_rider_armed) {
         ae.absorb_rider_armed = false;

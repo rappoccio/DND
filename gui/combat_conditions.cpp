@@ -18,6 +18,7 @@
 #include "condition_tracker.hpp"
 
 #include <algorithm>
+#include <format>
 #include <string>
 #include <vector>
 
@@ -901,6 +902,58 @@ bool CombatEngine::endWindWalk(BattleMap& bm, int idx) noexcept
     if (bm.getAgentConditions(idx).wind_walk) endGaseousForm(bm, idx);   // untracked (loaded mid-form)
     if (was || !ids.empty()) log_("{} reverts from Wind Walk's cloud form", agentName(bm, idx));
     return was || !ids.empty();
+}
+
+void CombatEngine::startTimeStop(BattleMap& bm, int caster) noexcept
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (caster < 0 || caster >= n) return;
+    Agent::Conditions cc = bm.getAgentConditions(caster);
+    cc.time_stop       = true;
+    cc.time_stop_turns = roll(4) + 1;
+    bm.setAgentConditions(caster, cc);
+    for (int i = 0; i < n; ++i) {
+        if (i == caster || bm.isAgentRemovedFromPlay(i)) continue;
+        Agent::Conditions c = bm.getAgentConditions(i);
+        c.time_frozen = true;
+        bm.setAgentConditions(i, c);
+    }
+    log_("Time Stop: time stops for everyone but {}, who takes {} turns in a row after this one",
+         agentName(bm, caster), cc.time_stop_turns);
+}
+
+void CombatEngine::endTimeStop(BattleMap& bm, int caster, const std::string& why) noexcept
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (caster >= 0 && caster < n) {
+        Agent::Conditions cc = bm.getAgentConditions(caster);
+        if (!cc.time_stop) return;
+        cc.time_stop       = false;
+        cc.time_stop_turns = 0;
+        bm.setAgentConditions(caster, cc);
+    }
+    for (int i = 0; i < n; ++i) {
+        Agent::Conditions c = bm.getAgentConditions(i);
+        if (!c.time_frozen) continue;
+        c.time_frozen = false;
+        bm.setAgentConditions(i, c);
+    }
+    log_("Time Stop ends ({}): time resumes", why);
+}
+
+bool CombatEngine::takesTimeStopTurn(const BattleMap& bm, int idx) const noexcept
+{
+    if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
+    const Agent::Conditions c = bm.getAgentConditions(idx);
+    return c.time_stop && c.time_stop_turns > 0 && bm.getAgentStats(idx).hp_cur > 0;
+}
+
+void CombatEngine::noteTimeStopTouch(BattleMap& bm, int actor, int target) noexcept
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (actor < 0 || actor >= n || target < 0 || target >= n || target == actor) return;
+    if (!bm.getAgentConditions(actor).time_stop) return;
+    endTimeStop(bm, actor, std::format("{} affected {}", agentName(bm, actor), agentName(bm, target)));
 }
 
 void CombatEngine::endGaseousForm(BattleMap& bm, int idx) noexcept
