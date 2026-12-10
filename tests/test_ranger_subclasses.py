@@ -730,7 +730,9 @@ def test_timed_summon_counts_down_and_ignores_concentration():
     timed = _spawn(engine, bm, r, 6, 5, rounds=2)
     tied  = _spawn(engine, bm, r, 7, 5, rounds=0)
     c = engine.get_agent_conditions(bm, r)
-    c.concentrating, c.concentrating_on = True, "Hunter's Mark"
+    # Concentrating on the spell that summoned `tied` (SP8a: dropping concentration dismisses
+    # only that spell's summons).
+    c.concentrating, c.concentrating_on = True, "Summon Fey"
     engine.set_agent_conditions(bm, r, c)
     engine.drop_concentration(bm, r)
     assert bm.is_agent_removed_from_play(tied), "a Concentration summon goes with Concentration"

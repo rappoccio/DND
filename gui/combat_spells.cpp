@@ -4172,11 +4172,15 @@ DropConcentrationResult CombatEngine::dropConcentration(BattleMap& bm, int agent
     //    (Channel Divinity, 1-minute fixed duration), so losing concentration must not dismiss it.
     //    Nor is any fixed-duration summon (summon_rounds_left > 0 — Fey Reinforcements' 1-minute
     //    Summon Fey); its own timer ends it (beginTurn).
+    //    Only the summons of the DROPPED spell go (summon_spell == result.spell_name): a Primal
+    //    Companion, Pact familiar, Find Steed or Find Familiar is no concentration effect and
+    //    survives the caster dropping Bless (SP8a; before, every summon of the caster went).
     {
         auto summons = bm.placedAgents();
         for (int i = 0; i < static_cast<int>(summons.size()); ++i) {
             const auto& s = summons[static_cast<std::size_t>(i)];
             if (s.summoner_idx == agent_idx && !s.removed_from_play &&
+                s.summon_spell == result.spell_name &&
                 s.summon_spell != "Invoke Duplicity" && s.summon_rounds_left <= 0) {
                 bm.setAgentRemovedFromPlay(i, true);
                 result.dismissed_summons.push_back(i);

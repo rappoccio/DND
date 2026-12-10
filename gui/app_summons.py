@@ -43,6 +43,22 @@ SUMMON_SPELL_TO_MONSTER = {
     "Mage Hand": "Mage Hand",
 }
 
+# Summon spells that conjure a FIXED bestiary creature the caster picks from a list at cast time
+# (spell → [DND2024_MonsterStats.json keys]). The picked record spawns unscaled, through the
+# same placement click as SUMMON_SPELL_TO_MONSTER.
+SUMMON_SPELL_TO_BESTIARY_FORMS = {
+    # SRD 5.2 Find Familiar: the CR 0 beasts it names (D11, amended 2026-12-10). The Celestial /
+    # Fey / Fiend type choice, Telepathy and delivering touch spells are not modeled.
+    "Find Familiar": ["Bat", "Cat", "Frog", "Hawk", "Lizard", "Octopus", "Owl", "Rat",
+                      "Raven", "Spider", "Weasel"],
+}
+
+# One creature per caster: casting again replaces the earlier one (SRD Find Steed / Find Familiar).
+ONE_PER_CASTER_SUMMONS = {"Find Steed", "Find Familiar"}
+
+# Summons that can't attack (SRD Find Familiar): spawned with no weapons and no attacks.
+NO_ATTACK_SUMMONS = {"Find Familiar"}
+
 
 def _load_summon_spirits():
     """Load summons.json → {spell_name: {form_name: block}}. Each 'Summon X' / 'Conjure X'
@@ -117,6 +133,16 @@ def choose_summon_form(app, spell_name: str, block: dict):
     app._combat_log_add(
         f"{spell_name} — click an empty cell within range to place the "
         f"{block.get('name', 'spirit')}.")
+
+def choose_summon_monster(app, spell_name: str, monster: str):
+    """A fixed bestiary FORM was picked (SUMMON_SPELL_TO_BESTIARY_FORMS) — stash it and prompt
+    for the placement cell, as choose_summon_form does for a scaling spirit."""
+    summon = app._armed(pending.Summon)
+    if summon is not None:
+        summon.spirit  = None
+        summon.monster = monster
+    app._combat_log_add(
+        f"{spell_name} — click an empty cell within range to place the {monster}.")
 
 def resolve_summon(app, cell):
     """Place a summoned creature at `cell` (Phase 3).
@@ -230,6 +256,15 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
             return -1
         size = app._size_category_to_grid_size(mob_stats.get("size", "Medium"))
 
+    # One steed / familiar per caster: a recast replaces the earlier one (tombstoned, like a
+    # dismissed summon).
+    if sp.name in ONE_PER_CASTER_SUMMONS:
+        for i, pt in enumerate(app.bm.placed_agents):
+            if (pt.summoner_idx == caster_idx and not pt.removed_from_play
+                    and pt.summon_spell == sp.name):
+                app.bm.set_agent_removed_from_play(i, True)
+                app._combat_log_add(f"{pt.name} is replaced by the new {sp.name}.")
+
     # Spawn WITHOUT rebuilding existing agents (preserves HP/conditions/concentration).
     cfg = rpg.AgentConfig()
     cfg.name        = monster
@@ -266,6 +301,12 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
             app.combat.set_agent_weapons(app.bm, new_idx, weapons)
         # Innate spells from the conjured creature's stat block (no-op for non-casters).
         app._load_npc_spells_from_record(new_idx, mob_stats)
+        if sp.name in NO_ATTACK_SUMMONS:
+            # SRD Find Familiar: "A familiar can't attack" — no weapons, no attacks.
+            app.combat.set_agent_weapons(app.bm, new_idx, [rpg.Weapon(), rpg.Weapon(), rpg.Weapon()])
+            fs = app.combat.get_agent_stats(app.bm, new_idx)
+            fs.num_attacks = 0
+            app.combat.set_agent_stats(app.bm, new_idx, fs)
 
     # Link summon → summoner + spell (drives dismiss-on-concentration-loss in C++).
     app.bm.set_agent_summoner_idx(new_idx, caster_idx)

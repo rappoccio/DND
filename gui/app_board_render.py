@@ -1811,7 +1811,9 @@ def draw_agents(app):
 
     # ── Summon placement preview ───────────────────────────────────────
     summon = app._armed(pending.Summon)
-    if summon is not None and app.summon_hover_cell is not None:
+    # No preview until a form is chosen: the summon is armed before its form picker closes, and
+    # an empty `monster` has no sprite (Find Familiar crash, SP8a live check).
+    if summon is not None and summon.monster and app.summon_hover_cell is not None:
         cell = app.summon_hover_cell
         # Scaling spirits aren't in the bestiary — take the size from the chosen spirit block.
         mob  = (summon.spirit if summon.spirit is not None

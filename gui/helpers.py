@@ -217,7 +217,9 @@ def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_
         "base_ac": block.get("ac_base", 11) + slot_level,
         "speed_walk": block.get("speed_walk", 30),
         "speed_swim": block.get("speed_swim", 0),
-        "speed_fly":  block.get("speed_fly", 0),
+        # `fly_from_level`: the fly speed only from that slot level up (Find Steed: level 4+).
+        "speed_fly":  (block.get("speed_fly", 0)
+                       if slot_level >= block.get("fly_from_level", 0) else 0),
         "prof_bonus": pb,
         "darkvision_range": block.get("darkvision", 60),
         "is_npc": True,

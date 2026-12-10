@@ -6718,6 +6718,9 @@ class App:
     def _choose_summon_form(self, spell_name: str, block: dict):
         return app_summons.choose_summon_form(self, spell_name, block)
 
+    def _choose_summon_monster(self, spell_name: str, monster: str):
+        return app_summons.choose_summon_monster(self, spell_name, monster)
+
     def _resolve_summon(self, cell):
         return app_summons.resolve_summon(self, cell)
 

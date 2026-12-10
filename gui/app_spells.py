@@ -34,7 +34,8 @@ from constants import FLASH_BAD, FLASH_GOOD
 from helpers import _INT_TO_ABILITY, _dict_to_spell, is_item_spell, item_spell_label
 from menus import features
 from net import picks as net_picks
-from app_summons import SUMMON_SPELL_TO_MONSTER, SUMMON_SPELL_TO_SPIRIT
+from app_summons import (SUMMON_SPELL_TO_BESTIARY_FORMS, SUMMON_SPELL_TO_MONSTER,
+                         SUMMON_SPELL_TO_SPIRIT)
 import app_transforms
 from prompts import SPELL_BROWSER_RENDER
 
@@ -486,6 +487,19 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
                  for form, block in spirit_forms.items()]
         # The summon is armed before its form is chosen, so cancelling the form menu
         # must disarm it, or the arm swallows every map click with no creature (F-M5e-4).
+        app._ask_actor(idx, "action",
+                        f"{app._agent_name(idx)}: casting {sp_.name} — choose a form",
+                        items, anchor=pygame.mouse.get_pos(),
+                        on_cancel=lambda: net_picks.cancel_summon(app))
+        app._combat_log_add(f"Casting {sp_.name} — choose a form.")
+        return
+    bestiary_forms = SUMMON_SPELL_TO_BESTIARY_FORMS.get(sp_.name)
+    if bestiary_forms:
+        # A fixed bestiary creature picked from a list (Find Familiar): armed first, then the
+        # form picker; a cancelled picker disarms, as for the scaling spirits above.
+        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast)
+        items = [(f"✨ {form}", lambda m=form, n=sp_.name: app._choose_summon_monster(n, m))
+                 for form in bestiary_forms if form in app.mob_stats_json]
         app._ask_actor(idx, "action",
                         f"{app._agent_name(idx)}: casting {sp_.name} — choose a form",
                         items, anchor=pygame.mouse.get_pos(),

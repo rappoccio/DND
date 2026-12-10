@@ -543,6 +543,14 @@ A batch of Barbarian features (`combat_resources.cpp`/`combat.cpp`), modeled on 
   invocation (`rules.hpp`, 13 + DEX while unarmored) and NPC stat-block AC that already includes it (so
   the NPC classifier ignores the spell). Its `save_ability: SaveDex` is the inert placeholder every
   non-save spell carries; the `SaveAbility` enum has no "none" value.
+- **Find Steed can't be ridden [TODO] (2026-12-10, SP8a).** The Otherworldly Steed is an ordinary
+  summon: it spawns beside the caster, takes its own turn right after the caster's, and fights as an
+  ally. There is no mounted combat in the engine at all: no mounting or dismounting, no rider moving
+  with the mount, and no controlled-mount rules (the mount's Dash/Disengage/Dodge only). The SRD
+  steed's other riding pieces need mounting first: Fey Step teleporting "along with its rider", and
+  the steed acting on its own when the rider is Incapacitated. Life Bond, the Bonus Actions (Fell
+  Glare, Fey Step, Healing Touch) and the steed vanishing when its caster dies are not modeled either
+  (`plans/ADDRESSING_OPEN_ITEMS.md` SP8a).
 
 ---
 

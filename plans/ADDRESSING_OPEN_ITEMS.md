@@ -157,6 +157,18 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7 done 202
   spirit's type and is Restrained. It repeats the save each turn: a success ends it, a fail
   deals another 4d8. Spirit types: Air → Lightning, Earth → Thunder, Fire → Fire,
   Water → Cold (2024); Celestial → Radiant.
+- **D11/D12 amended 2026-12-10 (user), after checking `SRD_CC_v5.2.pdf`:**
+  - Find Familiar uses the SRD's CR 0 list (Bat, Cat, Frog, Hawk, Lizard, Octopus, Owl, Rat,
+    Raven, Spider, Weasel), not the Pact of the Chain list D11 named. Pact of the Chain keeps its
+    own six forms.
+  - Conjure Elemental / Conjure Celestial have no SRD stat block (the 2024 spirit is
+    intangible). They spawn the SRD bestiary Air/Earth/Fire/Water Elemental and Couatl
+    (unscaled) instead of the invented `summons.json` blocks. Engulf deals the 2024 damage type
+    and adds +1d8 per slot level above the spell's base.
+  - Create Undead follows the SRD: bestiary Ghouls / Ghasts / Wights / Mummies, with the
+    count and kind set by the slot (6: 3 Ghouls; 7: 4; 8: 5 Ghouls or 2 Ghasts/Wights;
+    9: 6 Ghouls, 3 Ghasts/Wights or 2 Mummies), placed one click each, and no concentration.
+  - SP8 splits into three steps: SP8a, SP8b, SP8c.
 
 ### Steps (proposed; each leaves `./test.sh` green with a regression test)
 
@@ -259,6 +271,26 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7 done 202
   - Not modeled: the 1,000 ft limit; objects carried by others; effects created during it that hit
     someone later (zones only tick on others' turns, which don't happen while time is stopped);
     name-keyed spell paths that bypass the target loop.
-- **SP8** Find Steed, Find Familiar (D11); conjure summons check + Engulf (D12).
+- **SP8** Find Steed, Find Familiar (D11); conjure summons check + Engulf (D12). Split
+  2026-12-10:
+  - **SP8a** Find Steed (Otherworldly Steed as three `summons.json` forms, Celestial / Fey /
+    Fiend; Fly 60 from a level-4 slot; not concentration; a recast replaces the earlier
+    steed) and Find Familiar (SRD CR 0 forms from the bestiary; no attacks; one familiar, so
+    a recast replaces it). Not modeled: mounting, Life Bond, and the steed's Bonus Actions
+    (Fell Glare, Fey Step, Healing Touch).
+    **Done 2026-12-10** (320/0), live-checked, `tests/test_spells_sp8a.py`: steed forms in `summons.json`
+    (`fly_from_level` in `compute_summon_loadout`); `SUMMON_SPELL_TO_BESTIARY_FORMS` (a
+    cast-time picker over fixed bestiary records, `choose_summon_monster`),
+    `ONE_PER_CASTER_SUMMONS`, `NO_ATTACK_SUMMONS` in `app_summons.py`. Fix on the way:
+    `dropConcentration` dismissed **every** untimed summon of the caster (a Primal Companion or
+    Pact familiar vanished when its owner dropped Bless). It now dismisses only the dropped
+    spell's summons (`summon_spell == spell_name`). The steed doesn't vanish when its caster
+    dies (not modeled); riding is in `memory/known_limitations.md`. Live check found a crash: the summon preview drew before a form was chosen (`app_board_render.py`, fixed).
+  - **SP8b** Data check: Giant Insect to the SRD block (reach 10, +1d4 Poison, spider Web
+    Bolt; Venomous Spew and Climb not modeled); Arcane Hand to AC 20, HP = the caster's HP
+    max, Clenched Fist 5d8 Force +2d8 per slot level above 5 (the other three hands not
+    modeled); Create Undead per the D12 amendment. Planar Ally and Gate have no SRD stat
+    block (both are bargaining or portal spells), so they stay labeled approximations.
+  - **SP8c** Conjure Elemental / Celestial on bestiary blocks + the Engulf action (D12).
 - **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;
   `SPELL_IMPLEMENTATION_PLAN.md` and `OPEN_ITEMS.md` ticked; one live check on `./run.sh`.
