@@ -526,6 +526,24 @@ A batch of Barbarian features (`combat_resources.cpp`/`combat.cpp`), modeled on 
   resolution and calls `_grant_class_features` before `set_agent_spells`, matching the configure path.
   (Do NOT add these to spells.json — they belong in classfeatures.json.)
 
+- **Spells left unwired by decision [DEFER] (2026-12-09, `plans/ADDRESSING_OPEN_ITEMS.md` D1/D2).**
+  Each has an empty `spells.json` entry: casting it spends the slot and does nothing.
+  - *Need new engine/AI work (a later pass):* **Minor Illusion, Project Image, Simulacrum** (new NPC
+    "investigate the illusion" lure behavior; Simulacrum also a halved-stat caster clone), **Mage Hand**
+    utility uses (push, open doors, grant Advantage — the Arcane Trickster summon exists, the spell's uses
+    don't), **Animate Objects**, **Antimagic Field** (suppressing magic touches every spell, item and
+    feature path).
+  - *No combat utility, not planned:* **Resurrection, True Resurrection, Reincarnate, True Seeing,
+    Darkvision, Pass without Trace, Goodberry.**
+
+- **Mage Armor: casting it does not change AC [TODO] (2026-12-10).** The `spells.json` entry is a
+  `Help` / `Automatic` stub (type fixed from `Harm` in d63562f): casting it spends the slot and does
+  nothing. Base AC 13 + DEX on an unarmored target, the 8-hour duration, and ending when the target dons
+  armor are not modeled. Mage Armor AC reaches the game in two places only: the Warlock's Armor of Shadows
+  invocation (`rules.hpp`, 13 + DEX while unarmored) and NPC stat-block AC that already includes it (so
+  the NPC classifier ignores the spell). Its `save_ability: SaveDex` is the inert placeholder every
+  non-save spell carries; the `SaveAbility` enum has no "none" value.
+
 ---
 
 <details>
