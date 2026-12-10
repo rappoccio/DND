@@ -3009,8 +3009,9 @@ class App:
                 walk += 10
             # World Tree Branches of the Tree: a failed save zeroes the target's Speed until end of turn
             # (canAgentMove also blocks the move); reflect it in the budget/overlay so the UI agrees.
-            # Forcecage traps the creature in place the same way (it can still act, just not walk out).
-            if cond.branches_speed_zeroed or cond.forcecaged:
+            # Forcecage traps the creature in place the same way (it can still act, just not walk out),
+            # and so does a Web Bolt hit (speed_zeroed, until the insect's next turn).
+            if cond.branches_speed_zeroed or cond.forcecaged or cond.speed_zeroed:
                 walk = fly = swim = burrow = 0
             # Pass base speeds to init_movement; C++ getWalkRemaining() applies exhaustion penalty
             agent.init_movement(walk, fly, swim, burrow)

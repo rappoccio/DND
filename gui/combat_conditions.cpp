@@ -1288,6 +1288,13 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                 auto ac = bm.getAgentConditions(cond.agent_idx);
                 ac.restrained = true;
                 bm.setAgentConditions(cond.agent_idx, ac);
+            } else if (cond.condition_name == "SpeedZero") {
+                // Speed 0 rider (Giant Insect Web Bolt): no movement until the SOURCE's next turn
+                // starts — weapon riders are caster-ticked (tickAgentConditionsForCaster), so a
+                // condition_duration of 1 ends it then. canAgentMove reads the flag.
+                auto ac = bm.getAgentConditions(cond.agent_idx);
+                ac.speed_zeroed = true;
+                bm.setAgentConditions(cond.agent_idx, ac);
             } else if (cond.condition_name == "DenyReactions") {
                 // Balor Lightning Blade — the target can't take ANY Reaction (opportunity attacks,
                 // Shield, Uncanny Dodge, …) until the SOURCE's next turn. The flag is distinct from

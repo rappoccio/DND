@@ -348,7 +348,7 @@ def test_summons_data_well_formed():
         base_level = rec.get("base_level", 0)
         base, _ = compute_summon_loadout(rec, base_level, 4, 4)
         assert base["hp_max"] > 0, f"{spell}/{rec.get('form')} has non-positive HP"
-        if base_level < 9:
+        if base_level < 9 and not rec.get("hp_from_caster"):
             hi, _ = compute_summon_loadout(rec, 9, 4, 5)
             assert hi["hp_max"] > base["hp_max"], f"{spell}/{rec.get('form')} does not scale with slot"
     expected = {"Summon Beast", "Summon Fey", "Summon Undead", "Summon Aberration",
@@ -356,7 +356,7 @@ def test_summons_data_well_formed():
                 "Summon Shadowspawn", "Summon Fiend", "Summon Dragon",
                 # Conjure / named summons wired onto the same scaling-spirit framework (data-only).
                 "Conjure Elemental", "Conjure Celestial", "Giant Insect",
-                "Arcane Hand", "Create Undead", "Planar Ally", "Gate"}
+                "Arcane Hand", "Planar Ally", "Gate"}
     assert expected <= set(spells), expected - set(spells)
     print(f"✅ test_summons_data_well_formed passed ({len(spells)} spells)")
 
@@ -372,7 +372,7 @@ def test_conjure_summons_castable_and_named_in_spells_json():
     missing = summon_names - spell_names
     assert not missing, f"summons.json references spells absent from spells.json: {missing}"
     for name in ("Conjure Elemental", "Conjure Celestial", "Giant Insect",
-                 "Arcane Hand", "Create Undead", "Planar Ally", "Gate"):
+                 "Arcane Hand", "Planar Ally", "Gate"):
         assert name in summon_names, f"{name} not wired in summons.json"
     print(f"✅ test_conjure_summons_castable_and_named_in_spells_json passed ({len(summon_names)} summons)")
 

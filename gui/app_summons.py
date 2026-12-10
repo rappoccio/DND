@@ -28,7 +28,7 @@ import rpg_battle_map as rpg
 import pending
 from agent_loader import _dict_to_weapon
 from helpers import (_INT_TO_ABILITY, compute_companion_loadout, compute_summon_loadout,
-                     summon_cell_placeable)
+                     compute_summon_weapons, summon_cell_placeable)
 from menus import features
 
 
@@ -52,6 +52,29 @@ SUMMON_SPELL_TO_BESTIARY_FORMS = {
     "Find Familiar": ["Bat", "Cat", "Frog", "Hawk", "Lizard", "Octopus", "Owl", "Rat",
                       "Raven", "Spider", "Weasel"],
 }
+
+# Summon spells that conjure a GROUP of fixed bestiary creatures, the kind and count set by the
+# slot level (spell → {slot_level: [(monster, count), …]}). The caster picks one option, then
+# places the creatures one click each (pending.Summon.remaining). SRD 5.2 Create Undead
+# (D12 amended 2026-12-10): no concentration, no timer — the 24-hour control is not modeled.
+SUMMON_SPELL_TO_BESTIARY_GROUPS = {
+    "Create Undead": {
+        6: [("Ghoul", 3)],
+        7: [("Ghoul", 4)],
+        8: [("Ghoul", 5), ("Ghast", 2), ("Wight", 2)],
+        9: [("Ghoul", 6), ("Ghast", 3), ("Wight", 3), ("Mummy", 2)],
+    },
+}
+
+
+def summon_group_options(spell_name: str, slot_level: int) -> list:
+    """[(monster, count), …] a group summon offers at `slot_level` (the highest level listed at
+    or below it), or [] when the spell is not a group summon."""
+    table = SUMMON_SPELL_TO_BESTIARY_GROUPS.get(spell_name)
+    if not table:
+        return []
+    levels = [lv for lv in table if lv <= slot_level]
+    return list(table[max(levels)]) if levels else []
 
 # One creature per caster: casting again replaces the earlier one (SRD Find Steed / Find Familiar).
 ONE_PER_CASTER_SUMMONS = {"Find Steed", "Find Familiar"}
@@ -144,6 +167,17 @@ def choose_summon_monster(app, spell_name: str, monster: str):
     app._combat_log_add(
         f"{spell_name} — click an empty cell within range to place the {monster}.")
 
+def choose_summon_group(app, spell_name: str, monster: str, count: int):
+    """A group option was picked (SUMMON_SPELL_TO_BESTIARY_GROUPS) — stash the creature and
+    how many to place, then prompt for the first cell."""
+    summon = app._armed(pending.Summon)
+    if summon is not None:
+        summon.spirit    = None
+        summon.monster   = monster
+        summon.remaining = count
+    app._combat_log_add(
+        f"{spell_name} — click an empty cell within range for each {monster} ({count}).")
+
 def resolve_summon(app, cell):
     """Place a summoned creature at `cell` (Phase 3).
 
@@ -201,7 +235,9 @@ def resolve_summon(app, cell):
     # Wish-duplicated summon is free (Wish already paid its 9th-level slot); a Fey
     # Reinforcements cast spends its use instead.
     cstats = app.combat.get_agent_stats(app.bm, caster_idx)
-    if app.cast_setup.fey_reinforcements:
+    if summon.paid:
+        pass  # a later creature of a group summon: the slot and the action went with the first
+    elif app.cast_setup.fey_reinforcements:
         app.combat.spend_resource(app.bm, caster_idx, "Fey Reinforcements", 1)
     elif not cstats.is_npc and slot_level >= 1 and not summon.free_cast:
         slots = list(cstats.spell_slots_remaining)
@@ -225,17 +261,25 @@ def resolve_summon(app, cell):
 
     app._combat_log_add(f"{caster.name} summons a {monster}!")
 
-    # Clear pending state + consume the action economy.
+    # Clear pending state + consume the action economy (once, on a group summon's first creature).
     fey_free = app.cast_setup.fey_reinforcements
+    left = summon.remaining - 1
+    paid = summon.paid
     app._disarm(pending.Summon)
     app.cast_setup.fey_reinforcements = False
     app.summon_hover_cell         = None
     app.sprites.clear()
-    app._consume_cast_slot(slot, caster_idx)
-    # Wild Magic Surge: a summon spell cast with a spell slot triggers a surge (not a free
-    # Wish-duplicated summon — no slot was spent).
-    if slot_level >= 1 and not cstats.is_npc and not free_summon and not fey_free:
-        features.maybe_wild_magic_surge(app, caster_idx)
+    if not paid:
+        app._consume_cast_slot(slot, caster_idx)
+        # Wild Magic Surge: a summon spell cast with a spell slot triggers a surge (not a free
+        # Wish-duplicated summon — no slot was spent).
+        if slot_level >= 1 and not cstats.is_npc and not free_summon and not fey_free:
+            features.maybe_wild_magic_surge(app, caster_idx)
+    if left > 0:
+        # A group summon: re-arm for the next creature, already paid for.
+        app.pending = pending.Summon(slot, spell_idx, slot_level, monster=monster,
+                                     free_cast=free_summon, remaining=left, paid=True)
+        app._combat_log_add(f"{sp.name} — click a cell for the next {monster} ({left} left).")
 
 def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int, cell,
                   no_conc: bool = False) -> int:
@@ -283,14 +327,17 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
         ab_name  = _INT_TO_ABILITY.get(cstats.spellcasting_ability, "cha")
         ab_score = getattr(cstats, ab_name, cstats.cha)
         spell_ability_mod = (ab_score - 10) // 2
-        stats_d, weapon_d = compute_summon_loadout(
-            spirit, slot_level, cstats.prof_bonus, spell_ability_mod)
+        stats_d, _ = compute_summon_loadout(
+            spirit, slot_level, cstats.prof_bonus, spell_ability_mod,
+            caster_hp_max=cstats.hp_max)
         cs = rpg.Stats()
         for field, val in stats_d.items():
             setattr(cs, field, val)
         app.combat.set_agent_stats(app.bm, new_idx, cs)
-        app.combat.set_agent_weapons(
-            app.bm, new_idx, [_dict_to_weapon(weapon_d), rpg.Weapon(), rpg.Weapon()])
+        weapons = [_dict_to_weapon(w) for w in
+                   compute_summon_weapons(spirit, slot_level, spell_ability_mod)[:3]]
+        weapons += [rpg.Weapon() for _ in range(3 - len(weapons))]
+        app.combat.set_agent_weapons(app.bm, new_idx, weapons)
     else:
         # Stats + auto-weapons from the monster JSON (same path as bestiary placement).
         app.combat.set_agent_stats(app.bm, new_idx, app._mob_stats_to_d_d_stats(mob_stats))

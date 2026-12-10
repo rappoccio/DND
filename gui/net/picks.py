@@ -200,11 +200,14 @@ def cancel_reaction_cell(app) -> None:
 
 def cancel_summon(app) -> None:
     """Nothing is spent until the creature is placed, so a cancel only disarms. It is also
-    what a cancelled form menu runs: the summon is armed before its form is chosen."""
+    what a cancelled form menu runs: the summon is armed before its form is chosen. Mid-way
+    through a group summon (Create Undead) the slot is already spent; the rest are forfeit."""
+    summon = app._armed(pending.Summon)
+    left = summon.remaining if summon is not None and summon.paid else 0
     app._disarm(pending.Summon)
     app.cast_setup.fey_reinforcements = False
     app.summon_hover_cell         = None
-    app._combat_log_add("Summon cancelled.")
+    app._combat_log_add(f"Summon stopped — {left} not placed." if left else "Summon cancelled.")
 
 
 def cancel_spell(app) -> None:

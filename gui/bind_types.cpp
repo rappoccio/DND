@@ -1175,6 +1175,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("vitality_used_this_turn", &Agent::Conditions::vitality_used_this_turn)
         .def_readwrite("branches_speed_zeroed", &Agent::Conditions::branches_speed_zeroed)
         .def_readwrite("forcecaged", &Agent::Conditions::forcecaged)
+        .def_readwrite("speed_zeroed", &Agent::Conditions::speed_zeroed)
         .def_readwrite("forcecage_dc", &Agent::Conditions::forcecage_dc)
         .def_readwrite("forcecage_sealed", &Agent::Conditions::forcecage_sealed)
         .def_readwrite("untouchable", &Agent::Conditions::untouchable)

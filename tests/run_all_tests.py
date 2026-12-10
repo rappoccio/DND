@@ -462,6 +462,7 @@ test_scripts = [
     "test_spells_sp6.py",
     "test_spells_sp7.py",
     "test_spells_sp8a.py",
+    "test_spells_sp8b.py",
 
     # Sorcerous Burst's bonus d8 on an 8, capped at the spellcasting ability modifier
     "test_sorcerous_burst.py",

@@ -1028,7 +1028,7 @@ namespace {
 // Half the archer's walking Speed in feet, rounded down to a 5-ft square; 0 while its Speed is 0.
 int masterfulHalfSpeed(const Agent::Stats& st, const Agent::Conditions& c) noexcept
 {
-    if (c.grappled || c.restrained || c.branches_speed_zeroed) return 0;
+    if (c.grappled || c.restrained || c.branches_speed_zeroed || c.speed_zeroed) return 0;
     return (st.speed_walk / 2) / 5 * 5;
 }
 } // namespace

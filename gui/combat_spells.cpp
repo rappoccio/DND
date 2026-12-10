@@ -4710,6 +4710,14 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
     else if (n == "Frightened")    { ac.frightened = false; }
     else if (n == "Restrained")    { if (!ac.netted) ac.restrained = false; }  // a Net lasts "until it escapes" — see escapeNet
     else if (n == "DenyReactions") { ac.reactions_denied = false; }  // Balor Lightning Blade lock lifts at the source's next turn (or on death cleanup — so a revived creature isn't stuck reaction-locked)
+    else if (n == "SpeedZero") {
+        // Another SpeedZero still on this creature (a second source) keeps it pinned.
+        bool other = false;
+        for (const auto& o : conditions_.all())
+            if (o.agent_idx == cond.agent_idx && o.condition_name == "SpeedZero"
+                    && o.condition_id != cond.condition_id) other = true;
+        if (!other) ac.speed_zeroed = false;
+    }
     else if (n == "Deafened")      { ac.deafened = false; }
     else if (n == "Poisoned")      { ac.poisoned = false; }
     else if (n == "Unconscious")   { ac.unconscious = false; ac.incapacitated = false; }  // remain Prone per RAW

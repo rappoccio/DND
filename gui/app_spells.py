@@ -35,7 +35,7 @@ from helpers import _INT_TO_ABILITY, _dict_to_spell, is_item_spell, item_spell_l
 from menus import features
 from net import picks as net_picks
 from app_summons import (SUMMON_SPELL_TO_BESTIARY_FORMS, SUMMON_SPELL_TO_MONSTER,
-                         SUMMON_SPELL_TO_SPIRIT)
+                         SUMMON_SPELL_TO_SPIRIT, choose_summon_group, summon_group_options)
 import app_transforms
 from prompts import SPELL_BROWSER_RENDER
 
@@ -492,6 +492,20 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
                         items, anchor=pygame.mouse.get_pos(),
                         on_cancel=lambda: net_picks.cancel_summon(app))
         app._combat_log_add(f"Casting {sp_.name} — choose a form.")
+        return
+    group_opts = summon_group_options(sp_.name, slot_level_)
+    if group_opts:
+        # A group of bestiary creatures, kind and count set by the slot (Create Undead): armed
+        # first, then the option picker; each creature is then placed with its own click.
+        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast)
+        items = [(f"✨ {n} × {m}",
+                  lambda m=m, n=n, nm=sp_.name: choose_summon_group(app, nm, m, n))
+                 for m, n in group_opts if m in app.mob_stats_json]
+        app._ask_actor(idx, "action",
+                        f"{app._agent_name(idx)}: casting {sp_.name} — choose the undead",
+                        items, anchor=pygame.mouse.get_pos(),
+                        on_cancel=lambda: net_picks.cancel_summon(app))
+        app._combat_log_add(f"Casting {sp_.name} — choose the undead.")
         return
     bestiary_forms = SUMMON_SPELL_TO_BESTIARY_FORMS.get(sp_.name)
     if bestiary_forms:

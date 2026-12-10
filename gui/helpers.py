@@ -174,16 +174,20 @@ def compute_companion_loadout(block: dict, pb: int, level: int, wis_mod: int):
     return stats, weapon
 
 
-def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_mod: int):
+def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_mod: int,
+                           caster_hp_max: int = 0):
     """Build a (stats_dict, weapon_dict) for a 2024 "Summon X" spirit from its base `block`
     (one entry of summons.json), scaled to the slot level the spell was cast with and
     the caster's Proficiency Bonus + spellcasting-ability modifier. Pure (no pygame / no engine
-    state), so it is unit-tested directly. Mirrors compute_companion_loadout.
+    state), so it is unit-tested directly. Mirrors compute_companion_loadout. The weapon is the
+    block's `attack`; compute_summon_weapons adds the block's `extra_attacks` after it.
 
     Scaling (2024 summon-spirit pattern, verified vs the Draconic/Bestial Spirit cards):
-      · AC  = ac_base + slot_level   (AC scales with the FULL spell level)
+      · AC  = ac_base + slot_level   (AC scales with the FULL spell level); `ac_fixed` overrides
+              it with a flat AC (Arcane Hand: AC 20)
       · HP  = hp_base + hp_per_level × max(0, slot_level − base_level)   (hp_base = HP AT the
-              spell's base level; the rider is "+N per spell level above base")
+              spell's base level; the rider is "+N per spell level above base"). With
+              `hp_from_caster` the HP is the caster's HP maximum (`caster_hp_max`) instead, when given
       · num_attacks = max(1, slot_level // 2) if `multiattack_half_level` (the "Multiattack: a
               number of Rend attacks equal to half the spell's level" rule); otherwise 2 once
               slot_level ≥ `multiattack_at` (default = never), else 1.
@@ -193,14 +197,14 @@ def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_
               form's type. dmg_flat is the card's printed flat bonus (= the spirit's ability mod
               on the verified cards); bonus_damage cancels the engine's re-added ability mod so
               the printed "die + flat + level" total is reproduced exactly, whatever the STR/DEX.
+              An attack's `dice_per_level` adds that many dice per slot level above base_level,
+              and its `extra_damage` rolls (e.g. +1d4 Poison) ride along unscaled.
     """
-    str_mod = _dnd_mod(block.get("str", 12))
-    dex_mod = _dnd_mod(block.get("dex", 12))
-    finesse = bool(block.get("finesse", False))
-    ability_mod = dex_mod if finesse else str_mod
-
     base_level = block.get("base_level", 0)
-    hp = block.get("hp_base", 5) + block.get("hp_per_level", 5) * max(0, slot_level - base_level)
+    if block.get("hp_from_caster", False) and caster_hp_max > 0:
+        hp = caster_hp_max
+    else:
+        hp = block.get("hp_base", 5) + block.get("hp_per_level", 5) * max(0, slot_level - base_level)
     if block.get("multiattack_half_level", False):
         num_attacks = max(1, slot_level // 2)
     else:
@@ -214,9 +218,11 @@ def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_
         "cha":   block.get("cha", 6),
         "hp_max": hp,
         "hp_cur": hp,
-        "base_ac": block.get("ac_base", 11) + slot_level,
+        "base_ac": (block["ac_fixed"] if "ac_fixed" in block
+                    else block.get("ac_base", 11) + slot_level),
         "speed_walk": block.get("speed_walk", 30),
         "speed_swim": block.get("speed_swim", 0),
+        "speed_climb": block.get("speed_climb", 0),
         # `fly_from_level`: the fly speed only from that slot level up (Find Steed: level 4+).
         "speed_fly":  (block.get("speed_fly", 0)
                        if slot_level >= block.get("fly_from_level", 0) else 0),
@@ -225,16 +231,36 @@ def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_
         "is_npc": True,
         "num_attacks": num_attacks,
     }
-    atk = block.get("attack", {})
+    return stats, _summon_weapon(block, block.get("attack", {}), slot_level, spell_ability_mod)
+
+
+def compute_summon_weapons(block: dict, slot_level: int, spell_ability_mod: int) -> list:
+    """Every weapon dict of a summons.json block, scaled to the slot: its `attack` first, then
+    its `extra_attacks` (Giant Spider's Web Bolt). The summon gets the first three."""
+    return [_summon_weapon(block, atk, slot_level, spell_ability_mod)
+            for atk in [block.get("attack", {})] + list(block.get("extra_attacks", []))]
+
+
+def _summon_weapon(block: dict, atk: dict, slot_level: int, spell_ability_mod: int) -> dict:
+    """One scaled summon attack (see compute_summon_loadout for the to-hit / damage rule). A
+    `ranged` attack uses DEX, as the engine does, and reaches `range_ft`; `conditions` are the
+    on-hit riders, passed through to the weapon."""
+    str_mod = _dnd_mod(block.get("str", 12))
+    dex_mod = _dnd_mod(block.get("dex", 12))
+    finesse = bool(block.get("finesse", False))
+    ranged = bool(atk.get("ranged", False))
+    ability_mod = dex_mod if (finesse or ranged) else str_mod
+    base_level = block.get("base_level", 0)
     dmg_bonus = block.get("dmg_flat", 0) + block.get("dmg_per_level", 1) * slot_level
     roll = {
         "type":     atk.get("damage_type", "Bludgeoning"),
-        "num_dice": atk.get("num_dice", 1),
+        "num_dice": atk.get("num_dice", 1)
+                    + atk.get("dice_per_level", 0) * max(0, slot_level - base_level),
         "die_size": atk.get("die_size", 8),
     }
     weapon = {
         "name": atk.get("name", "Spirit Strike"),
-        "type": "ranged" if atk.get("ranged", False) else "melee",
+        "type": "ranged" if ranged else "melee",
         "reach_ft": atk.get("reach_ft", 5),
         "proficient": True,
         "finesse": finesse,
@@ -244,15 +270,21 @@ def compute_summon_loadout(block: dict, slot_level: int, pb: int, spell_ability_
         # cancelling ability_mod reproduces the card's printed "die + flat + level" exactly.
         "bonus_damage": dmg_bonus - ability_mod,
     }
+    if ranged:
+        weapon["normal_range_ft"] = atk.get("range_ft", 60)
+        weapon["long_range_ft"]   = atk.get("range_ft", 60)
     # The spirit's signature damage type may be magical (Radiant/Necrotic/Force/Psychic/etc.),
     # in which case it bypasses non-magical resistances — route it through magic_damage_types.
+    extra = [dict(e) for e in atk.get("extra_damage", [])]
     if atk.get("magic", False):
         weapon["physical_damage_types"] = []
-        weapon["magic_damage_types"]    = [roll]
+        weapon["magic_damage_types"]    = [roll] + extra
     else:
         weapon["physical_damage_types"] = [roll]
-        weapon["magic_damage_types"]    = []
-    return stats, weapon
+        weapon["magic_damage_types"]    = extra
+    if atk.get("conditions"):
+        weapon["conditions"] = [dict(c) for c in atk["conditions"]]
+    return weapon
 
 
 # ─────────────────────────────────────────────────────────────────────────────

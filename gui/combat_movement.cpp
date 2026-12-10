@@ -92,6 +92,7 @@ bool CombatEngine::canAgentMove(const BattleMap& bm, int idx) const noexcept
     if (cond.incapacitated || cond.unconscious || cond.paralyzed
             || cond.restrained                 // Restrained (e.g. Nature's Wrath): Speed 0
             || cond.branches_speed_zeroed       // World Tree Branches of the Tree: Speed 0 this turn
+            || cond.speed_zeroed                // SpeedZero rider (Web Bolt): Speed 0 until the source's next turn
             || cond.forcecaged) {               // Forcecage: trapped — can't walk out (teleport-out needs a CHA save)
         return false;
     }

@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7 done 2026-12-10. **Next: SP8.**
+Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, SP8b done 2026-12-10. **Next: SP8c.**
 
 ### Step 0: decisions
 
@@ -291,6 +291,22 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7 done 202
     max, Clenched Fist 5d8 Force +2d8 per slot level above 5 (the other three hands not
     modeled); Create Undead per the D12 amendment. Planar Ally and Gate have no SRD stat
     block (both are bargaining or portal spells), so they stay labeled approximations.
+    **Done 2026-12-10** (321/0), `tests/test_spells_sp8b.py`, live-checked:
+    - `summons.json`: Giant Insect's three forms are the SRD block (Large, AC 11 + level, HP 30
+      + 10/level above 4, Speed 40, Climb 40, Wasp Fly 40; Poison Jab reach 10, 1d6 + 3 + level
+      Piercing + 1d4 Poison); the Spider adds Web Bolt (ranged 60, 1d10 + 3 + level). Arcane Hand:
+      `ac_fixed` 20, `hp_from_caster` (the caster's HP max), Clenched Fist 5d8 Force with
+      `dice_per_level` 2. Both `verified: true`. The hand's ability scores stay placeholders (an
+      object has none). `compute_summon_weapons` builds `attack` + `extra_attacks`; attacks may
+      carry `extra_damage`, `ranged`/`range_ft` (DEX) and on-hit `conditions`.
+    - Engine: a new weapon rider `SpeedZero` (`Conditions::speed_zeroed`, saved, bound), caster-
+      ticked, so `condition_duration` 1 ends it when the insect's next turn starts;
+      `canAgentMove` and the GUI budget honor it; a second source's hold survives the first ending.
+    - Create Undead: the invented blocks are gone; `SUMMON_SPELL_TO_BESTIARY_GROUPS` offers the
+      slot's options (6: 3 Ghouls … 9: 6 Ghouls / 3 Ghasts / 3 Wights / 2 Mummies) from the
+      bestiary; `pending.Summon.remaining`/`paid` place them one click each for one slot and one
+      action. Esc mid-way forfeits the rest. No concentration, no timer (24-hour control and
+      the night / corpse requirements not modeled).
   - **SP8c** Conjure Elemental / Celestial on bestiary blocks + the Engulf action (D12).
 - **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;
   `SPELL_IMPLEMENTATION_PLAN.md` and `OPEN_ITEMS.md` ticked; one live check on `./run.sh`.
