@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09. **Next: SP6.**
+Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6 done 2026-12-10. **Next: SP7.**
 
 ### Step 0: decisions
 
@@ -229,7 +229,20 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09. **Next: SP6.**
   - Not modeled: "must have seen the creature", the form's anatomy limits on actions, Shapechange's
     equipment choice, the form's condition immunities and traits. `beast_forms.json` holds six beasts, so
     Animal Shapes offers six (D9 named that file; the bestiary has 91 Beasts if it should widen).
-- **SP6** Holy Aura, Globe of Invulnerability (D10).
+- **SP6** Holy Aura, Globe of Invulnerability (D10). **Done 2026-12-10** (318/0), live-checked, `tests/test_spells_sp6.py`:
+  - Both are `Help` Spheres with an anchored `ActiveSpellEffect`; their rules are name-keyed in
+    `rules.hpp` (`holyAuraOver`, `globeShields`), next to the shared reach test `auraEffectReaches`
+    (now also behind `hasAdvantageAura`).
+  - Holy Aura: a 30-ft Emanation that follows the caster; "creatures of your choice" = the caster and
+    its allies (as Crusader's Mantle). Advantage on all saves (`saveAdvantageFor`, so every save
+    site), Disadvantage on weapon and spell attack rolls against them, and a Fiend/Undead that hits
+    one with a melee (not thrown) attack makes a CON save vs the caster's spell DC or is Blinded until
+    the end of its next turn (`ends_at_caster_turn_end`). Death saves are not given Advantage.
+  - Globe: immobile, on the caster's cell at cast (10 ft, wall-pruned). A spell of level ≤ 5 (+1 per
+    slot above 6) cast by a creature outside has no effect on a creature inside: the executeSpell
+    target loop (direct targets and areas) and `zoneSparesTarget` (persistent zones). Name-keyed spell
+    paths that bypass the target loop are not covered. The GUI casts a range-0 `Help` Sphere on the
+    caster's cell without a click (`_centered_on_caster`).
 - **SP7** Time Stop (D10).
 - **SP8** Find Steed, Find Familiar (D11); conjure summons check + Engulf (D12).
 - **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;

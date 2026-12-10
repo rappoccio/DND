@@ -530,7 +530,8 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
 
     # Emanation (a moves_with_caster Sphere) is always centered on the caster,
     # so there is no placement to choose — cast immediately on the caster's cell.
-    if getattr(sp_, "moves_with_caster", False) and sp_.geometry == rpg.SpellGeometry.Sphere:
+    # So is a range-0 beneficial Sphere that stays put (Globe of Invulnerability).
+    if _centered_on_caster(sp_):
         app.pending = pending.Spell(s, si_, slot_level_)
         ci = app._current_agent_idx()
         origin = app.bm.placed_agents[ci].origin
@@ -1448,6 +1449,15 @@ def pending_spell_dispels_magic(app) -> bool:
         return False
 
 
+def _centered_on_caster(spell) -> bool:
+    """A Sphere with no point to choose: an Emanation (moves_with_caster), or a range-0 Help
+    Sphere that stays where it was cast (Globe of Invulnerability)."""
+    if spell.geometry != rpg.SpellGeometry.Sphere:
+        return False
+    return bool(getattr(spell, "moves_with_caster", False)) or (
+        spell.range == 0 and spell.type == rpg.SpellType.Help)
+
+
 def aoe_cells(app, center_cell, spell) -> list:
     """Return list of rpg.Cell objects covered by the spell AoE (1 cell = 5 ft)."""
     import math
@@ -1459,7 +1469,7 @@ def aoe_cells(app, center_cell, spell) -> list:
     ay = float(center_cell.row)
 
     # Emanation: a Sphere whose center follows the caster — preview it on the caster.
-    if getattr(spell, "moves_with_caster", False) and geo == rpg.SpellGeometry.Sphere:
+    if _centered_on_caster(spell):
         caster_idx = app._current_agent_idx()
         if caster_idx >= 0:
             cp = app.bm.placed_agents[caster_idx].origin

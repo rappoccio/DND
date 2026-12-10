@@ -3057,6 +3057,12 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         log_("Disadvantage: target is blurred / has Foresight");
     }
 
+    // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
+    if (rules::holyAuraOver(bm, action.target_idx)) {
+        dis = true;
+        log_("Disadvantage: target is inside a Holy Aura");
+    }
+
     // Crusher (general feat) — Enhanced Critical: attack rolls against a creature crit by
     // Bludgeoning have Advantage until the feat-user's next turn (mark cleared in beginTurn).
     if (tgt_cond.crusher_marked) {
@@ -3339,6 +3345,17 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
     // Beguiling Shot (D6): the archer attacking the creature it charmed ends the charm.
     endBeguilingCharm(bm, action.attacker_idx, action.target_idx);
+
+    // Holy Aura (SP6): a Fiend or Undead that hits an affected creature with a melee attack roll
+    // saves (CON, the aura caster's spell DC) or is Blinded until the end of its next turn. The DC
+    // is read now, before damage can end the caster's concentration (and the aura with it).
+    int holy_aura_dc = 0;
+    if (r.hit && w.type == WeaponType::Melee && !s.was_thrown &&
+        (atk_pt.agent->getStats().creatureTypeMask() &
+         (CT_Fiend | CT_Undead))) {
+        if (const ActiveSpellEffect* ha = rules::holyAuraOver(bm, action.target_idx))
+            holy_aura_dc = rules::spellSaveDcFor(agents[static_cast<std::size_t>(ha->caster_idx)], ha->spell);
+    }
 
     // ── Spend a limited-use / Recharge weapon ────────────────────────────
     // The attack has committed by the time we reach applyAttackResult (determineAdvantage already
@@ -5099,6 +5116,22 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         pc.peerless_aim_used      = true;
         pc.peerless_aim_available = false;
         bm.setAgentConditions(action.attacker_idx, pc);
+    }
+
+    // Holy Aura rider (DC captured above).
+    if (holy_aura_dc > 0 && bm.getAgentStats(action.attacker_idx).hp_cur > 0 &&
+        !rollFixedDcSave(bm, action.attacker_idx, SaveCon, holy_aura_dc, "Holy Aura", "Blinded") &&
+        !conditionImmune(bm, action.attacker_idx, "Blinded")) {
+        ActiveAgentCondition bc;
+        bc.agent_idx               = action.attacker_idx;
+        bc.caster_idx              = action.attacker_idx;  // ticks at the attacker's own turn starts
+        bc.condition_name          = "Blinded";
+        bc.save_repeat_turns       = -1;
+        bc.next_save_turn          = -1;
+        bc.turns_remaining         = 2;      // through its next turn …
+        bc.ends_at_caster_turn_end = true;   // … and removed as that turn ends
+        if (addAgentCondition(bm, bc) >= 0)
+            log_("Holy Aura: {} is Blinded until the end of its next turn", agentName(bm, action.attacker_idx));
     }
 
     // NPC turn playback: applyAttackResult is THE phase-B finalizer for every weapon swing (including

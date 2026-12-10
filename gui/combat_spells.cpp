@@ -295,6 +295,12 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         log_("Advantage: target is outlined (Faerie Fire)");
     }
 
+    // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
+    if (rules::holyAuraOver(bm, tgt_idx)) {
+        caster_dis = true;
+        log_("Disadvantage: target is inside a Holy Aura");
+    }
+
     foldHeldAdvantage(bm, action.caster_idx, caster_adv, caster_dis);   // Tides of Chaos, Lucky
 
     int d20_val = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);   // adv+dis cancel; Luck
@@ -1352,6 +1358,12 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action_
         if (sealedApart(bm, action.caster_idx, tgt_idx)) {
             log_("{} is unaffected by {} — {}.", agentName(bm, tgt_idx), sp.name,
                  rules::sealReason(bm.getAgentConditions(action.caster_idx), bm.getAgentConditions(tgt_idx)));
+            continue;
+        }
+        // Globe of Invulnerability (SP6): a spell of level ≤ 5 (+ upcast) cast from outside the
+        // barrier has no effect on anything inside it.
+        if (rules::globeShields(bm, action.caster_idx, tgt_idx, std::max(action.slot_level, sp.level))) {
+            log_("{} is unaffected by {} — Globe of Invulnerability.", agentName(bm, tgt_idx), sp.name);
             continue;
         }
 
@@ -3790,6 +3802,9 @@ bool CombatEngine::zoneSparesTarget(const BattleMap& bm, const ActiveSpellEffect
     // sealed occupant from a zone cast by someone outside (and vice versa). Same two-way seal as
     // direct spells/attacks.
     if (sealedApart(bm, effect.caster_idx, target_idx)) return true;
+    // Globe of Invulnerability (SP6): the barrier's area is excluded from a lower-level spell's
+    // area cast from outside it.
+    if (rules::globeShields(bm, effect.caster_idx, target_idx, effect.cast_level)) return true;
 
     const Spell& sp = effect.spell;
     // A neutral (faction 0) caster has no allies, so it keeps the legacy "affect everyone in

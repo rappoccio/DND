@@ -661,41 +661,75 @@ inline bool hasAuraOfAlacrity(const BattleMap& bm, int agent_idx) noexcept
     return bestPaladinAura(bm, agent_idx, 7, OathOfGloryPath) > 0;
 }
 
-inline bool hasAdvantageAura(const BattleMap& bm, int agent_idx) noexcept
+// True when the caster-following Emanation `eff` reaches agent_idx: the caster is conscious, and
+// agent_idx is the caster or a same-faction ally within eff.spell.radius ft (Euclidean, from the
+// caster's live origin) with no Total Cover between them. Shared by every spell aura below.
+inline bool auraEffectReaches(const BattleMap& bm, const ActiveSpellEffect& eff, int agent_idx) noexcept
 {
     const auto& agents = bm.placedAgents();
     if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size()) return false;
+    const int src = eff.caster_idx;
+    if (src < 0 || static_cast<std::size_t>(src) >= agents.size()) return false;
     const PlacedAgent& self_pa = agents[static_cast<std::size_t>(agent_idx)];
+    const PlacedAgent& src_pa  = agents[static_cast<std::size_t>(src)];
+    if (src_pa.agent->getStats().hp_cur <= 0) return false;
+    const Agent::Conditions& sc = src_pa.agent->getConditions();
+    if (sc.unconscious || sc.incapacitated) return false;
+    if (agent_idx != src && !alliedFactions(bm, agent_idx, src)) return false;
+    const int dx = self_pa.origin.col - src_pa.origin.col;
+    const int dy = self_pa.origin.row - src_pa.origin.row;
+    if ((dx * dx + dy * dy) * 25 > eff.spell.radius * eff.spell.radius) return false;
+    return agent_idx == src ||
+           bm.hasLineOfSight(src_pa.origin, src_pa.agent->getSize(),
+                             self_pa.origin, self_pa.agent->getSize());
+}
 
+// Holy Aura (SP6, D10): the live Holy Aura effect whose 30-ft Emanation covers agent_idx, or
+// nullptr. "Creatures of your choice" is modeled as the caster and its allies (as Crusader's
+// Mantle). An affected creature has Advantage on all saves (saveAdvantageFor), attack rolls
+// against it have Disadvantage, and a Fiend or Undead that hits it in melee saves (CON) or is Blinded.
+inline constexpr const char* kHolyAura = "Holy Aura";
+inline const ActiveSpellEffect* holyAuraOver(const BattleMap& bm, int agent_idx) noexcept
+{
+    for (const ActiveSpellEffect& eff : bm.activeSpellEffects())
+        if (eff.spell.name == kHolyAura && auraEffectReaches(bm, eff, agent_idx)) return &eff;
+    return nullptr;
+}
+
+// Globe of Invulnerability (SP6, D10): true when a spell of `spell_level` cast by caster_idx can't
+// affect target_idx — the target stands in a Globe's (immobile) barrier, the caster stands outside
+// it, and the spell's level is at most 5 (+1 per slot level of the Globe above 6). A footprint
+// counts as inside when any of its cells is in the barrier's cells.
+inline constexpr const char* kGlobeOfInvulnerability = "Globe of Invulnerability";
+inline bool globeShields(const BattleMap& bm, int caster_idx, int target_idx, int spell_level) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    if (target_idx < 0 || static_cast<std::size_t>(target_idx) >= agents.size()) return false;
+    auto inside = [&](const ActiveSpellEffect& eff, int idx) {
+        if (idx < 0 || static_cast<std::size_t>(idx) >= agents.size()) return false;
+        const PlacedAgent& pa = agents[static_cast<std::size_t>(idx)];
+        const int sz = pa.agent->getSize();
+        for (const Cell& c : eff.cells)
+            if (c.col >= pa.origin.col && c.col < pa.origin.col + sz &&
+                c.row >= pa.origin.row && c.row < pa.origin.row + sz)
+                return true;
+        return false;
+    };
     for (const ActiveSpellEffect& eff : bm.activeSpellEffects()) {
-        if (!eff.spell.grants_advantage_aura) continue;
-
-        const int src = eff.caster_idx;
-        if (src < 0 || static_cast<std::size_t>(src) >= agents.size()) continue;
-
-        // The emanation radiates only from a conscious caster (mirrors the Paladin aura).
-        const PlacedAgent& src_pa = agents[static_cast<std::size_t>(src)];
-        if (src_pa.agent->getStats().hp_cur <= 0) continue;
-        const Agent::Conditions& sc = src_pa.agent->getConditions();
-        if (sc.unconscious || sc.incapacitated) continue;
-
-        // The caster always benefits from its own aura; everyone else must be a same-team ally.
-        if (agent_idx != src && !alliedFactions(bm, agent_idx, src)) continue;
-
-        // Euclidean emanation radius (cell distance × 5 ft), matching Spirit Guardians / Zealous
-        // Presence. Compared as integer squared feet to avoid floating point. Reads the caster's
-        // live origin, so the aura follows them with no extra bookkeeping.
-        const int dx = self_pa.origin.col - src_pa.origin.col;
-        const int dy = self_pa.origin.row - src_pa.origin.row;
-        const int dist_sq_ft = (dx * dx + dy * dy) * 25;     // (cells*5)^2 = cells^2 * 25
-        if (dist_sq_ft > eff.spell.radius * eff.spell.radius) continue;
-        // Blocked by Total Cover, like every other Emanation.
-        if (agent_idx != src &&
-            !bm.hasLineOfSight(src_pa.origin, src_pa.agent->getSize(),
-                               self_pa.origin, self_pa.agent->getSize()))
-            continue;
-        return true;
+        if (eff.spell.name != kGlobeOfInvulnerability) continue;
+        const int cap = 5 + std::max(0, eff.cast_level - 6);
+        if (spell_level > cap) continue;
+        if (inside(eff, target_idx) && !inside(eff, caster_idx)) return true;
     }
+    return false;
+}
+
+inline bool hasAdvantageAura(const BattleMap& bm, int agent_idx) noexcept
+{
+    // The caster and same-team allies within the radius, the caster conscious, no Total Cover
+    // (auraEffectReaches). Reads the caster's live origin, so the aura follows them.
+    for (const ActiveSpellEffect& eff : bm.activeSpellEffects())
+        if (eff.spell.grants_advantage_aura && auraEffectReaches(bm, eff, agent_idx)) return true;
     return false;
 }
 
@@ -785,6 +819,8 @@ inline bool saveAdvantageFor(const BattleMap& bm, int agent_idx, SaveAbility_t a
     // Foresight grants Advantage on ALL saving throws (in addition to attack rolls), so it is
     // honored here for every ability without needing to flip each mask bit.
     if (s.has_foresight) return true;
+    // Holy Aura: Advantage on all saving throws while in the aura.
+    if (holyAuraOver(bm, agent_idx)) return true;
     return (s.save_advantage_mask & (1 << static_cast<int>(ab))) != 0;
 }
 
