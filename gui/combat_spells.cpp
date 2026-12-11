@@ -677,6 +677,18 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         live.spellcasting_ability = ability;
     }
 
+    // Engulf (D12): the summon holds one creature at a time. Refused while a condition this spell
+    // applied is still on someone (a success on the repeat save, or the summon leaving, frees it).
+    if (sp.engulfs) {
+        for (const auto& ac : conditions_.all()) {
+            if (ac.caster_idx == action.caster_idx && ac.spell_idx == action.spell_idx) {
+                log_("{} can't use {} — it is already holding {}", agentName(bm, action.caster_idx),
+                     sp.name, agentName(bm, ac.agent_idx));
+                return result;
+            }
+        }
+    }
+
     // Spell Thief (Arcane Trickster L17): a caster whose spell was stolen can't cast that spell
     // until its next long rest (the lock clears in applyLongRest). Refuse before any effect/slot.
     if (caster_pa.agent->getStats().spellIsStolen(sp.name)) {
@@ -2607,6 +2619,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     cond.dot_flat_bonus   = spell_cond.dot_flat_bonus;
                     cond.dot_damage_type  = spell_cond.dot_damage_type;
                     cond.prevents_healing = spell_cond.prevents_healing;
+                    cond.dot_on_failed_save = spell_cond.dot_on_failed_save;
 
                     // A Vistani curse "lasts until it ends" (Remove Curse / duration expiry) — it
                     // never grants the cursed creature a per-turn save to shrug it off. Override the
@@ -4186,6 +4199,10 @@ DropConcentrationResult CombatEngine::dropConcentration(BattleMap& bm, int agent
                 result.dismissed_summons.push_back(i);
             }
         }
+        // A dismissed summon's hold on others ends with it (an Engulfed creature is no longer
+        // Restrained once the elemental is gone, D12).
+        for (int i : result.dismissed_summons)
+            releaseAgentInfluence(bm, i);
     }
 
     return result;

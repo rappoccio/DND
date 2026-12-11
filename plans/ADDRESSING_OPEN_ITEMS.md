@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, SP8b done 2026-12-10. **Next: SP8c.**
+Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, SP8b, SP8c done 2026-12-10. **Next: SP9.**
 
 ### Step 0: decisions
 
@@ -308,5 +308,21 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, S
       action. Esc mid-way forfeits the rest. No concentration, no timer (24-hour control and
       the night / corpse requirements not modeled).
   - **SP8c** Conjure Elemental / Celestial on bestiary blocks + the Engulf action (D12).
+    **Done 2026-12-10** (322/0), `tests/test_spells_sp8c.py`, live-checked:
+    - The invented `summons.json` blocks are gone. `SUMMON_SPELL_TO_BESTIARY_FORMS` offers the
+      SRD Air / Earth / Fire / Water Elemental and the Couatl, unscaled, with their own attacks.
+    - Engulf is a spell added to the summon at spawn (`ENGULF_SUMMONS`, `engulf_spell_dict` in
+      `app_summons.py`): range 5, DEX save at the summoner's spell save DC (new
+      `Spell::fixed_save_dc`, read through `combat.spell_save_dc`), 8d8 of the spirit's type and
+      Restrained on a failure; the repeat save at the start of the target's turn deals 4d8 on a
+      failure (new `AttackCondition`/`ActiveAgentCondition::dot_on_failed_save`, which the
+      ordinary start-of-turn DoT skips) and ends it on a success. Both rolls add 1d8 per slot
+      level above 5 (Elemental) / 7 (Celestial). `Spell::engulfs` refuses a second Engulf while
+      the first creature is held. A dismissed summon now releases what it holds
+      (`dropConcentration` calls `releaseAgentInfluence` on each one); a summon that drops to 0 HP
+      already did.
+    - Not modeled: the 2024 trigger (a creature entering the spirit's space or starting its turn
+      within 5 ft), so Engulf is an action the DM uses on the summon's turn; the intangible spirit
+      (the bestiary creature can be hit and killed).
 - **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;
   `SPELL_IMPLEMENTATION_PLAN.md` and `OPEN_ITEMS.md` ticked; one live check on `./run.sh`.

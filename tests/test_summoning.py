@@ -354,8 +354,9 @@ def test_summons_data_well_formed():
     expected = {"Summon Beast", "Summon Fey", "Summon Undead", "Summon Aberration",
                 "Summon Construct", "Summon Elemental", "Summon Celestial",
                 "Summon Shadowspawn", "Summon Fiend", "Summon Dragon",
-                # Conjure / named summons wired onto the same scaling-spirit framework (data-only).
-                "Conjure Elemental", "Conjure Celestial", "Giant Insect",
+                # Named summons wired onto the same scaling-spirit framework (data-only). Conjure
+                # Elemental / Celestial spawn bestiary creatures since SP8c (app_summons.py).
+                "Giant Insect",
                 "Arcane Hand", "Planar Ally", "Gate"}
     assert expected <= set(spells), expected - set(spells)
     print(f"✅ test_summons_data_well_formed passed ({len(spells)} spells)")
@@ -371,8 +372,7 @@ def test_conjure_summons_castable_and_named_in_spells_json():
     spell_names = {s["name"] for s in json.load(open(os.path.join(gui, "spells.json")))}
     missing = summon_names - spell_names
     assert not missing, f"summons.json references spells absent from spells.json: {missing}"
-    for name in ("Conjure Elemental", "Conjure Celestial", "Giant Insect",
-                 "Arcane Hand", "Planar Ally", "Gate"):
+    for name in ("Giant Insect", "Arcane Hand", "Planar Ally", "Gate"):
         assert name in summon_names, f"{name} not wired in summons.json"
     print(f"✅ test_conjure_summons_castable_and_named_in_spells_json passed ({len(summon_names)} summons)")
 

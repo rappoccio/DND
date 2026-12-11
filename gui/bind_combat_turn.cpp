@@ -590,6 +590,14 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              &CombatEngine::setAgentSpells,
              py::arg("battle_map"), py::arg("idx"), py::arg("spells"),
              "Replace the spell list for agent[idx].")
+        .def("spell_save_dc",
+             [](const CombatEngine&, const BattleMap& bm, int idx) {
+                 const auto& agents = bm.placedAgents();
+                 if (idx < 0 || idx >= static_cast<int>(agents.size())) return 0;
+                 return rules::holderSpellSaveDc(agents[static_cast<std::size_t>(idx)]);
+             },
+             py::arg("battle_map"), py::arg("idx"),
+             "agent[idx]'s own spell save DC, carried item bonuses included.")
         .def("add_spell_to_agent",
              &CombatEngine::addSpellToAgent,
              py::arg("battle_map"), py::arg("idx"), py::arg("spell"),

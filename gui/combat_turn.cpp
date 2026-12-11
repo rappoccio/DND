@@ -712,7 +712,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         struct DotTick { int dice; int die; int flat; MagicDamage_t type; std::string name; };
         std::vector<DotTick> ticks;
         for (const auto& ac : conditions_.all())
-            if (ac.agent_idx == agent_idx && ac.dot_dice > 0)
+            if (ac.agent_idx == agent_idx && ac.dot_dice > 0 && !ac.dot_on_failed_save)
                 ticks.push_back({ac.dot_dice, ac.dot_die_size, ac.dot_flat_bonus,
                                  ac.dot_damage_type, ac.condition_name});
         for (const auto& t : ticks) {
@@ -1066,7 +1066,11 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         }
     }
 
-    // Check for non-incapacitating conditions that allow save repeats
+    // Check for non-incapacitating conditions that allow save repeats. A failed save on a
+    // dot_on_failed_save condition (Engulf, D12) deals its damage once the loop is done: the
+    // damage can end conditions, which would invalidate the loop's reference.
+    struct FailedSaveTick { int dice; int die; int flat; MagicDamage_t type; std::string name; };
+    std::vector<FailedSaveTick> failed_save_ticks;
     for (auto& active_cond : conditions_.mutableAll()) {
         if (active_cond.agent_idx != agent_idx) continue;
         if (active_cond.condition_name == "Paralyzed" ||
@@ -1138,8 +1142,34 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
             log_("{} save vs {} — rolled {} + {} = {} vs DC {} — FAILED",
                  ability_name(active_cond.save_ability), active_cond.condition_name,
                  save_d20, save_mod, save_total, save_dc);
+            if (active_cond.dot_on_failed_save && active_cond.dot_dice > 0)
+                failed_save_ticks.push_back({active_cond.dot_dice, active_cond.dot_die_size,
+                                             active_cond.dot_flat_bonus, active_cond.dot_damage_type,
+                                             active_cond.condition_name});
         }
         break;  // Only check one condition per turn
+    }
+    for (const auto& t : failed_save_ticks) {
+        stats = bm.getAgentStats(agent_idx);
+        if (stats.hp_cur <= 0) break;
+        int raw = t.flat;
+        for (int i = 0; i < t.dice; ++i) raw += roll(t.die);
+        const Agent::Stats no_source{};
+        const float mult = effectiveMagicDamageMult(no_source, stats, t.type, false, &bm, agent_idx);
+        const int dmg = static_cast<int>(static_cast<float>(raw) * mult);
+        if (dmg <= 0) continue;
+        damageAgent(bm, agent_idx, dmg);
+        processDamageTaken(bm, agent_idx, dmg, 1u << static_cast<unsigned>(t.type));
+        checkConcentrationOnDamage(bm, agent_idx, dmg);
+        stats = bm.getAgentStats(agent_idx);
+        log_("{} suffers {} damage ({}) from {} (failed save) → {}/{}", agent_name, dmg,
+             dotDamageName(t.type), t.name, stats.hp_cur, stats.effectiveMaxHp());
+        if (stats.hp_cur <= 0) {
+            const Agent::Conditions dc = bm.getAgentConditions(agent_idx);
+            if (!dc.unconscious && !dc.dead) applyUnconscious(bm, agent_idx);
+            result.save_roll_message = t.name + ": succumbed";
+            return result;
+        }
     }
 
     // Seed movement budgets from current stats, applying exhaustion penalty (5 ft per level)

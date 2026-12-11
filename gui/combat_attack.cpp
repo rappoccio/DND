@@ -4996,6 +4996,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 cond.dot_flat_bonus   = weapon_cond.dot_flat_bonus;
                 cond.dot_damage_type  = weapon_cond.dot_damage_type;
                 cond.prevents_healing = weapon_cond.prevents_healing;
+                cond.dot_on_failed_save = weapon_cond.dot_on_failed_save;
 
                 [[maybe_unused]] int cond_id = addAgentCondition(bm, cond);
                 log_("Weapon condition '{}' applied to target", weapon_cond.condition_name);

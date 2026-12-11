@@ -1399,7 +1399,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("dot_damage_type",     &AttackCondition::dot_damage_type,
              "DoT damage type (MagicDamage; default Poison).")
         .def_readwrite("prevents_healing",    &AttackCondition::prevents_healing,
-             "If true, the creature can't regain HP while this condition is active (Pit Fiend poison).");
+             "If true, the creature can't regain HP while this condition is active (Pit Fiend poison).")
+        .def_readwrite("dot_on_failed_save",  &AttackCondition::dot_on_failed_save,
+             "If true, the DoT lands only on a failed start-of-turn repeat save (Engulf), not every turn.");
 
     py::enum_<OnDamage_t>(m, "OnDamage")
         .value("None", OnDamage_t::None)
@@ -2233,6 +2235,12 @@ void bindTypes(py::module_& m) {
              "> 0: a charge_spells entry costing this many pool charges. 0: an N/day group spell.")
         .def_readwrite("granted", &Spell::granted,
              "Granted spells (D3): this list entry was added for a Stats.granted_spells grant.")
+        .def_readwrite("fixed_save_dc", &Spell::fixed_save_dc,
+             "> 0: this spell's save DC in place of the caster's (a summon's Engulf uses its\n"
+             "summoner's DC, set at spawn). 0: the caster's own.")
+        .def_readwrite("engulfs", &Spell::engulfs,
+             "Engulf (D12): the caster holds one creature at a time — a cast is refused while a\n"
+             "condition this spell applied is still active.")
         .def_readwrite("instant_kill_threshold", &Spell::instant_kill_threshold,
              "Power Word Kill: a creature whose current HP <= this dies outright (no damage\n"
              "roll, no death saves). Above the threshold the spell deals its normal damage.\n"
@@ -2857,6 +2865,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("dot_flat_bonus",       &ActiveAgentCondition::dot_flat_bonus)
         .def_readwrite("dot_damage_type",      &ActiveAgentCondition::dot_damage_type)
         .def_readwrite("prevents_healing",     &ActiveAgentCondition::prevents_healing)
+        .def_readwrite("dot_on_failed_save",   &ActiveAgentCondition::dot_on_failed_save)
         // ── Caster "kickback" on condition end (Vistani Curse) ──────────────────
         .def_readwrite("kickback_dice",        &ActiveAgentCondition::kickback_dice)
         .def_readwrite("kickback_die_size",    &ActiveAgentCondition::kickback_die_size)

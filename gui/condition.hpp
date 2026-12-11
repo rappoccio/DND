@@ -48,6 +48,9 @@ struct AttackCondition {
     int           dot_flat_bonus     = 0;         // flat damage added after the dice
     MagicDamage_t dot_damage_type    = Poison;    // damage type dealt each turn
     bool          prevents_healing   = false;     // while active, the creature can't regain HP
+    // The DoT lands only when the creature FAILS its repeat save at the start of its turn
+    // (a success ends the condition instead), not on every turn: Engulf's 4d8 (D12).
+    bool          dot_on_failed_save = false;
 
     // ── Grappled rider (condition_name == "Grappled") ──────────────────────────
     // The on-hit grapple reuses the standalone Grapple Weapon Action core

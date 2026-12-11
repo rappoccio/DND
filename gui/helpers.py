@@ -492,7 +492,8 @@ def _weapon_to_dict(w) -> dict:
                         "dot_die_size":        c.dot_die_size,
                         "dot_flat_bonus":      c.dot_flat_bonus,
                         "dot_damage_type":     c.dot_damage_type.name,
-                        "prevents_healing":    c.prevents_healing}
+                        "prevents_healing":    c.prevents_healing,
+                        "dot_on_failed_save":  c.dot_on_failed_save}
                        for c in w.conditions],
         # Enspelled weapons (the Mace of Terror): uses left and `attuned` travel with the weapon.
         **_item_spells_to_dict(w.item_spells),
@@ -618,6 +619,7 @@ def _dict_to_weapon(d: dict):
             c.dot_flat_bonus = int(cond_entry.get("dot_flat_bonus", 0))
             c.dot_damage_type = _parse_magic_damage(cond_entry.get("dot_damage_type", "Poison"))
             c.prevents_healing = bool(cond_entry.get("prevents_healing", False))
+            c.dot_on_failed_save = bool(cond_entry.get("dot_on_failed_save", False))
             conditions.append(c)
         else:
             # Simple string: just the condition name
@@ -977,6 +979,10 @@ def _spell_to_dict(s) -> dict:
         out["affects_creature_types"] = _creature_names(s.affects_creature_mask)
     if s.no_damage_on_save:
         out["no_damage_on_save"] = True
+    if s.fixed_save_dc:
+        out["fixed_save_dc"] = s.fixed_save_dc
+    if s.engulfs:
+        out["engulfs"] = True
     if s.weapon_rider.num_dice > 0:
         out["weapon_rider"] = {"type": s.weapon_rider.type.name, "num_dice": s.weapon_rider.num_dice,
                                "die_size": s.weapon_rider.die_size}
@@ -1105,6 +1111,9 @@ def _dict_to_spell(d: dict):
     # RAVENLOFT M4/M8: only these creature types are affected; M5: a weapon damage rider.
     s.affects_creature_mask = _creature_mask(d.get("affects_creature_types"))
     s.no_damage_on_save = bool(d.get("no_damage_on_save", False))
+    # Engulf (D12, SP8c): a fixed save DC (the summoner's) and the hold-one-creature gate.
+    s.fixed_save_dc = int(d.get("fixed_save_dc", 0))
+    s.engulfs = bool(d.get("engulfs", False))
     rider = d.get("weapon_rider")
     if isinstance(rider, dict):
         r = rpg.MagicDamageRoll()
@@ -1195,6 +1204,7 @@ def _dict_to_spell(d: dict):
             c.dot_flat_bonus = int(cond_entry.get("dot_flat_bonus", 0))
             c.dot_damage_type = _parse_magic_damage(cond_entry.get("dot_damage_type", "Poison"))
             c.prevents_healing = bool(cond_entry.get("prevents_healing", False))
+            c.dot_on_failed_save = bool(cond_entry.get("dot_on_failed_save", False))
             conditions.append(c)
         else:
             # Simple string: just the condition name (legacy support)

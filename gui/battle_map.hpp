@@ -318,6 +318,7 @@ struct ActiveAgentCondition {
     int           dot_flat_bonus     = 0;
     MagicDamage_t dot_damage_type    = Poison;
     bool          prevents_healing   = false;
+    bool          dot_on_failed_save = false;  // DoT only on a failed start-of-turn repeat save (Engulf)
 
     // ── Delayed / stored effect (Quivering Palm, Delayed Blast Fireball, …) ──────
     // When delayed_trigger is true this condition is a *planted* effect that does

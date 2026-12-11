@@ -27,7 +27,7 @@ import rpg_battle_map as rpg
 
 import pending
 from agent_loader import _dict_to_weapon
-from helpers import (_INT_TO_ABILITY, compute_companion_loadout, compute_summon_loadout,
+from helpers import (_INT_TO_ABILITY, _dict_to_spell, compute_companion_loadout, compute_summon_loadout,
                      compute_summon_weapons, summon_cell_placeable)
 from menus import features
 
@@ -51,7 +51,41 @@ SUMMON_SPELL_TO_BESTIARY_FORMS = {
     # Fey / Fiend type choice, Telepathy and delivering touch spells are not modeled.
     "Find Familiar": ["Bat", "Cat", "Frog", "Hawk", "Lizard", "Octopus", "Owl", "Rat",
                       "Raven", "Spider", "Weasel"],
+    # SRD 5.2 has no stat block for the 2024 spirits (D12 amended 2026-12-10): the bestiary
+    # elementals and the Couatl, unscaled, each given the Engulf action below (SP8c).
+    "Conjure Elemental": ["Air Elemental", "Earth Elemental", "Fire Elemental", "Water Elemental"],
+    "Conjure Celestial": ["Couatl"],
 }
+
+# Engulf (D12): the action a Conjure Elemental / Conjure Celestial summon gains. spell →
+# (the spell's base level, {monster: damage type}). Air → Lightning, Earth → Thunder,
+# Fire → Fire, Water → Cold (2024); Celestial → Radiant.
+ENGULF_SUMMONS = {
+    "Conjure Elemental": (5, {"Air Elemental": "Lightning", "Earth Elemental": "Thunder",
+                              "Fire Elemental": "Fire", "Water Elemental": "Cold"}),
+    "Conjure Celestial": (7, {"Couatl": "Radiant"}),
+}
+
+
+def engulf_spell_dict(damage_type: str, slot_level: int, base_level: int, save_dc: int) -> dict:
+    """The Engulf action (D12) as a spell dict for _dict_to_spell. One creature within 5 ft
+    makes a DEX save against the summoner's spell save DC (`save_dc`): on a failure it takes
+    8d8 of `damage_type` and is Restrained. At the start of each of its turns it repeats the
+    save: a success ends it, a failure deals 4d8 more. Both rolls add 1d8 per slot level above
+    `base_level`. One creature at a time (`engulfs`); the hold ends when the summon goes."""
+    extra = max(0, slot_level - base_level)
+    return {
+        "name": "Engulf", "type": "Harm", "geometry": "Single", "attack_type": "Save",
+        "save_ability": "SaveDex", "range": 5, "duration": 1, "level": 0,
+        "magic_damage_types": [{"type": damage_type, "num_dice": 8 + extra, "die_size": 8}],
+        "no_damage_on_save": True, "requires_los": True,
+        "fixed_save_dc": save_dc, "engulfs": True,
+        "conditions": [{
+            "condition_name": "Restrained", "condition_duration": 100,   # the 10-minute spell
+            "dot_dice": 4 + extra, "dot_die_size": 8, "dot_damage_type": damage_type,
+            "dot_on_failed_save": True,
+        }],
+    }
 
 # Summon spells that conjure a GROUP of fixed bestiary creatures, the kind and count set by the
 # slot level (spell → {slot_level: [(monster, count), …]}). The caster picks one option, then
@@ -348,6 +382,12 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
             app.combat.set_agent_weapons(app.bm, new_idx, weapons)
         # Innate spells from the conjured creature's stat block (no-op for non-casters).
         app._load_npc_spells_from_record(new_idx, mob_stats)
+        engulf = ENGULF_SUMMONS.get(sp.name)
+        if engulf and monster in engulf[1]:
+            # D12: the summon's Engulf, at its summoner's spell save DC and this slot level.
+            dc = app.combat.spell_save_dc(app.bm, caster_idx)
+            app.combat.add_spell_to_agent(app.bm, new_idx, _dict_to_spell(
+                engulf_spell_dict(engulf[1][monster], slot_level, engulf[0], dc)))
         if sp.name in NO_ATTACK_SUMMONS:
             # SRD Find Familiar: "A familiar can't attack" — no weapons, no attacks.
             app.combat.set_agent_weapons(app.bm, new_idx, [rpg.Weapon(), rpg.Weapon(), rpg.Weapon()])

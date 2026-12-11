@@ -124,6 +124,14 @@ namespace rpg {
       // same way; the tag only marks which entry the grant put there.
       bool granted{false};
 
+      // Conjure Elemental / Conjure Celestial Engulf (ADDRESSING_OPEN_ITEMS.md D12, SP8c).
+      // fixed_save_dc > 0: the spell's save DC (the save and every condition it applies),
+      // in place of the caster's own: a summon's Engulf uses its summoner's DC, set at spawn.
+      // engulfs: the caster holds one creature at a time with this spell, so a cast is refused
+      // while a condition it applied is still on someone.
+      int  fixed_save_dc{0};
+      bool engulfs{false};
+
       // Door interaction (Knock): opens/unlocks a door at the target cell. Detected
       // by this flag, not by spell name. Suppresses Arcane Lock for a few turns.
       bool opens_doors{false};

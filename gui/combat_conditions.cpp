@@ -86,6 +86,7 @@ nlohmann::json conditionToJson(const ActiveAgentCondition& c)
         {"dot_flat_bonus", c.dot_flat_bonus},
         {"dot_damage_type", static_cast<int>(c.dot_damage_type)},
         {"prevents_healing", c.prevents_healing},
+        {"dot_on_failed_save", c.dot_on_failed_save},
         {"delayed_trigger", c.delayed_trigger},
         {"delay_dice", c.delay_dice},
         {"delay_die_size", c.delay_die_size},
@@ -130,6 +131,7 @@ ActiveAgentCondition conditionFromJson(const nlohmann::json& j)
     c.dot_flat_bonus       = j.value("dot_flat_bonus", c.dot_flat_bonus);
     c.dot_damage_type      = static_cast<MagicDamage_t>(j.value("dot_damage_type", static_cast<int>(c.dot_damage_type)));
     c.prevents_healing     = j.value("prevents_healing", c.prevents_healing);
+    c.dot_on_failed_save   = j.value("dot_on_failed_save", c.dot_on_failed_save);
     c.delayed_trigger      = j.value("delayed_trigger", c.delayed_trigger);
     c.delay_dice           = j.value("delay_dice", c.delay_dice);
     c.delay_die_size       = j.value("delay_die_size", c.delay_die_size);

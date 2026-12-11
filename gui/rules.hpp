@@ -336,6 +336,7 @@ inline int holderSpellAttackMod(const PlacedAgent& pa) noexcept
 // of Power's) takes the general bonuses but not a class-restricted one (the Rod's).
 inline int spellSaveDcFor(const PlacedAgent& pa, const Spell& sp) noexcept
 {
+    if (sp.fixed_save_dc > 0) return sp.fixed_save_dc;   // a summon's Engulf: its summoner's DC
     const ItemSpells* is = itemSpellsFor(pa, sp);
     if (is && is->spell_dc > 0) return is->spell_dc;
     return spellSaveDc(pa.agent->getStats()) + carriedItemBonuses(pa, is == nullptr).spell_dc;
