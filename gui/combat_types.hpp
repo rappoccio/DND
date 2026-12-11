@@ -664,8 +664,10 @@ enum class ReactionWindow {
     OnAttackDeclared,   // an attack roll is about to be made against the reactor, before the d20 (Shadowy Dodge)
     AfterAttack,        // the attack has fully resolved; a follow-up the reactor earned (Shadowy Dodge teleport,
                         // Masterful Shots)
-    AfterSave           // a failed save was just turned into a success; a follow-up the saver earned
+    AfterSave,          // a failed save was just turned into a success; a follow-up the saver earned
                         // (Arcane Archer Indomitable Teleport)
+    EnteredReach        // a creature moved INTO this reactor's reach (Polearm Master Reactive Strike).
+                        // Not an Opportunity Attack: Disengage doesn't stop it, Sentinel's halt doesn't apply
 };
 
 // One legal thing the reactor may do, ENUMERATED BY THE ENGINE so it is guaranteed
@@ -724,7 +726,9 @@ struct PendingDecision { bool active{false}; ReactionCtx ctx; };
 // One detected OA trigger along a move: `reactor` provokes because the mover leaves its
 // reach; `left_cell` is the last cell still within reach (the mover stands there for the OA);
 // `step` is the path index of that cell (events resolve in path order for stop-on-down).
-struct ProvokeEvent { int reactor{-1}; Cell left_cell{}; int step{0}; };
+// `entered` marks the Polearm Master Reactive Strike event instead (GF6): the mover ENTERS the
+// reactor's reach, and `left_cell` is then the first cell inside it (the mover stands there for the strike).
+struct ProvokeEvent { int reactor{-1}; Cell left_cell{}; int step{0}; bool entered{false}; };
 
 // The result of one spell attack roll (analog of the weapon AttackResult's to-hit fields). Produced
 // by rollSpellAttack; consumed by executeSpell's AttackRoll branch and carried across the OnHit Shield

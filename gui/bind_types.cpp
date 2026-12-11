@@ -2625,7 +2625,8 @@ void bindTypes(py::module_& m) {
         .value("OnAllyAttacked",    ReactionWindow::OnAllyAttacked)
         .value("OnAttackDeclared",  ReactionWindow::OnAttackDeclared)
         .value("AfterAttack",       ReactionWindow::AfterAttack)
-        .value("AfterSave",         ReactionWindow::AfterSave);
+        .value("AfterSave",         ReactionWindow::AfterSave)
+        .value("EnteredReach",      ReactionWindow::EnteredReach);
 
     py::enum_<ReactionOption::Kind>(m, "ReactionOptionKind")
         .value("Skip",    ReactionOption::Skip)
@@ -2643,6 +2644,7 @@ void bindTypes(py::module_& m) {
         .def_readonly("window",      &ReactionCtx::window)
         .def_readonly("reactor_idx", &ReactionCtx::reactor_idx)
         .def_readonly("source_idx",  &ReactionCtx::source_idx)
+        .def_readonly("source_cell", &ReactionCtx::source_cell)
         .def_readonly("options",     &ReactionCtx::options)
         .def_readonly("d20_value",   &ReactionCtx::d20_value)
         .def_readonly("spell_idx",   &ReactionCtx::spell_idx)

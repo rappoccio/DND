@@ -342,7 +342,7 @@ pass: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring
 
 **Step 0 FROZEN 2026-12-11** (user): D3, D4, D6, D9, D10 agreed as drafted; D8 includes the
 reach-weapon OA fix; D1, D2, D5, D7 as drafted. Changes need a dated amendment with a reason.
-GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0215cb4 (325/0). GF4 committed cce3e31 (326/0). GF5 done 2026-12-11 (327/0). Along the way: two grants
+GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0215cb4 (325/0). GF4 committed cce3e31 (326/0). GF5 committed 122acfa (327/0). GF6 done (327/0, uncommitted). Along the way: two grants
 of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 (`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
 
@@ -471,7 +471,12 @@ of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 - **GF6** Polearm Master Reactive Strike + reach OAs (D8). Test: a creature walking into a
   Glaive's 10-ft reach → `EnteredReach` window, strike resolves, move completes; Disengage
   doesn't stop it; a plain Glaive wielder (no feat) gets an OA when a creature leaves 10 ft;
-  a Longsword wielder still at 5 ft.
+  a Longsword wielder still at 5 ft. **Done 2026-12-11 (327/0)**, in `tests/test_polearm_master.py`.
+  `ProvokeEvent.entered` marks the strike; `ReactionWindow::EnteredReach` appended last (saved
+  ints unchanged). Both windows now offer only the melee weapons that reach the mover's cell
+  (`canAttack`), so a Glaive + Longsword wielder gets the Glaive alone at 10 ft. Reactive Strike
+  skips the Sentinel / Relentless Avenger halt and Speedy's OA Disadvantage. `ReactionCtx.source_cell`
+  is now bound. The arena's `auto_reaction` already takes the first option (D10).
 - **GF7** Charger (D9). Test: Dash adds speed + 10; a 10-ft straight approach then a hit →
   prompt, +1d8 and Push each work; a bent route, a 5-ft approach, a move away, or an attack
   in between → no charge; once per turn; a target two sizes larger can't be pushed.

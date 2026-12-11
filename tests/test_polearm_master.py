@@ -192,12 +192,120 @@ def test_gui_cancel_leaves_it_on_offer():
     print("✅ test_gui_cancel_leaves_it_on_offer")
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+#  GF6 (D8): Reactive Strike, and reach-weapon opportunity attacks
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _move_scene(weapons, feats, mover_at=(2, 5), reactor_at=(8, 7)):
+    """A STR 16 reactor holding `weapons`, a 400-HP AC 10 mover with 60 ft of walk."""
+    from test_reactions import ready_mover
+    bm = setup_battle_map(); engine = setup_combat_engine()
+    m = _place(engine, bm, "Mover", *mover_at)
+    r = _place(engine, bm, "Polearm", *reactor_at)
+    _arm(engine, bm, r, weapons, feats=feats, strv=16)
+    _target(engine, bm, m)
+    ready_mover(engine, bm, m)
+    return bm, engine, m, r
+
+
+def _pos(bm, i):
+    o = bm.placed_agents[i].origin
+    return (o.col, o.row)
+
+
+def test_reactive_strike_on_entering_reach():
+    """Walking into a Glaive's 10-ft reach opens EnteredReach with the Glaive and Skip; the strike
+    resolves at the first cell inside the reach, spends the reaction, and the move completes."""
+    bm, engine, m, r = _move_scene([_glaive(), _mk_weapon("Longsword")], ["Polearm Master"])
+    st = engine.begin_move(bm, m, rpg.Cell(9, 5), rpg.MovementType.Walk)   # passes 10 ft from (8,7)
+    assert st == rpg.FlowStatus.AwaitingDecision, "entering the reach parks"
+    pd = engine.pending_decision()
+    assert pd.ctx.window == rpg.ReactionWindow.EnteredReach and pd.ctx.reactor_idx == r
+    assert (pd.ctx.source_cell.col, pd.ctx.source_cell.row) == (6, 5), "strike at the first cell in reach"
+    labels = [o.label for o in pd.ctx.options]
+    assert labels == ["[Weapon] Glaive", "Skip"], f"the Glaive only (Longsword can't reach 10 ft): {labels}"
+    resp = rpg.ReactionResponse(); resp.option = 0
+    hp0 = engine.get_agent_stats(bm, m).hp_cur
+    st = engine.submit_decision(bm, resp)
+    assert st == rpg.FlowStatus.Completed
+    assert engine.get_agent_stats(bm, m).hp_cur < hp0, "the strike landed (+50 to hit vs AC 10)"
+    assert engine.get_agent_conditions(bm, r).reaction_used, "Reactive Strike spends the reaction"
+    assert _pos(bm, m) == (9, 5), "the mover finishes its move"
+    print("✅ test_reactive_strike_on_entering_reach")
+
+
+def test_reactive_strike_through_disengage_and_not_without_feat():
+    bm, engine, m, r = _move_scene([_glaive()], ["Polearm Master"])
+    c = engine.get_agent_conditions(bm, m); c.disengaging = True; engine.set_agent_conditions(bm, m, c)
+    st = engine.begin_move(bm, m, rpg.Cell(9, 5), rpg.MovementType.Walk)
+    assert st == rpg.FlowStatus.AwaitingDecision, "Disengage doesn't stop Reactive Strike"
+    assert engine.pending_decision().ctx.window == rpg.ReactionWindow.EnteredReach
+
+    bm, engine, m, r = _move_scene([_glaive()], [])
+    st = engine.begin_move(bm, m, rpg.Cell(9, 5), rpg.MovementType.Walk)
+    assert st == rpg.FlowStatus.Completed, "no feat, no Reactive Strike"
+    assert _pos(bm, m) == (9, 5)
+
+    # A Longsword is no qualifying weapon: no strike even with the feat.
+    bm, engine, m, r = _move_scene([_mk_weapon("Longsword")], ["Polearm Master"])
+    st = engine.begin_move(bm, m, rpg.Cell(9, 5), rpg.MovementType.Walk)
+    assert st == rpg.FlowStatus.Completed, "a Longsword gives no Reactive Strike"
+    print("✅ test_reactive_strike_through_disengage_and_not_without_feat")
+
+
+def test_reactive_strike_is_not_a_sentinel_halt():
+    """A Sentinel + Polearm Master hit with Reactive Strike doesn't stop the mover."""
+    bm, engine, m, r = _move_scene([_glaive()], ["Polearm Master"])
+    s = engine.get_agent_stats(bm, r); s.has_sentinel = True; engine.set_agent_stats(bm, r, s)
+    st = engine.begin_move(bm, m, rpg.Cell(9, 5), rpg.MovementType.Walk)
+    assert engine.pending_decision().ctx.window == rpg.ReactionWindow.EnteredReach
+    resp = rpg.ReactionResponse(); resp.option = 0
+    assert engine.submit_decision(bm, resp) == rpg.FlowStatus.Completed
+    assert _pos(bm, m) == (9, 5), "not an Opportunity Attack: the Sentinel halt doesn't apply"
+    print("✅ test_reactive_strike_is_not_a_sentinel_halt")
+
+
+def test_reach_weapon_oa_without_feat():
+    """A plain Glaive wielder gets an OA when a creature leaves 10 ft, not when it leaves 5 ft."""
+    bm, engine, m, r = _move_scene([_glaive(), _mk_weapon("Longsword")], [],
+                                   mover_at=(7, 5), reactor_at=(8, 5))
+    st = engine.begin_move(bm, m, rpg.Cell(6, 5), rpg.MovementType.Walk)
+    assert st == rpg.FlowStatus.Completed, "still within 10 ft: no OA"
+    st = engine.begin_move(bm, m, rpg.Cell(4, 5), rpg.MovementType.Walk)
+    assert st == rpg.FlowStatus.AwaitingDecision, "leaving 10 ft provokes"
+    pd = engine.pending_decision()
+    assert pd.ctx.window == rpg.ReactionWindow.LeftReach
+    assert (pd.ctx.source_cell.col, pd.ctx.source_cell.row) == (6, 5)
+    labels = [o.label for o in pd.ctx.options]
+    assert labels == ["[Weapon] Glaive", "Skip"], f"only the weapon that reaches: {labels}"
+    resp = rpg.ReactionResponse(); resp.option = 1
+    assert engine.submit_decision(bm, resp) == rpg.FlowStatus.Completed
+    assert _pos(bm, m) == (4, 5)
+    print("✅ test_reach_weapon_oa_without_feat")
+
+
+def test_longsword_oa_still_at_5ft():
+    bm, engine, m, r = _move_scene([_mk_weapon("Longsword")], [], mover_at=(7, 5), reactor_at=(8, 5))
+    st = engine.begin_move(bm, m, rpg.Cell(6, 5), rpg.MovementType.Walk)
+    assert st == rpg.FlowStatus.AwaitingDecision, "leaving 5 ft provokes a Longsword OA"
+    pd = engine.pending_decision()
+    assert (pd.ctx.source_cell.col, pd.ctx.source_cell.row) == (7, 5)
+    labels = [o.label for o in pd.ctx.options if "Filler" not in o.label]   # _arm pads with 5-ft Fillers
+    assert labels == ["[Weapon] Longsword", "Skip"], labels
+    print("✅ test_longsword_oa_still_at_5ft")
+
+
 if __name__ == "__main__":
     from test_combat_panel import _preserve_cwd_logs, _restore_cwd_logs
     test_pole_strike_rolls_a_d4_bludgeoning()
     test_stored_glaive_is_unchanged()
     test_refused_without_feat_or_with_longsword()
     test_which_weapons_qualify()
+    test_reactive_strike_on_entering_reach()
+    test_reactive_strike_through_disengage_and_not_without_feat()
+    test_reactive_strike_is_not_a_sentinel_halt()
+    test_reach_weapon_oa_without_feat()
+    test_longsword_oa_still_at_5ft()
     _saved = _preserve_cwd_logs()
     try:
         test_gui_offer_and_paused_attack()
@@ -205,4 +313,4 @@ if __name__ == "__main__":
         test_gui_cancel_leaves_it_on_offer()
     finally:
         _restore_cwd_logs(_saved)
-    print("\n✅ All Polearm Master Pole Strike tests passed!")
+    print("\n✅ All Polearm Master tests passed!")

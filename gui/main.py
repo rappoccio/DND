@@ -6249,6 +6249,10 @@ class App:
                     title = (
                         f"{agents[ctx.reactor_idx].name} may react to {agents[ctx.source_idx].name} "
                         f"starting its turn nearby — Branches of the Tree!")
+            elif ctx.window == rpg.ReactionWindow.EnteredReach:
+                title = (
+                    f"{agents[ctx.reactor_idx].name} may strike {agents[ctx.source_idx].name} "
+                    f"entering its reach — Reactive Strike!")
             else:
                 # LeftReach (OA). A Sentinel-feated reactor is flagged so the player knows a hit will
                 # drop the mover's speed to 0 (and that it provokes even through Disengage).

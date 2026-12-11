@@ -623,7 +623,6 @@ CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
     if (type != MovementType::Fly && origin == agents[static_cast<std::size_t>(mover_idx)].origin)
         path = bm.walkRoute(mover_idx, dest, type);
     if (path.empty()) path = getCellsAlongPath(origin, dest);
-    const int reach = 1;  // 5-ft melee reach, in cells
 
     for (int r = 0; r < static_cast<int>(agents.size()); ++r) {
         if (r == mover_idx) continue;
@@ -635,8 +634,23 @@ CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
         if (ra.agent->getStats().hp_cur <= 0) continue;
         if (!canTakeReaction(bm.getAgentConditions(r))) continue;
         if (!canAgentMove(bm, r)) continue;  // Speed 0 cannot make an OA
+
+        // Reach, in cells: the reactor's longest melee weapon (5 ft at least, an unarmed strike), as
+        // isThreatened has it (GF6, D8). Polearm Master's Reactive Strike uses the longest qualifying
+        // weapon (rules::poleStrikeWeapon); 0 = no Reactive Strike.
+        int reach_ft = 5, strike_ft = 0;
+        const bool polearm_master = ra.agent->getStats().hasFeat("Polearm Master");
+        for (const Weapon& w : bm.getAgentWeapons(r)) {
+            if (w.name.empty() || w.type != WeaponType::Melee) continue;
+            reach_ft = std::max(reach_ft, w.reach_ft);
+            if (polearm_master && rules::poleStrikeWeapon(w)) strike_ft = std::max(strike_ft, std::max(5, w.reach_ft));
+        }
+        const int reach  = reach_ft / 5;
+        const int strike = strike_ft / 5;
         // Disengage suppresses the OA for an ordinary threatener, but a Sentinel-feated one still provokes.
-        if (disengaging && !ra.agent->getStats().has_sentinel) continue;
+        // It never stops Reactive Strike, which isn't an Opportunity Attack.
+        const bool oa_allowed = !disengaging || ra.agent->getStats().has_sentinel;
+        if (!oa_allowed && strike == 0) continue;
 
         const int rSize = ra.agent->getSize();
         // A reactor only threatens a cell it can both reach AND has an unobstructed line of effect to:
@@ -653,9 +667,11 @@ CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
             return bm.disallowedCells().contains(Cell{wc, wr}) ||
                    bm.getTerrainType(Cell{wc, wr}) == TerrainType::Wall;
         };
-        const auto threatens = [&](Cell moverCell) {
-            if (footprintDistance(ra.origin, rSize, moverCell, moverSize) > reach) return false;
+        const auto threatens = [&](Cell moverCell, int reach_cells) {
+            const int dist = footprintDistance(ra.origin, rSize, moverCell, moverSize);
+            if (dist > reach_cells) return false;
             if (!bm.hasLineOfSight(ra.origin, rSize, moverCell, moverSize)) return false;
+            if (dist > 1) return true;   // beyond 5 ft only a reach weapon gets there; line of sight decides
             // Some cell of the reactor must be adjacent to some cell of the mover by an OPEN step —
             // orthogonal steps are always open; a diagonal step is blocked only when BOTH shared
             // orthogonal cells are walls. A footprint cell is never a wall, so it reads as open.
@@ -672,21 +688,31 @@ CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
             }
             return false;                                    // every adjacency is a sealed corner
         };
-        bool wasIn = threatens(path.front());
-        bool provoked = false;
-        Cell leftCell = path.front();
-        int  leftStep = 0;
-        for (std::size_t i = 1; i < path.size(); ++i) {
-            const bool nowIn = threatens(path[i]);
-            if (wasIn && !nowIn) {                       // left this reactor's reach on this step
-                leftCell = path[i - 1];
-                leftStep = static_cast<int>(i - 1);
-                provoked = true;
-                break;                                    // one OA per reactor per move
+        if (oa_allowed) {
+            bool wasIn = threatens(path.front(), reach);
+            for (std::size_t i = 1; i < path.size(); ++i) {
+                const bool nowIn = threatens(path[i], reach);
+                if (wasIn && !nowIn) {                   // left this reactor's reach on this step
+                    events.push_back(ProvokeEvent{r, path[i - 1], static_cast<int>(i - 1)});
+                    break;                                // one OA per reactor per move
+                }
+                wasIn = nowIn;
             }
-            wasIn = nowIn;
         }
-        if (provoked) events.push_back(ProvokeEvent{r, leftCell, leftStep});
+        // Polearm Master, Reactive Strike: the mover enters the qualifying weapon's reach. The strike
+        // lands on the first cell inside it. Both events may be listed; the reaction is spent by the
+        // first, so advanceMove skips the other.
+        if (strike > 0) {
+            bool wasIn = threatens(path.front(), strike);
+            for (std::size_t i = 1; i < path.size(); ++i) {
+                const bool nowIn = threatens(path[i], strike);
+                if (!wasIn && nowIn) {
+                    events.push_back(ProvokeEvent{r, path[i], static_cast<int>(i), true});
+                    break;
+                }
+                wasIn = nowIn;
+            }
+        }
     }
     std::sort(events.begin(), events.end(),
               [](const ProvokeEvent& a, const ProvokeEvent& b){ return a.step < b.step; });
@@ -706,14 +732,22 @@ CombatEngine::buildReactionCheckpoint(const BattleMap& bm, ReactionWindow window
     const auto& agents = bm.placedAgents();
     if (reactor_idx >= 0 && reactor_idx < static_cast<int>(agents.size())) {
         const std::vector<Weapon> weapons = bm.getAgentWeapons(reactor_idx);
+        const bool strike = (window == ReactionWindow::EnteredReach);   // Polearm Master Reactive Strike
+        const bool have_src = source_idx >= 0 && source_idx < static_cast<int>(agents.size());
+        const PlacedAgent& ra = agents[static_cast<std::size_t>(reactor_idx)];
         for (int wi = 0; wi < static_cast<int>(weapons.size()); ++wi) {
             const Weapon& w = weapons[static_cast<std::size_t>(wi)];
             if (w.name.empty() || w.type != WeaponType::Melee) continue;   // OA is a melee strike
+            if (strike && !rules::poleStrikeWeapon(w)) continue;           // Reactive Strike: the polearm only
+            // Only a weapon that reaches the mover where it stands (a Longsword gets no 10-ft OA).
+            if (have_src && !canAttack(w, bm, ra.origin, ra.agent->getSize(), source_cell,
+                                       agents[static_cast<std::size_t>(source_idx)].agent->getSize()))
+                continue;
             ctx.options.push_back(ReactionOption{ReactionOption::Weapon, wi, "[Weapon] " + w.name, ""});
         }
         // War Caster, Reactive Spell (2024): instead of the weapon, cast a spell with a casting time of
         // one Action that targets only the mover, paid for as usual. Without the feat, weapons only.
-        if (bm.getAgentStats(reactor_idx).hasFeat("War Caster")) {
+        if (!strike && bm.getAgentStats(reactor_idx).hasFeat("War Caster")) {
             const std::vector<Spell> spells = bm.getAgentSpells(reactor_idx);
             for (const int si : reactionCastableSpells(bm, reactor_idx)) {
                 const Spell& sp = spells[static_cast<std::size_t>(si)];

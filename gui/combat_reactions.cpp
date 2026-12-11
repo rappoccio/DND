@@ -142,18 +142,22 @@ CombatEngine::applyReactionResponse(BattleMap& bm, const ReactionCtx& ctx, const
     //   • Sentinel feat clause 1 (any Sentinel-feated reactor).
     //   • Paladin Oath of Vengeance L7 Relentless Avenger (adds the rider to a normal OA hit).
     const Agent::Stats rstats = bm.getAgentStats(reactor);
-    const bool reactor_has_sentinel = rstats.has_sentinel;
-    const bool reactor_relentless =
+    // Polearm Master's Reactive Strike (GF6, D8) isn't an Opportunity Attack: no Sentinel or
+    // Relentless Avenger halt, and a Speedy target's Disadvantage doesn't apply.
+    const bool reactive_strike = (ctx.window == ReactionWindow::EnteredReach);
+    const bool reactor_has_sentinel = rstats.has_sentinel && !reactive_strike;
+    const bool reactor_relentless = !reactive_strike &&
         rstats.hasClass(CharacterClass::Paladin) &&
         rstats.paladin_oath == OathOfVengeancePath && rstats.classLevel(CharacterClass::Paladin) >= 7;
     bool sentinel_hit = false;   // an OA hit that reduces the mover's Speed to 0 (either source)
 
     if (opt.kind == ReactionOption::Weapon) {
         Attack oa{reactor, target, opt.index};
-        oa.opportunity = true;   // a Speedy target imposes Disadvantage on the OA roll
+        oa.opportunity = !reactive_strike;   // a Speedy target imposes Disadvantage on the OA roll
         AttackResult r = executeAction(bm, oa);
         const bool halts_mover = (reactor_has_sentinel || reactor_relentless) && target == ctx.source_idx;
-        const char* oa_label = reactor_has_sentinel ? "Sentinel OA"
+        const char* oa_label = reactive_strike ? "Reactive Strike"
+                             : reactor_has_sentinel ? "Sentinel OA"
                              : (reactor_relentless ? "Relentless Avenger OA" : "OA");
         // Log the to-hit result (executeAction logs damage/conditions but not the roll). The old
         // Python OA path logged this; it now lives here so OA hits/misses aren't silent.
@@ -238,8 +242,10 @@ CombatEngine::advanceMove(BattleMap& bm)
             ++m.cursor;
             continue;
         }
-        ReactionCtx ctx = buildReactionCheckpoint(bm, ReactionWindow::LeftReach,
+        ReactionCtx ctx = buildReactionCheckpoint(bm, ev.entered ? ReactionWindow::EnteredReach
+                                                              : ReactionWindow::LeftReach,
                                                   ev.reactor, m.mover_idx, ev.left_cell);
+        if (ev.entered && ctx.options.size() <= 1) { ++m.cursor; continue; }   // no polearm reaches it
         if (m.interactive) {
             rx_.park(ctx);   // suspend; GUI resumes via submitDecision
             return FlowStatus::AwaitingDecision;
