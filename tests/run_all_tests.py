@@ -578,6 +578,9 @@ test_scripts = [
     # Secret doors, and Walls: ON / HIDDEN / OFF
     "test_secret_doors.py",
     "test_fog_menu.py",
+
+    # General feats open items (ADDRESSING_OPEN_ITEMS.md): Fey / Shadow Touched (GF1)
+    "test_feat_touched.py",
 ]
 
 def run_tests():

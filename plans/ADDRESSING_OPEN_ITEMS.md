@@ -330,3 +330,139 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, S
   list (baked-in default in `combat_turn.cpp` and `npc_automation_config.json`), so an NPC that
   knows one now classifies as a Caster; Minor Illusion and Mage Hand stay (not built, D1).
   `tests/test_npc_automation.py` pins it (322/0). Live-checked 2026-12-11. **Spells section complete.**
+
+---
+
+## General feats open items
+
+Drafted 2026-12-11 from the *General feats* list in `OPEN_ITEMS.md` and the deferred rows of
+`GENERAL_FEATS_PLAN.md`, re-checked against the code the same day. Scope (user): Fey Touched,
+Shadow Touched, Polearm Master, War Caster, Charger, Mage Slayer, Shield Master. Out of this
+pass: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring Leader.
+
+**Step 0 FROZEN 2026-12-11** (user): D3, D4, D6, D9, D10 agreed as drafted; D8 includes the
+reach-weapon OA fix; D1, D2, D5, D7 as drafted. Changes need a dated amendment with a reason.
+GF1 committed 2026-12-11 (323/0). Along the way: two grants
+of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
+(`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
+
+### What the code has today
+
+- **Fey / Shadow Touched:** tagged "soon" in `dialogs.py` (~L965). The species work left a
+  generic grant, `GrantedSpell` (`species.hpp` ~L341: always prepared, own ability, N free
+  casts per Long Rest, slot casting allowed), stored in `Stats::granted_spells` and saved
+  (`app_persist.py` ~L462, `agent_loader.py` ~L164). Its comment already names Fey Touched
+  as a future source. `syncSpeciesSpells` rebuilds only `source == "species"` entries.
+- **Polearm Master:** nothing. `Weapon.heavy` and `reach_ft` exist (Glaive, Halberd, Lance,
+  Pike are Heavy + reach 10; Quarterstaff, Spear reach 5).
+- **War Caster:** Concentration Advantage done. Reactive Spell: the OA window
+  (`buildReactionCheckpoint`, `combat_movement.cpp` ~L705) already offers **every**
+  single-target spell to **every** reactor, with no feat gate.
+- **Charger:** nothing. Dash is `BattleMap::applyDash` (adds the speeds once more).
+- **Mage Slayer:** Concentration Breaker done. Guarded Mind not built.
+- **Shield Master:** `canShieldBash` (`combat_core.cpp` ~L223) is the 2014 bonus-action shove
+  gate; it is bound but **no GUI path calls it**, so the feat does nothing in play.
+  Interpose Shield not built. Rogue Evasion is copied into four save-for-half sites
+  (`combat_spells.cpp` ~L1888, ~L1939, ~L3785; `combat_monk.cpp` ~L646).
+- **Opportunity attacks** use a fixed 5-ft reach (`detectProvokes`, `const int reach = 1`),
+  so a reach weapon gives no 10-ft OA. This affects Polearm Master (D8).
+
+### Step 0: decisions (frozen 2026-12-11)
+
+- **D1. Rules text.** The 2024 PHB. None of these feats is in `SRD_CC_v5.2.pdf`, so the text
+  is the PHB's, as summarised in each decision below. Ability score increases stay unapplied
+  (GENERAL_FEATS decision #1).
+- **D2. Fey Touched / Shadow Touched.** Each feat adds two `GrantedSpell` entries with
+  `source "feat:<name>"`, `uses 1` (one free cast per Long Rest), slot casting allowed:
+  - Fey Touched: Misty Step + one level-1 Divination or Enchantment spell.
+  - Shadow Touched: Invisibility + one level-1 Illusion or Necromancy spell.
+  - The chosen spell and the casting ability (INT, WIS or CHA, the one the feat would raise)
+    are picked in the Feat dialog, through a small picker next to the checkbox (like
+    Elemental Adept's `ElementPickerDialog`). Stored in the grant entries; unticking the feat
+    removes its entries. The pick list is the `spells.json` level-1 spells of those schools,
+    minus monster-only entries (`YetiChillingGaze`, `ZarielHorridTouch`) and the
+    `… Bonus` variants. Today that is: Divination — Comprehend Languages, Detect Evil and Good,
+    Detect Magic, Detect Poison and Disease, Hunter's Mark, Identify, Speak with Animals;
+    Enchantment — Animal Friendship, Bane, Bless, Charm Person, Command, Dissonant Whispers,
+    Heroism, Hex, Hideous Laughter, Silvery Barbs, Sleep; Illusion — Color Spray, Disguise
+    Self, Illusory Script, Silent Image; Necromancy — False Life, Inflict Wounds, Ray of
+    Sickness.
+- **D3. Shield Master — Shield Bash goes 2024.** Replaces the unused 2014 bonus-action gate.
+  When the feat holder hits a creature within 5 ft with a melee weapon as part of the Attack
+  action while holding a Shield, once per turn: the target makes a STR save (DC 8 + STR mod +
+  PB) or is pushed 5 ft or knocked Prone, the attacker's choice. No action cost. GUI: an
+  on-hit prompt (Push / Prone / Skip) beside the weapon-mastery riders. The push reuses
+  `forceMoveAgent`; Prone the existing condition path.
+- **D4. Shield Master — Interpose Shield, automatic.** When the holder succeeds on a DEX save
+  against an effect that deals half on a success, is holding a Shield and has its reaction,
+  it takes no damage and the reaction is spent. No prompt (it is only spent on a success,
+  and the only cost is the reaction). Built as one helper, `rules::dexSaveForHalf(...)`,
+  that also carries Rogue Evasion, replacing the four copies. With both Evasion and
+  Interpose, Evasion wins (it costs nothing).
+- **D5. Mage Slayer — Guarded Mind.** A new option in the `OnSaveFail` window
+  (`saveFailOptions`), beside Legendary Resistance: on a failed INT, WIS or CHA save, succeed
+  instead. Once per Short or Long Rest (a `Resource`, refilled by both rests). Not a reaction.
+  That window covers spell saves only; saves made elsewhere (monster abilities, zone ticks)
+  don't offer it — noted in `known_limitations.md`.
+- **D6. War Caster — Reactive Spell, and the gate everyone else is missing.** The OA window
+  offers spells only to a reactor with War Caster, and only spells with a casting time of one
+  Action (`casting_time` empty or `Action`) that target one creature (`Single`), and that the
+  reactor can pay for. Everyone else gets melee weapons only. **This takes spell OAs away
+  from casters without the feat**, which is the 2024 rule.
+- **D7. Polearm Master — Pole Strike.** After taking the Attack action with a Quarterstaff,
+  Spear, or a Heavy + Reach weapon, a Bonus Action button "Pole Strike" makes one melee attack
+  with the same weapon dealing 1d4 Bludgeoning (plus the ability modifier and the weapon's
+  magic bonus). Done by a use-time override on `Attack` (`pole_strike` flag), like
+  Shillelagh: the stored weapon is never changed. Runs through `_start_extra_attack`, and
+  pauses/resumes the Attack action's remaining swings the way Hew does.
+- **D8. Polearm Master — Reactive Strike, and reach-weapon OAs.** `detectProvokes` learns a
+  second event: a creature **entering** the reach of a Polearm Master holding a qualifying
+  weapon (reach from the weapon's `reach_ft`). It opens a new window, `EnteredReach`, with
+  that weapon and Skip. It uses the reaction, isn't an Opportunity Attack (so Sentinel's halt
+  doesn't apply and Disengage doesn't stop it), and the mover finishes its move unless the
+  strike drops it. **Agreed 2026-12-11, same step:** ordinary OAs use the reactor's longest
+  melee reach (as `isThreatened` already does) instead of the fixed 5 ft. Without it, a
+  glaive wielder strikes at 10 ft but gets no OA when the same creature walks away.
+- **D9. Charger.**
+  - Improved Dash: the Dash action adds 10 ft more to the walk Speed (and to fly Speed if the
+    creature has one), in `applyDash`.
+  - Charge Attack: the engine records the agent's last walk this turn (start cell, route).
+    It counts as a charge on a target when the route is at least 10 ft, is straight (the route
+    equals the straight line between its ends), and every step brought the mover closer to
+    the target. Any attack or other move in between clears it. On a melee hit as part of the
+    Attack action, once per turn: +1d8 damage, or push the target up to 10 ft if it is no more
+    than one size larger. GUI: an on-hit prompt (+1d8 / Push / Skip).
+- **D10. NPC and auto paths** (decider, arena, NPC automation), where nobody is asked:
+  Guarded Mind used on the first failed INT/WIS/CHA save; Shield Bash knocks Prone; Charge
+  Attack takes +1d8; Reactive Strike always taken; Reactive Spell keeps whatever the decider
+  picks among the now-gated options.
+
+### Steps (each leaves `./test.sh` green with a regression test)
+
+- **GF1** Fey Touched + Shadow Touched (D2). Feat dialog picker, grant sync on toggle,
+  save/load round-trip, `dialogs.py` tags. Test: ticking the feat adds both grants with the
+  chosen ability; one free cast each, then a slot; Long Rest refills; unticking removes them;
+  a species grant on the same PC is untouched.
+- **GF2** Mage Slayer Guarded Mind (D5). Test: failed WIS save → offered, success, resource
+  spent; a second failure the same rest → not offered; a failed DEX save → not offered;
+  Short Rest refills.
+- **GF3** War Caster Reactive Spell gate (D6). Test: a caster without the feat gets weapon
+  options only; with it, a single-target Action spell is offered and resolves at the mover; a
+  Bonus Action spell and an area spell are not offered.
+- **GF4** Shield Master Bash + Interpose (D3, D4), with the Evasion helper. Test: hit within
+  5 ft with a Shield → STR save, Push and Prone each; once per turn; no Shield → nothing;
+  Interpose zeroes a successful DEX-for-half and spends the reaction, does nothing on a fail
+  or without a reaction; Evasion results unchanged at all four sites.
+- **GF5** Polearm Master Pole Strike (D7). Test: after an Attack-action swing with a Glaive,
+  Pole Strike deals 1d4 Bludgeoning + mod; not offered with a Longsword or before the Attack
+  action; spends the Bonus Action; the Glaive's stored damage is unchanged.
+- **GF6** Polearm Master Reactive Strike + reach OAs (D8). Test: a creature walking into a
+  Glaive's 10-ft reach → `EnteredReach` window, strike resolves, move completes; Disengage
+  doesn't stop it; a plain Glaive wielder (no feat) gets an OA when a creature leaves 10 ft;
+  a Longsword wielder still at 5 ft.
+- **GF7** Charger (D9). Test: Dash adds speed + 10; a 10-ft straight approach then a hit →
+  prompt, +1d8 and Push each work; a bent route, a 5-ft approach, a move away, or an attack
+  in between → no charge; once per turn; a target two sizes larger can't be pushed.
+- **GF8** Close-out. `dialogs.py` status tags to "in"; `GENERAL_FEATS_PLAN.md`,
+  `OPEN_ITEMS.md` and `memory/known_limitations.md` updated; one live check on `./run.sh`
+  (Fey Touched cast, Shield Bash prompt, Reactive Strike, a charge).

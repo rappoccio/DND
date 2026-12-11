@@ -1023,16 +1023,22 @@ namespace rpg {
       [[nodiscard]] int grantedFreeMax(const GrantedSpell& g) const noexcept {
           return g.uses < 0 ? std::max(1, prof_bonus) : g.uses;
       }
-      // Free casts left for `spell` (0 when it has none, or for a cantrip grant).
+      // Free casts left for `spell` (0 when it has none, or for a cantrip grant), summed over
+      // every unlocked grant of it: two sources of one spell (a High Elf's Misty Step and Fey
+      // Touched's) each give their own free cast.
       [[nodiscard]] int grantedFreeLeft(std::string_view spell) const noexcept {
-          const GrantedSpell* g = grantedSpell(spell);
-          return g ? std::max(0, grantedFreeMax(*g) - g->free_used) : 0;
+          int left = 0;
+          for (const auto& g : granted_spells)
+              if (g.name == spell && char_level >= g.unlock_level)
+                  left += std::max(0, grantedFreeMax(g) - g.free_used);
+          return left;
       }
-      // Spend one free cast of `spell`; false (nothing spent) when none is left.
+      // Spend one free cast of `spell` from the first grant with one left; false (nothing
+      // spent) when none is left.
       bool spendGrantedFree(std::string_view spell) noexcept {
-          if (grantedFreeLeft(spell) <= 0) return false;
           for (auto& g : granted_spells)
-              if (g.name == spell && char_level >= g.unlock_level) { ++g.free_used; return true; }
+              if (g.name == spell && char_level >= g.unlock_level
+                  && g.free_used < grantedFreeMax(g)) { ++g.free_used; return true; }
           return false;
       }
       void refillGrantedSpells() noexcept {

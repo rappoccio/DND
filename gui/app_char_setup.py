@@ -21,6 +21,7 @@ called directly.
 
 import rpg_battle_map as rpg
 
+import feat_grants
 import helpers
 from helpers import _dict_to_spell, _dict_to_weapon, _weapon_slot_is_empty
 from dialogs import GENERAL_FEAT_NAMES, EPIC_BOON_FEAT_NAMES
@@ -188,7 +189,7 @@ def set_general_feats(stats, names):
         stats.add_feat(n)
 
 
-def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_name: str = "None", char_level: int = 1, npc_data: dict = None, subclass_name: str = "NONE", eldritch_invocations: list = None, blessed_strike_name: str = "NONE", origin_feat: str = "NONE", general_feats: list = None, elemental_adept_types: list = None, hunter_prey_name: str = "NONE", defensive_tactics_name: str = "NONE", draconic_affinity_type: int = -1, metamagic_options: list = None, irresistible_offense_ability: int = 0, class_levels: dict = None, subclasses: dict = None, species: str = None, arcane_shot_options: list = None, species_option: str = None, species_size: str = None, species_spell_ability: int = None, species_skill: str = None, versatile_feat: str = "NONE", wild_heart_rage_name: str = "NONE", wild_heart_aspect_name: str = "NONE", wild_heart_power_name: str = "NONE"):
+def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_name: str = "None", char_level: int = 1, npc_data: dict = None, subclass_name: str = "NONE", eldritch_invocations: list = None, blessed_strike_name: str = "NONE", origin_feat: str = "NONE", general_feats: list = None, elemental_adept_types: list = None, hunter_prey_name: str = "NONE", defensive_tactics_name: str = "NONE", draconic_affinity_type: int = -1, metamagic_options: list = None, irresistible_offense_ability: int = 0, class_levels: dict = None, subclasses: dict = None, species: str = None, arcane_shot_options: list = None, species_option: str = None, species_size: str = None, species_spell_ability: int = None, species_skill: str = None, versatile_feat: str = "NONE", wild_heart_rage_name: str = "NONE", wild_heart_aspect_name: str = "NONE", wild_heart_power_name: str = "NONE", touched_picks: dict = None):
     """Called by StatsDialog when the user clicks OK.
 
     Multiclassing (MULTICLASSING_PLAN.md Phase 5): `class_levels` ({class:level})
@@ -332,6 +333,11 @@ def on_stats_ok(app, agent_idx: int, steppers: dict, prof_flags: dict, class_nam
     app._set_origin_feat(stats, origin_feat, char_level, second)
     # General feats (multi-select). Disjoint from origin feats; no ASI auto-apply.
     app._set_general_feats(stats, general_feats)
+    # Fey / Shadow Touched (General feats D2): their granted spells follow the feats just set
+    # and the dialog's picks; the spell list picks them up in _sync_item_spells below.
+    # None = a caller that doesn't pass picks: keep the ones the agent has.
+    feat_grants.sync_feat_spells(stats, feat_grants.touched_picks(stats)
+                                 if touched_picks is None else touched_picks)
     # Species (None = a legacy caller that doesn't pass one: leave it as it is). set_species
     # strips the old species' traits and applies the new one's; unchanged is a no-op, so a
     # hand-edited speed survives a re-confirm.

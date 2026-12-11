@@ -8,6 +8,8 @@ import rpg_battle_map as rpg
 from constants import *
 from widgets import Button, TextInput, IntStepper, IntSlider, edit_line, caret_x
 from helpers import _dnd_mod, _mod_str, _calculate_total_ac
+from feat_grants import (TOUCHED_FEATS, TOUCHED_ABILITY_OPTIONS, touched_spell_options,
+                         touched_picks, default_ability)
 
 class FileBrowser:
     """
@@ -962,8 +964,8 @@ GENERAL_FEATS = [
     ("Weapon Master",          "in",   "Use one weapon's Mastery property (Nick)"),
     ("Poisoner",               "in",   "Poison damage ignores resistance (Potent Poison)"),
     ("Charger",                "soon", "+10 ft Dash; charge bonus"),
-    ("Fey Touched",            "soon", "Misty Step + 1 spell (grant)"),
-    ("Shadow Touched",         "soon", "Invisibility + 1 spell (grant)"),
+    ("Fey Touched",            "in",   "Misty Step + 1 Div/Ench spell, 1 free cast each"),
+    ("Shadow Touched",         "in",   "Invisibility + 1 Ill/Necro spell, 1 free cast each"),
     ("Mounted Combatant",      "note", "No mount system modelled"),
     ("Ability Score Improvement","note","Edit ability scores directly"),
     ("Actor",                  "note", "Cha checks / mimicry"),
@@ -1048,10 +1050,18 @@ class FeatDialog:
         self._callback = None        # called with sorted list of names on dismiss
         self._done_rect = None
         self._frames_since_show = 0
+        # Feats with a sub-choice made in a picker over this dialog (Fey / Shadow Touched,
+        # General feats D2): on_pick(name) opens it; pick_label(name) is the row's note.
+        self._on_pick = None
+        self._pick_label = None
+        self._pick_rects = {}        # name -> the visible "Pick…" chip rect
 
-    def show(self, callback, current_names):
+    def show(self, callback, current_names, on_pick=None, pick_label=None):
         self.visible = True
         self._callback = callback
+        self._on_pick = on_pick
+        self._pick_label = pick_label
+        self._pick_rects = {}
         self._selected = set(current_names or [])
         self.scroll_y = 0
         self._hover_idx = -1
@@ -1106,6 +1116,10 @@ class FeatDialog:
             if not self.rect.collidepoint(*event.pos):
                 self._commit_and_dismiss()
                 return True
+            for name, chip in self._pick_rects.items():
+                if chip.collidepoint(*event.pos) and name in self._selected and self._on_pick:
+                    self._on_pick(name)
+                    return True
             list_y, list_h = self._list_geom()
             for i, entry in enumerate(FEAT_DIALOG_ROWS):
                 if entry[0] == "header":
@@ -1120,6 +1134,8 @@ class FeatDialog:
                         self._selected.discard(name)
                     else:
                         self._selected.add(name)
+                        if name in TOUCHED_FEATS and self._on_pick:
+                            self._on_pick(name)    # ticking it asks for the spell + ability
                     return True
             return True
         return False
@@ -1143,6 +1159,7 @@ class FeatDialog:
         cb = 14
         _TAGS = {"in": ("combat", (90, 200, 110)), "soon": ("soon", (210, 170, 70)),
                  "note": ("note", (130, 130, 150))}
+        self._pick_rects = {}
         for i, entry in enumerate(FEAT_DIALOG_ROWS):
             iy = list_y + i * self.ITEM_H - self.scroll_y
             if iy + self.ITEM_H < list_y or iy > list_y + list_h:
@@ -1168,12 +1185,26 @@ class FeatDialog:
                 pygame.draw.lines(surf, (120, 240, 120), False, pts, 2)
             nm = self.font_sm.render(name, True, (225, 225, 240))
             surf.blit(nm, (cb_r.right + 8, row.y + 2))
+            pickable = selected and name in TOUCHED_FEATS and self._on_pick
+            if pickable and self._pick_label:
+                note = self._pick_label(name) or note
             nt = self.font_sm.render(note, True, (140, 140, 165))
             surf.blit(nt, (cb_r.right + 8, row.y + 15))
             tag, tcol = _TAGS.get(status, ("", (0, 0, 0)))
+            tag_x = row.right - 6
             if tag:
                 ts = self.font_sm.render(tag, True, tcol)
-                surf.blit(ts, (row.right - ts.get_width() - 6, row.y + (self.ITEM_H - ts.get_height()) // 2))
+                tag_x -= ts.get_width()
+                surf.blit(ts, (tag_x, row.y + (self.ITEM_H - ts.get_height()) // 2))
+            if pickable:
+                ps = self.font_sm.render("Pick…", True, (225, 225, 240))
+                chip = pygame.Rect(0, 0, ps.get_width() + 12, self.ITEM_H - 8)
+                chip.midright = (tag_x - 8, row.centery)
+                pygame.draw.rect(surf, (60, 60, 110), chip, border_radius=4)
+                pygame.draw.rect(surf, (120, 120, 190), chip, 1, border_radius=4)
+                surf.blit(ps, ps.get_rect(center=chip.center))
+                if list_y <= row.y and row.bottom <= list_y + list_h:
+                    self._pick_rects[name] = chip
         surf.set_clip(prev_clip)
 
         max_scroll = self._max_scroll(list_h)
@@ -1238,6 +1269,8 @@ class ElementPickerDialog:
         self._callback = None       # called with a sorted list of chosen values on dismiss
         self._done_rect = None
         self._frames_since_show = 0
+        self._cols = 1
+        self._rows = 0
 
     def show(self, callback, options, current_values=None, multi=True, title="Choose Element"):
         self.visible = True
@@ -1249,9 +1282,22 @@ class ElementPickerDialog:
         self._hover_idx = -1
         self._frames_since_show = 0
         screen_w, screen_h = pygame.display.get_surface().get_size()
-        dlg_w = 320
-        dlg_h = self.HDR_H + len(self._options) * self.ITEM_H + self.BTN_H + self.PAD * 3
+        # A list too tall for the window wraps into columns (Fey Touched's spell pick).
+        chrome = self.HDR_H + self.BTN_H + self.PAD * 3
+        fit = max(1, (screen_h - 40 - chrome) // self.ITEM_H)
+        self._cols = max(1, -(-len(self._options) // fit))
+        self._rows = -(-len(self._options) // self._cols) if self._options else 0
+        col_w = 296 if self._cols == 1 else 250
+        dlg_w = self.PAD * 2 + col_w * self._cols
+        dlg_h = chrome + self._rows * self.ITEM_H
         self.rect = pygame.Rect((screen_w - dlg_w) // 2, (screen_h - dlg_h) // 2, dlg_w, dlg_h)
+
+    def _option_rect(self, i):
+        """Row ``i``'s rect: filled down each column, then across."""
+        col_w = (self.rect.w - self.PAD * 2) // self._cols
+        c, r = divmod(i, max(1, self._rows))
+        return pygame.Rect(self.rect.x + self.PAD + c * col_w, self._list_y() + r * self.ITEM_H,
+                           col_w, self.ITEM_H)
 
     def _commit_and_dismiss(self):
         if self._callback:
@@ -1281,12 +1327,9 @@ class ElementPickerDialog:
                 self._commit_and_dismiss()
                 return True
         elif event.type == pygame.MOUSEMOTION:
-            list_y = self._list_y()
             self._hover_idx = -1
             for i in range(len(self._options)):
-                r = pygame.Rect(self.rect.x + self.PAD, list_y + i * self.ITEM_H,
-                                self.rect.w - self.PAD * 2, self.ITEM_H)
-                if r.collidepoint(*event.pos):
+                if self._option_rect(i).collidepoint(*event.pos):
                     self._hover_idx = i
                     break
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -1296,11 +1339,8 @@ class ElementPickerDialog:
             if not self.rect.collidepoint(*event.pos):
                 self._commit_and_dismiss()
                 return True
-            list_y = self._list_y()
             for i, (_label, value) in enumerate(self._options):
-                r = pygame.Rect(self.rect.x + self.PAD, list_y + i * self.ITEM_H,
-                                self.rect.w - self.PAD * 2, self.ITEM_H)
-                if r.collidepoint(*event.pos):
+                if self._option_rect(i).collidepoint(*event.pos):
                     if self._multi:
                         # Multi-select: toggle the value and keep the dialog open so the
                         # user can pick more; commit happens on the "Done" button.
@@ -1333,10 +1373,8 @@ class ElementPickerDialog:
         hdr = self.font_md.render(self._title, True, (220, 220, 235))
         surf.blit(hdr, (self.rect.x + self.PAD, self.rect.y + 9))
 
-        list_y = self._list_y()
         for i, (label, value) in enumerate(self._options):
-            r = pygame.Rect(self.rect.x + self.PAD, list_y + i * self.ITEM_H,
-                            self.rect.w - self.PAD * 2, self.ITEM_H)
+            r = self._option_rect(i)
             if i == self._hover_idx:
                 pygame.draw.rect(surf, (44, 44, 66), r, border_radius=4)
             box = pygame.Rect(r.x + 4, r.y + (self.ITEM_H - 18) // 2, 18, 18)
@@ -2215,6 +2253,9 @@ class StatsDialog:
         self._general_feats      = set()   # selected general feat names
         self._element_dialog     = None    # Elemental Adept element picker (opened from the feat picker)
         self._elemental_adept_types = []   # MagicDamage_t indices chosen for Elemental Adept
+        self._touched_picks      = {}      # Fey / Shadow Touched: {feat: (spell, ability)} (D2)
+        self._touched_default_ability = 5  # the ability a fresh pick starts on
+        self._picker_queue       = []      # pickers to open, in turn, when the open one closes
         self._irresistible_offense_ability = 0  # Boon of Irresistible Offense: 0=STR, 1=DEX (Overwhelming Strike)
         self._draconic_affinity_type = -1  # Draconic L6: chosen ancestry element (-1 = not set)
         self._draconic_affinity_btn_rect = None  # "Dragon Ancestry" button rect in draw()
@@ -2286,6 +2327,9 @@ class StatsDialog:
         self._general_feats = {f for f in cur_feats
                                if f in GENERAL_FEAT_NAMES or f in EPIC_BOON_FEAT_NAMES}
         self._elemental_adept_types = list(stats.elemental_adept_types) if hasattr(stats, 'elemental_adept_types') else []
+        self._touched_picks = touched_picks(stats)
+        self._touched_default_ability = default_ability(stats)
+        self._picker_queue = []
         self._irresistible_offense_ability = int(stats.irresistible_offense_ability) if hasattr(stats, 'irresistible_offense_ability') else 0
         self._draconic_affinity_type = int(stats.draconic_affinity_type) if hasattr(stats, 'draconic_affinity_type') else -1
         self._feat_dialog = FeatDialog(self.font_sm, self.font_md)
@@ -2540,14 +2584,17 @@ class StatsDialog:
             self._arcane_shot_dialog.handle(event)
             return True
 
+        # Element picker (Elemental Adept, the Touched feats' picks) is modal-on-top, above
+        # the feat picker it can be opened over. When it closes, the next queued picker opens.
+        if self._element_dialog and self._element_dialog.visible:
+            self._element_dialog.handle(event)
+            if not self._element_dialog.visible and self._picker_queue:
+                self._picker_queue.pop(0)()
+            return True
+
         # General Feats picker is modal-on-top too.
         if self._feat_dialog and self._feat_dialog.visible:
             self._feat_dialog.handle(event)
-            return True
-
-        # Element picker (Elemental Adept) is modal-on-top, above the feat picker.
-        if self._element_dialog and self._element_dialog.visible:
-            self._element_dialog.handle(event)
             return True
 
         # Everything below works in the dialog's own coordinates (see _placement).
@@ -2599,7 +2646,9 @@ class StatsDialog:
             # General Feats "Choose..." button → open the multi-select picker.
             if self._feat_btn_rect and self._feat_btn_rect.collidepoint(event.pos):
                 if self._feat_dialog:
-                    self._feat_dialog.show(self._on_feats_chosen, self._general_feats)
+                    self._feat_dialog.show(self._on_feats_chosen, self._general_feats,
+                                           on_pick=self._open_touched_picker,
+                                           pick_label=self._touched_label)
                 return True
 
             # Dragon Ancestry picker (Draconic Sorcerer L6+): single-select element type.
@@ -2817,6 +2866,46 @@ class StatsDialog:
                                           current_values=[self._irresistible_offense_ability], multi=False,
                                           title="Irresistible Offense — ability score")
 
+    def _touched_pick(self, feat):
+        """The feat's (spell, ability): the stored pick, else the first spell on offer."""
+        if feat in self._touched_picks:
+            return self._touched_picks[feat]
+        opts = touched_spell_options(feat, self.spells)
+        return (opts[0] if opts else None, self._touched_default_ability)
+
+    def _touched_label(self, feat):
+        """The Feat dialog's note for a ticked Touched feat: 'Misty Step + Bless · CHA'."""
+        spell, ability = self._touched_pick(feat)
+        abbr = {3: "INT", 4: "WIS", 5: "CHA"}.get(ability, "?")
+        return f"{TOUCHED_FEATS[feat][0]} + {spell or '?'} · {abbr}"
+
+    def _open_touched_picker(self, feat):
+        """Fey / Shadow Touched (D2): pick the level-1 spell, then the ability, in the element
+        picker over the Feat dialog. Each pick is stored as it is made; a dismiss keeps the
+        current one."""
+        opts = touched_spell_options(feat, self.spells)
+        if not self._element_dialog or not opts:
+            return
+        self._touched_picks[feat] = self._touched_pick(feat)
+
+        def spell_chosen(values):
+            if values:
+                self._touched_picks[feat] = (values[0], self._touched_picks[feat][1])
+
+        def ability_chosen(values):
+            if values:
+                self._touched_picks[feat] = (self._touched_picks[feat][0], int(values[0]))
+
+        def show_ability():
+            self._element_dialog.show(ability_chosen, TOUCHED_ABILITY_OPTIONS,
+                                      current_values=[self._touched_picks[feat][1]], multi=False,
+                                      title=f"{feat} — ability")
+
+        self._picker_queue = [show_ability]
+        self._element_dialog.show(spell_chosen, [(n, n) for n in opts],
+                                  current_values=[self._touched_picks[feat][0]], multi=False,
+                                  title=f"{feat} — level-1 spell")
+
     def _on_elements_chosen(self, values):
         """Callback from the element picker: store the chosen MagicDamage_t indices."""
         self._elemental_adept_types = list(values)
@@ -2879,7 +2968,8 @@ class StatsDialog:
                      versatile_feat=self._versatile_feat,
                      wild_heart_rage_name=self._wild_heart_rage_name,
                      wild_heart_aspect_name=self._wild_heart_aspect_name,
-                     wild_heart_power_name=self._wild_heart_power_name)
+                     wild_heart_power_name=self._wild_heart_power_name,
+                     touched_picks=dict(self._touched_picks))
         self.active = False
 
     def _normalize_species_choices(self):
