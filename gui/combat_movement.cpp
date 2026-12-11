@@ -711,11 +711,15 @@ CombatEngine::buildReactionCheckpoint(const BattleMap& bm, ReactionWindow window
             if (w.name.empty() || w.type != WeaponType::Melee) continue;   // OA is a melee strike
             ctx.options.push_back(ReactionOption{ReactionOption::Weapon, wi, "[Weapon] " + w.name, ""});
         }
-        const std::vector<Spell> spells = bm.getAgentSpells(reactor_idx);
-        for (int si = 0; si < static_cast<int>(spells.size()); ++si) {
-            if (spells[static_cast<std::size_t>(si)].geometry != Spell::Single) continue;  // single-target only
-            ctx.options.push_back(ReactionOption{ReactionOption::Spell, si,
-                                                 "[Spell] " + spells[static_cast<std::size_t>(si)].name, ""});
+        // War Caster, Reactive Spell (2024): instead of the weapon, cast a spell with a casting time of
+        // one Action that targets only the mover, paid for as usual. Without the feat, weapons only.
+        if (bm.getAgentStats(reactor_idx).hasFeat("War Caster")) {
+            const std::vector<Spell> spells = bm.getAgentSpells(reactor_idx);
+            for (const int si : reactionCastableSpells(bm, reactor_idx)) {
+                const Spell& sp = spells[static_cast<std::size_t>(si)];
+                if (sp.geometry != Spell::Single || sp.casting_time != Spell::Action) continue;
+                ctx.options.push_back(ReactionOption{ReactionOption::Spell, si, "[Spell] " + sp.name, ""});
+            }
         }
     }
     ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});  // always offer Skip

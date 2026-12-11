@@ -342,7 +342,7 @@ pass: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring
 
 **Step 0 FROZEN 2026-12-11** (user): D3, D4, D6, D9, D10 agreed as drafted; D8 includes the
 reach-weapon OA fix; D1, D2, D5, D7 as drafted. Changes need a dated amendment with a reason.
-GF1 committed 2026-12-11 (323/0). GF2 done 2026-12-11 (324/0). Along the way: two grants
+GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 done 2026-12-11 (325/0). Along the way: two grants
 of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 (`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
 
@@ -448,7 +448,7 @@ of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
   not an entry in the `resources` map, because `initializeClassResources` clears that map. Test: failed WIS save → offered, success, resource
   spent; a second failure the same rest → not offered; a failed DEX save → not offered;
   Short Rest refills.
-- **GF3** War Caster Reactive Spell gate (D6). Test: a caster without the feat gets weapon
+- **GF3** War Caster Reactive Spell gate (D6). **Done 2026-12-11 (325/0)**, `tests/test_war_caster_reactive_spell.py`. "Can pay" is `reactionCastableSpells` (the `availableCastableSpells` check without the one-slot-per-turn rule, which governs only the caster's own turn); the OA cast pays with a granted free cast first, else the lowest slot that fits. Test: a caster without the feat gets weapon
   options only; with it, a single-target Action spell is offered and resolves at the mover; a
   Bonus Action spell and an area spell are not offered.
 - **GF4** Shield Master Bash + Interpose (D3, D4), with the Evasion helper. Test: hit within

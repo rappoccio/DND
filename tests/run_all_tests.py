@@ -281,6 +281,7 @@ test_scripts = [
     "test_d20seen.py",
     "test_savefail.py",
     "test_guarded_mind.py",
+    "test_war_caster_reactive_spell.py",
     "test_legendary.py",
     "test_turn_start.py",
     "test_npc_automation.py",

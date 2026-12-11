@@ -177,6 +177,24 @@ CombatEngine::applyReactionResponse(BattleMap& bm, const ReactionCtx& ctx, const
         sa.caster_idx     = reactor;
         sa.spell_idx      = opt.index;
         sa.target_indices = {target};
+        // Reactive Spell is paid for as usual: a granted free cast first, else the lowest slot that
+        // fits (an item, a class resource or an NPC's uses are charged by executeSpell itself).
+        const std::vector<Spell> spells = bm.getAgentSpells(reactor);
+        if (opt.index >= 0 && opt.index < static_cast<int>(spells.size())) {
+            const Spell& sp = spells[static_cast<std::size_t>(opt.index)];
+            if (!rstats.is_npc && sp.level > 0 && sp.item_source == Spell::NoItem &&
+                sp.resource_name.empty()) {
+                if (rstats.grantedFreeLeft(sp.name) > 0) {
+                    sa.use_grant = true;
+                } else {
+                    for (int lvl = sp.level; lvl <= 9; ++lvl)
+                        if (rstats.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0) {
+                            sa.slot_level = lvl;
+                            break;
+                        }
+                }
+            }
+        }
         (void)executeSpell(bm, sa);
     }
 

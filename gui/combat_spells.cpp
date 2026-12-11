@@ -3540,6 +3540,18 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
 std::vector<int> CombatEngine::availableCastableSpells(
         const BattleMap& bm, int agent_idx) const
 {
+    return castableSpellIndices(bm, agent_idx, /*own_turn=*/true);
+}
+
+std::vector<int> CombatEngine::reactionCastableSpells(
+        const BattleMap& bm, int agent_idx) const
+{
+    return castableSpellIndices(bm, agent_idx, /*own_turn=*/false);
+}
+
+std::vector<int> CombatEngine::castableSpellIndices(
+        const BattleMap& bm, int agent_idx, bool own_turn) const
+{
     std::vector<int> result;
     const auto& agents = bm.placedAgents();
 
@@ -3597,8 +3609,8 @@ std::vector<int> CombatEngine::availableCastableSpells(
             continue;
         }
 
-        // Check leveled spell per-turn rule
-        if (!stats.canCastLeveledSpell()) {
+        // Check leveled spell per-turn rule (the caster's own turn only)
+        if (own_turn && !stats.canCastLeveledSpell()) {
             continue;  // Already cast a leveled spell this turn
         }
 

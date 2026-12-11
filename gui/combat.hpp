@@ -1462,6 +1462,10 @@ public:
     // For players: spells where slot exists at >= spell.level (leveled spells also need canCastLeveledSpell)
     [[nodiscard]] std::vector<int> availableCastableSpells(
         const BattleMap& bm, int agent_idx) const;
+    // The same check off the caster's own turn (a reaction): the one-slot-per-turn rule governs
+    // only the caster's own turn, so it is not applied.
+    [[nodiscard]] std::vector<int> reactionCastableSpells(
+        const BattleMap& bm, int agent_idx) const;
 
     // Calculate the number of targets for a Multiple geometry spell when cast at a given slot level.
     // Formula: spell.num_targets + (slot_level - spell.level) * spell.targets_per_upcast_level
@@ -2735,6 +2739,10 @@ public:
     int consumeStrengthenBonus(BattleMap& bm, int idx) noexcept;
 
 private:
+    // availableCastableSpells / reactionCastableSpells: own_turn applies the one-slot-per-turn rule.
+    [[nodiscard]] std::vector<int> castableSpellIndices(const BattleMap& bm, int agent_idx,
+                                                        bool own_turn) const;
+
     // Cross-cutting scratch state (RNG, logger, GUI hooks, one-shot pending-roll modifiers,
     // NPC-turn visual event stream) — see combat_context.hpp (COMBAT_REFACTOR_PLAN.md R3).
     CombatContext ctx_;
@@ -2825,8 +2833,8 @@ private:
     [[nodiscard]] std::vector<ProvokeEvent> detectProvokes(const BattleMap& bm, int mover_idx,
                                                            Cell origin, Cell dest,
                                                            MovementType type) const;
-    // Build the checkpoint ctx for one reactor: enumerate its legal melee weapons +
-    // single-target spells + Skip.
+    // Build the checkpoint ctx for one reactor: enumerate its legal melee weapons, then (War Caster
+    // only, Reactive Spell) its single-target, one-Action spells it can pay for, then Skip.
     [[nodiscard]] ReactionCtx buildReactionCheckpoint(const BattleMap& bm, ReactionWindow window,
                                                       int reactor_idx, int source_idx,
                                                       Cell source_cell) const;
