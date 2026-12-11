@@ -2626,6 +2626,7 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
     // re-enters here. Returns true iff the Sudden Strike parked.
     const auto gloomAfterHit = [&]() -> bool {
         autoGiantAncestry(bm, agent_idx);    // Goliath Fire / Frost / Hill on the hit (SP6)
+        autoShieldBash(bm, agent_idx);       // Shield Master: Prone on the hit (GF4, D10)
         autoDreadfulStrike(bm, agent_idx);
         if (st.sudden_strike_launched) return false;
         const std::vector<int> ss = suddenStrikeTargets(bm, agent_idx);

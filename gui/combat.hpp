@@ -165,10 +165,17 @@ public:
     // shield-gated Fighting Styles (Interception, Protection, Unarmed Fighting).
     [[nodiscard]] bool isHoldingShield(const BattleMap& bm, int agent_idx) const noexcept;
 
-    // Shield Master — bonus-action Shield Bash gate: the agent has the Shield Master feat, is holding a
-    // Shield, and has a Bonus Action free. The shove itself reuses executeShove (no parallel path); the
-    // caller is responsible for the "took the Attack action this turn" timing (GUI gates on action_used).
-    [[nodiscard]] bool canShieldBash(const BattleMap& bm, int agent_idx) const noexcept;
+    // Shield Master — Shield Bash (2024, ADDRESSING_OPEN_ITEMS.md D3). A melee-weapon hit on a creature
+    // within 5 ft, as part of the Attack action on the holder's own turn, with a Shield held, sets
+    // shield_bash_available (applyAttackResult). This resolves it: the target makes a STR save (DC 8 +
+    // STR mod + PB) or is pushed 5 ft (knock_prone=false) or knocked Prone. Once per turn; no action
+    // cost. Invalid result when the flag wasn't set. autoShieldBash is the NPC path (D10): Prone,
+    // skipped (use kept) when the target is already Prone or down.
+    ShieldBashResult applyShieldBash(BattleMap& bm, int attacker_idx, int target_idx, bool knock_prone);
+    void autoShieldBash(BattleMap& bm, int attacker_idx);
+    // DEX save for half (D4): rules::dexSaveForHalf (Rogue Evasion, then Shield Master Interpose
+    // Shield, which spends the reaction) plus its log line. Returns the damage the target takes.
+    int applyDexSaveForHalf(BattleMap& bm, int target_idx, bool saved, int damage, bool half_on_success = true);
 
     // Merge equipped armor damage multipliers into agent stats (most restrictive wins).
     // Call this once at combat start and whenever armor is equipped/removed mid-combat.

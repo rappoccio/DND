@@ -702,6 +702,7 @@ def finish_attack(app):
     has_psychic_blades = False
     has_punch_and_grab = False
     has_feral_pounce = False
+    has_shield_bash = False
     has_divine_smite = False
     has_eldritch_smite = False
     has_reckless_reroll = False
@@ -791,6 +792,10 @@ def finish_attack(app):
         # the gwm_hew_available flag (in C++), which surfaces as a standalone bonus-action button
         # (see _start_gwm_hew). Keeping it out of this on-hit elif chain lets the weapon-mastery
         # riders below (Cleave/Push/Topple) resolve on the triggering hit without being shadowed.
+        # Shield Master Shield Bash (D3): beside the weapon-mastery riders, offered first; a pending
+        # Mastery chains after it (and both chain after a class rider via pending_mastery_offer).
+        elif result.hit and atk_cond and atk_cond.shield_bash_available:
+            has_shield_bash = True
         elif result.hit and atk_cond and atk_cond.push_available:
             has_push = True
         elif result.hit and atk_cond and atk_cond.topple_available:
@@ -957,6 +962,11 @@ def finish_attack(app):
             reactions.offer_sentinel_guard(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_soul_of_vengeance:
             reactions.offer_soul_of_vengeance(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
+        elif has_shield_bash:
+            riders.offer_shield_bash(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+                                     on_done=pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name,
+                                                                   result, atk_msg, action.weapon_idx,
+                                                                   include_shield_bash=False))
         elif has_push:
             riders.offer_push(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_topple:
@@ -979,7 +989,7 @@ def finish_attack(app):
 
         # Only run this re-prompt logic if NO rider was offered. If a rider was offered,
         # the rider callback will handle re-prompting via _continue_attack_sequence_after_rider().
-        has_rider = has_cunning_strike or has_stunning_strike or has_open_hand_rider or has_quivering_palm or has_hand_of_harm or has_brutal_strike or has_divine_strike or has_psionic_strike or has_psychic_blades or has_guided_strike or has_peerless_aim or has_restore_balance_miss or has_push or has_topple or has_cleave or has_reckless_reroll or has_heroic_reroll or has_curving_shot or has_protective_field or has_interception or has_retaliation or has_dreadful_strike or has_giant_ancestry
+        has_rider = has_cunning_strike or has_stunning_strike or has_open_hand_rider or has_quivering_palm or has_hand_of_harm or has_brutal_strike or has_divine_strike or has_psionic_strike or has_psychic_blades or has_guided_strike or has_peerless_aim or has_restore_balance_miss or has_push or has_topple or has_cleave or has_reckless_reroll or has_heroic_reroll or has_curving_shot or has_protective_field or has_interception or has_retaliation or has_dreadful_strike or has_giant_ancestry or has_shield_bash
         if not has_rider:
             # Check if more attacks are queued (action or bonus)
             if has_more_attacks:
@@ -1046,7 +1056,8 @@ def finish_attack(app):
         _resume()
 
 
-def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx):
+def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx,
+                          include_shield_bash=True):
     """If a weapon-Mastery on-hit rider (Push/Topple/Cleave) is still pending on this hit, return a
     zero-arg callable that presents it as a CHAINED rider (suppressing the duplicate HIT-line log,
     since the preceding rider already logged the final damage). A weapon grants at most one Mastery,
@@ -1056,13 +1067,18 @@ def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, 
     if not result.hit:
         return None
     c = app.combat.get_agent_conditions(app.bm, atk_idx)
+    mastery = None
     if c.push_available:
-        return lambda: riders.offer_push(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, chained=True)
-    if c.topple_available:
-        return lambda: riders.offer_topple(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx, chained=True)
-    if c.cleave_available:
-        return lambda: riders.offer_cleave(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx, chained=True)
-    return None
+        mastery = lambda: riders.offer_push(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, chained=True)
+    elif c.topple_available:
+        mastery = lambda: riders.offer_topple(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx, chained=True)
+    elif c.cleave_available:
+        mastery = lambda: riders.offer_cleave(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx, chained=True)
+    # Shield Master Shield Bash (D3) rides the same hit: offered first, the Mastery after it.
+    if include_shield_bash and c.shield_bash_available:
+        return lambda: riders.offer_shield_bash(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+                                                chained=True, on_done=mastery)
+    return mastery
 
 
 def cleave_valid_targets(app, atk: int, first: int, weapon_idx: int) -> list:

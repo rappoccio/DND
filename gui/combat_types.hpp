@@ -300,6 +300,15 @@ struct ToppleResult {
     bool toppled = false; // target failed the save and is now Prone
 };
 
+// Result of Shield Master's Shield Bash (2024): STR save, then push 5 ft or Prone on a failure.
+struct ShieldBashResult {
+    bool valid = false;          // shield_bash_available was set on the attacker (a qualifying hit)
+    int  save_dc = 0;            // STR save DC = 8 + attacker's STR mod + prof bonus
+    bool saved = false;          // the target made the STR save (no effect)
+    int  pushed_ft = 0;          // feet pushed (push chosen, save failed; 0 if blocked)
+    bool knocked_prone = false;  // Prone chosen, save failed, and the target is now Prone
+};
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Result of Monk Stunning Strike: CON save or Stunned
 // ─────────────────────────────────────────────────────────────────────────────

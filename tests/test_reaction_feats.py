@@ -10,8 +10,7 @@ Feats:
   · Mage Slayer             — Concentration Breaker: a Mage Slayer damager imposes Disadvantage on the
                               concentrator's save. (Guarded Mind deferred — see known_limitations.md.)
   · Defensive Duelist       — OnHit defender reaction: +PB AC vs a melee hit (finesse), flips hit→miss.
-  · Shield Master           — Shield Bash gate (can_shield_bash); the shove reuses execute_shove.
-                              (Interpose deferred — see known_limitations.md.)
+  · Shield Master           — Shield Bash and Interpose Shield moved to test_shield_master.py (GF4).
 """
 
 import sys
@@ -256,28 +255,6 @@ def test_defensive_duelist_auto_path_flips_hit_to_miss():
     print("✅ test_defensive_duelist_auto_path_flips_hit_to_miss passed")
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-#  Shield Master — Shield Bash gate (the shove reuses execute_shove)
-# ─────────────────────────────────────────────────────────────────────────────
-
-def test_can_shield_bash_requires_feat_shield_and_bonus_action():
-    bm = setup_battle_map(); engine = setup_combat_engine()
-    a = _place(engine, bm, "Fighter", 5, 5)
-    _arm(engine, bm, a, [_nonfinesse_blade()])
-    engine.begin_turn(bm, a)   # refresh the bonus-action budget
-    assert not engine.can_shield_bash(bm, a), "no feat, no shield → no Shield Bash"
-    s = engine.get_agent_stats(bm, a); s.add_feat("Shield Master")
-    engine.set_agent_stats(bm, a, s)
-    assert not engine.can_shield_bash(bm, a), "feat but no shield → no Shield Bash"
-    engine.set_agent_weapons(bm, a, [_nonfinesse_blade(), _shield(), rpg.Weapon()])
-    engine.begin_turn(bm, a)
-    assert engine.can_shield_bash(bm, a), "feat + shield + bonus action → Shield Bash available"
-    # Spend the bonus action → no longer available.
-    engine.spend_bonus_action(bm, a)
-    assert not engine.can_shield_bash(bm, a), "no bonus action left → no Shield Bash"
-    print("✅ test_can_shield_bash_requires_feat_shield_and_bonus_action passed")
-
-
 def main():
     print("Running G3 reaction-feat + shield-foundation tests...\n")
     test_weapon_is_shield_flag()
@@ -290,7 +267,6 @@ def main():
     test_defensive_duelist_requires_finesse_weapon()
     test_defensive_duelist_requires_feat()
     test_defensive_duelist_auto_path_flips_hit_to_miss()
-    test_can_shield_bash_requires_feat_shield_and_bonus_action()
     print("\n" + "=" * 60)
     print("✅ All G3 reaction-feat + shield-foundation tests passed!")
     print("=" * 60)

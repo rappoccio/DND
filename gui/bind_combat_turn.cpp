@@ -304,11 +304,11 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("agent_idx"),
              "True iff a weapon slot holds a Shield (Weapon.is_shield or a weapon named 'Shield'). Gate\n"
              "for Shield Master and the shield-gated Fighting Styles (Interception, Protection, Unarmed).")
-        .def("can_shield_bash",
-             &CombatEngine::canShieldBash,
-             py::arg("battle_map"), py::arg("agent_idx"),
-             "True iff the agent may use Shield Master's bonus-action Shield Bash now: has the Shield\n"
-             "Master feat, is holding a Shield, and has a Bonus Action free. The shove reuses execute_shove.")
+        .def("apply_shield_bash",
+             &CombatEngine::applyShieldBash,
+             py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("knock_prone"),
+             "Shield Master Shield Bash: after a qualifying hit (conditions.shield_bash_available), the\n"
+             "target makes a STR save (DC 8 + STR mod + PB) or is pushed 5 ft / knocked Prone. Once per turn.")
         .def("apply_armor_multipliers",
              &CombatEngine::applyArmorMultipliers,
              py::arg("battle_map"), py::arg("agent_idx"),

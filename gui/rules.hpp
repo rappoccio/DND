@@ -551,6 +551,48 @@ inline bool isHoldingShield(const BattleMap& bm, int agent_idx) noexcept
     return false;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  DEX save for half damage — Rogue Evasion and Shield Master Interpose Shield
+//  (ADDRESSING_OPEN_ITEMS.md D4). The one place either feature changes the damage of a
+//  DEX save against an effect that deals half on a success.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum class DexHalfOutcome { Normal, Evasion, Interpose };
+
+struct DexHalfResult {
+    int            damage = 0;                        // the damage the target takes
+    DexHalfOutcome how    = DexHalfOutcome::Normal;   // which feature, if any, changed it
+};
+
+// `damage` is the damage after the ordinary rule (already halved when `saved`). Evasion (Rogue
+// L7+, not Incapacitated): a success takes none, a failure half. Otherwise Interpose Shield
+// (Shield Master, Shield held, reaction available): a success takes none and spends the
+// reaction; a failure is unchanged. Evasion wins when both apply, since it costs nothing.
+// Callers decide that the save is a DEX save. `half_on_success` false (a save cantrip, an
+// all-or-nothing effect) keeps Interpose out: the success already costs nothing. Evasion still
+// runs there, as it did before this helper existed.
+inline DexHalfResult dexSaveForHalf(BattleMap& bm, int target_idx, bool saved, int damage,
+                                    bool half_on_success = true) noexcept
+{
+    DexHalfResult res{damage, DexHalfOutcome::Normal};
+    if (target_idx < 0 || static_cast<std::size_t>(target_idx) >= bm.placedAgents().size()) return res;
+    const Agent::Stats s = bm.getAgentStats(target_idx);
+    Agent::Conditions c = bm.getAgentConditions(target_idx);
+    if (s.hasClass(CharacterClass::Rogue) && s.classLevel(CharacterClass::Rogue) >= 7 && !c.incapacitated) {
+        res.damage = saved ? 0 : damage / 2;
+        res.how    = DexHalfOutcome::Evasion;
+        return res;
+    }
+    if (saved && half_on_success && damage > 0 && s.hasFeat("Shield Master") && isHoldingShield(bm, target_idx) &&
+        canTakeReaction(c)) {
+        c.reaction_used = true;
+        bm.setAgentConditions(target_idx, c);
+        res.damage = 0;
+        res.how    = DexHalfOutcome::Interpose;
+    }
+    return res;
+}
+
 inline bool canEquipArmor(const BattleMap& bm, int agent_idx, const Armor& armor) noexcept
 {
     // If armor has no STR requirement, it can always be equipped.

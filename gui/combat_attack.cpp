@@ -3779,6 +3779,23 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         updated_atk_cond.feral_pounce_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
+    // ── Shield Master Shield Bash (ADDRESSING_OPEN_ITEMS.md D3) — on a melee-weapon hit ─
+    // A hit with a Melee weapon (not thrown, not an Unarmed Strike) on a creature within 5 ft, as part
+    // of the Attack action on the holder's own turn, with a Shield held; once per turn. The GUI offers
+    // it (riders.offer_shield_bash → applyShieldBash); the NpcDriver takes it (autoShieldBash). Each
+    // attack replaces the offer, so an unanswered one never rides a later swing.
+    if (atk_stats.hasFeat("Shield Master")) {
+        const bool qualifies = r.hit && w.type == WeaponType::Melee && !s.was_thrown &&
+            w.name != "Unarmed" && w.name != "MonkUnarmed" && tgt_within_5ft_at_attack &&
+            !action.opportunity && action.attack_slot != "bonus" && !atk_cond.shield_bash_used &&
+            (ctx_.turn_agent_idx_ < 0 || ctx_.turn_agent_idx_ == action.attacker_idx) &&
+            rules::isHoldingShield(bm, action.attacker_idx);
+        if (qualifies || updated_atk_cond.shield_bash_available) {
+            updated_atk_cond.shield_bash_available = qualifies;
+            updated_atk_cond.shield_bash_target    = qualifies ? action.target_idx : -1;
+            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
+        }
+    }
 
     // ── Paladin Divine Smite eligibility (on a melee/unarmed hit) ─────────
     // After hitting with a melee weapon or Unarmed Strike, a Paladin may spend a spell slot as

@@ -944,7 +944,7 @@ GENERAL_FEATS = [
     ("Grappler",               "in",   "Unarmed hit: also Grapple; adv vs grappled"),
     ("Sentinel",               "in",   "OA on Disengage; Halt speed 0; Guardian"),
     ("Defensive Duelist",      "in",   "Reaction: +PB AC vs melee (finesse)"),
-    ("Shield Master",          "in",   "Shield Bash (bonus shove); Interpose soon"),
+    ("Shield Master",          "in",   "Melee hit: Shield Bash push/Prone; Interpose on DEX save"),
     ("Dual Wielder",           "in",   "+1 AC two melee weapons; extra bonus-action off-hand attack"),
     ("Polearm Master",         "soon", "Bonus d4 butt-end; reach reaction"),
     ("Crossbow Expert",        "in",   "Crossbows: no melee disadvantage (firing in melee)"),

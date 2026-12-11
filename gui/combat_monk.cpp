@@ -643,12 +643,9 @@ bool CombatEngine::elementalBurst(BattleMap& bm, int idx, int target_col, int ta
         int save_tot  = applyIndomitableMight(bm, t, SaveDex, save_d20 + save_mod);
         bool saved    = (save_tot >= dc);
 
-        // Rogue Evasion (L7+): DEX save success = no damage, failure = half.
-        if (ts.hasClass(CharacterClass::Rogue) && ts.classLevel(CharacterClass::Rogue) >= 7) {
-            dmg = saved ? 0 : (dmg / 2);
-        } else if (saved) {
-            dmg /= 2;
-        }
+        // Half on a success; Rogue Evasion / Shield Master Interpose Shield (D4).
+        if (saved) dmg /= 2;
+        dmg = applyDexSaveForHalf(bm, t, saved, dmg);
 
         log_("{} {} the Elemental Burst ({} vs DC {}) — takes {} {}",
              agentName(bm, t), saved ? "saves vs" : "fails", save_tot, dc, dmg, elementName(mt));

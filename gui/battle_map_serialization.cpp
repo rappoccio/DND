@@ -198,7 +198,7 @@ namespace {
     X(psionic_strike_used) X(arcane_shot_available) X(arcane_shot_used) X(psychic_blades_available) X(psychic_blades_used) X(curving_shot_available) X(hand_of_harm_available) \
     X(elemental_attunement_move_available) X(hand_of_harm_used) \
     X(hand_of_harm_last_target) X(grappler_punch_grab_available) \
-    X(grappler_punch_grab_used) X(feral_pounce_available) X(feral_pounce_used) X(divine_smite_available) X(divine_smite_used) \
+    X(grappler_punch_grab_used) X(feral_pounce_available) X(feral_pounce_used) X(shield_bash_available) X(shield_bash_used) X(shield_bash_target) X(divine_smite_available) X(divine_smite_used) \
     X(eldritch_smite_available) X(eldritch_smite_used) X(lifedrinker_used) \
     X(war_magic_used) X(eldritch_strike_by) X(guided_strike_available) \
     X(restore_balance_miss_available) X(maneuver_available) \

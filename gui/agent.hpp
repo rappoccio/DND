@@ -1649,6 +1649,9 @@ namespace rpg {
       bool grappler_punch_grab_used{false};      // Grappler feat: Punch-and-Grab already used this turn (once per turn)
       bool feral_pounce_available{false};        // Lupin Feral Pounce (D9): an Unarmed-Strike hit (Attack action, own turn) can also Shove
       bool feral_pounce_used{false};             // Lupin Feral Pounce: already used this turn (once per turn)
+      bool shield_bash_available{false};         // Shield Master (2024): this melee-weapon hit (Attack action, own turn, target within 5 ft, Shield held) may Shield Bash
+      bool shield_bash_used{false};              // Shield Master: Shield Bash already used this turn (once per turn)
+      int  shield_bash_target{-1};               // Shield Master: the creature the qualifying hit struck
       bool divine_smite_available{false};   // Paladin: a melee/unarmed hit can apply Divine Smite this attack
       bool divine_smite_used{false};        // Paladin: Divine Smite already used this turn (bonus action, once per turn)
       bool eldritch_smite_available{false}; // Warlock (Eldritch Smite, inv 15): a pact-weapon hit can expend a pact slot this attack
@@ -1841,6 +1844,9 @@ namespace rpg {
       conditions_.grappler_punch_grab_used      = false;
       conditions_.feral_pounce_available        = false;
       conditions_.feral_pounce_used             = false;
+      conditions_.shield_bash_available         = false;
+      conditions_.shield_bash_used              = false;
+      conditions_.shield_bash_target            = -1;
       conditions_.psychic_blades_available      = false;
       conditions_.psychic_blades_used           = false;
       conditions_.divine_smite_available       = false;

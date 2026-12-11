@@ -1226,6 +1226,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("grappler_punch_grab_used", &Agent::Conditions::grappler_punch_grab_used)
         .def_readwrite("feral_pounce_available", &Agent::Conditions::feral_pounce_available)
         .def_readwrite("feral_pounce_used", &Agent::Conditions::feral_pounce_used)
+        .def_readwrite("shield_bash_available", &Agent::Conditions::shield_bash_available)
+        .def_readwrite("shield_bash_used", &Agent::Conditions::shield_bash_used)
+        .def_readwrite("shield_bash_target", &Agent::Conditions::shield_bash_target)
         .def_readwrite("divine_smite_available", &Agent::Conditions::divine_smite_available)
         .def_readwrite("divine_smite_used", &Agent::Conditions::divine_smite_used)
         .def_readwrite("eldritch_smite_available", &Agent::Conditions::eldritch_smite_available)
@@ -2493,6 +2496,14 @@ void bindTypes(py::module_& m) {
         .def_readonly("save_dc",   &ToppleResult::save_dc)
         .def_readonly("save_roll", &ToppleResult::save_roll)
         .def_readonly("toppled",   &ToppleResult::toppled);
+
+    // ── ShieldBashResult ─────────────────────────────────────────────────────
+    py::class_<ShieldBashResult>(m, "ShieldBashResult")
+        .def_readonly("valid",         &ShieldBashResult::valid)
+        .def_readonly("save_dc",       &ShieldBashResult::save_dc)
+        .def_readonly("saved",         &ShieldBashResult::saved)
+        .def_readonly("pushed_ft",     &ShieldBashResult::pushed_ft)
+        .def_readonly("knocked_prone", &ShieldBashResult::knocked_prone);
 
     // ── StunningStrikeResult ──────────────────────────────────────────────────
     py::class_<StunningStrikeResult>(m, "StunningStrikeResult")

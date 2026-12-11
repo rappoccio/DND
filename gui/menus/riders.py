@@ -90,6 +90,47 @@ def offer_push(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, ch
     app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Push (Mastery)", options)
 
 
+def offer_shield_bash(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, chained=False, on_done=None):
+    """Shield Master Shield Bash (ADDRESSING_OPEN_ITEMS.md D3): after a melee-weapon hit on a creature
+    within 5 ft in the Attack action, with a Shield held, the target makes a STR save or is pushed
+    5 ft / knocked Prone (the attacker's choice), once per turn, no action cost. Resolved in C++ via
+    apply_shield_bash. chained=True: a preceding rider already logged the HIT line. on_done runs a
+    pending weapon-Mastery prompt after this one."""
+    def _apply(knock_prone):
+        if not chained:
+            app._combat_log_add(atk_msg)
+        if knock_prone is not None:
+            res = app.combat.apply_shield_bash(app.bm, atk_idx, target_idx, knock_prone)
+            if res.valid:
+                if res.saved:
+                    app._combat_log_add(f"{tgt_name} resists the Shield Bash (STR save vs DC {res.save_dc}).")
+                    app._spawn_flash(target_idx, "Saved", FLASH_GOOD)
+                elif knock_prone:
+                    app._combat_log_add(f"{tgt_name} is knocked Prone (Shield Bash, DC {res.save_dc}).")
+                    app._spawn_flash(target_idx, "Prone", FLASH_BAD)
+                else:
+                    app._combat_log_add(f"{atk_name} pushes {tgt_name} {res.pushed_ft} ft (Shield Bash, DC {res.save_dc}).")
+        else:
+            c = app.combat.get_agent_conditions(app.bm, atk_idx)
+            c.shield_bash_available = False    # declined: this hit's offer is gone
+            c.shield_bash_target = -1
+            app.combat.set_agent_conditions(app.bm, atk_idx, c)
+        app._flush_combat_log()
+        app._sync_spell_effect_cache()
+        app._mark_fog_dirty()
+        if on_done:
+            on_done()
+        else:
+            app._update_attack_overlay()
+    options = [
+        ("Shield Bash: push 5 ft (STR save)", lambda: _apply(False)),
+        ("Shield Bash: knock Prone (STR save)", lambda: _apply(True)),
+        ("Skip Shield Bash", lambda: _apply(None)),
+    ]
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Shield Bash (Shield Master)", options,
+                   on_cancel=lambda: _apply(None))
+
+
 def offer_topple(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx, chained=False):
     """Topple weapon mastery: optionally force a CON save or knock the target Prone.
     The save + prone are resolved in C++ via apply_topple, which clears the flag. When chained=True

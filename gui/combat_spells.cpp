@@ -1310,6 +1310,11 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // still takes half the cantrip's damage. The Save branch already halves on a success; the extra
     // work is dealing half on a *missed* attack cantrip (handled in the AttackRoll branch below).
     const bool potent_cantrip = is_evoker && caster_stats.classLevel(CharacterClass::Wizard) >= 3 && sp.level == 0;
+    // Does a successful save still take half? Not for a save cantrip (bar Potent Cantrip) or an
+    // all-or-nothing spell, which zero the damage on a success below. Gates Interpose Shield (D4).
+    const bool dex_half_on_success =
+        !(sp.level == 0 && sp.cantrip_dice_per_tier > 0 && sp.type == Spell::Harm &&
+          sp.resource_name.empty() && !potent_cantrip) && !sp.no_damage_on_save;
     // Overchannel (L14): deal maximum damage with a damaging Wizard spell of effective level 1–5.
     // First use per Long Rest is free; later uses inflict escalating Necrotic self-damage (applied
     // after the spell resolves, below). Honored only for a genuine Evoker L14+ damaging spell.
@@ -1810,9 +1815,6 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         }
 
         case Spell::Save: {
-            const Agent::Conditions& target_cond =
-                agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions();
-
             // Consume a pre-rolled save when one exists: the OnSaveFail window (advanceCast)
             // pre-rolls every target's save for a directly-targeted Save spell and may
             // have rerolled it (Countercharm / Indomitable). Otherwise roll it now via rollSpellSave, which
@@ -1885,14 +1887,9 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     dmg += modified_damage;
                 }
 
-                // Rogue Evasion (L7+): on a DEX save, success = no damage, failure = half.
-                if (sp.save_ability == SaveDex &&
-                    tgt_stats.hasClass(CharacterClass::Rogue) && tgt_stats.classLevel(CharacterClass::Rogue) >= 7 &&
-                    !target_cond.incapacitated) {
-                    dmg = tr.saved ? 0 : (dmg / 2);
-                    log_("Evasion: {} {} damage on a DEX save", agentName(bm, tgt_idx),
-                         tr.saved ? "takes no" : "halves");
-                }
+                // Rogue Evasion / Shield Master Interpose Shield on a DEX save (D4).
+                if (sp.save_ability == SaveDex)
+                    dmg = applyDexSaveForHalf(bm, tgt_idx, tr.saved, dmg, dex_half_on_success);
             } else {
                 // Toll the Dead: d12s instead of d8s when the target is missing any Hit Points.
                 const bool toll_wounded = sp.name == "Toll the Dead" && tgt_stats.hp_cur < tgt_stats.hp_max;
@@ -1936,15 +1933,10 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     dmg += modified_damage;
                 }
 
-                // Rogue Evasion (L7+): on a DEX save, success = no damage, failure = half.
-                // A successful save already halved per-roll above; override to the Evasion outcome.
-                if (sp.save_ability == SaveDex &&
-                    tgt_stats.hasClass(CharacterClass::Rogue) && tgt_stats.classLevel(CharacterClass::Rogue) >= 7 &&
-                    !target_cond.incapacitated) {
-                    dmg = tr.saved ? 0 : (dmg / 2);
-                    log_("Evasion: {} {} damage on a DEX save", agentName(bm, tgt_idx),
-                         tr.saved ? "takes no" : "halves");
-                }
+                // Rogue Evasion / Shield Master Interpose Shield on a DEX save (D4). A successful
+                // save already halved per-roll above; the helper takes it from there.
+                if (sp.save_ability == SaveDex)
+                    dmg = applyDexSaveForHalf(bm, tgt_idx, tr.saved, dmg, dex_half_on_success);
             }
 
             // A save cantrip deals no damage on a successful save (bar Potent Cantrip's half).
@@ -3794,12 +3786,9 @@ void CombatEngine::applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effe
         total += modified;
     }
 
-    // Rogue Evasion (L7+): on a DEX save, success = no damage, failure = half.
-    if (do_save && sp.save_ability == SaveDex &&
-        target_stats.hasClass(CharacterClass::Rogue) && target_stats.classLevel(CharacterClass::Rogue) >= 7 &&
-        !agents[static_cast<std::size_t>(target_idx)].agent->getConditions().incapacitated) {
-        total = saved ? 0 : (total / 2);
-    }
+    // Rogue Evasion / Shield Master Interpose Shield on a DEX save (D4).
+    if (do_save && sp.save_ability == SaveDex)
+        total = applyDexSaveForHalf(bm, target_idx, saved, total, !sp.no_damage_on_save);
 
     // Log the effect
     const char* verb = (sp.type == Spell::Heal) ? "healed" : "took";

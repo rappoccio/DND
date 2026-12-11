@@ -220,14 +220,65 @@ bool CombatEngine::isHoldingShield(const BattleMap& bm, int agent_idx) const noe
     return rules::isHoldingShield(bm, agent_idx);
 }
 
-bool CombatEngine::canShieldBash(const BattleMap& bm, int agent_idx) const noexcept
+ShieldBashResult CombatEngine::applyShieldBash(BattleMap& bm, int attacker_idx, int target_idx, bool knock_prone)
 {
+    ShieldBashResult res;
     const auto& agents = bm.placedAgents();
-    if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size())
-        return false;
-    if (!bm.getAgentStats(agent_idx).hasFeat("Shield Master")) return false;
-    if (!isHoldingShield(bm, agent_idx)) return false;
-    return hasBonusAction(bm, agent_idx);
+    const int n = static_cast<int>(agents.size());
+    if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return res;
+    Agent::Conditions ac = bm.getAgentConditions(attacker_idx);
+    if (!ac.shield_bash_available || ac.shield_bash_used) return res;   // once per turn
+    ac.shield_bash_available = false;
+    ac.shield_bash_used      = true;
+    ac.shield_bash_target    = -1;
+    bm.setAgentConditions(attacker_idx, ac);
+    res.valid = true;
+
+    const Agent::Stats as = bm.getAgentStats(attacker_idx);
+    res.save_dc = 8 + abilityMod(as.str) + as.prof_bonus;
+    log_("{} bashes {} with a Shield (Shield Master)", agentName(bm, attacker_idx), agentName(bm, target_idx));
+    res.saved = rollFixedDcSave(bm, target_idx, SaveStr, res.save_dc, "Shield Bash", "");
+    if (res.saved) return res;
+
+    if (knock_prone) {
+        applyProne(bm, target_idx);
+        res.knocked_prone = bm.getAgentConditions(target_idx).prone;
+        if (res.knocked_prone)
+            log_("{} is knocked Prone (Shield Bash)", agentName(bm, target_idx));
+    } else {
+        const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
+        res.pushed_ft = bm.forceMoveAgent(target_idx, origin, 5) * 5;
+        log_("{} is pushed {} ft (Shield Bash)", agentName(bm, target_idx), res.pushed_ft);
+    }
+    return res;
+}
+
+void CombatEngine::autoShieldBash(BattleMap& bm, int attacker_idx)
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (attacker_idx < 0 || attacker_idx >= n) return;
+    const Agent::Conditions c = bm.getAgentConditions(attacker_idx);
+    if (!c.shield_bash_available) return;
+    const int t = c.shield_bash_target;
+    // A downed or already-Prone target gains nothing from the bash: keep the use for a later hit.
+    if (t < 0 || t >= n || bm.getAgentStats(t).hp_cur <= 0 || bm.getAgentConditions(t).prone) {
+        Agent::Conditions keep = c;
+        keep.shield_bash_available = false;
+        keep.shield_bash_target    = -1;
+        bm.setAgentConditions(attacker_idx, keep);
+        return;
+    }
+    (void)applyShieldBash(bm, attacker_idx, t, /*knock_prone=*/true);
+}
+
+int CombatEngine::applyDexSaveForHalf(BattleMap& bm, int target_idx, bool saved, int damage, bool half_on_success)
+{
+    const rules::DexHalfResult dh = rules::dexSaveForHalf(bm, target_idx, saved, damage, half_on_success);
+    if (dh.how == rules::DexHalfOutcome::Evasion)
+        log_("Evasion: {} {} damage on a DEX save", agentName(bm, target_idx), saved ? "takes no" : "halves");
+    else if (dh.how == rules::DexHalfOutcome::Interpose)
+        log_("Interpose Shield: {} takes no damage on the DEX save (reaction spent)", agentName(bm, target_idx));
+    return dh.damage;
 }
 
 void CombatEngine::applyArmorMultipliers(BattleMap& bm, int agent_idx) noexcept
