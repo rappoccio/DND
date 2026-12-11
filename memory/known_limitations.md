@@ -1096,6 +1096,8 @@ Combat-relevant 2024 Origin feats. `std::vector<std::string> feats` + `has_feat(
 
 Foundation + the on-hit damage-type cluster. `Weapon` gained heavy/light flags; a multi-select FeatDialog (43 feats); **ASI is NOT auto-applied** (set final scores via the stat steppers); prereqs not enforced. In `applyAttackResult`: **Crusher** (Bludgeoning push 5 ft, once/turn), **Piercer** (reroll a die + crit bonus die), **Slasher** (−10 ft, once/turn), **GWM Heavy Weapon Mastery** (+PB on a Heavy Attack-action hit). **G1b enhanced-crit marks:** Crusher crit → advantage vs the victim; Slasher crit → victim's attacks at disadvantage (checked in `determineAdvantage`, expire at the feat-user's `beginTurn`, NOT the victim's `turn()`). **G2:** Sentinel (all 3 clauses), Grappler Punch-and-Grab (`resolveGrapple` core + advantage vs the grappled). **G3:** shield-in-off-hand foundation (`Weapon.is_shield`, `isHoldingShield`, `calculateAC` scans ALL weapon slots), War Caster (advantage conc saves), Mage Slayer (conc save disadvantage on weapon damage), Defensive Duelist (OnHit +PB AC), Shield Master push (`executeShove`). Tests `test_general_feats.py`.
 
+**Mage Slayer — Guarded Mind (GF2, 2026-12-11):** offered only in the `OnSaveFail` window, which covers spell saves (Single/Multiple-geometry Save spells and the Counterspell CON save). A failed INT/WIS/CHA save made anywhere else — monster abilities, area spells, zone ticks — does not offer it. Tracked by `Stats::guarded_mind_used` (cleared by a Short or Long Rest).
+
 </details>
 
 <details>

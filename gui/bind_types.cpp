@@ -916,6 +916,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("boon_of_fate_used", &Agent::Stats::boon_of_fate_used,
              "Boon of Fate (epic boon): whether the 1/rest Improve Fate use is spent "
              "(reset on short/long rest and at initiative). Available == has feat and not used.")
+        .def_readwrite("guarded_mind_used", &Agent::Stats::guarded_mind_used,
+             "Mage Slayer Guarded Mind: whether the 1/short-or-long-rest use is spent. "
+             "Available == has the feat and not used.")
         .def_readwrite("species", &Agent::Stats::species,
              "Species name (\"\" = none). Set it with set_species() so the one-time traits apply; "
              "assign directly only when restoring a save (traits already folded in).")

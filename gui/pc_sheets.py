@@ -62,7 +62,7 @@ PLAY_STATS = (
     "draconic_affinity_resist_turns", "dragon_wings_active", "trance_of_order_turns",
     "bastion_ward", "revelation_in_flesh_turns", "revelation_prior_fly",
     "revelation_prior_swim", "revelation_prior_truesight", "luck_points",
-    "boon_of_fate_used", "vampiric_bite_used", "vampiric_strengthen_bonus",
+    "boon_of_fate_used", "guarded_mind_used", "vampiric_bite_used", "vampiric_strengthen_bonus",
     "vampiric_strengthen_turns", "relentless_rage_dc",
     "adrenaline_rush_used", "relentless_endurance_used", "heroic_inspiration",
     "breath_weapon_used", "draconic_flight_used", "draconic_flight_rounds",

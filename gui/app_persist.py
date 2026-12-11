@@ -447,6 +447,7 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
                 "luck_points": s.luck_points,
                 "luck_points_max": s.luck_points_max,
                 "boon_of_fate_used": s.boon_of_fate_used,
+                "guarded_mind_used": s.guarded_mind_used,
                 "species": s.species,
                 "species_option": s.species_option,
                 "species_size": s.species_size,

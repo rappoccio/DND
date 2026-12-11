@@ -3136,6 +3136,9 @@ public:
     // Creature with Legendary Resistance, ≥1 use remaining, alive, and reactor == save_target.
     // No range/LoS test (it's self); does NOT require a free reaction.
     [[nodiscard]] bool canLegendaryResist(const BattleMap& bm, int reactor, int save_target) const;
+    // Mage Slayer — Guarded Mind: reactor == save_target, has the feat, the use unspent, alive, and
+    // the failed save is INT, WIS or CHA. No range/LoS (self); costs no reaction.
+    [[nodiscard]] bool canGuardedMind(const BattleMap& bm, int reactor, const SpellSave& ss) const;
     // War Domain — War God's Blessing (L6 Channel Divinity): a War Cleric within 60 ft of the failed
     // creature (itself or an ally) with ≥1 Channel Divinity use and a free reaction. Costs the reaction.
     [[nodiscard]] bool canWarGodsBlessing(const BattleMap& bm, int reactor, int save_target) const;
@@ -3153,6 +3156,9 @@ public:
     // Living Legend rerolls ss.d20 (no added bonus — "you must use the new roll") + spends the reaction.
     bool applyLivingLegendRerollToSave(BattleMap& bm, int reactor, SpellSave& ss);
     bool applyLegendaryResistanceToSave(BattleMap& bm, int reactor, SpellSave& ss);
+    // Guarded Mind turns the failed save into a success (+99, like Legendary Resistance) and marks
+    // guarded_mind_used (refilled by a short or long rest).
+    bool applyGuardedMindToSave(BattleMap& bm, int reactor, SpellSave& ss);
     // War God's Blessing adds +10 to ss.bonus + spends 1 Channel Divinity use + the cleric's reaction.
     bool applyWarGodsBlessingToSave(BattleMap& bm, int reactor, SpellSave& ss);
 private:

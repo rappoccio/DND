@@ -342,7 +342,7 @@ pass: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring
 
 **Step 0 FROZEN 2026-12-11** (user): D3, D4, D6, D9, D10 agreed as drafted; D8 includes the
 reach-weapon OA fix; D1, D2, D5, D7 as drafted. Changes need a dated amendment with a reason.
-GF1 committed 2026-12-11 (323/0). Along the way: two grants
+GF1 committed 2026-12-11 (323/0). GF2 done 2026-12-11 (324/0). Along the way: two grants
 of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 (`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
 
@@ -443,7 +443,9 @@ of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
   save/load round-trip, `dialogs.py` tags. Test: ticking the feat adds both grants with the
   chosen ability; one free cast each, then a slot; Long Rest refills; unticking removes them;
   a species grant on the same PC is untouched.
-- **GF2** Mage Slayer Guarded Mind (D5). Test: failed WIS save → offered, success, resource
+- **GF2** Mage Slayer Guarded Mind (D5). **Done 2026-12-11 (324/0).** Amendment (2026-12-11):
+  the use is a `Stats::guarded_mind_used` bool cleared by both rests (the Boon of Fate pattern),
+  not an entry in the `resources` map, because `initializeClassResources` clears that map. Test: failed WIS save → offered, success, resource
   spent; a second failure the same rest → not offered; a failed DEX save → not offered;
   Short Rest refills.
 - **GF3** War Caster Reactive Spell gate (D6). Test: a caster without the feat gets weapon

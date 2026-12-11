@@ -134,6 +134,7 @@ def dict_to_stats(stats_dict):
     stats.luck_points = int(stats_dict.get("luck_points", 0))
     stats.luck_points_max = int(stats_dict.get("luck_points_max", 0))
     stats.boon_of_fate_used = bool(stats_dict.get("boon_of_fate_used", False))
+    stats.guarded_mind_used = bool(stats_dict.get("guarded_mind_used", False))
     # Species: NOT set_species — speed/resistance are already saved with the species' traits
     # folded in, like the feats above. restore_species re-derives Darkvision (not in the saved
     # dict) and rebuilds species_applied; a save that carries the record then overrides it.

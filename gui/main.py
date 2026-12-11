@@ -6221,6 +6221,7 @@ class App:
                        else f"{agents[ctx.source_idx].name}'s")
                 names = {"Countercharm": "Countercharm", "Indomitable": "Indomitable",
                          "LegendaryResistance": "Legendary Resistance",
+                         "GuardedMind": "Guarded Mind",
                          "WarGodsBlessing": "War God's Blessing",
                          "DarkOnesOwnLuck": "Dark One's Own Luck",
                          "LivingLegend": "Living Legend",

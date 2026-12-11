@@ -5081,6 +5081,28 @@ bool CombatEngine::applyLegendaryResistanceToSave(BattleMap& bm, int reactor, Sp
     return true;
 }
 
+bool CombatEngine::canGuardedMind(const BattleMap& bm, int reactor, const SpellSave& ss) const
+{
+    if (reactor != ss.target_idx) return false;                   // your OWN failed save only
+    if (ss.ability != SaveInt && ss.ability != SaveWis && ss.ability != SaveCha) return false;
+    if (!saveReactorBase(bm, reactor, ss.target_idx, 0, /*require_reaction=*/false)) return false;
+    const Agent::Stats s = bm.getAgentStats(reactor);
+    return s.hasFeat("Mage Slayer") && !s.guarded_mind_used;
+}
+
+bool CombatEngine::applyGuardedMindToSave(BattleMap& bm, int reactor, SpellSave& ss)
+{
+    if (!canGuardedMind(bm, reactor, ss)) return false;
+    Agent::Stats s = bm.getAgentStats(reactor);
+    s.guarded_mind_used = true;                                   // 1/short-or-long rest
+    ss.bonus = 99;                                                // succeed instead
+    reevaluateSave(ss);
+    bm.setAgentStats(reactor, s);
+    log_("{} uses Guarded Mind (Mage Slayer): the failed save succeeds instead",
+         agentName(bm, reactor));
+    return true;
+}
+
 bool CombatEngine::canWarGodsBlessing(const BattleMap& bm, int reactor, int save_target) const
 {
     // War Domain L6 Channel Divinity — grant +10 to a creature within 60 ft that just failed a save.
@@ -5130,6 +5152,7 @@ std::vector<int> CombatEngine::saveFailReactors(const BattleMap& bm, const Spell
     const int n = static_cast<int>(bm.placedAgents().size());
     for (int i = 0; i < n; ++i)
         if (canIndomitable(bm, i, ss.target_idx) || canLegendaryResist(bm, i, ss.target_idx) ||
+            canGuardedMind(bm, i, ss) ||
             canCountercharm(bm, i, ss.target_idx, action) || canWarGodsBlessing(bm, i, ss.target_idx) ||
             canDarkOnesOwnLuck(bm, i, ss.target_idx) ||
             canHeroicSaveReroll(bm, i, ss.target_idx))
@@ -5149,6 +5172,9 @@ std::vector<ReactionOption> CombatEngine::saveFailOptions(const BattleMap& bm, i
     if (canLegendaryResist(bm, reactor, ss.target_idx))
         opts.push_back(ReactionOption{ReactionOption::Feature, -1,
                                       "Use Legendary Resistance (succeed on the failed save)", "LegendaryResistance"});
+    if (canGuardedMind(bm, reactor, ss))
+        opts.push_back(ReactionOption{ReactionOption::Feature, -1,
+                                      "Use Guarded Mind (succeed on the failed save, 1/rest)", "GuardedMind"});
     if (canCountercharm(bm, reactor, ss.target_idx, action))
         opts.push_back(ReactionOption{ReactionOption::Feature, -1,
                                       "Use Countercharm (reroll the failed save with advantage)", "Countercharm"});
@@ -5187,6 +5213,7 @@ void CombatEngine::applySaveFailReaction(BattleMap& bm, const ReactionCtx& ctx, 
             topCast().indomitable_teleport_reactor = ctx.reactor_idx;
     }
     else if (opt.feature == "LegendaryResistance")  applyLegendaryResistanceToSave(bm, ctx.reactor_idx, *ss);
+    else if (opt.feature == "GuardedMind")          applyGuardedMindToSave(bm, ctx.reactor_idx, *ss);
     else if (opt.feature == "WarGodsBlessing")      applyWarGodsBlessingToSave(bm, ctx.reactor_idx, *ss);
     else if (opt.feature == "DarkOnesOwnLuck")       applyDarkOnesOwnLuckToSave(bm, ctx.reactor_idx, *ss);
     else if (opt.feature == "LivingLegend")          applyLivingLegendRerollToSave(bm, ctx.reactor_idx, *ss);

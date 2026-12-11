@@ -952,7 +952,7 @@ GENERAL_FEATS = [
     ("Spell Sniper",           "in",   "Spell attacks: no melee disadv; +60 ft range"),
     ("Heavy Armor Master",     "in",   "-PB to B/P/S in Heavy armor"),
     ("Elemental Adept",        "in",   "Spells ignore resistance to a chosen element; treat 1 as 2"),
-    ("Mage Slayer",            "in",   "Conc-breaker: disadv on conc save (Guarded Mind soon)"),
+    ("Mage Slayer",            "in",   "Conc-breaker: disadv on conc save; Guarded Mind 1/rest"),
     ("War Caster",             "in",   "Adv on concentration saves"),
     ("Durable",                "in",   "Advantage on Death Saves"),
     ("Resilient",              "note", "Set the save proficiency via the checkboxes"),

@@ -996,6 +996,12 @@ namespace rpg {
       // Available == hasFeat("Boon of Fate") && !boon_of_fate_used.
       bool boon_of_fate_used{false};
 
+      // ── Mage Slayer (feat) — Guarded Mind ───────────────────────────────
+      // On a failed INT/WIS/CHA save, succeed instead. 1/short-or-long rest, no reaction.
+      // Offered in the OnSaveFail window (spell saves only). Available ==
+      // hasFeat("Mage Slayer") && !guarded_mind_used.
+      bool guarded_mind_used{false};
+
       // ── Species (2024 PHB / Ravenloft; SPECIES_PLAN.md D1) ──────────────
       // "" = none. The traits come from the kSpeciesTable entry (species.hpp). setSpecies()
       // folds them in and records what it changed in species_applied; a swap undoes that
@@ -1455,6 +1461,7 @@ namespace rpg {
         }
         luck_points = luck_points_max;   // Lucky feat: Luck Points regained on a Long Rest
         boon_of_fate_used = false;        // Boon of Fate: the once-per-rest use refreshes
+        guarded_mind_used = false;        // Mage Slayer Guarded Mind
         vampiric_bite_used = 0;           // Dhampir Vampiric Bite: all uses regained on a Long Rest
         adrenaline_rush_used = 0;         // Orc Adrenaline Rush
         relentless_endurance_used = false; // Orc Relentless Endurance
@@ -1478,6 +1485,7 @@ namespace rpg {
           res.restore_short_rest();
         }
         boon_of_fate_used = false;        // Boon of Fate: recharges on a short rest too
+        guarded_mind_used = false;        // Mage Slayer Guarded Mind: short or long rest
         adrenaline_rush_used = 0;         // Orc Adrenaline Rush: regained on a Short Rest too
       }
 

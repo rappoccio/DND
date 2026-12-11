@@ -153,7 +153,7 @@ namespace {
     X(fiendish_resilience_type) X(portent_dice) X(eldritch_invocations) \
     X(fiendish_vigor_applied) X(feats) X(stolen_spell_names) X(elemental_adept_types) \
     X(irresistible_offense_ability) X(luck_points) X(luck_points_max) \
-    X(boon_of_fate_used) X(species) X(species_applied) X(condition_save_adv) X(species_option) X(species_size) X(species_spell_ability) X(granted_spells) \
+    X(boon_of_fate_used) X(guarded_mind_used) X(species) X(species_applied) X(condition_save_adv) X(species_option) X(species_size) X(species_spell_ability) X(granted_spells) \
     X(vampiric_bite_used) X(vampiric_strengthen_bonus) \
     X(species_skill) X(adrenaline_rush_used) X(relentless_endurance_used) X(heroic_inspiration) \
     X(vampiric_strengthen_turns) X(breath_weapon_used) X(draconic_flight_used) \
