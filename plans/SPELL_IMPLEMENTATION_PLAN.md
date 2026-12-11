@@ -43,7 +43,7 @@ A spell is **functional** if *either*:
 | Power Word: Kill | `instant_kill_threshold` |
 | Mass Heal | `hp_pool: 700` |
 
-### ⚠️ Discrepancy — Animal Shapes (marked `[x]` but NOT wired)
+### ✅ Discrepancy — Animal Shapes (resolved 2026-12-09, SP5: wired onto `applyShapeForm`)
 
 `Spells to wire.md` marks **Animal Shapes** done, but the audit finds **no
 name-keyed path and no payload** for the spell. The underlying **WildShape
@@ -97,10 +97,10 @@ The 4 remaining are the plan's "new-mechanic" items (see build order step 4).
 | Symbol | 7 | Harmful glyph AoE | Sphere: 10d10 Necrotic (Death rune, save-for-half) | ✅ done |
 | Maze | 8 | Banish to demiplane | INT save → Incapacitated + INT re-save | ✅ done |
 | Imprisonment | 9 | WIS save → removed from play | WIS save → Incapacitated (no escape) | ✅ done |
-| Holy Aura | 8 | Team emanation: adv saves / disadv attacks vs allies | Paladin / `grants_advantage_aura` framework | ⬜ deferred |
-| Globe of Invulnerability | 6 | Blocks spells ≤ L5 in emanation | anti-spell bubble (emanation prune exists) | ⬜ deferred |
-| Antimagic Field | 8 | Suppress magic in emanation | **new** — largest item in tier | ⬜ deferred |
-| Time Stop | 9 | 1d4+1 extra turns | Haste extra-action / turn-injection | ⬜ deferred |
+| Holy Aura | 8 | Team emanation: adv saves / disadv attacks vs allies | Paladin / `grants_advantage_aura` framework | ✅ done (SP6) |
+| Globe of Invulnerability | 6 | Blocks spells ≤ L5 in emanation | anti-spell bubble (emanation prune exists) | ✅ done (SP6) |
+| Antimagic Field | 8 | Suppress magic in emanation | **new** — largest item in tier | ⬜ deferred (not planned this pass, `known_limitations.md`) |
+| Time Stop | 9 | 1d4+1 extra turns | Haste extra-action / turn-injection | ✅ done (SP7) |
 
 ## Tier 3 — Summon / conjure / transform subsystem
 
@@ -115,9 +115,10 @@ records in `summons.json`. Tests: `tests/test_summoning.py`.
 - ✅ Summon Beast (2), Summon Fey (3), Summon Undead (3), Summon Elemental (4),
   Summon Dragon (5), Summon Shadowspawn (5), Summon Fiend (6) _(already present)_
 - ✅ Summon Aberration/Celestial/Construct _(already present)_
-- ✅ Conjure Elemental (5), Conjure Celestial (7) _(added; see caveat below)_
+- ✅ Conjure Elemental (5), Conjure Celestial (7) _(SP8c: SRD bestiary Elementals / Couatl + Engulf)_
 - ✅ Giant Insect (4), Arcane Hand / Bigby's (5), Create Undead (6),
-  Planar Ally (6), Gate (9) _(added)_
+  Planar Ally (6), Gate (9) _(added; SP8b: Giant Insect / Arcane Hand to the SRD block, Create
+  Undead as bestiary groups; Planar Ally and Gate have no SRD block and stay approximations)_
 - **Animate Objects (5)** — _explicitly deferred in `Spells to wire.md`; keep deferred._
 
 > **Caveats on the newly-added blocks.** The seven conjure/named summons carry
@@ -128,12 +129,11 @@ records in `summons.json`. Tests: `tests/test_summoning.py`.
 > 9th-level-only, so its stat block cannot upcast (HP does not grow). No ally-side
 > turn *driver* was added — summoned spirits use the existing NPC/ally automation.
 
-**Transform framework** — WildShape machinery exists (`activateWildShape`); wire
-spells onto it:
+**Transform framework** — ✅ **DONE (SP5, 2026-12-09)** via `applyShapeForm`:
 - Animal Shapes (8) _(resolves the discrepancy above)_, Shapechange (9)
   _(Shapechange is also tracked in Tier 5 Group E — same spell, wire once)_
 
-**Companions (lower combat priority):** Find Familiar (1), Find Steed (2).
+**Companions (lower combat priority):** ✅ Find Familiar (1), Find Steed (2) _(SP8a, 2026-12-10)_.
 _Phantom Steed is out of scope — see below (needs mounts)._
 
 ## Tier 4 — Borderline (decide case-by-case before building)
@@ -166,7 +166,9 @@ reasons:
 
   > **Promoted out of this list by user (now Tier 5):** Shapechange, Wind Walk,
   > Major Image, Minor Illusion, Light, Mage Hand. When these are built, the
-  > engine's `npc_classification_ignore_` list must drop them too.
+  > engine's `npc_classification_ignore_` list must drop them too. _Done 2026-12-11
+  > (SP9): Light, Major Image, Shapechange, Wind Walk dropped; Minor Illusion and Mage
+  > Hand stay (not built, `known_limitations.md`)._
 
 Other clearly out-of-scope utility not in the ignore list: Comprehend Languages,
 Identify, Illusory Script, Silent Image, Alter Self, Arcanist's Magic Aura,
@@ -188,7 +190,7 @@ combat relevance. They have been **removed from the out-of-scope lists above** a
 are tracked here. Grouped by the mechanic each reuses; the user's original
 rationale is preserved as _Why_.
 
-**Group A — Terrain modification** — reuse the wall carve + terrain-paint
+**Group A — Terrain modification** ✅ done 2026-12-09 (SP4). — reuse the wall carve + terrain-paint
 machinery from Wall of Stone / `terrain_effect` (create *and* destroy cells
 mid-combat):
 
@@ -202,7 +204,7 @@ mid-combat):
 _Why (user):_ Move Earth moves 40 ft of wall; Passwall removes one wall square;
 Fabricate bridges water/chasms; Major Image can at least create terrain.
 
-**Group B — Illusion lures** — needs a new NPC "investigate the illusion"
+**Group B — Illusion lures** ⬜ not planned this pass (D1, `known_limitations.md`). — needs a new NPC "investigate the illusion"
 behavior: enemies that cannot see the caster (Hiding/Invisible) path toward the
 illusion; used to group enemies for AoE (BG-style) or distract:
 
@@ -215,26 +217,26 @@ illusion; used to group enemies for AoE (BG-style) or distract:
 _Why (user):_ Minor Illusion groups enemies via a Study check; Project Image
 draws an Attack action; Simulacrum is a pre-combat self-summons.
 
-**Group C — Mage Hand utility:**
+**Group C — Mage Hand utility:** ⬜ not planned this pass (D1).
 
 | Spell | Lvl | Effect | Reuse / notes |
 |---|---|---|---|
 | Mage Hand | cantrip | Grant advantage (Rogue Legerdemain), push agents, open doors | shove/push + door-open + advantage grant |
 
-**Group D — Movement / targetability:**
+**Group D — Movement / targetability:** ✅ done 2026-12-09 (SP3).
 
 | Spell | Lvl | Effect | Reuse / notes |
 |---|---|---|---|
 | Wind Walk | 6 | Fly speed (cross chasms/water) | fly movement (`npcMovementType` fly) |
 | Etherealness | 7 | Move up to speed, untargetable until leaving the plane | removed-from-play/untargetable + free move (Blink/Forcecage family) |
 
-**Group E — Transform:**
+**Group E — Transform:** ✅ done 2026-12-09 (SP5).
 
 | Spell | Lvl | Effect | Reuse / notes |
 |---|---|---|---|
 | Shapechange | 9 | Nearly identical to Wild Shape | `activateWildShape` — **dedup with Tier 3 transform (same spell)** |
 
-**Group F — Buffs / debuffs (near-Tier-1 data):**
+**Group F — Buffs / debuffs (near-Tier-1 data):** ✅ done 2026-12-09 (SP1–SP2).
 
 | Spell | Lvl | Effect | Reuse / notes |
 |---|---|---|---|

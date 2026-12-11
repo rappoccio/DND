@@ -98,7 +98,7 @@ spells below has a payload in `spells.json` or a name-keyed path (Absorb Element
 
 **Step 0 FROZEN 2026-12-09** (user). D1, D2, D6, D12 decided by the user; D3–D5, D7–D11 as
 drafted. Changes need a dated amendment with a reason. Engulf (D12) applies to Conjure
-Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, SP8b, SP8c done 2026-12-10. **Next: SP9.**
+Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, SP8b, SP8c done 2026-12-10; SP9 done 2026-12-11. **Spells section COMPLETE.**
 
 ### Step 0: decisions
 
@@ -326,3 +326,7 @@ Celestial too (Radiant) as drafted. SP1–SP5 done 2026-12-09; SP6, SP7, SP8a, S
       (the bestiary creature can be hit and killed).
 - **SP9** Close-out: `npc_classification_ignore_` list drops the spells built here;
   `SPELL_IMPLEMENTATION_PLAN.md` and `OPEN_ITEMS.md` ticked; one live check on `./run.sh`.
+  **Code + docs done 2026-12-11**: Light, Major Image, Shapechange, Wind Walk leave the ignore
+  list (baked-in default in `combat_turn.cpp` and `npc_automation_config.json`), so an NPC that
+  knows one now classifies as a Caster; Minor Illusion and Mage Hand stay (not built, D1).
+  `tests/test_npc_automation.py` pins it (322/0). Live-checked 2026-12-11. **Spells section complete.**

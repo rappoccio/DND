@@ -1144,6 +1144,9 @@ def test_control_priority_config_loaded():
     # present in BOTH the baked-in defaults and the shipped file — the names other tests rely on
     assert "Hold Person" in priority and "Hypnotic Pattern" in priority
     assert "speak with animals" in ignore
+    # ADDRESSING_OPEN_ITEMS.md SP9: spells wired in the Spells pass now count toward Caster
+    for built in ("light", "major image", "shapechange", "wind walk"):
+        assert built not in ignore, f"{built} is combat-wired now and must not be ignored"
     print("✅ test_control_priority_config_loaded passed")
 
 

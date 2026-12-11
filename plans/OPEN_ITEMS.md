@@ -57,20 +57,22 @@ Step 0 frozen 2026-11-16; **MC1–MC7 not started** (`tests/test_multiclass_pcs.
 ### Spells (`plans/SPELL_IMPLEMENTATION_PLAN.md`, `CANTRIP_SCALING_HANDOFF.md`)
 None of these have a name-keyed path or a special payload in `spells.json`:
 - [done 2026-12-09, SP1] ~~**Vicious Mockery bug**: still `attack_type: AttackRoll`, should be a WIS save.~~
-- [code] Tier 2 deferred: Holy Aura, Globe of Invulnerability, Antimagic Field, Time Stop
-- [code] Tier 3 transform: Animal Shapes, Shapechange (wire onto `activateWildShape`)
-- [code] Tier 3 companions: Find Familiar, Find Steed; Animate Objects (kept deferred)
+- [done 2026-12-10, SP6–SP7] ~~Tier 2 deferred: Holy Aura, Globe of Invulnerability, Time Stop~~ (Antimagic Field not planned, below)
+- [done 2026-12-09, SP5] ~~Tier 3 transform: Animal Shapes, Shapechange (wire onto `activateWildShape`)~~
+- [done 2026-12-10, SP8a] ~~Tier 3 companions: Find Familiar, Find Steed~~; Animate Objects (kept deferred)
 - ~~[decide] Tier 4: Resurrection, True Resurrection, Reincarnate, True Seeing, Darkvision,
   Pass without Trace, Goodberry~~ — decided 2026-12-09: not planned (no combat utility);
   in `memory/known_limitations.md`. Same for Group B lures, Mage Hand, Animate Objects,
   Antimagic Field (deferred to a later pass). Rest: `plans/ADDRESSING_OPEN_ITEMS.md` *Spells*.
-- [code] Tier 5 A terrain: Move Earth, Passwall, Fabricate, Major Image
-- [code] Tier 5 B illusion lures: Minor Illusion, Project Image, Simulacrum (new NPC behavior)
-- [code] Tier 5 C: Mage Hand (utility uses)
+- [done 2026-12-09, SP4] ~~Tier 5 A terrain: Move Earth, Passwall, Fabricate, Major Image~~
+- [not planned, D1] Tier 5 B illusion lures: Minor Illusion, Project Image, Simulacrum (new NPC behavior)
+- [not planned, D1] Tier 5 C: Mage Hand (utility uses)
 - [done 2026-12-09, SP3] ~~Tier 5 D: Wind Walk, Etherealness (the DM-set Untouchable condition partly covers it)~~
 - [done 2026-12-09, SP2] ~~Tier 5 F: Light (spell), Antipathy/Sympathy, Shillelagh, Absorb Elements (missing
   from `spells.json` entirely)~~
-- Verify: the 7 conjure summons in `summons.json` are `"verified": false` approximations.
+- [done 2026-12-10, SP8b–SP8c] ~~Verify: the 7 conjure summons in `summons.json` are `"verified": false` approximations.~~
+  Planar Ally and Gate stay labeled approximations (no SRD block).
+- [done 2026-12-11, SP9] ~~`npc_classification_ignore_` drops the spells built in this pass~~ (Light, Major Image, Shapechange, Wind Walk).
 
 ### Monsters (`plans/Monster Functionality Needed.md`) — COMPLETE 2026-12-09
 - ~~[code] Revenant: regain 10 HP/turn unless it took fire/radiant~~ — already in the data

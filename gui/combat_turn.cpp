@@ -3378,9 +3378,9 @@ void NpcState::loadConfig() const noexcept
     classification_ignore_ = {
         "speak with animals", "elementalism", "detect thoughts", "mage hand",
         "create or destroy water", "thaumaturgy", "mending", "druidcraft", "control weather",
-        "light", "scrying", "mage armor", "locate object", "legend lore", "arcane eye",
-        "detect magic", "tongues", "phantom steed", "minor illusion", "major image",
-        "disguise self", "shapechange", "commune", "wind walk", "creation", "levitate",
+        "scrying", "mage armor", "locate object", "legend lore", "arcane eye",
+        "detect magic", "tongues", "phantom steed", "minor illusion",
+        "disguise self", "commune", "creation", "levitate",
         "dancing lights", "guidance", "animal messenger", "animal friendship",
         "pass without trace", "hallucinatory terrain", "unseen servant",
         "detect evil and good", "nondetection", "feather fall"};
