@@ -3345,6 +3345,9 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     const bool tgt_within_5ft_at_attack =
         footprintDistance(atk_pt.origin, atk_pt.agent->getSize(),
                           tgt_pt.origin, tgt_pt.agent->getSize()) <= 1;
+    // Charger (D9): judged before any rider moves the target. Any attack ends the charge, hit or miss.
+    const bool charged_at_attack = isChargeOn(bm, action.attacker_idx, action.target_idx);
+    mv_.clearLastWalk(action.attacker_idx);
     Weapon w = s.w;
     AttackResult r = s.r;
     bool adv = s.adv, dis = s.dis;
@@ -3810,6 +3813,26 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         if (qualifies || updated_atk_cond.shield_bash_available) {
             updated_atk_cond.shield_bash_available = qualifies;
             updated_atk_cond.shield_bash_target    = qualifies ? action.target_idx : -1;
+            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
+        }
+    }
+
+    // ── Charger Charge Attack (ADDRESSING_OPEN_ITEMS.md D9) — on a melee hit after a charge ─
+    // A hit with a melee attack roll (a Melee weapon not thrown, or an Unarmed Strike) as part of the
+    // Attack action on the charger's own turn, right after a straight 10-ft+ approach to this target;
+    // once per turn. The GUI offers +1d8 / Push / Skip (riders.offer_charge_attack → applyChargeAttack);
+    // the NpcDriver takes +1d8 (autoChargeAttack). Each attack replaces the offer.
+    if (atk_stats.hasFeat("Charger")) {
+        const bool qualifies = r.hit && charged_at_attack && !s.was_thrown &&
+            (w.type == WeaponType::Melee || w.name == "Unarmed" || w.name == "MonkUnarmed") &&
+            !action.opportunity && action.attack_slot != "bonus" && !atk_cond.charge_attack_used &&
+            (ctx_.turn_agent_idx_ < 0 || ctx_.turn_agent_idx_ == action.attacker_idx);
+        if (qualifies || updated_atk_cond.charge_attack_available) {
+            updated_atk_cond.charge_attack_available = qualifies;
+            updated_atk_cond.charge_attack_target    = qualifies ? action.target_idx : -1;
+            updated_atk_cond.charge_attack_crit      = qualifies && r.critical;
+            updated_atk_cond.charge_attack_phys      = qualifies && !r.physical_damage_types.empty()
+                ? static_cast<int>(r.physical_damage_types.front()) : -1;
             bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
         }
     }

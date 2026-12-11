@@ -1229,6 +1229,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("shield_bash_available", &Agent::Conditions::shield_bash_available)
         .def_readwrite("shield_bash_used", &Agent::Conditions::shield_bash_used)
         .def_readwrite("shield_bash_target", &Agent::Conditions::shield_bash_target)
+        .def_readwrite("charge_attack_available", &Agent::Conditions::charge_attack_available)
+        .def_readwrite("charge_attack_used", &Agent::Conditions::charge_attack_used)
+        .def_readwrite("charge_attack_target", &Agent::Conditions::charge_attack_target)
+        .def_readwrite("charge_attack_crit", &Agent::Conditions::charge_attack_crit)
         .def_readwrite("divine_smite_available", &Agent::Conditions::divine_smite_available)
         .def_readwrite("divine_smite_used", &Agent::Conditions::divine_smite_used)
         .def_readwrite("eldritch_smite_available", &Agent::Conditions::eldritch_smite_available)
@@ -2504,6 +2508,14 @@ void bindTypes(py::module_& m) {
         .def_readonly("saved",         &ShieldBashResult::saved)
         .def_readonly("pushed_ft",     &ShieldBashResult::pushed_ft)
         .def_readonly("knocked_prone", &ShieldBashResult::knocked_prone);
+
+    // ── ChargeAttackResult ───────────────────────────────────────────────────
+    py::class_<ChargeAttackResult>(m, "ChargeAttackResult")
+        .def_readonly("valid",        &ChargeAttackResult::valid)
+        .def_readonly("bonus_damage", &ChargeAttackResult::bonus_damage)
+        .def_readonly("pushed_ft",    &ChargeAttackResult::pushed_ft)
+        .def_readonly("too_large",    &ChargeAttackResult::too_large)
+        .def_readonly("hp_after",     &ChargeAttackResult::hp_after);
 
     // ── StunningStrikeResult ──────────────────────────────────────────────────
     py::class_<StunningStrikeResult>(m, "StunningStrikeResult")

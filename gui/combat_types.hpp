@@ -305,6 +305,15 @@ struct ToppleResult {
     bool toppled = false; // target failed the save and is now Prone
 };
 
+// Result of Charger's Charge Attack (2024): +1d8 damage or a push of up to 10 ft.
+struct ChargeAttackResult {
+    bool valid = false;          // charge_attack_available was set on the attacker (a qualifying hit)
+    int  bonus_damage = 0;       // +1d8 chosen: damage dealt after the target's resistances
+    int  pushed_ft = 0;          // push chosen: feet the target moved (0 if blocked)
+    bool too_large = false;      // push chosen, but the target is more than one size larger (no push)
+    int  hp_after = 0;           // the target's HP after the bonus damage
+};
+
 // Result of Shield Master's Shield Bash (2024): STR save, then push 5 ft or Prone on a failure.
 struct ShieldBashResult {
     bool valid = false;          // shield_bash_available was set on the attacker (a qualifying hit)

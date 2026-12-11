@@ -199,6 +199,10 @@ bool CombatEngine::moveAgent(BattleMap& bm, int idx, Cell newOrigin, MovementTyp
     // flight. Copied now, before anything else can move a creature and replace lastMovePath().
     const std::vector<Cell> pathCells = movedThrough(bm.lastMovePath(), oldOrigin, newOrigin, type);
 
+    // Charger (D9): remember a walk's route for a Charge Attack; any other kind of move clears it.
+    if (type == MovementType::Walk) mv_.setLastWalk(idx, pathCells);
+    else                            mv_.clearLastWalk(idx);
+
     if (newOrigin != oldOrigin) detonateBoomingBlade(bm, idx);
 
     // NPC turn playback: record the route actually taken (no-op unless an automated turn is
@@ -284,6 +288,7 @@ bool CombatEngine::jumpAgent(BattleMap& bm, int idx, Cell newOrigin, bool is_run
     // Delegate to BattleMap for jump logic
     if (!bm.jumpAgent(idx, newOrigin, is_running))
         return false;
+    mv_.clearLastWalk(idx);   // Charger (D9): a jump is not a walk
 
     if (newOrigin != oldOrigin) detonateBoomingBlade(bm, idx);
 

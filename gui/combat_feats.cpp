@@ -547,6 +547,98 @@ void CombatEngine::autoGiantAncestry(BattleMap& bm, int attacker_idx)
     (void)applyGiantAncestryOnHit(bm, attacker_idx, scratch);
 }
 
+// ── Charger (2024, ADDRESSING_OPEN_ITEMS.md D9) ─────────────────────────────
+
+bool CombatEngine::isChargeOn(const BattleMap& bm, int attacker_idx, int target_idx) const
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return false;
+    const std::vector<Cell>* route = mv_.lastWalk(attacker_idx);
+    if (!route || route->size() < 3) return false;                      // at least 10 ft (two steps)
+    const PlacedAgent& me  = agents[static_cast<std::size_t>(attacker_idx)];
+    const PlacedAgent& tgt = agents[static_cast<std::size_t>(target_idx)];
+    if (route->back() != me.origin) return false;                       // moved some other way since
+    if (*route != getCellsAlongPath(route->front(), route->back())) return false;   // straight
+    const int ms = me.agent->getSize(), ts = tgt.agent->getSize();
+    int prev = footprintDistance(route->front(), ms, tgt.origin, ts);
+    for (std::size_t i = 1; i < route->size(); ++i) {
+        const int d = footprintDistance((*route)[i], ms, tgt.origin, ts);
+        if (d >= prev) return false;                                    // every step closer
+        prev = d;
+    }
+    return true;
+}
+
+ChargeAttackResult CombatEngine::applyChargeAttack(BattleMap& bm, int attacker_idx, bool push)
+{
+    ChargeAttackResult res;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (attacker_idx < 0 || attacker_idx >= n) return res;
+    Agent::Conditions ac = bm.getAgentConditions(attacker_idx);
+    const int t = ac.charge_attack_target;
+    const bool crit = ac.charge_attack_crit;
+    if (!ac.charge_attack_available || ac.charge_attack_used || t < 0 || t >= n) return res;
+    ac.charge_attack_available = false;
+    ac.charge_attack_used      = true;     // once per turn
+    ac.charge_attack_target    = -1;
+    ac.charge_attack_crit      = false;
+    bm.setAgentConditions(attacker_idx, ac);
+    res.valid = true;
+
+    if (push) {
+        const int asz = agents[static_cast<std::size_t>(attacker_idx)].agent->getSize();
+        const int tsz = agents[static_cast<std::size_t>(t)].agent->getSize();
+        if (tsz > asz + 1) {                                            // same test as Crusher
+            res.too_large = true;
+            log_("{}: Charge Attack — {} is too large to push", agentName(bm, attacker_idx), agentName(bm, t));
+        } else {
+            const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
+            res.pushed_ft = bm.forceMoveAgent(t, origin, 10) * 5;
+            log_("{}: Charge Attack pushes {} {} ft", agentName(bm, attacker_idx), agentName(bm, t), res.pushed_ft);
+        }
+        res.hp_after = bm.getAgentStats(t).hp_cur;
+        return res;
+    }
+
+    // +1d8 to the attack's damage roll: the hit's (first) damage type, doubled on a Critical Hit.
+    const Agent::Stats as = bm.getAgentStats(attacker_idx);
+    const Agent::Stats ts = bm.getAgentStats(t);
+    const int raw = roll(8) + (crit ? roll(8) : 0);
+    const PhysicalDamage_t pt = ac.charge_attack_phys >= 0
+        ? static_cast<PhysicalDamage_t>(ac.charge_attack_phys) : PhysicalDamage_t::Bludgeoning;
+    const float mult = effectivePhysicalDamageMult(as, ts, pt, &bm, t);
+    const int dmg = std::max(0, static_cast<int>(static_cast<float>(raw) * mult));
+    res.bonus_damage = dmg;
+    if (dmg > 0) damageAgent(bm, t, dmg);
+    res.hp_after = bm.getAgentStats(t).hp_cur;
+    log_("{}: Charge Attack — +{} damage to {} ({}d8)", agentName(bm, attacker_idx), dmg,
+         agentName(bm, t), crit ? 2 : 1);
+    if (dmg > 0) {
+        checkConcentrationOnDamage(bm, t, dmg, attacker_idx);
+        processDamageTaken(bm, t, dmg);
+    }
+    return res;
+}
+
+void CombatEngine::autoChargeAttack(BattleMap& bm, int attacker_idx)
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (attacker_idx < 0 || attacker_idx >= n) return;
+    const Agent::Conditions c = bm.getAgentConditions(attacker_idx);
+    if (!c.charge_attack_available) return;
+    const int t = c.charge_attack_target;
+    if (t < 0 || t >= n || bm.getAgentStats(t).hp_cur <= 0) {           // nothing to gain: keep the use
+        Agent::Conditions keep = c;
+        keep.charge_attack_available = false;
+        keep.charge_attack_target    = -1;
+        bm.setAgentConditions(attacker_idx, keep);
+        return;
+    }
+    (void)applyChargeAttack(bm, attacker_idx, /*push=*/false);
+}
+
 bool CombatEngine::canCloudsJaunt(const BattleMap& bm, int idx) const
 {
     if (!featureReady(bm, idx)) return false;

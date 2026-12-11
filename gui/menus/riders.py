@@ -131,6 +131,48 @@ def offer_shield_bash(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_
                    on_cancel=lambda: _apply(None))
 
 
+def offer_charge_attack(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, chained=False, on_done=None):
+    """Charger Charge Attack (ADDRESSING_OPEN_ITEMS.md D9): after a melee hit in the Attack action that
+    ended a straight approach of 10 ft or more toward the target, +1d8 damage or push the target up to
+    10 ft (no more than one size larger), once per turn. Resolved in C++ via apply_charge_attack.
+    chained=True: a preceding rider already logged the HIT line. on_done runs the next pending prompt
+    (Shield Bash, a weapon Mastery)."""
+    def _apply(push):
+        if not chained:
+            app._combat_log_add(atk_msg)
+        if push is not None:
+            res = app.combat.apply_charge_attack(app.bm, atk_idx, push)
+            if res.valid:
+                if not push:
+                    app._combat_log_add(f"{atk_name}'s charge deals +{res.bonus_damage} damage to {tgt_name} "
+                                        f"(Charger, HP {res.hp_after}).")
+                    if res.bonus_damage > 0:
+                        app._spawn_flash(target_idx, f"-{res.bonus_damage}", FLASH_BAD)
+                elif res.too_large:
+                    app._combat_log_add(f"{tgt_name} is too large for {atk_name}'s charge to push.")
+                else:
+                    app._combat_log_add(f"{atk_name}'s charge pushes {tgt_name} {res.pushed_ft} ft (Charger).")
+        else:
+            c = app.combat.get_agent_conditions(app.bm, atk_idx)
+            c.charge_attack_available = False    # declined: this hit's offer is gone
+            c.charge_attack_target = -1
+            app.combat.set_agent_conditions(app.bm, atk_idx, c)
+        app._flush_combat_log()
+        app._sync_spell_effect_cache()
+        app._mark_fog_dirty()
+        if on_done:
+            on_done()
+        else:
+            app._update_attack_overlay()
+    options = [
+        ("Charge: +1d8 damage", lambda: _apply(False)),
+        ("Charge: push up to 10 ft", lambda: _apply(True)),
+        ("Skip Charge Attack", lambda: _apply(None)),
+    ]
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Charge Attack (Charger)", options,
+                   on_cancel=lambda: _apply(None))
+
+
 def offer_topple(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx, chained=False):
     """Topple weapon mastery: optionally force a CON save or knock the target Prone.
     The save + prone are resolved in C++ via apply_topple, which clears the flag. When chained=True

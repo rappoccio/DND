@@ -173,6 +173,17 @@ public:
     // skipped (use kept) when the target is already Prone or down.
     ShieldBashResult applyShieldBash(BattleMap& bm, int attacker_idx, int target_idx, bool knock_prone);
     void autoShieldBash(BattleMap& bm, int attacker_idx);
+
+    // Charger (2024, ADDRESSING_OPEN_ITEMS.md D9) — Charge Attack. isChargeOn: the attacker's last
+    // walk this turn (MovementController::lastWalk) is a charge on `target_idx` — at least 10 ft,
+    // straight (the route is the straight line between its ends), every step closer to the target,
+    // and the attacker still stands at its end. A melee hit in the Attack action after one sets
+    // charge_attack_available (applyAttackResult); applyChargeAttack resolves it: +1d8 damage
+    // (doubled on a crit) of the hit's type, or a push of up to 10 ft (push=true) when the target is
+    // no more than one size larger. Once per turn. autoChargeAttack is the NPC path (D10): +1d8.
+    [[nodiscard]] bool isChargeOn(const BattleMap& bm, int attacker_idx, int target_idx) const;
+    ChargeAttackResult applyChargeAttack(BattleMap& bm, int attacker_idx, bool push);
+    void autoChargeAttack(BattleMap& bm, int attacker_idx);
     // DEX save for half (D4): rules::dexSaveForHalf (Rogue Evasion, then Shield Master Interpose
     // Shield, which spends the reaction) plus its log line. Returns the damage the target takes.
     int applyDexSaveForHalf(BattleMap& bm, int target_idx, bool saved, int damage, bool half_on_success = true);

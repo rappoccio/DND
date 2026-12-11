@@ -963,7 +963,7 @@ GENERAL_FEATS = [
     ("Telekinetic",            "in",   "Bonus-action shove 5 ft (STR save, 30 ft)"),
     ("Weapon Master",          "in",   "Use one weapon's Mastery property (Nick)"),
     ("Poisoner",               "in",   "Poison damage ignores resistance (Potent Poison)"),
-    ("Charger",                "soon", "+10 ft Dash; charge bonus"),
+    ("Charger",                "in",   "+10 ft Dash; +1d8 or push after a 10-ft straight charge"),
     ("Fey Touched",            "in",   "Misty Step + 1 Div/Ench spell, 1 free cast each"),
     ("Shadow Touched",         "in",   "Invisibility + 1 Ill/Necro spell, 1 free cast each"),
     ("Mounted Combatant",      "note", "No mount system modelled"),

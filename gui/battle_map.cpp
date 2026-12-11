@@ -1043,8 +1043,11 @@ void BattleMap::applyDash(int idx) noexcept
     if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return;
     auto& pa = placedAgents_[idx];
     pa.agent->dash();
-    pa.agent->addMovement(pa.agent->getStats().speed_walk, pa.agent->getStats().speed_fly,
-                          pa.agent->getStats().speed_swim, pa.agent->getStats().speed_burrow);
+    const Agent::Stats& st = pa.agent->getStats();
+    // Charger (2024, ADDRESSING_OPEN_ITEMS.md D9) — Improved Dash: 10 ft more Speed, walk and fly.
+    const int charger = st.hasFeat("Charger") ? 10 : 0;
+    pa.agent->addMovement(st.speed_walk + charger, st.speed_fly + (st.speed_fly > 0 ? charger : 0),
+                          st.speed_swim, st.speed_burrow);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

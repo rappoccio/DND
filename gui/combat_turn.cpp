@@ -272,6 +272,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
     // Reset slip distance counter and slipped flag for the new turn
     mv_.resetSlipDistance(agent_idx);
     agents[static_cast<std::size_t>(agent_idx)].agent->setSlippedThisTurn(false);
+    mv_.clearLastWalk(agent_idx);   // Charger (D9): a charge never carries over from a past turn
 
     // General feats — expire enhanced-crit marks that this agent set on a victim "until the start
     // of your next turn" (Crusher: attackers Advantage vs victim; Slasher: victim's attacks at
@@ -2627,6 +2628,7 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
     const auto gloomAfterHit = [&]() -> bool {
         autoGiantAncestry(bm, agent_idx);    // Goliath Fire / Frost / Hill on the hit (SP6)
         autoShieldBash(bm, agent_idx);       // Shield Master: Prone on the hit (GF4, D10)
+        autoChargeAttack(bm, agent_idx);     // Charger: +1d8 on the hit (GF7, D10)
         autoDreadfulStrike(bm, agent_idx);
         if (st.sudden_strike_launched) return false;
         const std::vector<int> ss = suddenStrikeTargets(bm, agent_idx);

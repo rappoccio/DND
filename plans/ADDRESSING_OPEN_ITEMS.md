@@ -342,7 +342,7 @@ pass: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring
 
 **Step 0 FROZEN 2026-12-11** (user): D3, D4, D6, D9, D10 agreed as drafted; D8 includes the
 reach-weapon OA fix; D1, D2, D5, D7 as drafted. Changes need a dated amendment with a reason.
-GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0215cb4 (325/0). GF4 committed cce3e31 (326/0). GF5 committed 122acfa (327/0). GF6 done (327/0, uncommitted). Along the way: two grants
+GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0215cb4 (325/0). GF4 committed cce3e31 (326/0). GF5 committed 122acfa (327/0). GF6 committed f5691d0 (327/0). GF7 done (328/0, uncommitted). Along the way: two grants
 of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 (`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
 
@@ -479,7 +479,13 @@ of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
   is now bound. The arena's `auto_reaction` already takes the first option (D10).
 - **GF7** Charger (D9). Test: Dash adds speed + 10; a 10-ft straight approach then a hit →
   prompt, +1d8 and Push each work; a bent route, a 5-ft approach, a move away, or an attack
-  in between → no charge; once per turn; a target two sizes larger can't be pushed.
+  in between → no charge; once per turn; a target two sizes larger can't be pushed. **Done 2026-12-11 (328/0)**,
+  `tests/test_charger.py`. The route lives in `MovementController::lastWalk` (set by every committed
+  walk in `CombatEngine::moveAgent`; cleared by any other move type, a jump, any attack, and turn
+  start); `isChargeOn` also requires the charger still to stand at the route's end. The charge is
+  judged before any on-hit rider moves the target. +1d8 is of the hit's first physical type
+  (Bludgeoning if none), 2d8 on a crit. The push uses Crusher's size test (footprint ≤ attacker + 1).
+  Prompt order on one hit: Charge → Shield Bash → Mastery. NPCs take +1d8 (`autoChargeAttack`).
 - **GF8** Close-out. `dialogs.py` status tags to "in"; `GENERAL_FEATS_PLAN.md`,
   `OPEN_ITEMS.md` and `memory/known_limitations.md` updated; one live check on `./run.sh`
   (Fey Touched cast, Shield Bash prompt, Reactive Strike, a charge).

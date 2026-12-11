@@ -1652,6 +1652,11 @@ namespace rpg {
       bool shield_bash_available{false};         // Shield Master (2024): this melee-weapon hit (Attack action, own turn, target within 5 ft, Shield held) may Shield Bash
       bool shield_bash_used{false};              // Shield Master: Shield Bash already used this turn (once per turn)
       int  shield_bash_target{-1};               // Shield Master: the creature the qualifying hit struck
+      bool charge_attack_available{false};       // Charger (2024): this melee hit (Attack action, own turn) ended a straight 10-ft+ approach to the target
+      bool charge_attack_used{false};            // Charger: Charge Attack already used this turn (once per turn)
+      int  charge_attack_target{-1};             // Charger: the creature the qualifying hit struck
+      bool charge_attack_crit{false};            // Charger: the qualifying hit was a Critical Hit (the +1d8 doubles)
+      int  charge_attack_phys{-1};               // Charger: the hit's first physical damage type (PhysicalDamage_t), -1 if none
       bool divine_smite_available{false};   // Paladin: a melee/unarmed hit can apply Divine Smite this attack
       bool divine_smite_used{false};        // Paladin: Divine Smite already used this turn (bonus action, once per turn)
       bool eldritch_smite_available{false}; // Warlock (Eldritch Smite, inv 15): a pact-weapon hit can expend a pact slot this attack
@@ -1847,6 +1852,11 @@ namespace rpg {
       conditions_.shield_bash_available         = false;
       conditions_.shield_bash_used              = false;
       conditions_.shield_bash_target            = -1;
+      conditions_.charge_attack_available       = false;
+      conditions_.charge_attack_used            = false;
+      conditions_.charge_attack_target          = -1;
+      conditions_.charge_attack_crit            = false;
+      conditions_.charge_attack_phys            = -1;
       conditions_.psychic_blades_available      = false;
       conditions_.psychic_blades_used           = false;
       conditions_.divine_smite_available       = false;

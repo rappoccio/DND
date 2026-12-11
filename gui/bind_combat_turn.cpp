@@ -313,6 +313,17 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("knock_prone"),
              "Shield Master Shield Bash: after a qualifying hit (conditions.shield_bash_available), the\n"
              "target makes a STR save (DC 8 + STR mod + PB) or is pushed 5 ft / knocked Prone. Once per turn.")
+        .def("is_charge_on",
+             &CombatEngine::isChargeOn,
+             py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"),
+             "Charger: the attacker's last walk this turn is a charge on the target (10 ft+, straight,\n"
+             "every step closer, and it still stands at the end).")
+        .def("apply_charge_attack",
+             &CombatEngine::applyChargeAttack,
+             py::arg("battle_map"), py::arg("attacker_idx"), py::arg("push"),
+             "Charger Charge Attack after a qualifying hit (conditions.charge_attack_available): +1d8\n"
+             "damage (doubled on a crit), or push=True to push the target up to 10 ft if it is no more\n"
+             "than one size larger. Once per turn.")
         .def("apply_armor_multipliers",
              &CombatEngine::applyArmorMultipliers,
              py::arg("battle_map"), py::arg("agent_idx"),

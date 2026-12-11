@@ -39,6 +39,9 @@
 
 #include <algorithm>
 #include <unordered_map>
+#include <vector>
+
+#include "cell.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -79,6 +82,7 @@ public:
         flyRemaining_.clear();
         swimRemaining_.clear();
         burrowRemaining_.clear();
+        lastWalk_.clear();
     }
 
     // ── Slipping terrain (ice/grease) ─────────────────────────────────────
@@ -93,6 +97,16 @@ public:
         return counter;
     }
 
+    // ── Charger: the agent's last walk this turn (ADDRESSING_OPEN_ITEMS.md D9) ──
+    // The route (origin → … → dest, inclusive) of the agent's most recent walk. Any other move,
+    // an attack, or the start of its turn clears it; a Charge Attack reads it.
+    void setLastWalk(int agent_idx, std::vector<Cell> route) { lastWalk_[agent_idx] = std::move(route); }
+    void clearLastWalk(int agent_idx) noexcept { lastWalk_.erase(agent_idx); }
+    [[nodiscard]] const std::vector<Cell>* lastWalk(int agent_idx) const noexcept {
+        auto it = lastWalk_.find(agent_idx);
+        return it != lastWalk_.end() ? &it->second : nullptr;
+    }
+
     // ── Serialization (COMBAT_REFACTOR_PLAN.md R4/R5) ─────────────────────
     // Int-keyed maps serialize as arrays of {agent, feet} objects rather than relying
     // on nlohmann's handling of a non-string key — the same choice R3 made for
@@ -104,6 +118,7 @@ public:
             {"swim_remaining",   mapToJson(swimRemaining_)},
             {"burrow_remaining", mapToJson(burrowRemaining_)},
             {"slip_distance",    mapToJson(slipDistanceMoved_)},
+            {"last_walk",        walksToJson()},
         };
     }
 
@@ -113,6 +128,14 @@ public:
         mapFromJson(j, "swim_remaining",   swimRemaining_);
         mapFromJson(j, "burrow_remaining", burrowRemaining_);
         mapFromJson(j, "slip_distance",    slipDistanceMoved_);
+        lastWalk_.clear();
+        if (auto it = j.find("last_walk"); it != j.end())
+            for (const auto& entry : *it) {
+                std::vector<Cell> route;
+                for (const auto& c : entry.value("route", nlohmann::json::array()))
+                    route.push_back(Cell{c.at(0).get<int>(), c.at(1).get<int>()});
+                lastWalk_[entry.value("agent", 0)] = std::move(route);
+            }
     }
 
 private:
@@ -143,6 +166,19 @@ private:
             for (const auto& entry : *it)
                 m[entry.value("agent", 0)] = entry.value("feet", 0);
     }
+
+    [[nodiscard]] nlohmann::json walksToJson() const {
+        nlohmann::json out = nlohmann::json::array();
+        for (const auto& [agent, route] : lastWalk_) {
+            nlohmann::json cells = nlohmann::json::array();
+            for (const Cell& c : route) cells.push_back({c.col, c.row});
+            out.push_back({{"agent", agent}, {"route", cells}});
+        }
+        return out;
+    }
+
+    // Charger: each agent's last walk this turn (see setLastWalk).
+    std::unordered_map<int, std::vector<Cell>> lastWalk_;
 
     // Movement budgets for the current turn. Key = agent_idx; value = remaining feet.
     Budget walkRemaining_;
