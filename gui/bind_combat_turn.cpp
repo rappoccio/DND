@@ -34,7 +34,11 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
                     &CombatEngine::attackModifier,
                     py::arg("weapon"), py::arg("stats"),
                     "Total attack-roll modifier for weapon + attacker stats.")
-        .def("roll",              &CombatEngine::roll,            py::arg("sides"), py::arg("modifier") = 0)
+        .def_static("pole_strike_weapon",
+                    [](const Weapon& w) { return rules::poleStrikeWeapon(w); },
+                    py::arg("weapon"),
+                    "Polearm Master Pole Strike: a Quarterstaff, a Spear, or a Heavy Reach melee weapon.")
+        .def("roll",             &CombatEngine::roll,            py::arg("sides"), py::arg("modifier") = 0)
         .def("roll_advantage",    &CombatEngine::rollAdvantage,   py::arg("sides"), py::arg("modifier") = 0)
         .def("roll_disadvantage", &CombatEngine::rollDisadvantage,py::arg("sides"), py::arg("modifier") = 0)
         .def("grant_pending_advantage", &CombatEngine::grantPendingAdvantage, py::arg("advantage") = true,

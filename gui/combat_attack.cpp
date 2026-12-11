@@ -2579,6 +2579,23 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
             return false;
         }
     }
+    // Polearm Master — Pole Strike (GF5, D7): a use-time override on this copy of the weapon, like
+    // Shillelagh — the stored weapon is never changed. The primary die becomes 1d4 Bludgeoning.
+    if (action.pole_strike) {
+        if (!atk_pt.agent->getStats().hasFeat("Polearm Master") || !rules::poleStrikeWeapon(w)) {
+            log_("{} can't Pole Strike with {} — it takes Polearm Master and a Quarterstaff, a Spear, "
+                 "or a Heavy Reach weapon", agentName(bm, action.attacker_idx), w.name);
+            return false;
+        }
+        if (w.physicalDamageRolls.empty()) w.physicalDamageRolls.emplace_back();
+        auto& primary    = w.physicalDamageRolls.front();
+        primary.num_dice = 1;
+        primary.die_size = 4;
+        primary.type     = Bludgeoning;
+        log_("{} makes a Pole Strike with the butt of the {} (1d4 Bludgeoning)",
+             agentName(bm, action.attacker_idx), w.name);
+    }
+
     // Note: an off-hand (Two-Weapon Fighting) attack uses the same attack roll as any other —
     // proficiency to-hit DOES apply (RAW). The only off-hand penalty is on damage (no positive
     // ability mod unless the Two-Weapon Fighting style), handled in rollDamage via w.off_hand.

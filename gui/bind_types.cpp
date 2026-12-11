@@ -3003,6 +3003,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("bite_empower", &Attack::bite_empower,
                        "Dhampir Vampiric Bite empowerment: 0 none, 1 Drain, 2 Strengthen. Read only "
                        "for the \"Vampiric Bite\" weapon; spends one of the Dhampir's PB uses.")
+        .def_readwrite("pole_strike",  &Attack::pole_strike,
+                       "Polearm Master Pole Strike: the weapon's primary die becomes 1d4 Bludgeoning for "
+                       "this attack. Refused without the feat or a qualifying weapon.")
         .def("__repr__", [](const Attack& a){
             std::string s = "<Attack atk=" + std::to_string(a.attacker_idx)
                  + " tgt=" + std::to_string(a.target_idx)

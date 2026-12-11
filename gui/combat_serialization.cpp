@@ -67,7 +67,7 @@ namespace rpg {
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     Attack,
     attacker_idx, target_idx, weapon_idx, is_offhand, no_ability_damage,
-    attack_slot, opportunity, thrown)
+    attack_slot, opportunity, thrown, pole_strike)
 
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     SpellAction,

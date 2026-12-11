@@ -342,7 +342,7 @@ pass: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring
 
 **Step 0 FROZEN 2026-12-11** (user): D3, D4, D6, D9, D10 agreed as drafted; D8 includes the
 reach-weapon OA fix; D1, D2, D5, D7 as drafted. Changes need a dated amendment with a reason.
-GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0215cb4 (325/0). GF4 done 2026-12-11 (326/0). Along the way: two grants
+GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0215cb4 (325/0). GF4 committed cce3e31 (326/0). GF5 done 2026-12-11 (327/0). Along the way: two grants
 of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 (`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
 
@@ -462,7 +462,12 @@ of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
   or without a reaction; Evasion results unchanged at all four sites.
 - **GF5** Polearm Master Pole Strike (D7). Test: after an Attack-action swing with a Glaive,
   Pole Strike deals 1d4 Bludgeoning + mod; not offered with a Longsword or before the Attack
-  action; spends the Bonus Action; the Glaive's stored damage is unchanged.
+  action; spends the Bonus Action; the Glaive's stored damage is unchanged. **Done 2026-12-11 (327/0)**,
+  `tests/test_polearm_master.py`. Engine: `Attack.pole_strike`, validated and applied to the local
+  weapon copy in `determineAdvantage` (`rules::poleStrikeWeapon`, bound as
+  `CombatEngine.pole_strike_weapon`). GUI: `app.pole_strike_weapon` records this turn's qualifying
+  Attack-action swing; `start_pole_strike` reuses Hew's pause/resume stash. With Shillelagh active
+  on a Quarterstaff, Shillelagh's die still wins over the d4 (left as is).
 - **GF6** Polearm Master Reactive Strike + reach OAs (D8). Test: a creature walking into a
   Glaive's 10-ft reach → `EnteredReach` window, strike resolves, move completes; Disengage
   doesn't stop it; a plain Glaive wielder (no feat) gets an OA when a creature leaves 10 ft;

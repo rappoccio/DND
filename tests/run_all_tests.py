@@ -283,6 +283,7 @@ test_scripts = [
     "test_guarded_mind.py",
     "test_war_caster_reactive_spell.py",
     "test_shield_master.py",
+    "test_polearm_master.py",
     "test_legendary.py",
     "test_turn_start.py",
     "test_npc_automation.py",

@@ -35,6 +35,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cctype>
 #include <format>
 #include <random>
 #include <string>
@@ -144,6 +145,18 @@ inline std::pair<int, int> shillelaghDie(const Agent::Stats& s) noexcept
     if (lvl >= 11) return {1, 12};
     if (lvl >= 5)  return {1, 10};
     return {1, 8};
+}
+
+// Polearm Master — Pole Strike (GF5, D7): the weapons that have an opposite end to strike with —
+// a Quarterstaff, a Spear, or a Heavy melee weapon with Reach. Matched by name like Shillelagh,
+// so "Quarterstaff +1" and "Spear of Backbiting" qualify.
+inline bool poleStrikeWeapon(const Weapon& w)
+{
+    if (w.type != WeaponType::Melee) return false;
+    if (w.heavy && w.reach_ft >= 10) return true;
+    std::string n = w.name;
+    std::transform(n.begin(), n.end(), n.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    return n.find("quarterstaff") != std::string::npos || n.find("spear") != std::string::npos;
 }
 
 inline int attackModifier(const Weapon& w, const Agent::Stats& s) noexcept

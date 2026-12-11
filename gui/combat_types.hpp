@@ -113,6 +113,11 @@ struct Attack {
     // 1 = Drain (regain HP = the Piercing dealt), 2 = Strengthen (that much on the next attack
     // roll or ability check). Read only when the weapon is the "Vampiric Bite"; spends one use.
     int bite_empower = 0;
+    // Polearm Master Pole Strike (GF5, D7): strike with the weapon's opposite end — its primary
+    // damage die becomes 1d4 Bludgeoning for this attack only (ability mod and magic bonus stay).
+    // Refused unless the attacker has the feat and the weapon is a Quarterstaff, a Spear, or a
+    // Heavy Reach weapon (rules::poleStrikeWeapon). The GUI gates the Bonus Action timing.
+    bool pole_strike = false;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

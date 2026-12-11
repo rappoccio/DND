@@ -1008,6 +1008,11 @@ class ActionMenu:
         # ── the run the panel draws after Bite (grappled) ──
         if cond.gwm_hew_available:
             out.append(Action("gwm_hew", "Hew (Bonus Attack)", GROUP_BONUS))
+        # Polearm Master — Pole Strike (GF5, D7): after an Attack-action swing with a Quarterstaff,
+        # a Spear or a Heavy Reach weapon this turn, while the Bonus Action is free.
+        if (getattr(app, "pole_strike_weapon", -1) >= 0 and not app.bonus_used
+                and stats.has_feat("Polearm Master")):
+            out.append(Action("pole_strike", "Pole Strike (Bonus Attack)", GROUP_BONUS))
         # Blink Steps is armed by taking the Attack/Magic action, and costs nothing —
         # so it has no economy test of its own, only the band it happens to sit in.
         if app._blink_steps_ready(agent_idx):

@@ -95,7 +95,7 @@ _BON_RUN_BAND      = (
     # the Bite the engine pairs with the creature being held
     "bite_grappled",
     # Hew to Lay on Hands
-    "gwm_hew", "blink_steps", "martial_arts", "flurry_of_blows", "second_wind",
+    "gwm_hew", "pole_strike", "blink_steps", "martial_arts", "flurry_of_blows", "second_wind",
     "bm_maneuver", "one_with_shadows", "merge_shadows",
     "lay_on_hands",
     # Bard: Grant Inspiration and the College of Glamour four

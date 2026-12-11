@@ -754,6 +754,11 @@ class App:
         # An Attack action's swings still owed when Hew interrupted it with its bonus-action
         # attack: (remaining, weapon_idx, offhand, resource), or None. Restored when Hew ends.
         self.hew_paused_action_seq = None
+        # Polearm Master Pole Strike (GF5): the weapon index of this turn's Attack-action swing with
+        # a Quarterstaff / Spear / Heavy Reach weapon (-1 = none yet), and whether the armed attack
+        # is the Pole Strike (sent as Attack.pole_strike; cleared once a valid swing resolves).
+        self.pole_strike_weapon   = -1
+        self.pending_pole_strike  = False
         self.cast_setup           = pending.CastSetup()
         self.pending_horde_breaker_targets = []  # Horde Breaker: the only creatures the armed attack may strike
         self.pending_sudden_strike_targets = []  # Sudden Strike (Gloom Stalker L11): likewise
@@ -3520,6 +3525,8 @@ class App:
         self.hew_paused_action_seq = None
         self.attack_action_taken   = False   # this turn's action was the Attack action
         self.grapple_bite_used     = False   # a vampire's Bite (grappled/charmed), once a turn
+        self.pole_strike_weapon    = -1      # Pole Strike: no qualifying Attack-action swing yet
+        self.pending_pole_strike   = False
         # Every base mode but a Summon, which the turn boundary's clear disarms.
         self._disarm(pending.Attack, pending.Spell, pending.Shove, pending.Unarmed)
         self._reaction_mover_idx       = -1
@@ -8814,6 +8821,10 @@ class App:
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
                     self._start_gwm_hew(idx)
+            if action_id == "pole_strike":
+                idx = self._current_agent_idx()
+                if 0 <= idx < len(self.bm.placed_agents):
+                    app_attacks.start_pole_strike(self, idx)
             if action_id == "horde_breaker":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):

@@ -537,6 +537,7 @@ def resolve_combat_attack(app, target_idx: int):
     action.attack_slot = slot  # Pass the slot type to C++ ("action" or "bonus")
     action.thrown = attack_is_a_throw(app, atk_idx, target_idx, app.attack_seq.weapon_idx)
     action.bite_empower = app.pending_bite_empower   # read only for the "Vampiric Bite" weapon
+    action.pole_strike = bool(getattr(app, "pending_pole_strike", False))
 
     # Stash what _finish_attack needs (the app.pending_* attrs stay set across the suspend) and
     # arm it as the reaction continuation, then begin the attack.
@@ -636,6 +637,13 @@ def finish_attack(app):
         wi = action.weapon_idx
         if 0 <= wi < len(weapons) and weapons[wi].off_hand:
             mark_offhand_attack_used(app, atk_idx)
+        # Polearm Master (GF5): an Attack-action swing with a qualifying weapon opens Pole Strike;
+        # the Pole Strike itself, once made, is spent.
+        if action.pole_strike:
+            app.pending_pole_strike = False
+        elif (slot == "action" and not action.opportunity and 0 <= wi < len(weapons)
+                and rpg.CombatEngine.pole_strike_weapon(weapons[wi])):
+            app.pole_strike_weapon = wi
 
     app._flush_combat_log()
 
@@ -1282,6 +1290,30 @@ def start_gwm_hew(app, atk_idx: int):
         seq.remaining = 0
     app._start_extra_attack(weapon_idx=weapon_idx, offhand=False,
                              label="Great Weapon Master: Hew")
+    app._update_attack_overlay()
+
+
+def start_pole_strike(app, atk_idx: int):
+    """Polearm Master — Pole Strike (GF5, D7): after an Attack-action swing with a Quarterstaff, a
+    Spear or a Heavy Reach weapon, one melee attack with the weapon's other end as a Bonus Action
+    (1d4 Bludgeoning, sent as Attack.pole_strike). Taken between the Attack action's swings, it
+    parks the swings still owed and they resume after it, exactly as Hew does."""
+    wi = getattr(app, "pole_strike_weapon", -1)
+    if wi < 0:
+        return
+    if app.bonus_used:
+        app._combat_log_add("Pole Strike: bonus action already used.")
+        app._flush_combat_log()
+        return
+    if not app.combat.get_agent_stats(app.bm, atk_idx).has_feat("Polearm Master"):
+        return
+    seq = app.attack_seq
+    if seq.slot == "action" and seq.remaining > 0:
+        app.hew_paused_action_seq = (seq.remaining, seq.weapon_idx, seq.offhand, seq.resource)
+    seq.remaining = 1   # one strike, whatever bonus_attacks_remaining says
+    app.pending_pole_strike = True
+    app._start_extra_attack(weapon_idx=wi, offhand=False,
+                             label="Polearm Master: Pole Strike (1d4 Bludgeoning)")
     app._update_attack_overlay()
 
 

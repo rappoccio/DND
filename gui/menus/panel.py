@@ -274,6 +274,9 @@ def init_combat_panel(app):
     app.btn_cbt_gwm_hew = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Hew (Bonus Attack)",
                                      (190, 100, 70), (225, 135, 100), app.font_md)
+    app.btn_cbt_pole_strike = Button(pygame.Rect(px, dummy_y, W, B),
+                                     "Pole Strike (Bonus Attack)",
+                                     (190, 100, 70), (225, 135, 100), app.font_md)
     app.btn_cbt_horde_breaker = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Horde Breaker (Extra Attack)",
                                      (190, 100, 70), (225, 135, 100), app.font_md)

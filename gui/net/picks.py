@@ -136,6 +136,7 @@ def cancel_attack(app) -> None:
     app._disarm(pending.Attack)
     app.pending_horde_breaker_targets = []
     app.pending_sudden_strike_targets = []
+    app.pending_pole_strike = False
     ranger = app._current_agent_idx()
     if (app.pending_beasts_strike_targets and app._beasts_strike_paid_now
             and app._attack_arm_snapshot is not None and ranger >= 0):
