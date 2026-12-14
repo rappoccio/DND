@@ -427,8 +427,8 @@ class ActionMenu:
         if app.combat.companion_restricted(app.bm, agent_idx):
             return [Action("dodge", "Dodge", GROUP_ACTION, economy=ECONOMY_ACTION)]
 
-        # Command (Flee): the creature spends its turn moving away, so Dash is its only Action.
-        if cond.frightened or app.combat.command_flee_source(agent_idx) >= 0:
+        # Command (Flee/Approach): the creature spends its turn moving, so Dash is its only Action.
+        if cond.frightened or app.combat.command_move_source(agent_idx) >= 0:
             return [Action("dash", "Dash", GROUP_ACTION,        # arm 3 — Dash or nothing
                            economy=ECONOMY_ACTION)]
 
@@ -581,8 +581,8 @@ class ActionMenu:
         cond = app.combat.get_agent_conditions(app.bm, agent_idx)
         if cond.incapacitated or cond.unconscious:
             return []               # the whole section collapses to "[Cannot act]"
-        if app.combat.command_flee_source(agent_idx) >= 0:
-            return []               # Command (Flee): the turn is spent moving away
+        if app.combat.command_move_source(agent_idx) >= 0:
+            return []               # Command (Flee/Approach): the turn is spent moving
 
         stats = app.combat.get_agent_stats(app.bm, agent_idx)
         out: list[Action] = []

@@ -24,9 +24,9 @@ using namespace rpg;
 
 void bindCombatBard(py::class_<CombatEngine>& engine) {
     engine
-        .def("command_flee_source", &CombatEngine::commandFleeSource, py::arg("agent_idx"),
-             "The caster whose Command (Flee) binds this creature this turn, or -1. Such a creature\n"
-             "spends its turn moving away: its only Action is Dash and it takes no Bonus Action.")
+        .def("command_move_source", &CombatEngine::commandMoveSource, py::arg("agent_idx"),
+             "The caster whose Command (Flee or Approach) binds this creature this turn, or -1. Such a\n"
+             "creature spends its turn moving away or toward: its only Action is Dash, no Bonus Action.")
         .def("activate_mantle_of_majesty",
              &CombatEngine::activateMantleOfMajesty,
              py::arg("battle_map"), py::arg("bard_idx"),

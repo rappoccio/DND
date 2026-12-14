@@ -346,6 +346,11 @@ GF1 committed 2026-12-11 (323/0). GF2 committed c370305 (324/0). GF3 committed 0
 of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
 (`grantedFreeLeft` sums, `spendGrantedFree` takes the first with one left).
 
+**Status 2026-12-14: COMPLETE.** GF1–GF8 committed (`8cb3223` … `e92b4b3`), live check confirmed
+by the user. Shield Bash stays on the 2024 rule (on your own melee hit; the Reaction is Interpose
+Shield). Command (Approach) gets Flee's Dash-only treatment (`commandMoveSource`). Free granted
+casts (Misty Step) stay on the 2024 one-slot-per-turn rule (user, 2026-12-14).
+
 ### What the code has today
 
 - **Fey / Shadow Touched:** tagged "soon" in `dialogs.py` (~L965). The species work left a
@@ -490,4 +495,6 @@ of one spell (High Elf + Fey Touched Misty Step) now each give their free cast
   `OPEN_ITEMS.md` and `memory/known_limitations.md` updated; one live check on `./run.sh`
   (Fey Touched cast, Shield Bash prompt, Reactive Strike, a charge).
   **Code + docs done 2026-12-11**: Polearm Master tagged "in", War Caster's note names Reactive
-  Spell; the plan, `OPEN_ITEMS.md` and `known_limitations.md` updated. Live check pending.
+  Spell; the plan, `OPEN_ITEMS.md` and `known_limitations.md` updated. Live check done
+  2026-12-14 (fixes in `e92b4b3`: oblique charges, dismissed rider = Skip, Command (Flee/Approach)
+  Dash-only).

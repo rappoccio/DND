@@ -1729,6 +1729,15 @@ int CombatEngine::npcCommandFleeSource(int agent_idx) const noexcept
     return -1;
 }
 
+int CombatEngine::commandMoveSource(int agent_idx) const noexcept
+{
+    for (const auto& ac : conditions_.all())
+        if (ac.agent_idx == agent_idx && ac.caster_idx >= 0
+            && (ac.condition_name == "CommandFlee" || ac.condition_name == "CommandApproach"))
+            return ac.caster_idx;
+    return -1;
+}
+
 FlowStatus CombatEngine::runCompanionDodgeTurn(BattleMap& bm, int agent_idx)
 {
     NpcTurnState& st = npc_.turn();
