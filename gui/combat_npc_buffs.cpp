@@ -22,6 +22,12 @@
 //
 //  The engine's activate* entry points charge their own bonus action (A2); the spell buffs (Shillelagh,
 //  Hunter's Mark, Hex) are paid here before beginCast, as the conceal tail pays its bonus-action cast.
+//
+//  The Buff macro-action (S6, S7) lives here too: the buffs that cost the Action. Its candidates are the
+//  self-aura spells the engine models (Crusader's Mantle, Holy Aura, Globe of Invulnerability; every
+//  other Action-cost self buff with conditions is already a Support candidate) and the Action-cost
+//  features (Corona of Light, Elemental Attunement, Psychic Veil). Level 4 takes one on a turn combat is
+//  imminent with no enemy adjacent (npcLevel4BuffPick), then still closes in with its full move.
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "combat.hpp"
@@ -75,6 +81,38 @@ int resourceLeft(const Agent::Stats& s, const char* name)
 {
     const Resource* r = s.getResource(name);
     return r ? r->current : 0;
+}
+
+// The Action-cost self-aura spells a Buff candidate can cast (S6): the ones the engine gives an effect.
+constexpr const char* kNpcSelfBuffSpells[] = {"Crusader's Mantle", "Holy Aura", "Globe of Invulnerability"};
+
+bool npcIsSelfBuffSpell(const Spell& sp) noexcept
+{
+    if (sp.casting_time != Spell::Action) return false;
+    for (const char* name : kNpcSelfBuffSpells)
+        if (sp.name == name) return true;
+    return false;
+}
+
+const char* npcBuffFeatureName(int f) noexcept
+{
+    switch (static_cast<NpcBuffFeature>(f)) {
+        case NpcBuffFeature::CoronaOfLight:       return "Corona of Light";
+        case NpcBuffFeature::ElementalAttunement: return "Elemental Attunement";
+        case NpcBuffFeature::PsychicVeil:         return "Psychic Veil";
+    }
+    return "?";
+}
+
+// The longest reach the actor can bring to bear from where it stands without moving: its ranged
+// weapons' normal range and its castable spells' range (0 when it has neither).
+int npcLongestRangeFt(const CombatEngine& eng, const BattleMap& bm, int idx)
+{
+    int ft = npcRangedWeaponFt(bm, idx);
+    const auto spells = bm.getAgentSpells(idx);
+    for (int si : eng.availableCastableSpells(bm, idx))
+        ft = std::max(ft, eng.effectiveSpellRange(bm, idx, spells[static_cast<std::size_t>(si)]));
+    return ft;
 }
 
 } // namespace
@@ -136,12 +174,7 @@ FlowStatus CombatEngine::runNpcBuffPhase(BattleMap& bm, int agent_idx)
 
     // What "imminent" means for a buff that isn't melee-only or a mark: an enemy within move + melee
     // reach, or within range and sight of the actor's longest ranged weapon or castable spell.
-    int longRangeFt = npcRangedWeaponFt(bm, agent_idx);
-    {
-        const auto& spells = agents[static_cast<std::size_t>(agent_idx)].spells;
-        for (int si : availableCastableSpells(bm, agent_idx))
-            longRangeFt = std::max(longRangeFt, effectiveSpellRange(bm, agent_idx, spells[static_cast<std::size_t>(si)]));
-    }
+    const int longRangeFt = npcLongestRangeFt(*this, bm, agent_idx);
     const bool meleeSoon = npcMeleeImminent(bm, agent_idx);
     const bool fightSoon = meleeSoon || npcRangedImminent(bm, agent_idx, longRangeFt);
     if (!fightSoon) return FlowStatus::Completed;   // nothing is imminent for any buff (marks need range too)
@@ -265,7 +298,11 @@ FlowStatus CombatEngine::runNpcBuffPhase(BattleMap& bm, int agent_idx)
             return castBuff(si, -1, std::format("{} casts Shillelagh!", me));
     }
 
-    if (!npcHoldsConcentration(bm, agent_idx)) {
+    // A Buff macro-action that needs concentration is this turn's own buff: a mark now would be dropped.
+    const bool buffMacroConcentrates = d.has_macro && d.macro.kind == NpcMacroKind::Buff && d.macro.spell_idx >= 0 &&
+        static_cast<std::size_t>(d.macro.spell_idx) < spells.size() &&
+        spells[static_cast<std::size_t>(d.macro.spell_idx)].requires_concentration;
+    if (!npcHoldsConcentration(bm, agent_idx) && !buffMacroConcentrates) {
         // The mark goes on the creature the turn is about to fight: the macro's target when the policy
         // named one, else the target the decided strategy's own priority would pick.
         int target = -1;
@@ -332,6 +369,237 @@ void CombatEngine::npcAttackActionBuffs(BattleMap& bm, int agent_idx, int target
                               std::format("{} swears a Vow of Enmity against {}!", me, agentName(bm, target_idx)));
         }
     }
+}
+
+// ── The Buff macro-action (S6, S7) ───────────────────────────────────────────
+
+bool CombatEngine::npcFightImminentFullMove(const BattleMap& bm, int agent_idx) const
+{
+    const auto& agents = bm.placedAgents();
+    const int   n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    const int ms = me.agent->getSize();
+    const Agent::Stats s = bm.getAgentStats(agent_idx);
+    const MovementType mt = npcMovementType(bm, agent_idx);
+    const int moveFt = mt == MovementType::Fly ? s.speed_fly : mt == MovementType::Swim ? s.speed_swim : s.speed_walk;
+    const int reachCells = std::max(1, npcMeleeReachFt(bm, agent_idx) / 5) + std::max(0, moveFt) / 5;
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, agent_idx, j)) continue;
+        const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+        if (footprintDistance(me.origin, ms, e.origin, e.agent->getSize()) <= reachCells) return true;
+    }
+    return npcRangedImminent(bm, agent_idx, npcLongestRangeFt(*this, bm, agent_idx));
+}
+
+void CombatEngine::npcAppendBuffCandidates(const BattleMap& bm, int agent_idx, std::vector<NpcMacroAction>& out) const
+{
+    const auto& agents = bm.placedAgents();
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    const auto add = [&](int spell, int feature) {
+        NpcMacroAction a;
+        a.kind         = NpcMacroKind::Buff;
+        a.target_agent = agent_idx;   // every Buff so far is on the actor itself
+        a.target_cell  = me.origin;
+        a.spell_idx    = spell;
+        a.feature      = feature;
+        a.legal        = npcBuffCandidateLegal(bm, agent_idx, a);
+        out.push_back(a);
+    };
+    for (int si : npcCastableSpells(bm, agent_idx))
+        if (npcIsSelfBuffSpell(me.spells[static_cast<std::size_t>(si)])) add(si, -1);
+
+    // A feature candidate is listed when the actor has the feature at all; legality is its cost and state.
+    const Agent::Stats s = bm.getAgentStats(agent_idx);
+    if (s.hasClass(CharacterClass::Cleric) && s.cleric_subclass == LightDomain &&
+        s.classLevel(CharacterClass::Cleric) >= 17)
+        add(-1, static_cast<int>(NpcBuffFeature::CoronaOfLight));
+    if (s.hasClass(CharacterClass::Monk) && s.monk_subclass == WarriorOfFourElementsPath &&
+        s.classLevel(CharacterClass::Monk) >= 3)
+        add(-1, static_cast<int>(NpcBuffFeature::ElementalAttunement));
+    if (s.hasClass(CharacterClass::Rogue) && s.rogue_subclass == SoulknifePath &&
+        s.classLevel(CharacterClass::Rogue) >= 13)
+        add(-1, static_cast<int>(NpcBuffFeature::PsychicVeil));
+}
+
+bool CombatEngine::npcBuffCandidateLegal(const BattleMap& bm, int agent_idx, const NpcMacroAction& a) const
+{
+    const auto& agents = bm.placedAgents();
+    const int   n = static_cast<int>(agents.size());
+    if (a.kind != NpcMacroKind::Buff || agent_idx < 0 || agent_idx >= n) return false;
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    if (a.spell_idx >= 0) {
+        if (static_cast<std::size_t>(a.spell_idx) >= me.spells.size()) return false;
+        const Spell& sp = me.spells[static_cast<std::size_t>(a.spell_idx)];
+        if (!npcIsSelfBuffSpell(sp)) return false;
+        const auto castable = npcCastableSpells(bm, agent_idx);
+        if (std::find(castable.begin(), castable.end(), a.spell_idx) == castable.end()) return false;
+        // Not active / concentration (S3): every listed aura concentrates, so holding any concentration
+        // (this aura included) blocks it — the planners never drop a live effect.
+        if (sp.requires_concentration && npcHoldsConcentration(bm, agent_idx)) return false;
+        return true;
+    }
+    const Agent::Stats s = bm.getAgentStats(agent_idx);
+    const auto c = bm.getAgentConditions(agent_idx);
+    switch (static_cast<NpcBuffFeature>(a.feature)) {
+        case NpcBuffFeature::CoronaOfLight:
+            return s.cleric_subclass == LightDomain && s.classLevel(CharacterClass::Cleric) >= 17 &&
+                   s.corona_of_light_turns <= 0;
+        case NpcBuffFeature::ElementalAttunement:
+            return s.monk_subclass == WarriorOfFourElementsPath && s.classLevel(CharacterClass::Monk) >= 3 &&
+                   !c.elemental_attunement_active && resourceLeft(s, "Focus Points") > 0;
+        case NpcBuffFeature::PsychicVeil:   // its own use only, never a Psionic Energy die (as the buff phase)
+            return s.rogue_subclass == SoulknifePath && s.classLevel(CharacterClass::Rogue) >= 13 &&
+                   !c.invisible && resourceLeft(s, "Psychic Veil") > 0;
+    }
+    return false;
+}
+
+bool CombatEngine::npcLevel4BuffPick(const BattleMap& bm, int agent_idx, NpcAutomationStrategy strategy,
+                                     NpcMacroAction& out) const
+{
+    const auto& agents = bm.placedAgents();
+    const int   n = static_cast<int>(agents.size());
+    if (agent_idx < 0 || agent_idx >= n) return false;
+    if (strategy == NpcAutomationStrategy::PreferHeal || strategy == NpcAutomationStrategy::NoOp) return false;
+
+    std::vector<NpcMacroAction> cands;
+    npcAppendBuffCandidates(bm, agent_idx, cands);
+    const auto& spells = agents[static_cast<std::size_t>(agent_idx)].spells;
+    int best = -1, bestRank = -1;
+    for (int i = 0; i < static_cast<int>(cands.size()); ++i) {
+        const NpcMacroAction& c = cands[static_cast<std::size_t>(i)];
+        if (!c.legal) continue;
+        // Highest spell level first; the features rank below every spell, in their listed order.
+        const int rank = c.spell_idx >= 0 ? 100 + spells[static_cast<std::size_t>(c.spell_idx)].level : 0;
+        if (rank > bestRank) { bestRank = rank; best = i; }
+    }
+    if (best < 0) return false;
+
+    // No enemy adjacent yet, and the fight is a full move (or a shot) away.
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, agent_idx, j)) continue;
+        const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+        if (footprintDistance(me.origin, me.agent->getSize(), e.origin, e.agent->getSize()) <= 1) return false;
+    }
+    if (!npcFightImminentFullMove(bm, agent_idx)) return false;
+
+    // The same candidate availableMacroActions lists, legality and canAct included.
+    for (const NpcMacroAction& a : availableMacroActions(bm, agent_idx))
+        if (a.kind == NpcMacroKind::Buff && a.legal && a.spell_idx == cands[static_cast<std::size_t>(best)].spell_idx &&
+            a.feature == cands[static_cast<std::size_t>(best)].feature) {
+            out = a;
+            return true;
+        }
+    return false;
+}
+
+std::string CombatEngine::npcBuffCandidateName(const BattleMap& bm, int agent_idx, const NpcMacroAction& a) const
+{
+    if (a.spell_idx >= 0) {
+        const auto spells = bm.getAgentSpells(agent_idx);
+        if (static_cast<std::size_t>(a.spell_idx) < spells.size()) return spells[static_cast<std::size_t>(a.spell_idx)].name;
+        return "?";
+    }
+    return npcBuffFeatureName(a.feature);
+}
+
+FlowStatus CombatEngine::runBuffMacroTurn(BattleMap& bm, int agent_idx, const NpcMacroAction& a)
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (agent_idx < 0 || agent_idx >= n) return FlowStatus::Completed;
+    NpcTurnState& st = npc_.turn();
+    const std::string me = agentName(bm, agent_idx);
+
+    bool buffed = false;
+    if (st.active && st.agent_idx == agent_idx) {
+        if (st.flee_move_launched) {              // the closing move parked on an OA and has resolved
+            st = NpcTurnState{};
+            return FlowStatus::Completed;
+        }
+        if (!st.cast_launched)                    // the fallback weapon turn parked: resume it
+            return runWeaponTurn(bm, agent_idx, NpcStrategyPolicy{});
+        buffed = true;                            // the buff's cast parked and has resolved: now move
+    }
+
+    if (!buffed) {
+        st = NpcTurnState{};
+        st.active    = true;
+        st.agent_idx = agent_idx;
+        npcSeedTurnMovement(bm, agent_idx);       // skipped when runNpcTurn seeded it before the buff phase
+
+        if (!npcBuffCandidateLegal(bm, agent_idx, a)) {
+            // The buff went (the buff phase took the concentration, a parked window spent the slot): fight
+            // with the Action instead, keeping the movement already seeded (a resumed weapon turn).
+            st.phase = NpcTurnState::PickAndMove;
+            return runWeaponTurn(bm, agent_idx, NpcStrategyPolicy{});
+        }
+        st.phase         = NpcTurnState::Done;
+        st.cast_launched = true;                  // set BEFORE the cast: a park → resume moves, never re-buffs
+        const std::string name = npcBuffCandidateName(bm, agent_idx, a);
+        if (a.spell_idx >= 0) {
+            log_("NPC {} casts {}", me, name);
+            recordNpcAnnounce(agent_idx, -1, std::format("{} casts {}!", me, name));
+            SpellAction cast;
+            cast.caster_idx     = agent_idx;
+            cast.spell_idx      = a.spell_idx;
+            cast.slot_level     = npcCastSlotLevel(bm, agent_idx, a.spell_idx);
+            cast.target_indices = {agent_idx};
+            const Cell o        = bm.placedAgents()[static_cast<std::size_t>(agent_idx)].origin;
+            cast.aoe_col        = o.col;
+            cast.aoe_row        = o.row;
+            if (beginCast(bm, cast) == FlowStatus::AwaitingDecision) return FlowStatus::AwaitingDecision;
+        } else {
+            bool ok = false;
+            switch (static_cast<NpcBuffFeature>(a.feature)) {
+                case NpcBuffFeature::CoronaOfLight:
+                    ok = activateCoronaOfLight(bm, agent_idx);
+                    break;
+                case NpcBuffFeature::ElementalAttunement: {
+                    // The element the nearest enemy takes the most from (Fire on a tie).
+                    int element = Fire;
+                    const int foe = npcSelectTarget(bm, agent_idx);
+                    if (foe >= 0) {
+                        const auto mult = bm.getAgentStats(foe).magic_damage_multipliers;
+                        float bestMult = -1.0f;
+                        for (int e : {Fire, Cold, Lightning, Acid, Thunder})
+                            if (mult[static_cast<std::size_t>(e)] > bestMult) {
+                                bestMult = mult[static_cast<std::size_t>(e)];
+                                element  = e;
+                            }
+                    }
+                    ok = activateElementalAttunement(bm, agent_idx, element);
+                    break;
+                }
+                case NpcBuffFeature::PsychicVeil:
+                    ok = activatePsychicVeil(bm, agent_idx);
+                    break;
+            }
+            if (ok) {
+                log_("NPC {} uses {}", me, name);
+                recordNpcAnnounce(agent_idx, -1, std::format("{} uses {}!", me, name));
+            }
+        }
+    }
+
+    // Close in with the remaining speed (S6/S7: buffing never stops the advance). A ranged actor with an
+    // enemy already in range and sight holds its ground.
+    if (npcRangedImminent(bm, agent_idx, npcLongestRangeFt(*this, bm, agent_idx)) &&
+        npcClassifyRole(bm, agent_idx) != NpcRole::Melee) {
+        st = NpcTurnState{};
+        return FlowStatus::Completed;
+    }
+    const int foe = npcSelectTarget(bm, agent_idx);
+    Cell dest{};
+    const Cell origin = bm.placedAgents()[static_cast<std::size_t>(agent_idx)].origin;
+    if (foe >= 0 && npcFindApproachCell(bm, agent_idx, foe, dest) && dest != origin) {
+        st.flee_move_launched = true;             // set BEFORE beginMove: a park → resume ends the turn
+        log_("NPC {} closes on {}", me, agentName(bm, foe));
+        if (beginMove(bm, agent_idx, dest, npcMovementType(bm, agent_idx)) == FlowStatus::AwaitingDecision)
+            return FlowStatus::AwaitingDecision;
+    }
+    st = NpcTurnState{};
+    return FlowStatus::Completed;
 }
 
 } // namespace rpg

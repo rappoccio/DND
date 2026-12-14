@@ -11,6 +11,11 @@ re-fires it while it runs, respects concentration, leaves the bonus action to a 
 heal or a Cunning Action Dash that brings an enemy into reach, still moves its full speed, and
 takes Sacred Weapon / Vow of Enmity free with the Attack action. The buffs are recorded on the
 decision, the trace and the Playback HUD. Both sides (S1): a PC-faction agent buffs too.
+
+5b.3 (S6, S7): the Buff macro-action — the Action-cost self buffs (self-aura spells, Corona of
+Light, Elemental Attunement, Psychic Veil) as candidates, legal per resource / not-active /
+concentration; Level 4 takes one when combat is imminent and nobody is adjacent, and still closes
+in; the label matches; the entity tokens carry the buff bits.
 """
 
 import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.path first
@@ -368,6 +373,204 @@ def test_tides_of_chaos_is_free_and_stacks_with_a_bonus_action_buff():
     print("✅ test_tides_of_chaos_is_free_and_stacks_with_a_bonus_action_buff passed")
 
 
+# ── 5b.3: the Buff macro-action (S6, S7) and the observation bits ────────────
+
+K = rpg.NpcMacroKind
+
+
+def _mantle_paladin(b, idx):
+    """A level-9 paladin with Crusader's Mantle (an Action-cost, concentration self aura)."""
+    _spellcaster(b, idx, rpg.CharacterClass.Paladin, 9, ["Crusader's Mantle"], slots=(4, 3, 2))
+    b.arm_melee(idx)
+
+
+def _buffs_listed(b, idx):
+    return [a for a in b.eng.available_macro_actions(b.bm, idx) if a.kind == K.Buff]
+
+
+def test_buff_candidates_and_legality():
+    b = Board()
+    pal = b.add("Pal", 1, 1, 1)
+    b.add("Orc", 6, 1, 2)
+    _mantle_paladin(b, pal)
+    cands = _buffs_listed(b, pal)
+    assert len(cands) == 1, cands
+    c = cands[0]
+    assert c.spell_idx == 0 and c.feature == -1 and c.target_agent == pal and c.legal, c
+    assert b.eng.macro_action_mask(b.bm, pal)[int(K.Buff)]
+    assert b.eng.describe_macro_action(b.bm, pal, c) == "Buff: Crusader's Mantle"
+    # Concentrating (on anything, the aura itself included) makes it illegal.
+    cond = b.eng.get_agent_conditions(b.bm, pal)
+    cond.concentrating = True; cond.concentrating_on = "Bless"
+    b.eng.set_agent_conditions(b.bm, pal, cond)
+    assert not _buffs_listed(b, pal)[0].legal
+    assert not b.eng.macro_action_mask(b.bm, pal)[int(K.Buff)]
+    # A creature with no Action-cost buff has no Buff candidate at all.
+    plain = b.add("Plain", 1, 3, 1)
+    assert _buffs_listed(b, plain) == []
+    print("✅ test_buff_candidates_and_legality passed")
+
+
+def test_level4_buffs_then_still_closes_in():
+    """S7: imminent, nobody adjacent → Level 4 casts the aura with its Action and walks in anyway."""
+    b = Board()
+    pal = b.add("Pal", 1, 1, 1)
+    orc = b.add("Orc", 6, 1, 2)
+    _mantle_paladin(b, pal)
+    b.arm_melee(orc)
+    b.automate(pal)
+    b.bm.set_agent_npc_automation_difficulty(pal, 4)
+    lab = b.eng.npc_heuristic_macro_action(b.bm, pal)
+    assert lab.kind == K.Buff and lab.spell_idx == 0 and lab.legal, lab
+    d = b.turn(pal)
+    assert d.has_macro and d.macro.kind == K.Buff, d.macro
+    assert d.macro_text == "Buff: Crusader's Mantle", d.macro_text
+    assert b.eng.get_agent_conditions(b.bm, pal).concentrating_on == "Crusader's Mantle"
+    assert b.stats(pal).spell_slots_remaining[2] == 1, "a level-3 slot paid"
+    (c, r), (oc, orr) = b.origin(pal), b.origin(orc)
+    assert max(abs(c - oc), abs(r - orr)) == 1, f"still walked in: {b.origin(pal)}"
+    tr = sim_trace.decision_to_dict(d)
+    assert tr["macro"]["kind"] == "Buff" and tr["macro"]["text"] == "Buff: Crusader's Mantle", tr
+    assert "Buff: Crusader's Mantle" in playback.decision_text(tr)
+    # Next turn the aura is up (concentration): Level 4 fights as before.
+    d = b.turn(pal)
+    assert not (d.has_macro and d.macro.kind == K.Buff), d.macro
+    print("✅ test_level4_buffs_then_still_closes_in passed")
+
+
+def test_level4_does_not_buff_when_adjacent_or_out_of_reach():
+    for orc_col, why in ((2, "adjacent"), (14, "beyond a full move")):
+        b = Board()
+        pal = b.add("Pal", 1, 1, 1)
+        b.add("Orc", orc_col, 1, 2)
+        _mantle_paladin(b, pal)
+        b.automate(pal)
+        b.bm.set_agent_npc_automation_difficulty(pal, 4)
+        assert _buffs_listed(b, pal)[0].legal, "the candidate itself is legal"
+        lab = b.eng.npc_heuristic_macro_action(b.bm, pal)
+        assert lab.kind != K.Buff, (why, lab)
+        d = b.turn(pal)
+        assert not (d.has_macro and d.macro.kind == K.Buff), (why, d.macro)
+        assert b.eng.get_agent_conditions(b.bm, pal).concentrating_on != "Crusader's Mantle", why
+    print("✅ test_level4_does_not_buff_when_adjacent_or_out_of_reach passed")
+
+
+def test_level3_never_takes_the_buff():
+    b = Board()
+    pal = b.add("Pal", 1, 1, 1)
+    b.add("Orc", 6, 1, 2)
+    _mantle_paladin(b, pal)
+    b.automate(pal)
+    b.bm.set_agent_npc_automation_difficulty(pal, 3)
+    d = b.turn(pal)
+    assert not d.has_macro
+    print("✅ test_level3_never_takes_the_buff passed")
+
+
+def _feature_actor(b, idx, cls, level, attr, subclass):
+    s = b.stats(idx)
+    s.add_class_level(cls, level)
+    setattr(s, attr, subclass)
+    s.initialize_class_resources(cls, level)
+    b.eng.set_agent_stats(b.bm, idx, s)
+    b.arm_melee(idx)
+
+
+def _run_buff(b, idx, feature):
+    cand = [a for a in _buffs_listed(b, idx) if a.feature == int(feature)]
+    assert len(cand) == 1 and cand[0].legal, cand
+    b.eng.begin_turn(b.bm, idx)
+    b.bm.placed_agents[idx].init_movement(30)
+    assert b.eng.execute_macro_action(b.bm, idx, cand[0]) == rpg.FlowStatus.Completed
+    return cand[0]
+
+
+def test_buff_features_activate_and_then_go_illegal():
+    F = rpg.NpcBuffFeature
+    # Psychic Veil (Soulknife 13): invisible, its own use spent.
+    b = Board()
+    rogue = b.add("Rogue", 1, 1, 1)
+    b.add("Orc", 7, 1, 2)
+    _feature_actor(b, rogue, rpg.CharacterClass.Rogue, 13, "rogue_subclass", rpg.RogueSubclass.Soulknife)
+    veil = b.stats(rogue).get_resource("Psychic Veil").current
+    a = _run_buff(b, rogue, F.PsychicVeil)
+    assert b.eng.describe_macro_action(b.bm, rogue, a) == "Buff: Psychic Veil"
+    assert b.eng.get_agent_conditions(b.bm, rogue).invisible
+    assert b.stats(rogue).get_resource("Psychic Veil").current == veil - 1
+    assert not _buffs_listed(b, rogue)[0].legal, "already invisible"
+    # Elemental Attunement (Four Elements 3): attuned, a Focus Point spent.
+    b = Board()
+    monk = b.add("Monk", 1, 1, 1)
+    b.add("Orc", 7, 1, 2)
+    _feature_actor(b, monk, rpg.CharacterClass.Monk, 3, "monk_subclass", rpg.MonkSubclass.WarriorOfFourElements)
+    fp = b.stats(monk).get_resource("Focus Points").current
+    _run_buff(b, monk, F.ElementalAttunement)
+    assert b.eng.get_agent_conditions(b.bm, monk).elemental_attunement_active
+    assert b.stats(monk).get_resource("Focus Points").current == fp - 1
+    assert not _buffs_listed(b, monk)[0].legal, "already attuned"
+    # Corona of Light (Light 17).
+    b = Board()
+    cl = b.add("Cleric", 1, 1, 1)
+    b.add("Orc", 7, 1, 2)
+    _feature_actor(b, cl, rpg.CharacterClass.Cleric, 17, "cleric_subclass", rpg.ClericSubclass.LightDomain)
+    _run_buff(b, cl, F.CoronaOfLight)
+    assert b.stats(cl).corona_of_light_turns > 0
+    assert not [a for a in _buffs_listed(b, cl) if a.feature == int(F.CoronaOfLight)][0].legal
+    print("✅ test_buff_features_activate_and_then_go_illegal passed")
+
+
+def test_buff_macro_closes_in_with_the_remaining_speed():
+    """S6: a melee actor's Buff turn still walks toward the nearest enemy."""
+    b = Board()
+    monk = b.add("Monk", 1, 1, 1)
+    orc = b.add("Orc", 6, 1, 2)
+    _feature_actor(b, monk, rpg.CharacterClass.Monk, 3, "monk_subclass", rpg.MonkSubclass.WarriorOfFourElements)
+    _run_buff(b, monk, rpg.NpcBuffFeature.ElementalAttunement)
+    (c, r), (oc, orr) = b.origin(monk), b.origin(orc)
+    assert max(abs(c - oc), abs(r - orr)) == 1, f"closed in: {b.origin(monk)}"
+    print("✅ test_buff_macro_closes_in_with_the_remaining_speed passed")
+
+
+def test_a_concentration_buff_turn_skips_the_mark():
+    """Level 4 takes Crusader's Mantle as its Action: the buff phase doesn't cast Hunter's Mark
+    first, which the aura's concentration would only drop."""
+    b = Board()
+    pal = b.add("Pal", 1, 1, 1)
+    b.add("Orc", 6, 1, 2)
+    _spellcaster(b, pal, rpg.CharacterClass.Paladin, 9, ["Crusader's Mantle", "Hunter's Mark"], slots=(4, 3, 2))
+    b.arm_melee(pal)
+    b.automate(pal)
+    b.bm.set_agent_npc_automation_difficulty(pal, 4)
+    d = b.turn(pal)
+    assert d.has_macro and d.macro.kind == K.Buff, d.macro
+    assert b.buffs(d) == [], b.buffs(d)
+    assert b.eng.get_agent_conditions(b.bm, pal).concentrating_on == "Crusader's Mantle"
+    print("✅ test_a_concentration_buff_turn_skips_the_mark passed")
+
+
+def test_entity_tokens_carry_the_buff_bits():
+    fields = list(rpg.CombatEngine.entity_observation_fields())
+    for f in ("raging", "form_active", "buff_active", "marked"):
+        assert f in fields, f
+    b = Board()
+    barb = b.add("Barb", 2, 5, 1)
+    orc = b.add("Orc", 4, 5, 2)
+    _barbarian(b, barb, level=3)
+    b.eng.begin_turn(b.bm, barb)
+    assert b.eng.activate_rage(b.bm, barb)
+    s = b.stats(barb); s.hunters_mark_target = orc; b.eng.set_agent_stats(b.bm, barb, s)
+    obs = b.eng.get_entity_observation(b.bm, barb)
+    tok = {int(a): t for a, t in zip(obs.agent_indices, obs.creature_tokens)}
+    at = lambda j, f: tok[j][fields.index(f)]
+    assert at(barb, "raging") == 1.0 and at(orc, "raging") == 0.0
+    assert at(orc, "marked") == 1.0 and at(barb, "marked") == 0.0
+    # The orc's own view: the mark is from the other side, so not "marked" for it.
+    obs = b.eng.get_entity_observation(b.bm, orc)
+    tok = {int(a): t for a, t in zip(obs.agent_indices, obs.creature_tokens)}
+    assert tok[orc][fields.index("marked")] == 0.0
+    print("✅ test_entity_tokens_carry_the_buff_bits passed")
+
+
 if __name__ == "__main__":
     test_hex_is_a_bonus_action_spell()
     test_activate_rage_charges_the_bonus_action()
@@ -385,4 +588,12 @@ if __name__ == "__main__":
     test_sacred_weapon_is_free_with_the_attack_action()
     test_vow_of_enmity_on_the_swing_target()
     test_tides_of_chaos_is_free_and_stacks_with_a_bonus_action_buff()
+    test_buff_candidates_and_legality()
+    test_level4_buffs_then_still_closes_in()
+    test_level4_does_not_buff_when_adjacent_or_out_of_reach()
+    test_level3_never_takes_the_buff()
+    test_buff_features_activate_and_then_go_illegal()
+    test_buff_macro_closes_in_with_the_remaining_speed()
+    test_a_concentration_buff_turn_skips_the_mark()
+    test_entity_tokens_carry_the_buff_bits()
     print("\nAll NPC buff tests passed!")

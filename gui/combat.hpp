@@ -392,6 +392,8 @@ public:
     //   Heal                   castable HP heal × self/ally not dead and below max HP.
     //   Support                castable buff × self/ally standing and without that buff.
     //   Hide / Disengage / Dodge / Flee   one each, self.
+    //   Buff                   (Step 5b S6) self-aura spell, then Action-cost feature; legal when its resource is
+    //                          there, it isn't running, and (concentration buffs) the actor isn't concentrating.
     // Casts are legal regardless of range: the executor closes the distance first, as Level 4 does.
     [[nodiscard]] std::vector<NpcMacroAction> availableMacroActions(const BattleMap& bm, int agent_idx) const;
     // Per NpcMacroKind (kNpcMacroKindCount entries): whether any candidate of that kind is legal.
@@ -2982,6 +2984,24 @@ private:
     // (melee), or within range_ft and line of sight from where it stands (range_ft > 0).
     [[nodiscard]] bool npcMeleeImminent(const BattleMap& bm, int agent_idx, int extra_move_ft = 0) const;
     [[nodiscard]] bool npcRangedImminent(const BattleMap& bm, int agent_idx, int range_ft) const;
+    // The same test from a FULL move (the stat speeds, not the remaining budget), for a decision taken
+    // before the turn's movement is seeded: Level 4's Buff rule (S7).
+    [[nodiscard]] bool npcFightImminentFullMove(const BattleMap& bm, int agent_idx) const;
+    // The Buff macro-action (S6): the actor's Buff candidates, in list order (self-aura spells by spell
+    // index, then the Action-cost features), each flagged legal by the resource / not-active /
+    // concentration tests. Appended to availableMacroActions.
+    void npcAppendBuffCandidates(const BattleMap& bm, int agent_idx, std::vector<NpcMacroAction>& out) const;
+    [[nodiscard]] bool npcBuffCandidateLegal(const BattleMap& bm, int agent_idx, const NpcMacroAction& a) const;
+    // Level 4's Buff rule (S7): with combat imminent from a full move, no enemy adjacent and a
+    // non-heal turn, the best legal Buff candidate (highest spell level, then the features in order).
+    [[nodiscard]] bool npcLevel4BuffPick(const BattleMap& bm, int agent_idx, NpcAutomationStrategy strategy,
+                                         NpcMacroAction& out) const;
+    // "Corona of Light" / the spell's name, for describeMacroAction.
+    [[nodiscard]] std::string npcBuffCandidateName(const BattleMap& bm, int agent_idx, const NpcMacroAction& a) const;
+    // Run a Buff macro-action: the buff with the Action, then close on the nearest enemy with the
+    // remaining speed (a ranged actor already in range holds). A buff no longer legal falls back to a
+    // weapon turn. Resumable: cast_launched (the cast parked) → move; flee_move_launched → done.
+    FlowStatus runBuffMacroTurn(BattleMap& bm, int agent_idx, const NpcMacroAction& a);
     // Index of the creature a Command (Flee) condition on agent_idx points its victim away from (the
     // condition's caster), or -1 if agent_idx is not currently under Command (Flee).
     [[nodiscard]] int  npcCommandFleeSource(int agent_idx) const noexcept;

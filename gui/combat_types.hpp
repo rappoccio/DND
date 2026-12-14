@@ -900,8 +900,15 @@ struct InFlightTurn {
 //   Disengage — Disengage as the action and move as far from the enemies as a normal move allows.
 //   Dodge     — Dodge as the action and hold position.
 //   Flee      — Dash as the action and run as far from the enemies as possible (opportunity attacks apply).
-enum class NpcMacroKind { Attack = 0, Kite, AoE, Control, Heal, Support, Hide, Dash, Disengage, Dodge, Flee };
-inline constexpr int kNpcMacroKindCount = 11;
+//   Buff      — spend the Action on a buff for the actor itself (Step 5b S6): self-aura spell spell_idx, or
+//               Action-cost feature `feature`; then close on the nearest enemy with the remaining speed (a
+//               ranged actor with an enemy already in range holds). Appended, so the kinds above keep their numbers.
+enum class NpcMacroKind { Attack = 0, Kite, AoE, Control, Heal, Support, Hide, Dash, Disengage, Dodge, Flee, Buff };
+inline constexpr int kNpcMacroKindCount = 12;
+
+// The Action-cost features a Buff macro-action can take (Step 5b S6). A Buff spell candidate has feature -1.
+enum class NpcBuffFeature { CoronaOfLight = 0, ElementalAttunement, PsychicVeil };
+inline constexpr int kNpcBuffFeatureCount = 3;
 
 // One candidate macro-action. Fields a kind doesn't use stay -1. `legal`: the action has work to do for
 // this agent right now (a policy's choice is only executed when legal; the list keeps illegal candidates
@@ -912,6 +919,7 @@ struct NpcMacroAction {
     Cell target_cell{-1, -1};
     int  spell_idx{-1};
     bool legal{false};
+    int  feature{-1};   // Buff only: an NpcBuffFeature, or -1 for a spell buff (spell_idx)
 };
 
 // Resumable state for one in-flight NPC-automation turn (NPC_AUTOMATION_PLAN.md Step 3). runNpcTurn

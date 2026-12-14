@@ -65,11 +65,13 @@ def decision_to_dict(d) -> dict | None:
         return None
     out = {"level": int(d.level), "archetype": d.archetype.name, "rung": d.rung.name,
            "strategy": d.strategy.name}
-    if getattr(d, "has_macro", False):   # a Policy turn's macro-action (Step 5)
+    if getattr(d, "has_macro", False):   # a Policy turn's macro-action (Step 5), or Level 4's Buff (5b)
         m = d.macro
         out["macro"] = {"kind": m.kind.name, "target": int(m.target_agent),
                         "cell": [int(m.target_cell.col), int(m.target_cell.row)],
                         "spell": int(m.spell_idx), "text": str(d.macro_text)}
+        if int(getattr(m, "feature", -1)) >= 0:
+            out["macro"]["feature"] = int(m.feature)
     buffs = list(getattr(d, "buffs", []) or [])   # Step 5b: buffs fired besides the macro
     if buffs:
         out["buffs"] = [{"name": str(b.name), "target": int(b.target)} for b in buffs]

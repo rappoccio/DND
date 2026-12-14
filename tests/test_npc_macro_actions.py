@@ -104,7 +104,7 @@ def test_candidates_order_and_legality():
     assert ally not in {a.target_agent for a in acts}, "allies are never weapon targets"
     assert _find(acts, K.Attack, near).target_cell.col == 6
     mask = engine.macro_action_mask(bm, npc)
-    assert len(mask) == rpg.NPC_MACRO_KIND_COUNT == 11
+    assert len(mask) == rpg.NPC_MACRO_KIND_COUNT == 12
     assert mask[int(K.Hide)] is False and mask[int(K.Attack)] is True and mask[int(K.Heal)] is False
 
     # A downed enemy is listed but can't be attacked; an incapacitated actor has nothing legal.
@@ -550,10 +550,16 @@ def test_arena_macro_policies():
     assert {k: a[k] for k in keep} == {k: b[k] for k in keep}
     npc_decisions = [t.decision for t in tr.turns if t.decision and t.decision["level"] == 5]
     assert npc_decisions, "no NPC turn reached the resolver"
-    assert all(d["strategy"] == "Policy" and d["rung"] == "TreeTop" for d in npc_decisions), \
-        [d for d in npc_decisions if d["strategy"] != "Policy"][:3]
+    # A pick, or the chain's last rung when nothing at all is actionable (every PC down: no legal
+    # candidate, and no strategy has work). A label that misses a legal candidate lands on rung 3/4.
+    assert any(d["strategy"] == "Policy" for d in npc_decisions)
+    assert all((d["strategy"] == "Policy" and d["rung"] == "TreeTop") or d["rung"] == "Simple"
+               for d in npc_decisions), \
+        [d for d in npc_decisions if d["strategy"] != "Policy" and d["rung"] != "Simple"][:3]
     pc_decisions = [t.decision for t in tr.turns if t.decision and t.decision["level"] == 4]
-    assert all("macro" not in d for d in pc_decisions), "the PCs stay on Level 4"
+    # The PCs stay on Level 4: no policy pick; the only macro one carries is Level 4's own Buff (5b S7).
+    assert all(d["strategy"] != "Policy" and d.get("macro", {"kind": "Buff"})["kind"] == "Buff"
+               for d in pc_decisions), "the PCs stay on Level 4"
 
     r = arena.run_episode(sc, 5, "random-macro")
     assert r["reason"] in ("victory", "round_cap")

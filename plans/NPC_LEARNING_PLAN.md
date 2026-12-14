@@ -540,6 +540,42 @@ before any 5b code was written. A3–A5 amend the frozen S2–S5 above.
 - S10: the determinism golden is unchanged. Its automated NPCs have nothing to buff, so no
   regeneration was needed.
 
+**As built: 5b.3 (331/0).** `gui/combat_npc_buffs.cpp` (the Buff half), `combat_turn.cpp`,
+`tests/test_npc_buffs.py` (+8 tests).
+- `NpcMacroKind::Buff` = 12 (appended). `NpcMacroAction` gains `feature` (an `NpcBuffFeature`, -1 for a
+  spell). Bound as `NpcBuffFeature` / `NPC_BUFF_FEATURE_COUNT`, `feature=` on the constructor.
+- **Candidates (S6), all on the actor itself.** Spells: Crusader's Mantle, Holy Aura, Globe of
+  Invulnerability, which are the Action-cost self auras the engine gives an effect. Self buffs that carry
+  conditions (Blur, Blade Ward, Haste…) are already `Support` candidates on self, so they stay there.
+  Spells with no engine effect (Mage Armor, Mirror Image, Fire Shield, Divine Favor…) aren't offered.
+  Features: Corona of Light, Elemental Attunement, Psychic Veil. **Intimidating Presence is left out**:
+  the engine charges it a bonus action (S6 called it an Action), and it frightens enemies rather than
+  buffing the actor. User 2026-12-14: leave it as is.
+- Legality: castable / own resource (Psychic Veil's own use only, never a Psionic Energy die, as the buff
+  phase), not already running, and a concentration aura only when not concentrating. Not imminence:
+  that's Level 4's rule, not legality.
+- **Level 4 (S7)**, `npcLevel4BuffPick`: an enemy within a *full* move + reach, or within range and sight
+  (the decision is taken before the turn's movement is seeded); no enemy adjacent; not a PreferHeal turn;
+  a legal candidate. Best = highest spell level, then the features in order. It runs at Level 4 and at
+  Levels 5/6 clamped to Level 4, not at the 5/6 chain's Level 4 rung, nor Levels 1-3. Stateless: "the
+  first imminent turn" in practice, because the buff is then running (or concentration blocks it). The
+  decision carries the Buff as its macro, and `runNpcTurn` runs a macro for a Buff turn as for a Policy
+  turn. `npc_heuristic_macro_action` returns the same candidate.
+- Executor `runBuffMacroTurn`: the buff, then close on the nearest enemy with the remaining speed. A
+  non-melee actor with an enemy already in range and sight holds. A buff no longer legal at execution
+  (a parked window spent the slot) falls back to a weapon turn. Elemental Attunement picks the element
+  the nearest enemy takes most from (Fire on a tie). Resumable: cast parked → move; move parked → done.
+- The buff phase skips the target marks on a turn whose Buff concentrates (the aura would drop them).
+- Observation: four bits appended to the entity token (55 → 59): `raging`, `form_active` (Starry Form,
+  Wrath of the Sea, Celestial Revelation, Rage of the Gods, the L20 forms, Trance of Order, Innate
+  Sorcery), `buff_active` (Shillelagh, Sacred Weapon, Corona, Elemental Attunement, a self aura), and
+  `marked` (Hunter's Mark, Hex, or a running Vow of Enmity on it from the actor's side).
+  `ml/features.py` adds a buff-feature one-hot to each candidate row; `FEATURE_VERSION` 2.
+- Trace: `macro.feature` when set. The HUD shows `Buff: Crusader's Mantle` like any macro.
+- `test_npc_macro_actions.py`: the kind count is 12. `test_arena_macro_policies` (seed 3) now ends with
+  every PC down, so the last NPC turns have nothing legal and fall to the chain's Simple rung; the test
+  allows that rung, and a Level 4 PC decision may carry its own Buff macro. Determinism golden unchanged.
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

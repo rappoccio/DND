@@ -20,7 +20,7 @@ import numpy as np
 
 import rpg_battle_map as rpg
 
-FEATURE_VERSION = 1
+FEATURE_VERSION = 2   # 2: Step 5b — the Buff kind, the buff-feature one-hot, the token buff bits
 
 ENTITY_FIELDS = list(rpg.CombatEngine.entity_observation_fields())
 MAP_FIELDS = list(rpg.CombatEngine.map_observation_fields())
@@ -29,6 +29,8 @@ MAP_DIM = len(MAP_FIELDS)
 KIND_COUNT = int(rpg.NPC_MACRO_KIND_COUNT)
 ARCH_COUNT = 5
 KIND_NAMES = [rpg.NpcMacroKind(k).name for k in range(KIND_COUNT)]
+BUFF_FEATURE_COUNT = int(rpg.NPC_BUFF_FEATURE_COUNT)
+BUFF_FEATURE_NAMES = [rpg.NpcBuffFeature(k).name for k in range(BUFF_FEATURE_COUNT)]
 ARCH_NAMES = [rpg.NpcArchetype(k).name for k in range(ARCH_COUNT)]
 LABEL_NAMES = KIND_NAMES + ["Defer"]          # a label's kind; Defer = the fallback chain
 
@@ -37,7 +39,8 @@ SPELL_FIELDS = ["spell_level", "cantrip", "harm", "heal", "help", "transport",
                 "concentration", "save", "bonus_action"]
 CAND_FIELDS = ([f"kind_{n}" for n in KIND_NAMES] +
                ["has_target", "has_spell", "has_cell", "cell_dx", "cell_dy", "cell_dist"] +
-               SPELL_FIELDS)
+               SPELL_FIELDS +
+               [f"feature_{n}" for n in BUFF_FEATURE_NAMES])   # a Buff candidate's Action-cost feature
 CAND_DIM = len(CAND_FIELDS)
 
 _AREA = {rpg.SpellGeometry.Line, rpg.SpellGeometry.Cone, rpg.SpellGeometry.Sphere,
@@ -95,6 +98,10 @@ def featurize(eng, bm, idx: int, archetype, actions) -> dict:
             row += spell_feats[si]
         else:
             row += _NO_SPELL
+        feat = [0.0] * BUFF_FEATURE_COUNT
+        if 0 <= int(a.feature) < BUFF_FEATURE_COUNT:
+            feat[int(a.feature)] = 1.0
+        row += feat
         cand[m] = row
         legal[m] = bool(a.legal)
 

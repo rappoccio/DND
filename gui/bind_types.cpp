@@ -1637,27 +1637,36 @@ void bindTypes(py::module_& m) {
         .value("Dash",      NpcMacroKind::Dash)
         .value("Disengage", NpcMacroKind::Disengage)
         .value("Dodge",     NpcMacroKind::Dodge)
-        .value("Flee",      NpcMacroKind::Flee);
+        .value("Flee",      NpcMacroKind::Flee)
+        .value("Buff",      NpcMacroKind::Buff);
     m.attr("NPC_MACRO_KIND_COUNT") = kNpcMacroKindCount;
+
+    py::enum_<NpcBuffFeature>(m, "NpcBuffFeature",
+        "The Action-cost features a Buff macro-action can take (NPC_LEARNING_PLAN.md Step 5b S6).")
+        .value("CoronaOfLight",       NpcBuffFeature::CoronaOfLight)
+        .value("ElementalAttunement", NpcBuffFeature::ElementalAttunement)
+        .value("PsychicVeil",         NpcBuffFeature::PsychicVeil);
+    m.attr("NPC_BUFF_FEATURE_COUNT") = kNpcBuffFeatureCount;
 
     py::class_<NpcMacroAction>(m, "NpcMacroAction",
         "One macro-action candidate: what to do (kind) and to whom (target_agent / target_cell / spell_idx).\n"
         "Unused fields are -1. legal: it has work to do for the agent now.")
         .def(py::init<>())
-        .def(py::init([](NpcMacroKind kind, int target_agent, Cell target_cell, int spell_idx) {
-                 return NpcMacroAction{kind, target_agent, target_cell, spell_idx, true};
+        .def(py::init([](NpcMacroKind kind, int target_agent, Cell target_cell, int spell_idx, int feature) {
+                 return NpcMacroAction{kind, target_agent, target_cell, spell_idx, true, feature};
              }),
              py::arg("kind"), py::arg("target_agent") = -1, py::arg("target_cell") = Cell{-1, -1},
-             py::arg("spell_idx") = -1)
+             py::arg("spell_idx") = -1, py::arg("feature") = -1)
         .def_readwrite("kind",         &NpcMacroAction::kind)
         .def_readwrite("target_agent", &NpcMacroAction::target_agent, "the creature acted on; -1 = none")
         .def_readwrite("target_cell",  &NpcMacroAction::target_cell,  "AoE / area-control aim cell (the target's cell)")
         .def_readwrite("spell_idx",    &NpcMacroAction::spell_idx,    "index into the actor's spells; -1 = no spell")
         .def_readwrite("legal",        &NpcMacroAction::legal)
+        .def_readwrite("feature",      &NpcMacroAction::feature,      "Buff only: an NpcBuffFeature value; -1 = a spell buff")
         .def("__repr__", [](const NpcMacroAction& a) {
-            return std::format("NpcMacroAction(kind={}, target_agent={}, target_cell=({}, {}), spell_idx={}, legal={})",
+            return std::format("NpcMacroAction(kind={}, target_agent={}, target_cell=({}, {}), spell_idx={}, feature={}, legal={})",
                                static_cast<int>(a.kind), a.target_agent, a.target_cell.col, a.target_cell.row,
-                               a.spell_idx, a.legal);
+                               a.spell_idx, a.feature, a.legal);
         });
 
     py::class_<NpcEntityObservation>(m, "NpcEntityObservation",

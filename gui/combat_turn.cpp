@@ -1622,8 +1622,17 @@ NpcDecision CombatEngine::npcDecide(const BattleMap& bm, int agent_idx) const no
             d.strategy = NpcAutomationStrategy::Simple;
         return d;
     }
+    // Level 4's Buff rule (Step 5b S7): the turn becomes a Buff macro-action, run by runNpcTurn.
+    const auto level4Buff = [&] {
+        if (NpcMacroAction buff; npcLevel4BuffPick(bm, agent_idx, d.strategy, buff)) {
+            d.has_macro  = true;
+            d.macro      = buff;
+            d.macro_text = describeMacroAction(bm, agent_idx, buff);
+        }
+    };
     if (d.level <= 4) {
         d.strategy = resolveHeuristicStrategy(bm, agent_idx, d.level);
+        if (d.level == 4) level4Buff();
         return d;
     }
 
@@ -1636,6 +1645,7 @@ NpcDecision CombatEngine::npcDecide(const BattleMap& bm, int agent_idx) const no
                  d.level);
         }
         d.strategy = resolveHeuristicStrategy(bm, agent_idx, 4);
+        level4Buff();
         return d;
     }
 
@@ -1979,7 +1989,9 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
         }
     }
 
-    const FlowStatus fs = (strategy == NpcAutomationStrategy::Policy && hasMacro)
+    // A Policy turn runs its macro-action; so does Level 4's Buff turn (Step 5b S7).
+    const bool runMacro = hasMacro && (strategy == NpcAutomationStrategy::Policy || macro.kind == NpcMacroKind::Buff);
+    const FlowStatus fs = runMacro
                         ? executeMacroAction(bm, agent_idx, macro)
                         : dispatchNpcTurn(bm, agent_idx, strategy);
     npc_.setMovementSeededFor(-1);   // the executors have seeded (or skipped) by now
@@ -4408,6 +4420,7 @@ const char* npcMacroKindName(NpcMacroKind k) noexcept
         case NpcMacroKind::Disengage: return "Disengage";
         case NpcMacroKind::Dodge:     return "Dodge";
         case NpcMacroKind::Flee:      return "Flee";
+        case NpcMacroKind::Buff:      return "Buff";
     }
     return "?";
 }
@@ -4522,6 +4535,11 @@ std::vector<NpcMacroAction> CombatEngine::availableMacroActions(const BattleMap&
     add(K::Disengage, -1, none, -1, canMove && anyAttackable);
     add(K::Dodge,     -1, none, -1, true);
     add(K::Flee,      -1, none, -1, canMove && anyAttackable);
+
+    // Buff (Step 5b S6): the Action-cost self buffs, spells by index then features.
+    const std::size_t firstBuff = out.size();
+    npcAppendBuffCandidates(bm, agent_idx, out);
+    for (std::size_t i = firstBuff; i < out.size(); ++i) out[i].legal = out[i].legal && canAct;
     return out;
 }
 
@@ -4596,6 +4614,7 @@ FlowStatus CombatEngine::executeMacroAction(BattleMap& bm, int agent_idx, const 
         case K::Disengage:
         case K::Dodge:
         case K::Flee:    return runMoveMacroTurn(bm, agent_idx, action);
+        case K::Buff:    return runBuffMacroTurn(bm, agent_idx, action);
     }
     return FlowStatus::Completed;
 }
@@ -4806,6 +4825,8 @@ NpcMacroAction CombatEngine::npcHeuristicMacroAction(const BattleMap& bm, int ag
 
     // Mirror dispatchNpcTurn: the Level 4 strategy, with Bucket D's recharge AoE taking over the plain ones.
     S s = resolveHeuristicStrategy(bm, agent_idx, 4);
+    // Step 5b S7: Level 4 buffs first on a turn the fight is imminent and nobody is adjacent yet.
+    if (NpcMacroAction buff; npcLevel4BuffPick(bm, agent_idx, s, buff)) return buff;
     if (s != S::PreferAOE && s != S::PreferHide && s != S::PreferControl && s != S::PreferHeal &&
         s != S::PreferSupport && npcHasAvailableRechargeAoe(bm, agent_idx))
         s = S::PreferAOE;
@@ -4874,6 +4895,8 @@ std::string CombatEngine::describeMacroAction(const BattleMap& bm, int agent_idx
     std::string out = npcMacroKindName(a.kind);
     const auto agents = bm.placedAgents();
     const int  n = static_cast<int>(agents.size());
+    if (a.kind == NpcMacroKind::Buff && agent_idx >= 0 && agent_idx < n)   // on the actor: no "→ self"
+        return out + ": " + npcBuffCandidateName(bm, agent_idx, a);
     if (agent_idx >= 0 && agent_idx < n && a.spell_idx >= 0) {
         const auto& spells = agents[static_cast<std::size_t>(agent_idx)].spells;
         if (static_cast<std::size_t>(a.spell_idx) < spells.size())
@@ -4899,7 +4922,8 @@ const std::vector<std::string>& CombatEngine::entityObservationFields()
         "slots_t1", "slots_t2", "slots_t3", "slots_t4",           // slots left, levels 1-2/3-4/5-6/7-9, / 6
         "reaction_available", "recharge_ready", "is_caster",
         "dx", "dy", "distance",                                    // relative to the actor, cells / 20
-        "los", "exposure", "threatens_actor", "actor_threatens"};
+        "los", "exposure", "threatens_actor", "actor_threatens",
+        "raging", "form_active", "buff_active", "marked"};                // Step 5b buff bits
     return f;
 }
 
@@ -5018,6 +5042,23 @@ NpcEntityObservation CombatEngine::getEntityObservation(const BattleMap& bm, int
         f(foes > 0 ? static_cast<double>(seeing) / foes : 0.0);
         fb(j != agent_idx && !ally && threatens(j, agent_idx));
         fb(j != agent_idx && !ally && threatens(agent_idx, j));
+        // Step 5b buff bits: raging; a class form / transformation running; a weapon, aura or feature buff
+        // running; and a mark (Hunter's Mark, Hex, Vow of Enmity) on j from the actor's side.
+        fb(c.raging);
+        fb(s.starry_form_active || s.wrath_of_sea_active || s.inCelestialRevelation() || c.rage_of_gods_active ||
+           s.avenging_angel_turns > 0 || s.elder_champion_turns > 0 || s.living_legend_turns > 0 ||
+           s.trance_of_order_turns > 0 || s.innate_sorcery_turns > 0);
+        fb(s.shillelagh_turns > 0 || s.sacred_weapon_turns > 0 || s.corona_of_light_turns > 0 ||
+           c.elemental_attunement_active ||
+           (c.concentrating && (c.concentrating_on == "Crusader's Mantle" || c.concentrating_on == "Holy Aura" ||
+                                c.concentrating_on == "Globe of Invulnerability")));
+        bool marked = false;
+        for (int k = 0; k < n && !marked; ++k) {
+            if (!inPlay(k) || !friendly(agent_idx, k)) continue;
+            const Agent::Stats ks = bm.getAgentStats(k);
+            marked = ks.hunters_mark_target == j || (ks.vow_of_enmity_turns > 0 && ks.vow_of_enmity_target == j);
+        }
+        fb(marked);
         return t;
     };
 
