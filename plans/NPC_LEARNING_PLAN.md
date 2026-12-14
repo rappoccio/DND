@@ -26,6 +26,7 @@ next step is Step 6 training/gate.
 Enmity, …), so behaviour cloning would never learn them. Two parts are agreed: a buff phase at
 turn start, and a `Buff` macro-action. They go in **before any training**, so the order is now
 **5b → Step 6 training/gate → Step 7 training**. 5b's details S1–S10 were **FROZEN 2026-12-14**.
+**Step 5b complete 2026-12-14** (5b.1–5b.4; 331/0). Next: Step 6 training/gate.
 
 ---
 
@@ -576,6 +577,25 @@ before any 5b code was written. A3–A5 amend the frozen S2–S5 above.
   every PC down, so the last NPC turns have nothing legal and fall to the chain's Simple rung; the test
   allows that rung, and a Level 4 PC decision may carry its own Buff macro. Determinism golden unchanged.
 
+**As built: 5b.4 — S10 re-measures (2026-12-14).** Arena, seed 1, train split, 16 jobs; outcome
+JSONL in `ml_runs/5b4/` (gitignored). The party pool is now the default `generated` + tracked file
+(80 / 20), so these runs aren't scenario-for-scenario the same as the Step 5 parity, which predates 3b.
+- **Parity** (300 episodes each, same scenarios + seeds): `level4` NPCs win **32.3%** (PCs 55.3%,
+  draws 12.3%), `l4-macro` **31.7%** (56.7 / 11.7), and **283/300** paired fights end the same (was
+  252/300). `random-macro` wins 6.0%. The macro path still reproduces Level 4, now with the Buff kind,
+  and agrees more closely than before.
+- **First look** (400 episodes, Level 4 mobs, default pool): PCs **58.2%**, NPCs **30.8%**, draws
+  **11.0%** (was 68 / 17 / 15). Generated parties alone: PCs 56.4%, NPCs 31.0%, draws 12.6%. By
+  difficulty, NPCs win 10.7% at Low, 36.7% at Moderate and 40.6% at High (was 5 / 16 / 29).
+- **Tracked party only** (400 episodes): PCs 70.2%, NPCs 28.0%, draws 1.8% (was 47 / 26 / 27). By
+  difficulty, NPCs win 4.7% at Low, 27.6% at Moderate and 50.0% at High. The file was refilled with a
+  random party on 2026-11-12, after the first look, so this row isn't a like-for-like comparison.
+- **Reading.** Both sides buff now, and NPC wins nearly doubled on the default pool (17% → 31%), with
+  fewer draws at the round cap. The Step 3b note that Steps 6–7 may want harder budgets matters less:
+  NPC wins, the training signal, are now about a third of fights.
+- The determinism golden needed no regeneration in 5b (its automated NPCs have nothing to buff).
+  **Step 5b is complete.**
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.
@@ -663,5 +683,6 @@ before any 5b code was written. A3–A5 amend the frozen S2–S5 above.
 5. ~~Party template proportions and the 75/25 split~~ → 75/25 accepted; templates revised by the user.
 6. ~~Step 5b, S1–S10~~ → frozen 2026-12-14 (S4/S7 amended: buffing never stops the advance).
 7. ~~Step 5b pre-coding findings~~ → A1–A5 agreed 2026-12-14 (amend S2–S5).
+   Step 5b complete 2026-12-14; S10 re-measures recorded under 5b.4.
 8. **Follow-up (from A4):** automated turns should fly when they have a fly speed. Dragon
    Wings and Revelation in Flesh rejoin the buff phase once they do.
