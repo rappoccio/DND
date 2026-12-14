@@ -26,7 +26,8 @@ next step is Step 6 training/gate.
 Enmity, …), so behaviour cloning would never learn them. Two parts are agreed: a buff phase at
 turn start, and a `Buff` macro-action. They go in **before any training**, so the order is now
 **5b → Step 6 training/gate → Step 7 training**. 5b's details S1–S10 were **FROZEN 2026-12-14**.
-**Step 5b complete 2026-12-14** (5b.1–5b.4; 331/0). Next: Step 6 training/gate.
+**Step 5b complete 2026-12-14** (5b.1–5b.4; 331/0). **Step 5c added 2026-12-14** (turn scripts;
+drafted, not frozen). Order now **5c → Step 6 training/gate → Step 7**.
 
 ---
 
@@ -65,56 +66,91 @@ build template (spell list, weapons, feats), so a Light Cleric built as CC reall
 control spells. Wizard Illusionist isn't implemented, so it's excluded (removed from the engine's
 enums 2026-11-09, along with Druid Spores / Wildfire and Paladin Mounted Warrior / Redemption).
 
-| Class | Subclass | Primary | Secondary | Why (guess) | User check |
-| --- | --- | --- | --- | --- | --- |
-| Barbarian | Berserker | ST | DEF | Frenzy damage; rage resistances | y |
-| Barbarian | Wild Heart | DEF | ST | Bear rage resists nearly everything | y |
-| Barbarian | World Tree | DEF | SUP | Vitality of the Tree temp HP to allies; Branches pull | y |
-| Barbarian | Zealot | ST | DEF | Divine Fury; very hard to kill | y |
-| Bard | Dance | ST | SUP | Unarmored melee skirmisher | y |
-| Bard | Glamour | SUP | CC | Mantle of Inspiration; Mantle of Majesty (Command) | y |
-| Bard | Lore | CC | SUP | Cutting Words + extra Magical Secrets | y |
-| Bard | Valor | SUP | ST | Combat Inspiration; Extra Attack | y |
-| Cleric | Life | SUP | DEF | Disciple of Life; heavy armor | y |
-| Cleric | Light | MT | CC | Radiance of the Dawn, Fireball; Warding Flare |y |
-| Cleric | Trickery | CC | SUP | Hypnotic Pattern / Confusion domain spells | y |
-| Cleric | War | ST | DEF | Guided Strike, War Priest; heavy armor | y |
-| Cleric | Grave | SUP | ST | Circle of Mortality healing; Path to the Grave | y |
-| Druid | Moon | DEF | CC | Wild Shape HP sponge | y |
-| Druid | Land | CC | MT | Entangle / Sleet Storm; circle spells add blasts | y |
-| Druid | Sea | MT | CC | Wrath of the Sea aura damage + push | y |
-| Druid | Stars | SUP | ST | Chalice form healing; Archer form | y |
-| Fighter | Champion | ST | DEF | Crit range; durable | y |
-| Fighter | Battle Master | ST | CC | Trip / Menacing / Pushing maneuvers | y |
-| Fighter | Psi Warrior | DEF | ST | Protective Field |y |
-| Fighter | Eldritch Knight | DEF | ST | Shield + heavy armor | y |
-| Monk | Open Hand | CC | ST | Topple / push riders; Stunning Strike | y |
-| Monk | Mercy | SUP | ST | Hand of Healing | y |
-| Monk | Shadow | ST | CC | Shadow Step burst; Darkness | y |
-| Monk | Elements | MT | CC | Elemental Burst; elemental pushes | y |
-| Paladin | Devotion | DEF | SUP | Aura of Protection; Sacred Weapon | y |
-| Paladin | Glory | ST | SUP | Inspiring Smite temp HP | y |
-| Paladin | Ancients | DEF | SUP | Aura of Warding | y |
-| Paladin | Vengeance | ST | DEF | Vow of Enmity | y |
-| Ranger | Beast Master | ST | DEF | Primal Companion as a second body | y |
-| Ranger | Fey Wanderer | CC | ST | Beguiling Twist charm/frighten | y |
-| Ranger | Gloom Stalker | ST | CC | Dread Ambusher alpha strike | y |
-| Ranger | Hunter | ST | MT | Colossus Slayer, or Horde Breaker / Volley | y |
-| Rogue | Thief | ST | SUP | Sneak Attack; Fast Hands items | y |
-| Rogue | Arcane Trickster | CC | ST | Enchantment/Illusion spells + Sneak Attack | y |
-| Rogue | Assassin | ST | — | Assassinate alpha strike | y |
-| Rogue | Soulknife | ST | — | Psychic Blades | y |
-| Sorcerer | Draconic | MT | ST | Blasts; Elemental Affinity on single-target spells (Draconic Resilience is only near-free Mage Armor, not DEF) | y (corrected by user) |
-| Sorcerer | Wild Magic | MT | CC | Blasts + Tides of Chaos | y |
-| Sorcerer | Aberrant | CC | MT | Psionic spells | y |
-| Sorcerer | Clockwork | SUP | CC | Restore Balance, Bastion of Law | y |
-| Warlock | Fiend | MT | ST | Fireball list; Dark One's Blessing | y |
-| Warlock | Archfey | CC | SUP | Steps of the Fey; charm/frighten | y |
-| Warlock | Great Old One | CC | ST | Psychic Spells; Awakened Mind | y |
-| Warlock | Celestial | SUP | MT | Healing Light; Radiant Soul | y |
-| Wizard | Abjurer | DEF | CC | Arcane Ward / Projected Ward | y |
-| Wizard | Diviner | CC | SUP | Portent forces failed saves | y |
-| Wizard | Evoker | MT | ST | Sculpt Spells, Potent Cantrip | y |
+| Class | Subclass | Primary | Secondary | Why (guess) | User check | Signature sequence (spells in order · *features*) | Turn script |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Barbarian | Berserker | ST | DEF | Frenzy damage; rage resistances | y | *Frenzy, Rage* | Rage → Reckless Attack → Melee Attacks (Frenzy on the first hit; Brutal Strike if available, random choice) |
+| Barbarian | Wild Heart | DEF | ST | Bear rage resists nearly everything | y | *Rage of the Wilds (Bear), Rage* | Rage (Bear) → Reckless Attack → Melee Attacks (Brutal Strike if available, random choice) |
+| Barbarian | World Tree | DEF | SUP | Vitality of the Tree temp HP to allies; Branches pull | y | *Vitality of the Tree, Branches of the Tree* | Rage (Vitality of the Tree temp HP to an ally) → Reckless Attack → Melee Attacks (Brutal Strike if available, random choice); Branches of the Tree pull as a reaction |
+| Barbarian | Zealot | ST | DEF | Divine Fury; very hard to kill | y | *Divine Fury, Warrior of the Gods* | Rage → Reckless Attack → Melee Attacks (Divine Fury on the first hit; Brutal Strike if available, random choice) |
+| Bard | Dance | ST | SUP | Unarmored melee skirmisher | y | Blade Ward · *Dazzling Footwork, Bardic Inspiration, Inspiring Movement* | Melee Attacks → Bardic Inspiration to an ally as a bonus action (Agile Strikes: an extra unarmed strike) |
+| Bard | Glamour | SUP | CC | Mantle of Inspiration; Mantle of Majesty (Command) | y | Command → Healing Word · *Mantle of Inspiration, Mantle of Majesty* | Turn 1: Mantle of Inspiration → Command; later turns Healing Word on an ally below half HP, else Command, else a cantrip |
+| Bard | Lore | CC | SUP | Cutting Words + extra Magical Secrets | y | Hypnotic Pattern → Hold Person → Dissonant Whispers · *Cutting Words* | Hold Person upcast to the highest slot, on as many humanoids as it holds; no humanoid targets → Hypnotic Pattern; while concentrating → Dissonant Whispers at the highest slot on one target; Bardic Inspiration to an ally as a bonus action; Cutting Words as a reaction |
+| Bard | Valor | ST | CC | Combat Inspiration; Extra Attack | y (ST/CC, user 2026-12-14, matching the generator) | Blade Ward · *Combat Inspiration, Extra Attack* | Melee Attacks → Bardic Inspiration to an ally as a bonus action |
+| Cleric | Life | SUP | DEF | Disciple of Life; heavy armor | y | Healing Word → Mass Healing Word → Spirit Guardians · *Disciple of Life, Preserve Life* | Healing Word on an ally below half HP; Preserve Life when two or more allies are below half HP; Spirit Guardians if not concentrating; else Sacred Flame |
+| Cleric | Light | MT | CC | Radiance of the Dawn, Fireball; Warding Flare |y | Radiance of the Dawn → Fireball → Spirit Guardians · *Warding Flare* | Radiance of the Dawn when two or more enemies are within 30 ft → Fireball when two or more enemies fit its area → Spirit Guardians if not concentrating; Warding Flare as a reaction |
+| Cleric | Trickery | CC | SUP | Hypnotic Pattern / Confusion domain spells | y | Hypnotic Pattern → Hold Person → Bane · *Invoke Duplicity* | Turn 1: Invoke Duplicity → Hold Person upcast to the highest slot on as many humanoids as it holds; no humanoid targets → Hypnotic Pattern; while concentrating → Sacred Flame |
+| Cleric | War | ST | DEF | Guided Strike, War Priest; heavy armor | y | Spiritual Weapon → Spirit Guardians · *War Priest, Guided Strike* | Turn 1: Spirit Guardians (preferred over Spiritual Weapon) → close to melee; later turns Melee Attacks → War Priest bonus-action attack (Guided Strike +10 on a miss) |
+| Cleric | Grave | SUP | ST | Circle of Mortality healing; Path to the Grave | y | Healing Word → Spirit Guardians → Inflict Wounds · *Circle of Mortality, Path to the Grave* | Healing Word on an ally below half HP (Circle of Mortality maximises it on a downed ally) → Spirit Guardians if not concentrating → Inflict Wounds; Path to the Grave on the toughest enemy |
+| Druid | Moon | DEF | CC | Wild Shape HP sponge | y | Moonbeam → Healing Word · *Wild Shape, Circle Forms* | Wild Shape (Circle Forms) → Melee Attacks in beast form; Wild Shape again when the form drops; out of form with no uses: Moonbeam if not concentrating, else Healing Word on an ally below half HP |
+| Druid | Land | CC | MT | Entangle / Sleet Storm; circle spells add blasts | y | Entangle → Spike Growth → Sleet Storm · *Natural Recovery* | The best of Sleet Storm → Spike Growth → Entangle on the most enemies (one concentration spell); while concentrating → a damage cantrip |
+| Druid | Sea | MT | CC | Wrath of the Sea aura damage + push | y | Call Lightning → Thunderwave → Ice Knife · *Wrath of the Sea* | Turn 1: Wrath of the Sea → Call Lightning; later turns a Call Lightning bolt each turn; Thunderwave or Ice Knife when two or more enemies are close together and Call Lightning is down |
+| Druid | Stars | SUP | ST | Chalice form healing; Archer form | y | Healing Word → Guiding Bolt · *Starry Form (Chalice / Archer)* | Starry Form (Dragon) → Healing Word on an ally below half HP → else Guiding Bolt |
+| Fighter | Champion | ST | DEF | Crit range; durable | y | *Improved Critical, Action Surge* | Melee Attacks → Action Surge on turn 1 → Melee Attacks again (Improved Critical is passive) |
+| Fighter | Battle Master | ST | CC | Trip / Menacing / Pushing maneuvers | y | *Disarming Attack, Trip Attack, Menacing Attack, Action Surge* | Melee Attacks (a maneuver every turn, random choice) → Action Surge on turn 1 → Melee Attacks again |
+| Fighter | Psi Warrior | DEF | ST | Protective Field |y | *Protective Field, Psionic Strike* | Melee Attacks (Psionic Strike on a hit) → Action Surge on turn 1 → Melee Attacks again; Protective Field as a reaction for an ally |
+| Fighter | Eldritch Knight | DEF | ST | Shield + heavy armor | y | Shield → Haste · *War Magic* | Turn 1: Haste on self → Melee Attacks (Haste's extra action) → Action Surge → Melee Attacks; later turns Melee Attacks (War Magic swaps one attack for a cantrip); Shield as a reaction |
+| Monk | Open Hand | CC | ST | Topple / push riders; Stunning Strike | y | *Open Hand Technique (Topple / Push), Stunning Strike, Flurry of Blows* | Melee Attacks (Stunning Strike on the first hit when Focus is available) → Flurry of Blows (Open Hand Technique: Topple, else Push) |
+| Monk | Mercy | SUP | ST | Hand of Healing | y | *Hand of Healing, Hand of Harm* | Melee Attacks (Hand of Harm on a hit) → Flurry of Blows; Hand of Healing replaces a Flurry strike when an ally is below half HP |
+| Monk | Shadow | ST | CC | Shadow Step burst; Darkness | y | *Shadow Step, Stunning Strike* | Shadow Step to an enemy (advantage on the next melee attack) → Melee Attacks (Stunning Strike) |
+| Monk | Elements | MT | CC | Elemental Burst; elemental pushes | y | *Elemental Burst, Elemental Strikes* | Elemental Burst when two or more enemies fit in its area, else Melee Attacks (Elemental Strikes, +10 ft reach) → Flurry of Blows |
+| Paladin | Devotion | DEF | SUP | Aura of Protection; Sacred Weapon | y | Shield of Faith → Bless · *Sacred Weapon, Aura of Protection* | Turn 1: Shield of Faith on self → Melee Attacks (Sacred Weapon); later turns Melee Attacks (Sacred Weapon), Divine Smite on the first hit while slots last |
+| Paladin | Glory | ST | SUP | Inspiring Smite temp HP | y | Divine Smite → Heroism · *Inspiring Smite, Peerless Athlete* | Melee Attacks → Divine Smite on the first hit (Inspiring Smite temp HP to allies after it) |
+| Paladin | Ancients | DEF | SUP | Aura of Warding | y | Ensnaring Strike → Moonbeam · *Aura of Warding, Nature's Wrath* | Turn 1: Ensnaring Strike → Melee Attacks; later turns Melee Attacks, Divine Smite on the first hit; Aura of Warding passive |
+| Paladin | Vengeance | ST | DEF | Vow of Enmity | y | Hunter's Mark → Divine Smite → Hold Person · *Vow of Enmity* | Turn 1: Hunter's Mark → Melee Attacks (Vow of Enmity on the target); later turns Melee Attacks, Divine Smite on the first hit |
+| Ranger | Beast Master | ST | DEF | Primal Companion as a second body | y | Hunter's Mark · *Primal Companion* | Turn 1: Hunter's Mark → Ranged Attacks; later turns Ranged Attacks → bonus action commands the Primal Companion to attack |
+| Ranger | Fey Wanderer | CC | ST | Beguiling Twist charm/frighten | y | Hunter's Mark → Charm Person → Summon Fey · *Dreadful Strikes, Beguiling Twist* | Turn 1: Hunter's Mark → Ranged Attacks (Dreadful Strikes on hits); Beguiling Twist as a reaction |
+| Ranger | Gloom Stalker | ST | CC | Dread Ambusher alpha strike | y | Hunter's Mark · *Dread Ambusher, Umbral Sight* | Hunter's Mark → Ranged Attack with Dread Ambusher (Dreadful Strike) → Ranged Attacks |
+| Ranger | Hunter | ST | MT | Colossus Slayer, or Horde Breaker / Volley | y | Hunter's Mark · *Hunter's Prey* | Hunter's Mark → Ranged Attacks (Colossus Slayer on a wounded target) |
+| Rogue | Thief | ST | SUP | Sneak Attack; Fast Hands items | y | *Sneak Attack, Fast Hands* | Ranged Attack (Sneak Attack) → Cunning Action Hide behind cover; no cover reachable → Disengage and move away |
+| Rogue | Arcane Trickster | CC | ST | Enchantment/Illusion spells + Sneak Attack | y | Sleep → Hold Person → Hypnotic Pattern · *Sneak Attack* | Hold Person upcast to the highest slot on as many humanoids as it holds; no humanoid targets → Sleep; while concentrating → the Thief script (Ranged Attack with Sneak Attack → Cunning Action Hide) |
+| Rogue | Assassin | ST | — | Assassinate alpha strike | y | *Assassinate, Sneak Attack* | Turn 1: Hide → Ranged Attack (Assassinate) → Cunning Action Hide; later turns as Thief |
+| Rogue | Soulknife | ST | — | Psychic Blades | y | *Psychic Blades, Sneak Attack* | Psychic Blades Ranged Attack → Cunning Action Hide; no cover reachable → Disengage and move away |
+| Sorcerer | Draconic | MT | ST | Blasts; Elemental Affinity on single-target spells (Draconic Resilience is only near-free Mage Armor, not DEF) | y (corrected by user) | Fireball → Scorching Ray → Burning Hands · *Elemental Affinity (Fire)* | Turn 1: Innate Sorcery → Fireball when two or more enemies fit its area → else Scorching Ray on one target → Burning Hands at close range (Elemental Affinity on fire) (Metamagic rule) |
+| Sorcerer | Wild Magic | MT | CC | Blasts + Tides of Chaos | y | Fireball → Shatter · *Tides of Chaos* | Tides of Chaos (free) → Fireball when two or more enemies fit → else Shatter → else a cantrip; Innate Sorcery on turn 1 (Metamagic rule) |
+| Sorcerer | Aberrant | CC | MT | Psionic spells | y | Hunger of Hadar → Dissonant Whispers → Arms of Hadar · *Psionic Sorcery* | Hunger of Hadar on the most enemies → while concentrating Dissonant Whispers at the highest slot; Arms of Hadar when two or more enemies are adjacent (Metamagic rule) |
+| Sorcerer | Clockwork | SUP | CC | Restore Balance, Bastion of Law | y | Haste → Aid · *Restore Balance, Bastion of Law* | Turn 1: Haste on the strongest melee ally → Aid when two or more allies are hurt → else a cantrip; Bastion of Law on an ally; Restore Balance as a reaction (Metamagic rule) |
+| Warlock | Fiend | MT | ST | Fireball list; Dark One's Blessing | y | Fireball → Scorching Ray → Burning Hands · *Dark One's Blessing* | Fireball whenever two or more enemies fit its area (keeps trying each turn); else Eldritch Blast (Agonizing Blast); no Scorching Ray; Dark One's Blessing passive |
+| Warlock | Archfey | CC | SUP | Steps of the Fey; charm/frighten | y | Hypnotic Pattern → Faerie Fire → Misty Step · *Steps of the Fey* | Hypnotic Pattern on the most enemies (Faerie Fire before Hypnotic Pattern is available); while concentrating Eldritch Blast; Misty Step (Steps of the Fey) away when an enemy is adjacent |
+| Warlock | Great Old One | CC | ST | Psychic Spells; Awakened Mind | y | Hideous Laughter → Dissonant Whispers → Hunger of Hadar · *Awakened Mind* | Hunger of Hadar when two or more enemies fit its area, else Hideous Laughter on the toughest enemy; while concentrating Dissonant Whispers, else Eldritch Blast |
+| Warlock | Celestial | SUP | MT | Healing Light; Radiant Soul | y | Cure Wounds → Guiding Bolt · *Healing Light, Radiant Soul* | Healing Light (bonus action) on an ally below half HP; Cure Wounds on a downed ally; else Guiding Bolt → Eldritch Blast (Radiant Soul) |
+| Wizard | Abjurer | DEF | CC | Arcane Ward / Projected Ward | y | Blade Ward → Shield → Counterspell · *Arcane Ward, Projected Ward* | Blade Ward (Action) → move into combat with its full speed; once Blade Ward is up and no enemy is in reach, Dash into combat; in melee, a damage cantrip; reactions Shield on self, Counterspell, Projected Ward on an ally |
+| Wizard | Diviner | CC | SUP | Portent forces failed saves | y | Hypnotic Pattern → Hold Person → Web · *Portent* | Hypnotic Pattern when two or more enemies fit its area, else Hold Person upcast on humanoids, else Web; while concentrating a damage cantrip; Portent forces a low roll on an enemy's save against its control spell |
+| Wizard | Evoker | MT | ST | Sculpt Spells, Potent Cantrip | y | Fireball → Scorching Ray → Burning Hands · *Sculpt Spells, Potent Cantrip* | Fireball when two or more enemies fit its area (Sculpt Spells protects allies), else Scorching Ray, else Burning Hands at close range; Potent Cantrip |
+
+**Signature sequence** (B9a, from `gui/pc_templates.json`). This is what
+generated PCs play in the arena and so in Step 6's dataset; the tracked party has none.
+- **Spells, in order.** Each turn, `arena.signature_policy` casts the first spell in the list that
+  has a legal macro candidate now (nearest enemy; a heal only on an ally below half HP; a
+  concentration spell skipped while concentrating). If none is legal, the PC plays Level 4.
+  A spell is listed only if the build has it prepared at that level, so low-level PCs run a
+  shorter sequence.
+- **Spells no macro offers** (Hunter's Mark and Hex as bonus-action buffs; reactions such as Shield
+  and Counterspell; smite riders) are never matched by the policy. Since 5b the buff phase fires
+  Hunter's Mark; the rest are cast only where the engine's own hooks cast them.
+- **Features** (italics) aren't sequenced. They are on the sheet with matching choices, and fire
+  where the executors or the 5b buff phase use them (Rage, Vow of Enmity, Sacred Weapon, Tides of
+  Chaos, Starry Form, Wrath of the Sea…).
+
+**Turn script** (all 48 drafted with the user 2026-12-14; awaiting the 5c freeze). Each subclass's explicit turn, naming
+the Attack action (Melee or Ranged) and the subsidiary actions around it. `A → B` = A, then B;
+`(…)` = a rider or choice inside the step; "Melee/Ranged Attacks" = the full Attack action with
+Extra Attack. Decided so far:
+- **Barbarians always declare Reckless Attack** (user: a defining class feature).
+- **Battle Master always uses a maneuver.** **Every Fighter takes Action Surge on turn 1** (user: for simplicity).
+- **Eldritch Knight, turn 1:** Haste → Attacks → Action Surge → Attacks (Haste's extra action comes before the surge). 5c checks the engine grants Haste's extra action on the casting turn.
+- **Valor Bard is ST/CC** (user 2026-12-14), as `pc_templates.json` already has it.
+- **Bonus-action buff first** (user 2026-12-14): Divine Smite, Hunter's Mark, Shield of Faith and Ensnaring Strike all take the bonus action, so turn 1 goes to the buff and smiting starts on later turns.
+- **One concentration spell at a time** (user 2026-12-14): don't chain two concentration control spells. Lore Bard upcasts Hold Person to its highest slot to hold more humanoids, falls back to Hypnotic Pattern when no humanoid is a valid target, and then casts Dissonant Whispers at its highest slot on one target. 5c checks that upcast Hold Person takes the extra targets. Trickery Cleric and Arcane Trickster follow the same pattern (user 2026-12-14).
+- **Heals go to an ally below half HP** (user 2026-12-14), Level 4's existing threshold.
+- **War Cleric prefers Spirit Guardians** over Spiritual Weapon (both concentrate in 2024).
+- **Stars Druid uses the Dragon form** (user 2026-12-14), as the 5b buff phase already does.
+- **Metamagic rule, every Sorcerer** (user 2026-12-14): each leveled spell tries a Metamagic. **Careful Spell** when an ally is inside the spell's area; otherwise **Empowered Spell** on a non-concentration spell, **Extended Spell** on a concentration spell. Automated turns use no Metamagic today (5c gap), and the generated builds' `metamagic_options` order puts Quickened / Twinned / Heightened first, so the lists need Careful, Empowered and Extended among the options known early (5c).
+- **Fiend Warlock** skips Scorching Ray: Eldritch Blast, retrying Fireball whenever it fits (user 2026-12-14).
+- **Abjurer** casts Blade Ward, then heads into combat (user 2026-12-14). Blade Ward and Dash both take the Action, so it casts and moves its full speed on one turn and Dashes on a later turn if it's still out of reach.
+- Brutal Strike, Reckless Attack, maneuvers and Action Surge are **not used by automated turns
+  today**; Frenzy, Divine Fury, Dreadful Strike and Ambusher's Leap already fire on their own, and
+  Rage / Hunter's Mark come from the 5b buff phase. The gaps become a new step (5c), frozen like 5b
+  once the table is complete, before Step 6. Drafted as Step 5c below.
 
 **Party templates**, drawn in these proportions:
 - 50%: balanced 4, picking primary or secondary as ( DEF | ST, ST | MT, MT | CC | SUP, SUP).
@@ -595,6 +631,38 @@ JSONL in `ml_runs/5b4/` (gitignored). The party pool is now the default `generat
   NPC wins, the training signal, are now about a third of fights.
 - The determinism golden needed no regeneration in 5b (its automated NPCs have nothing to buff).
   **Step 5b is complete.**
+
+### Step 5c — Turn scripts: class riders + per-build scripts (DRAFT 2026-12-14, not frozen)
+
+**Why.** The role table's *Turn script* column (all 48 agreed with the user 2026-12-14) says
+explicitly how each generated PC plays: which Attack action (Melee or Ranged), and the riders and
+subsidiary actions around it. Much of it isn't done by automated turns today (Reckless Attack,
+Brutal Strike, maneuvers, Action Surge, Metamagic), and the rest is only approximated by
+`arena.signature_policy`'s "first legal signature spell". 5c makes the automation play the scripts,
+before Step 6 trains anything.
+
+**Proposed decisions C1–C12, for the user to check and freeze:**
+
+| #   | Decision (draft) |
+| --- | ---------------- |
+| C1  | **Two layers.** *Class riders* (C3–C7) are fixed rules in the shared C++ turn code, so every automated creature with the feature uses them, NPC or PC, as 5b's S1. *Per-build scripts* (C8) are data on generated PCs, run by the arena's PC policy. |
+| C2  | **Data.** `pc_templates.json` gains a `script` per subclass: an ordered list of steps, each a spell or action plus its conditions (turn 1 only; min enemies in the area; humanoid targets; not concentrating / while concentrating; an ally below half HP; an adjacent enemy) and an `upcast: max` flag. `signatures.spells` is rewritten to match the script (Fiend drops Scorching Ray). |
+| C3  | **Reckless Attack.** A Barbarian always declares Reckless Attack before its first melee attack of the turn. **Brutal Strike**, from level 9: on the first attack that has Reckless advantage, it gives up the advantage for a Brutal Strike, choosing at random among the options it knows. |
+| C4  | **Battle Master maneuvers.** One maneuver every turn while superiority dice last, chosen at random among those known and legal for the swing (attack-roll or on-hit). |
+| C5  | **Action Surge.** Every Fighter spends Action Surge on its first turn in combat, for a second Attack action. Eldritch Knight, turn 1: Haste → Attacks (Haste's extra action) → Action Surge → Attacks. |
+| C6  | **Metamagic.** Every Sorcerer applies one Metamagic to each leveled spell when it has the points: Careful Spell if an ally is in the area; otherwise Empowered Spell (not concentration) or Extended Spell (concentration). The generated builds' `metamagic_options` are reordered so Careful, Empowered and Extended are the first known. |
+| C7  | **Divine Smite.** A Paladin smites on its first hit each turn when the bonus action is still free, i.e. after turn 1's bonus-action buff (Shield of Faith, Hunter's Mark, Ensnaring Strike). *Open:* which slot (proposed: lowest available). |
+| C8  | **Script executor.** The arena's PC policy walks the build's `script` in order each turn and takes the first step whose conditions hold and whose macro candidate is legal (choosing the upcast candidate when `upcast: max`). If none, Level 4 plays the turn, as today. It replaces `signature_policy`'s ordering. Bonus-action and reaction steps that aren't macros (Bardic Inspiration, Healing Light, War Priest, Flurry of Blows, Shield, Counterspell, Projected Ward…) are covered by C9. |
+| C9  | **Audit first (5c.0).** Before any code, list each script step the engine's automation already does (Flurry of Blows, Stunning Strike, Open Hand Technique, Bardic Inspiration, War Priest, Healing Light, Wild Shape, Call Lightning re-bolts, the reaction hooks, Gloom Stalker picking its bow…) and each it doesn't. The gaps come back to the user to scope before 5c.1. |
+| C10 | **Engine checks**, in the audit: Haste grants its extra action on the casting turn; upcast Hold Person takes its extra targets; Hypnotic Pattern / Spike Growth / Hunger of Hadar candidates prefer the most enemies with no ally inside. |
+| C11 | **Determinism.** C3–C7 change Level 4's play for creatures with those features, so the determinism golden is regenerated if it changes (the S10 exception, once more). |
+| C12 | **Re-measure.** As S10: `level4` vs `l4-macro` parity and the first-look win rates, recorded under 5c. Step 6's dataset is generated after 5c. |
+
+**Proposed sub-steps.** 5c.0 audit (C9, C10) → 5c.1 martial riders (C3–C5, C7) → 5c.2 Metamagic
+(C6) → 5c.3 script data + executor (C2, C8) → 5c.4 re-measure + close-out (C11, C12).
+
+**Open for the user:** C1 (riders on NPC monsters too?), C3 (random Brutal Strike option),
+C4 (random maneuver), C7 (smite slot level).
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
