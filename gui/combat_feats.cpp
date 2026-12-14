@@ -1253,6 +1253,7 @@ bool CombatEngine::startCelestialRevelation(BattleMap& bm, int idx, int form)
 {
     if (form < kCelestialFormHeavenlyWings || form > kCelestialFormNecroticShroud) return false;
     if (!canCelestialRevelation(bm, idx)) return false;
+    if (!hasBonusAction(bm, idx)) return false;   // the engine charges the Bonus Action (NPC_LEARNING 5b A2)
     Agent::Stats s = bm.getAgentStats(idx);
     s.celestial_revelation_used   = true;
     s.celestial_revelation_rounds = kCelestialRevelationRounds;
@@ -1262,6 +1263,7 @@ bool CombatEngine::startCelestialRevelation(BattleMap& bm, int idx, int form)
         s.speed_fly = std::max(s.speed_fly, s.speed_walk);
     }
     bm.setAgentStats(idx, s);
+    (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
     static constexpr const char* kForms[] = {"", "Heavenly Wings", "Inner Radiance", "Necrotic Shroud"};
     log_("{}: Celestial Revelation — {} for 1 minute (+{} {} damage once per turn)", agentName(bm, idx),
          kForms[form], s.prof_bonus, form == kCelestialFormNecroticShroud ? "Necrotic" : "Radiant");

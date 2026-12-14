@@ -305,6 +305,7 @@ test_scripts = [
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.
     "test_npc_archetypes.py",
     "test_npc_macro_actions.py",
+    "test_npc_buffs.py",              # NPC_LEARNING_PLAN.md Step 5b: buff phase + engine-charged bonus actions
     # Step 6: behaviour cloning of Level 4 (gui/ml/).
     "test_ml_bc.py",
     # Step 7: PPO machinery (gui/ml/ppo.py); tiny runs only.

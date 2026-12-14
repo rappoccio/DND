@@ -185,6 +185,7 @@ def test_travel_along_tree_teleports():
     _config_barbarian(engine, bm, barb, 14, rpg.BarbianSubclass.WorldTree)
     engine.begin_turn(bm, barb)
     engine.activate_rage(bm, barb)
+    engine.reset_bonus_actions(bm, barb)   # Rage spent this turn's Bonus Action (5b A2); refill it for the hop
     assert engine.travel_along_tree(bm, barb, 8, 5, False), "60-ft teleport within range should succeed"
     assert bm.placed_agents[barb].origin.col == 8, "barbarian should have teleported to col 8"
     print("✅ test_travel_along_tree_teleports passed")
@@ -196,6 +197,7 @@ def test_travel_long_range_once_per_rage():
     _config_barbarian(engine, bm, barb, 14, rpg.BarbianSubclass.WorldTree)
     engine.begin_turn(bm, barb)
     engine.activate_rage(bm, barb)
+    engine.reset_bonus_actions(bm, barb)   # Rage spent this turn's Bonus Action (5b A2); refill it for the hop
 
     assert engine.travel_along_tree(bm, barb, 8, 5, True), "first long-range hop should succeed"
     assert engine.get_agent_conditions(bm, barb).world_tree_long_teleport_used, "flag set after long hop"

@@ -70,6 +70,9 @@ def decision_to_dict(d) -> dict | None:
         out["macro"] = {"kind": m.kind.name, "target": int(m.target_agent),
                         "cell": [int(m.target_cell.col), int(m.target_cell.row)],
                         "spell": int(m.spell_idx), "text": str(d.macro_text)}
+    buffs = list(getattr(d, "buffs", []) or [])   # Step 5b: buffs fired besides the macro
+    if buffs:
+        out["buffs"] = [{"name": str(b.name), "target": int(b.target)} for b in buffs]
     return out
 
 

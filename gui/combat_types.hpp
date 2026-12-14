@@ -1032,6 +1032,14 @@ enum class NpcFallbackRung { Heuristic = 0, TreeTop, TreeRanked, Archetype, Leve
 // The record of one strategy resolution: who, at which difficulty level, classified as what, which rung
 // decided, and the strategy it decided. runNpcTurn keeps the latest (CombatEngine::lastNpcDecision) so the
 // trace and the Playback HUD can show it. A Policy decision also carries the macro-action it chose.
+// One buff an automated turn fired outside its macro-action (NPC_LEARNING_PLAN.md Step 5b): the
+// turn-start buff phase (Rage, Hunter's Mark, Tides of Chaos, …) or a free buff taken with the Attack
+// action (Sacred Weapon, Vow of Enmity). target is the creature it names (-1 = none / the actor itself).
+struct NpcBuffRecord {
+    std::string name;
+    int         target{-1};
+};
+
 struct NpcDecision {
     int                   agent_idx{-1};
     int                   level{0};      // the agent's difficulty level as set (before any clamp)
@@ -1041,6 +1049,7 @@ struct NpcDecision {
     bool                  has_macro{false};   // strategy == Policy: `macro` is the chosen macro-action
     NpcMacroAction        macro{};
     std::string           macro_text;         // "Control: Hold Person → Goblin" (trace / Playback HUD)
+    std::vector<NpcBuffRecord> buffs;         // buffs the turn fired besides its macro (Step 5b), in order
 };
 
 // One entity observation (NPC_LEARNING_PLAN.md D4 / Step 5): a fixed-width float token per creature the

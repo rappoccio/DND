@@ -4442,6 +4442,7 @@
     "geometry": "Single",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
+    "casting_time": "BonusAction",
     "range": 90,
     "radius": 0,
     "width": 0,

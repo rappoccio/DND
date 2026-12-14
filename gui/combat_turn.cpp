@@ -957,6 +957,13 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
             for (const auto& le : bm.activeLightEffects())
                 if (le.source_agent_idx == agent_idx) { has_living_targets = true; break; }
         }
+        // Hunter's Mark / Hex keep their mark on the caster's own stats (hunters_mark_target), not as a
+        // condition, and outlive the marked creature: the caster may move the mark with a Bonus Action
+        // (moveHuntersMark). So the spell itself is the ongoing effect. Without this, concentration on
+        // either dropped at the caster's next turn start (found by NPC_LEARNING_PLAN.md Step 5b).
+        if (!has_living_targets &&
+            (cond.concentrating_on == "Hunter's Mark" || cond.concentrating_on == "Hex"))
+            has_living_targets = true;
         if (!has_living_targets) {
             log_("Concentration on {} dropped: no living targets remaining", cond.concentrating_on);
             cond.concentrating = false;
@@ -1593,25 +1600,6 @@ static std::string npcLowerName(std::string s) noexcept
     return s;
 }
 
-// The slot an automated cast spends. An NPC (is_npc) pays N/day uses and a class feature its named
-// resource, so both pass 0 as before. A PC the driver automates pays a real slot: the lowest one at or
-// above the spell's level, which is what made it castable (castableSpells). Passing 0 there let
-// executeSpell charge the spell's own level, a no-op when that level has no slot left: a Warlock with
-// only 5th-level pact slots cast Command every round for free (NPC_LEARNING_PLAN.md Step 3 arena).
-static int npcCastSlotLevel(const BattleMap& bm, int agent_idx, int spell_idx) noexcept
-{
-    const auto spells = bm.getAgentSpells(agent_idx);
-    if (spell_idx < 0 || static_cast<std::size_t>(spell_idx) >= spells.size()) return 0;
-    const Spell& sp = spells[static_cast<std::size_t>(spell_idx)];
-    const Agent::Stats st = bm.getAgentStats(agent_idx);
-    // An enspelled item pays for its own spell at base level (ENSPELLED D6), so it takes no slot.
-    if (st.is_npc || sp.level <= 0 || !sp.resource_name.empty() || sp.item_source != Spell::NoItem)
-        return 0;
-    for (int lvl = sp.level; lvl <= 9; ++lvl)
-        if (st.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0) return lvl;
-    return 0;
-}
-
 NpcAutomationStrategy CombatEngine::resolveStrategy(const BattleMap& bm, int agent_idx) const noexcept
 {
     return npcDecide(bm, agent_idx).strategy;
@@ -1857,14 +1845,39 @@ FlowStatus CombatEngine::runFleeTurn(BattleMap& bm, int agent_idx, int fear_idx)
     return FlowStatus::Completed;
 }
 
+void CombatEngine::npcSeedTurnMovement(BattleMap& bm, int agent_idx)
+{
+    if (npc_.movementSeededFor() == agent_idx) return;   // seeded ahead of the buff phase (Step 5b A5)
+    const Agent::Stats s = bm.getAgentStats(agent_idx);
+    bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent->initMovement(
+        s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+}
+
+std::vector<int> CombatEngine::npcCastableSpells(const BattleMap& bm, int agent_idx) const
+{
+    std::vector<int> out = availableCastableSpells(bm, agent_idx);
+    if (hasBonusAction(bm, agent_idx)) return out;
+    const auto spells = bm.getAgentSpells(agent_idx);
+    std::erase_if(out, [&](int si) {
+        return spells[static_cast<std::size_t>(si)].casting_time == Spell::BonusAction;
+    });
+    return out;
+}
+
 FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
 {
     const int n = static_cast<int>(bm.placedAgents().size());
     if (agent_idx < 0 || agent_idx >= n) return FlowStatus::Completed;
 
+    // A buff-phase cast that parked (Step 5b) resumes this same turn: not fresh, and it skips the phase.
+    const bool buffResume = npc_.buffParkedFor(agent_idx);
+    const bool freshTurn  = !npc_.turnActiveFor(agent_idx) && !buffResume;
+    if (buffResume) npc_.setBuffParkedFor(-1);
+    if (freshTurn)  npc_.setMovementSeededFor(-1);   // a stale seed from an abandoned turn never carries over
+
     // A fresh turn forgets the last decision, so a turn that never reaches the strategy resolver (a corpse,
     // Command Flee, a Forcecage escape) reports none rather than its predecessor's.
-    if (!(npc_.turnActiveFor(agent_idx)))
+    if (freshTurn)
         npc_.lastDecision() = NpcDecision{};
 
     // A dead/downed/removed NPC must NOT act. Initiative can still hand a turn to a creature that was
@@ -1879,6 +1892,7 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
             bm.getAgentStats(agent_idx).hp_cur <= 0 || cond.dead || cond.unconscious) {
             if (npc_.turnActiveFor(agent_idx))
                 npc_.turn() = NpcTurnState{};
+            npc_.setMovementSeededFor(-1);
             ctx_.npc_recording_ = false;   // a parked turn's actor died mid-park — stop the event stream too
             return FlowStatus::Completed;
         }
@@ -1889,7 +1903,7 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
     // the buffer stays bounded to one turn). Recording stays ON across a park — the parked action
     // resolves inside submitDecision and must record its outcome — and is cleared on every Completed
     // return below. The GUI drains via take_npc_visual_events() after every run_npc_turn return.
-    if (!(npc_.turnActiveFor(agent_idx)))
+    if (freshTurn)
         ctx_.npc_visual_events_.clear();
     ctx_.npc_recording_ = true;
 
@@ -1910,7 +1924,7 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
     // the bars or casting a spell the box refuses. npcTeleportEscape spends the teleport and rolls the CHA
     // save inside teleportAgent; on a failure the attempt is still spent (RAW), so the turn ends either way.
     // With no teleport it falls through — the normal dispatch then finds it can't move/act and ends the turn.
-    if (!(npc_.turnActiveFor(agent_idx))) {
+    if (freshTurn) {
         const auto cond = bm.getAgentConditions(agent_idx);
         if ((cond.forcecaged || cond.forcecage_sealed) && npcTeleportEscape(bm, agent_idx)) {
             ctx_.npc_recording_ = false;
@@ -1937,6 +1951,11 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
         strategy = static_cast<NpcAutomationStrategy>(npc_.turn().resolved_strategy);
         hasMacro = npc_.turn().has_macro;
         macro    = npc_.turn().macro;
+    } else if (buffResume) {
+        // The buff phase parked on its cast and that cast has resolved: dispatch the turn it decided.
+        strategy = npc_.lastDecision().strategy;
+        hasMacro = npc_.lastDecision().has_macro;
+        macro    = npc_.lastDecision().macro;
     } else {
         npc_.lastDecision() = npcDecide(bm, agent_idx);   // the trace / Playback HUD read it back
         if (const std::exception_ptr err = takeNpcPolicyError()) {   // the policy threw: surface it
@@ -1946,11 +1965,24 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
         strategy = npc_.lastDecision().strategy;
         hasMacro = npc_.lastDecision().has_macro;
         macro    = npc_.lastDecision().macro;
+
+        // Step 5b: seed the turn's movement FIRST (A5: a buff's extra movement, Instinctive Pounce, must
+        // survive into the turn), then the buff phase (S2), then the macro. A cowering NoOp turn buffs
+        // nothing. The executors see the seed and skip their own fresh-turn seeding.
+        if (freshTurn && strategy != NpcAutomationStrategy::NoOp) {
+            npcSeedTurnMovement(bm, agent_idx);
+            npc_.setMovementSeededFor(agent_idx);
+            if (runNpcBuffPhase(bm, agent_idx) == FlowStatus::AwaitingDecision) {
+                npc_.setBuffParkedFor(agent_idx);   // the resume skips the phase and dispatches
+                return FlowStatus::AwaitingDecision;
+            }
+        }
     }
 
     const FlowStatus fs = (strategy == NpcAutomationStrategy::Policy && hasMacro)
                         ? executeMacroAction(bm, agent_idx, macro)
                         : dispatchNpcTurn(bm, agent_idx, strategy);
+    npc_.setMovementSeededFor(-1);   // the executors have seeded (or skipped) by now
 
     // Stamp the resolution onto a PARKED turn (stamped after dispatch because the executors reset
     // npc_.turn() when a fresh turn starts, which would wipe a pre-stamp). A completed turn cleared
@@ -2209,7 +2241,7 @@ int CombatEngine::npcFindSelfInvisSpell(const BattleMap& bm, int agent_idx,
     int fallback = -1;   // a plain Invisibility match (used unless a Greater one turns up)
     // availableCastableSpells applies the slot / N-day / per-turn gating, so a matched spell is
     // one the agent can actually cast right now with the requested casting time.
-    for (int si : availableCastableSpells(bm, agent_idx)) {
+    for (int si : npcCastableSpells(bm, agent_idx)) {
         const Spell& sp = spells[static_cast<std::size_t>(si)];
         if (sp.type != Spell::Help)          continue;   // self-invis ships as a Help buff
         if (sp.casting_time != want)         continue;   // Action vs BonusAction gate
@@ -2293,9 +2325,7 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
         // _reset_movement seeds this one via init_movement, but headless RL has no GUI, so run_npc_turn must
         // seed it itself to be self-contained. Mirror _reset_movement: pass base speeds (getWalkRemaining
         // then applies the exhaustion penalty). Skip on a resume — we are mid-turn and must not refill.
-        const Agent::Stats s = bm.getAgentStats(agent_idx);
-        bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent->initMovement(
-            s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+        npcSeedTurnMovement(bm, agent_idx);   // skipped when runNpcTurn seeded it before the buff phase
         // Fey Wanderer L15 Misty Wanderer: a ranged Ranger caught in melee steps out first (Bonus
         // Action), taking an engaged ally along. A teleport, so nothing here can park.
         if (policy.prefer_ranged) (void)autoMistyWanderer(bm, agent_idx);
@@ -2761,6 +2791,9 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
                     continue;
                 }
             }
+            // Step 5b A3: the free buffs that ride on the Attack action (Sacred Weapon, Vow of Enmity on
+            // this target). Each checks it isn't already running, so a later swing or a resume adds nothing.
+            npcAttackActionBuffs(bm, agent_idx, st.target_idx, st.weapon_idx);
             Attack a;
             a.attacker_idx = agent_idx;
             a.target_idx   = st.target_idx;
@@ -3007,7 +3040,7 @@ NpcAoePlan CombatEngine::npcPlanAoeCast(const BattleMap& bm, int agent_idx) cons
     if (enemies.empty()) return plan;          // no enemies → no AoE
 
     double bestPower = -1.0;   // tie-break: among equal net-enemy counts, prefer the higher-damage spell
-    for (int si : availableCastableSpells(bm, agent_idx)) {
+    for (int si : npcCastableSpells(bm, agent_idx)) {
         const Spell& sp = caster.spells[static_cast<std::size_t>(si)];
         // Only AoE BLAST geometries (Single/Multiple are directly targeted; Rectangle walls are control,
         // handled by other strategies). Catchment maximization is meaningful only for damaging Harm areas.
@@ -3054,7 +3087,7 @@ bool CombatEngine::npcHasCastableAoeSpell(const BattleMap& bm, int agent_idx) co
     const int  n = static_cast<int>(agents.size());
     if (agent_idx < 0 || agent_idx >= n) return false;
     const auto& spells = agents[static_cast<std::size_t>(agent_idx)].spells;
-    for (int si : availableCastableSpells(bm, agent_idx))
+    for (int si : npcCastableSpells(bm, agent_idx))
         if (isAoeBlastSpell(spells[static_cast<std::size_t>(si)])) return true;
     return false;
 }
@@ -3069,7 +3102,7 @@ bool CombatEngine::npcHasAvailableRechargeAoe(const BattleMap& bm, int agent_idx
     const int  n = static_cast<int>(agents.size());
     if (agent_idx < 0 || agent_idx >= n) return false;
     const auto& spells = agents[static_cast<std::size_t>(agent_idx)].spells;
-    for (int si : availableCastableSpells(bm, agent_idx)) {
+    for (int si : npcCastableSpells(bm, agent_idx)) {
         const Spell& sp = spells[static_cast<std::size_t>(si)];
         if (sp.recharge_min > 0 && isAoeBlastSpell(sp)) return true;
     }
@@ -3096,7 +3129,7 @@ bool CombatEngine::npcTeleportEscape(BattleMap& bm, int agent_idx) noexcept
     //    are folded in later — v1 handles teleportation_spell spells only (per the plan).
     const auto& spells = bm.placedAgents()[static_cast<std::size_t>(agent_idx)].spells;
     int spellIdx = -1, rangeCells = 0;
-    for (int si : availableCastableSpells(bm, agent_idx)) {
+    for (int si : npcCastableSpells(bm, agent_idx)) {
         const Spell& sp = spells[static_cast<std::size_t>(si)];
         if (!sp.teleportation_spell) continue;
         const int rangeFt = sp.teleport_range_ft > 0 ? sp.teleport_range_ft
@@ -3265,7 +3298,7 @@ FlowStatus CombatEngine::runAoeTurn(BattleMap& bm, int agent_idx)
         return forced ? npcForcedAoePlan(bm, agent_idx, *forced) : npcPlanAoeCast(bm, agent_idx);
     };
     const auto forcedCastable = [&] {
-        const auto c = availableCastableSpells(bm, agent_idx);
+        const auto c = npcCastableSpells(bm, agent_idx);
         return std::find(c.begin(), c.end(), forced->spell_idx) != c.end();
     };
 
@@ -3288,9 +3321,7 @@ FlowStatus CombatEngine::runAoeTurn(BattleMap& bm, int agent_idx)
         st.agent_idx = agent_idx;
         st.phase     = NpcTurnState::Done;
         st.cast_moving = true;                           // resume-marker: re-plan + cast if the move parks
-        const Agent::Stats s = bm.getAgentStats(agent_idx);
-        bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent->initMovement(
-            s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+        npcSeedTurnMovement(bm, agent_idx);   // skipped when runNpcTurn seeded it before the buff phase
 
         Cell dest{};
         // The nearest attackable enemy (default priority), or the macro-action's aim creature.
@@ -3459,7 +3490,7 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
     const int  casterSize   = caster.agent ? caster.agent->getSize() : 1;
     const bool concentrating = npcHoldsConcentration(bm, agent_idx);
 
-    const std::vector<int> castable = availableCastableSpells(bm, agent_idx);
+    const std::vector<int> castable = npcCastableSpells(bm, agent_idx);
     bool haveControlSpell = false;   // some control spell is castable (may just be out of range) → approach
 
     for (const std::string& wantName : npcControlPriority()) {
@@ -3611,7 +3642,7 @@ NpcCastPlan CombatEngine::npcPlanHealCast(const BattleMap& bm, int agent_idx) co
     // range + LoS of the caster.
     bool   haveHealSpell = false;    // some HP heal is castable (maybe only out of range) → approach if unfilled
     double bestScore = 0.0;
-    for (int si : availableCastableSpells(bm, agent_idx)) {
+    for (int si : npcCastableSpells(bm, agent_idx)) {
         const Spell& sp = caster.spells[static_cast<std::size_t>(si)];
         if (!isHpHealSpell(sp)) continue;
         haveHealSpell = true;
@@ -3728,7 +3759,7 @@ NpcCastPlan CombatEngine::npcPlanSupportCast(const BattleMap& bm, int agent_idx)
     bool   haveBuffSpell = false;                                       // some buff is castable (maybe out of range)
     int    approachAlly  = -1, approachDist = std::numeric_limits<int>::max();
     double bestScore = 0.0;
-    for (int si : availableCastableSpells(bm, agent_idx)) {
+    for (int si : npcCastableSpells(bm, agent_idx)) {
         const Spell& sp = caster.spells[static_cast<std::size_t>(si)];
         if (!isSupportBuffSpell(sp)) continue;
         if (concentrating && sp.requires_concentration) continue;      // never drop a live concentration effect
@@ -3841,9 +3872,7 @@ FlowStatus CombatEngine::runCasterTurn(BattleMap& bm, int agent_idx, CasterInten
         st.agent_idx = agent_idx;
         st.phase     = NpcTurnState::Done;
         st.cast_moving = true;                           // resume-marker: re-plan + cast if the move parks
-        const Agent::Stats s = bm.getAgentStats(agent_idx);
-        bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent->initMovement(
-            s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+        npcSeedTurnMovement(bm, agent_idx);   // skipped when runNpcTurn seeded it before the buff phase
 
         Cell dest{};
         if (npcFindApproachCell(bm, agent_idx, plan.approach_target, dest) && dest != curOrigin()) {
@@ -4448,7 +4477,7 @@ std::vector<NpcMacroAction> CombatEngine::availableMacroActions(const BattleMap&
     for (K k : {K::Attack, K::Kite})
         for (int j : enemies) add(k, j, at(j).origin, -1, canHit(j));
 
-    const std::vector<int> castable = availableCastableSpells(bm, agent_idx);
+    const std::vector<int> castable = npcCastableSpells(bm, agent_idx);
     const bool concentrating = npcHoldsConcentration(bm, agent_idx);
     const auto& spells = at(agent_idx).spells;
     const auto spellAt = [&](int si) -> const Spell& { return spells[static_cast<std::size_t>(si)]; };
@@ -4577,7 +4606,7 @@ NpcAoePlan CombatEngine::npcForcedAoePlan(const BattleMap& bm, int agent_idx, co
     const auto agents = bm.placedAgents();
     const int  n = static_cast<int>(agents.size());
     if (agent_idx < 0 || agent_idx >= n || a.spell_idx < 0) return plan;
-    const auto castable = availableCastableSpells(bm, agent_idx);
+    const auto castable = npcCastableSpells(bm, agent_idx);
     if (std::find(castable.begin(), castable.end(), a.spell_idx) == castable.end()) return plan;
 
     const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
@@ -4605,7 +4634,7 @@ NpcCastPlan CombatEngine::npcForcedCastPlan(const BattleMap& bm, int agent_idx, 
     if (agent_idx < 0 || agent_idx >= n || a.spell_idx < 0 || a.target_agent < 0 || a.target_agent >= n)
         return plan;
     // The spell went (a slot spent mid-park, a Counterspell): empty plan → the weapon fallback.
-    const auto castable = availableCastableSpells(bm, agent_idx);
+    const auto castable = npcCastableSpells(bm, agent_idx);
     if (std::find(castable.begin(), castable.end(), a.spell_idx) == castable.end()) return plan;
 
     using K = NpcMacroKind;
@@ -4705,10 +4734,7 @@ FlowStatus CombatEngine::runMoveMacroTurn(BattleMap& bm, int agent_idx, const Np
     const auto agents = bm.placedAgents();
     const int  n = static_cast<int>(agents.size());
     Agent& me = *agents[static_cast<std::size_t>(agent_idx)].agent;
-    {
-        const Agent::Stats s = bm.getAgentStats(agent_idx);
-        me.initMovement(s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
-    }
+    npcSeedTurnMovement(bm, agent_idx);   // skipped when runNpcTurn seeded it before the buff phase
     const std::string name = agentName(bm, agent_idx);
     using K = NpcMacroKind;
 

@@ -35,6 +35,9 @@ bool CombatEngine::activateInnateSorcery(BattleMap& bm, int idx) noexcept
 
     Agent::Stats stats = bm.getAgentStats(idx);
     if (stats.lacksClass(CharacterClass::Sorcerer)) return false;
+    if (stats.innate_sorcery_turns > 0) return false;   // already active
+    // The engine charges the Bonus Action (NPC_LEARNING_PLAN.md 5b A2).
+    if (!hasBonusAction(bm, idx)) return false;
 
     // Normally requires an available Innate Sorcery use (Bonus Action; 2 uses per long rest).
     // Sorcery Incarnate (L7): with the uses spent, 2 Sorcery Points buy an activation instead.
@@ -55,6 +58,7 @@ bool CombatEngine::activateInnateSorcery(BattleMap& bm, int idx) noexcept
 
     stats.innate_sorcery_turns = 10;  // 1 minute = 10 rounds
     bm.setAgentStats(idx, stats);
+    (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
 
     log_("{} activates Innate Sorcery{}: +1 spell save DC and advantage on spell attacks for 1 minute",
          agentName(bm, idx), paid_with_sp ? " (Sorcery Incarnate — 2 SP)" : "");
@@ -86,10 +90,13 @@ bool CombatEngine::activateDragonWings(BattleMap& bm, int idx) noexcept
         bm.setAgentStats(idx, stats);
         log_("{} retracts their Dragon Wings (fly speed removed)", agentName(bm, idx));
     } else {
-        // Extend — grant fly speed equal to walk speed.
+        // Extend — grant fly speed equal to walk speed. A Bonus Action the engine charges (5b A2);
+        // dismissing (above) costs nothing.
+        if (!hasBonusAction(bm, idx)) return false;
         stats.dragon_wings_active = true;
         stats.speed_fly = std::max(stats.speed_fly, stats.speed_walk);
         bm.setAgentStats(idx, stats);
+        (void)spendBonusAction(bm, idx);
         log_("{} extends Dragon Wings: fly speed {} ft (no concentration)", agentName(bm, idx), stats.speed_walk);
     }
     return true;
@@ -107,6 +114,7 @@ bool CombatEngine::activateDraconicResistance(BattleMap& bm, int idx) noexcept
         return false;
     }
     if (stats.draconic_affinity_resist_turns > 0) return false;  // already active
+    if (!hasBonusAction(bm, idx)) return false;                   // the engine charges it (5b A2)
 
     Resource* sp = stats.getResource("Sorcery Points");
     if (!sp || sp->current < 1) return false;
@@ -116,6 +124,7 @@ bool CombatEngine::activateDraconicResistance(BattleMap& bm, int idx) noexcept
     stats.magic_damage_multipliers[t] = 0.5f;
     stats.draconic_affinity_resist_turns = 600;  // 1 hour = 600 rounds
     bm.setAgentStats(idx, stats);
+    (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
 
     log_("{} gains Draconic Resistance (type {}) for 1 hour (1 SP spent)",
          agentName(bm, idx), stats.draconic_affinity_type);
@@ -300,6 +309,7 @@ bool CombatEngine::activateRevelationInFlesh(BattleMap& bm, int idx) noexcept
         log_("{} lacks a Sorcery Point for Revelation in Flesh", agentName(bm, idx));
         return false;
     }
+    if (!hasBonusAction(bm, idx)) return false;   // the engine charges the Bonus Action (5b A2)
 
     sp->current -= 1;
     // Snapshot the prior speeds/truesight so they revert on expiry (beginTurn) or a long rest.
@@ -311,6 +321,7 @@ bool CombatEngine::activateRevelationInFlesh(BattleMap& bm, int idx) noexcept
     s.truesight_range = std::max(s.truesight_range, 60);       // see Invisible creatures within 60 ft
     s.revelation_in_flesh_turns = 100;                         // 10 minutes
     bm.setAgentStats(idx, s);
+    (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
     log_("{} invokes Revelation in Flesh: fly {} ft (hover), swim {} ft, truesight 60 ft for 10 minutes",
          agentName(bm, idx), s.speed_fly, s.speed_swim);
     return true;

@@ -1668,6 +1668,11 @@ void bindTypes(py::module_& m) {
         .def_readonly("creature_tokens", &NpcEntityObservation::creature_tokens)
         .def_readonly("map_token",       &NpcEntityObservation::map_token);
 
+    py::class_<NpcBuffRecord>(m, "NpcBuffRecord",
+        "One buff an automated turn fired besides its macro-action (NPC_LEARNING_PLAN.md Step 5b).")
+        .def_readonly("name",   &NpcBuffRecord::name,   "the buff (Rage, Hunter's Mark, Vow of Enmity, ...)")
+        .def_readonly("target", &NpcBuffRecord::target, "the creature it names; -1 = none / the actor itself");
+
     py::class_<NpcDecision>(m, "NpcDecision",
         "How one automated turn's strategy was resolved (NPC_LEARNING_PLAN.md Step 4).")
         .def_readonly("agent_idx", &NpcDecision::agent_idx, "the deciding agent; -1 = no decision this turn")
@@ -1677,7 +1682,8 @@ void bindTypes(py::module_& m) {
         .def_readonly("strategy",  &NpcDecision::strategy,  "the NpcAutomationStrategy decided")
         .def_readonly("has_macro", &NpcDecision::has_macro, "strategy is Policy and macro holds its choice (Step 5)")
         .def_readonly("macro",     &NpcDecision::macro,     "the NpcMacroAction a Policy decision chose")
-        .def_readonly("macro_text", &NpcDecision::macro_text, "the chosen macro-action as text (trace / Playback HUD)");
+        .def_readonly("macro_text", &NpcDecision::macro_text, "the chosen macro-action as text (trace / Playback HUD)")
+        .def_readonly("buffs",      &NpcDecision::buffs,      "NpcBuffRecords the turn fired besides its macro (Step 5b), in order");
 
     py::enum_<NpcAutomationStrategy>(m, "NpcAutomationStrategy")
         .value("Simple",             NpcAutomationStrategy::Simple)

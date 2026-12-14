@@ -1580,7 +1580,8 @@ public:
 
     // Barbarian Rage lifecycle methods
     // Activate Rage: set raging=true, apply BPS resistance (0.5x multiplier)
-    void activateRage(BattleMap& bm, int idx);
+    // Returns false (no effect) when already raging, with no bonus action, or with no Rage use left.
+    bool activateRage(BattleMap& bm, int idx);
 
     // Extend Rage: reset duration_remaining on Rage resource
     void extendRage(BattleMap& bm, int idx);
@@ -2961,6 +2962,26 @@ private:
     // action, then moves into reach of the nearest enemy so a Beast's Strike next turn can land.
     // Resumable via npc_.turn().companion_dodge_done (a park on the move just ends the turn).
     FlowStatus runCompanionDodgeTurn(BattleMap& bm, int agent_idx);
+
+    // ── Buffs (NPC_LEARNING_PLAN.md Step 5b, combat_npc_buffs.cpp) ───────────
+    // The turn-start buff phase (S2-S5, A3-A5): on a fresh automated turn, after the movement is seeded
+    // and before the macro runs, fire at most one bonus-action buff (rage/form, then weapon buff, then
+    // target mark) plus any free one (Tides of Chaos), when combat is imminent. A buff spell's cast can
+    // park at a reaction window; runNpcTurn then resumes into the dispatch. Records into lastDecision().
+    FlowStatus runNpcBuffPhase(BattleMap& bm, int agent_idx);
+    // The free buffs taken WITH the Attack action (A3): Sacred Weapon and Vow of Enmity, fired by the
+    // weapon executor just before a swing at target_idx. No-op when neither applies or both are active.
+    void npcAttackActionBuffs(BattleMap& bm, int agent_idx, int target_idx, int weapon_idx);
+    // Seed the actor's own movement budget for a fresh automated turn, unless runNpcTurn already did so
+    // this turn ahead of the buff phase (A5). Every executor's fresh-turn seeding goes through this.
+    void npcSeedTurnMovement(BattleMap& bm, int agent_idx);
+    // availableCastableSpells minus the Bonus Action spells when the actor's bonus action is spent (the
+    // buff phase may have taken it). Every NPC planner reads its castable list through this.
+    [[nodiscard]] std::vector<int> npcCastableSpells(const BattleMap& bm, int agent_idx) const;
+    // S3's "combat is imminent": an attackable enemy within the actor's remaining move + melee reach
+    // (melee), or within range_ft and line of sight from where it stands (range_ft > 0).
+    [[nodiscard]] bool npcMeleeImminent(const BattleMap& bm, int agent_idx, int extra_move_ft = 0) const;
+    [[nodiscard]] bool npcRangedImminent(const BattleMap& bm, int agent_idx, int range_ft) const;
     // Index of the creature a Command (Flee) condition on agent_idx points its victim away from (the
     // condition's caster), or -1 if agent_idx is not currently under Command (Flee).
     [[nodiscard]] int  npcCommandFleeSource(int agent_idx) const noexcept;

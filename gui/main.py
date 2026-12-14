@@ -5168,8 +5168,7 @@ class App:
             self._combat_log_add(f"{name}: Cannot use Avenging Angel (needs Oath of Vengeance L20, a use or level-5 slot, and a bonus action).")
             self._flush_combat_log()
             return
-        self.bonus_used = True
-        self._flush_combat_log()
+        self._flush_combat_log()  # the engine charged the Bonus Action (NPC_LEARNING_PLAN 5b A2)
 
     def _use_living_legend(self, agent_idx: int):
         """Paladin Oath of Glory (L20) Living Legend: Bonus Action, 10 minutes — a reaction to reroll a
@@ -5182,8 +5181,7 @@ class App:
             self._combat_log_add(f"{name}: Cannot use Living Legend (needs Oath of Glory L20, a use or level-5 slot, and a bonus action).")
             self._flush_combat_log()
             return
-        self.bonus_used = True
-        self._flush_combat_log()
+        self._flush_combat_log()  # the engine charged the Bonus Action (NPC_LEARNING_PLAN 5b A2)
 
     def _use_elder_champion(self, agent_idx: int):
         """Paladin Oath of the Ancients (L20) Elder Champion: Bonus Action, 1 minute — regain 10 HP each
@@ -5197,8 +5195,7 @@ class App:
             self._combat_log_add(f"{name}: Cannot use Elder Champion (needs Oath of the Ancients L20, a use or level-5 slot, and a bonus action).")
             self._flush_combat_log()
             return
-        self.bonus_used = True
-        self._flush_combat_log()
+        self._flush_combat_log()  # the engine charged the Bonus Action (NPC_LEARNING_PLAN 5b A2)
 
     def _use_corona_of_light(self, agent_idx: int):
         """Cleric Light Domain (L17+) Corona of Light: Magic action, 1-minute aura giving enemies
@@ -5429,7 +5426,7 @@ class App:
             w, _f, sw, bu = self.bm.placed_agents[idx].raw_movement
             self.bm.placed_agents[idx].init_movement(w, max(0, st.speed_fly - (st.speed_walk - w)), sw, bu)
             self._update_reach()
-        self.bonus_used = True
+        # the engine charged the Bonus Action (NPC_LEARNING_PLAN 5b A2)
         self._sync_spell_effect_cache()
         self._update_attack_overlay()
 
@@ -8585,16 +8582,16 @@ class App:
             if action_id == "rage":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    self.combat.activate_rage(self.bm, idx)
                     agent = self.bm.placed_agents[idx]
-                    self._combat_log_add(f"{agent.name}: Enters a rage!")
-                self.bonus_used = True
+                    if self.combat.activate_rage(self.bm, idx):   # the engine charges the Bonus Action
+                        self._combat_log_add(f"{agent.name}: Enters a rage!")
+                    else:
+                        self._combat_log_add(f"{agent.name}: cannot Rage (already raging, no Rage use, or no Bonus Action).")
             if action_id == "intimidating_presence":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    if self.combat.use_intimidating_presence(self.bm, idx):
+                    if self.combat.use_intimidating_presence(self.bm, idx):   # the engine charges the Bonus Action
                         self._flush_combat_log()
-                        self.bonus_used = True
                     else:
                         self._combat_log_add("Intimidating Presence unavailable.")
             if action_id == "travel_along_tree":
@@ -9037,7 +9034,6 @@ class App:
                             f"{elem_name} resistance for 1 hour (1 SP spent)")
                     else:
                         self._combat_log_add("Draconic Resistance: not eligible")
-                    bonus_used = True
             if action_id == "bend_luck":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
@@ -9060,8 +9056,7 @@ class App:
             if action_id == "innate_sorcery":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    if self.combat.activate_innate_sorcery(self.bm, idx):
-                        self.bonus_used = True  # Innate Sorcery costs a Bonus Action
+                    if self.combat.activate_innate_sorcery(self.bm, idx):   # the engine charges the Bonus Action
                         self._flush_combat_log()
                     else:
                         self._combat_log_add(
@@ -9075,8 +9070,7 @@ class App:
             if action_id == "trance_of_order":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    if self.combat.activate_trance_of_order(self.bm, idx):
-                        self.bonus_used = True  # Trance of Order costs a Bonus Action
+                    if self.combat.activate_trance_of_order(self.bm, idx):   # the engine charges the Bonus Action
                         self._flush_combat_log()
                     else:
                         self._combat_log_add("Trance of Order: not available (no use/5 SP, wrong subclass/level)")
@@ -9099,8 +9093,7 @@ class App:
             if action_id == "revelation_in_flesh":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    if self.combat.activate_revelation_in_flesh(self.bm, idx):
-                        self.bonus_used = True  # Revelation in Flesh is a Bonus Action
+                    if self.combat.activate_revelation_in_flesh(self.bm, idx):   # the engine charges the Bonus Action
                         stats = self.combat.get_agent_stats(self.bm, idx)
                         self._combat_log_add(
                             f"{self.bm.placed_agents[idx].name}: Revelation in Flesh — fly {stats.speed_fly} ft, "

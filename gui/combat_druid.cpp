@@ -253,6 +253,9 @@ bool CombatEngine::activateStarryForm(BattleMap& bm, int idx, int constellation)
 
   Agent::Stats stats = bm.getAgentStats(idx);
   log_("[STARRY_FORM] Activating constellation {}", constellation);
+  if (stats.starry_form_active) return false;
+  // The engine charges the Bonus Action (NPC_LEARNING_PLAN.md 5b A2).
+  if (!hasBonusAction(bm, idx)) return false;
 
   // Check and spend Wild Shape resource
   Resource* ws = stats.getResource("Wild Shape");
@@ -279,6 +282,7 @@ bool CombatEngine::activateStarryForm(BattleMap& bm, int idx, int constellation)
   }
 
   bm.setAgentStats(idx, stats);
+  (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
   log_("[STARRY_FORM] SUCCESS: Activated constellation {}", constellation);
   return true;
 }
@@ -317,6 +321,9 @@ bool CombatEngine::activateWrathOfSea(BattleMap& bm, int idx) noexcept {
 
   Agent::Stats stats = bm.getAgentStats(idx);
   log_("[WRATH_OF_SEA] Activating Wrath of the Sea");
+  if (stats.wrath_of_sea_active) return false;
+  // The engine charges the Bonus Action (NPC_LEARNING_PLAN.md 5b A2).
+  if (!hasBonusAction(bm, idx)) return false;
 
   // Check and spend Wild Shape resource
   Resource* ws = stats.getResource("Wild Shape");
@@ -338,6 +345,7 @@ bool CombatEngine::activateWrathOfSea(BattleMap& bm, int idx) noexcept {
   }
 
   bm.setAgentStats(idx, stats);
+  (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
   log_("[WRATH_OF_SEA] SUCCESS: Activated Wrath of the Sea");
   return true;
 }

@@ -281,13 +281,21 @@ bool CombatEngine::applyVitalityOfTheTree(BattleMap& bm, int source, int target)
     return true;
 }
 
-void CombatEngine::activateRage(BattleMap& bm, int idx)
+bool CombatEngine::activateRage(BattleMap& bm, int idx)
 {
     auto agents = bm.placedAgents();
-    if (idx < 0 || idx >= static_cast<int>(agents.size())) return;
+    if (idx < 0 || idx >= static_cast<int>(agents.size())) return false;
 
     Agent::Conditions cond = bm.getAgentConditions(idx);
     Agent::Stats stats = bm.getAgentStats(idx);
+
+    // The engine charges Rage's whole cost (NPC_LEARNING_PLAN.md 5b A2): a Bonus Action and a Rage
+    // use. Already raging, no bonus action, or a Rage resource with no use left → nothing happens.
+    // A creature with no Rage resource at all (a monster stat block) rages on the bonus action alone.
+    if (cond.raging) return false;
+    if (!hasBonusAction(bm, idx)) return false;
+    if (const auto it = stats.resources.find("Rage"); it != stats.resources.end() && it->second.current <= 0)
+        return false;
 
     // Set raging flag
     cond.raging = true;
@@ -375,15 +383,22 @@ void CombatEngine::activateRage(BattleMap& bm, int idx)
         }
     }
 
-    // Instinctive Pounce (L7): grant up to half speed of extra movement THIS turn
+    // Instinctive Pounce (L7): grant up to half speed of extra movement THIS turn. Both budgets: the
+    // engine's parallel one and the agent's own, which is the one moveAgent/reachableCells spend
+    // (NPC_LEARNING_PLAN.md 5b A5 — the engine-only grant was lost to every mover).
     if (stats.classLevel(CharacterClass::Barbarian) >= 7) {
-        mv_.grantWalk(idx, stats.speed_walk / 2);
-        log_("{} Instinctive Pounce: +{} ft movement", agentName(bm, idx), stats.speed_walk / 2);
+        const int pounce = stats.speed_walk / 2;
+        mv_.grantWalk(idx, pounce);
+        const auto mv = agents[static_cast<std::size_t>(idx)].agent->rawMovement();
+        agents[static_cast<std::size_t>(idx)].agent->initMovement(mv[0] + pounce, mv[1], mv[2], mv[3]);
+        log_("{} Instinctive Pounce: +{} ft movement", agentName(bm, idx), pounce);
     }
 
     bm.setAgentConditions(idx, cond);
     bm.setAgentStats(idx, stats);
+    (void)spendBonusAction(bm, idx);   // after setAgentStats: spendBonusAction re-reads the stats
     log_("{} activates Rage: raging=true, BPS resistance (0.5x)", agentName(bm, idx));
+    return true;
 }
 
 void CombatEngine::extendRage(BattleMap& bm, int idx)

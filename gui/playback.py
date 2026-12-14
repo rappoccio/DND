@@ -116,12 +116,13 @@ RUNG_TEXT = {"TreeTop": "rung 1 tree", "TreeRanked": "rung 2 tree", "Archetype":
 def decision_text(decision: dict | None) -> str:
     """`` · Blaster: PreferAOE (rung 3 archetype)`` for a turn's decision; "" for none. A
     policy's macro-action replaces the strategy: `` · Controller: Control: Hold Person → Goblin
-    (rung 1 tree)``."""
+    (rung 1 tree)``. Buffs the turn fired first lead it (Step 5b): `` · Rage → Melee: Simple``."""
     if not decision:
         return ""
     rung = RUNG_TEXT.get(decision.get("rung", ""))
     what = (decision.get("macro") or {}).get("text") or decision.get("strategy", "?")
-    return (f" · {decision.get('archetype', '?')}: {what}"
+    buffs = ", ".join(b.get("name", "?") for b in decision.get("buffs") or [])
+    return (f" · {f'{buffs} → ' if buffs else ''}{decision.get('archetype', '?')}: {what}"
             f"{f' ({rung})' if rung else ''}")
 
 

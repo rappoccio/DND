@@ -110,6 +110,17 @@ public:
     [[nodiscard]] std::optional<NpcMacroAction>&       forcedMacro() noexcept       { return forced_macro_; }
     [[nodiscard]] const std::optional<NpcMacroAction>& forcedMacro() const noexcept { return forced_macro_; }
 
+    // ── The turn-start buff phase (NPC_LEARNING_PLAN.md Step 5b) ──
+    // runNpcTurn seeds the actor's movement BEFORE the buff phase (A5), so a buff's extra movement
+    // (Instinctive Pounce) survives; the executors then skip their own fresh-turn seeding for this
+    // agent. Set for the length of one runNpcTurn call chain (and across a buff-phase park).
+    [[nodiscard]] int  movementSeededFor() const noexcept { return movement_seeded_for_; }
+    void setMovementSeededFor(int agent_idx) noexcept { movement_seeded_for_ = agent_idx; }
+    // A buff-phase spell cast parked at a reaction window (a Counterspell): the resume skips the phase
+    // and dispatches the decided turn.
+    [[nodiscard]] bool buffParkedFor(int agent_idx) const noexcept { return buff_parked_for_ == agent_idx; }
+    void setBuffParkedFor(int agent_idx) noexcept { buff_parked_for_ = agent_idx; }
+
     // ── An exception the policy threw inside the noexcept npcDecide ──
     void setPolicyError(std::exception_ptr e) const noexcept { policy_error_ = std::move(e); }
     [[nodiscard]] std::exception_ptr takePolicyError() const noexcept {
@@ -138,6 +149,11 @@ private:
     NpcDecision last_decision_{};
 
     // The installed policy (not in a snapshot), and the forced macro-action.
+    // Step 5b buff phase. Neither is in a snapshot: a save taken while a buff cast is parked resumes as
+    // a fresh turn (the buff already resolved, and is active, so the phase skips it).
+    int movement_seeded_for_{-1};
+    int buff_parked_for_{-1};
+
     std::shared_ptr<NpcPolicy>    policy_{};
     std::optional<NpcMacroAction> forced_macro_{};
     mutable std::exception_ptr    policy_error_{};

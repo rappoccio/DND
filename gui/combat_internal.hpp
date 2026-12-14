@@ -54,6 +54,30 @@ inline constexpr int dndMod(int score) noexcept
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+//  NPC automation: the slot an automated cast spends (shared by combat_turn.cpp and
+//  combat_npc_buffs.cpp, NPC_LEARNING_PLAN.md Step 5b)
+// ─────────────────────────────────────────────────────────────────────────────
+
+// The slot an automated cast spends. An NPC (is_npc) pays N/day uses and a class feature its named
+// resource, so both pass 0 as before. A PC the driver automates pays a real slot: the lowest one at or
+// above the spell's level, which is what made it castable (castableSpells). Passing 0 there let
+// executeSpell charge the spell's own level, a no-op when that level has no slot left: a Warlock with
+// only 5th-level pact slots cast Command every round for free (NPC_LEARNING_PLAN.md Step 3 arena).
+inline int npcCastSlotLevel(const BattleMap& bm, int agent_idx, int spell_idx) noexcept
+{
+    const auto spells = bm.getAgentSpells(agent_idx);
+    if (spell_idx < 0 || static_cast<std::size_t>(spell_idx) >= spells.size()) return 0;
+    const Spell& sp = spells[static_cast<std::size_t>(spell_idx)];
+    const Agent::Stats st = bm.getAgentStats(agent_idx);
+    // An enspelled item pays for its own spell at base level (ENSPELLED D6), so it takes no slot.
+    if (st.is_npc || sp.level <= 0 || !sp.resource_name.empty() || sp.item_source != Spell::NoItem)
+        return 0;
+    for (int lvl = sp.level; lvl <= 9; ++lvl)
+        if (st.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0) return lvl;
+    return 0;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 //  Damage-type mask
 // ─────────────────────────────────────────────────────────────────────────────
 

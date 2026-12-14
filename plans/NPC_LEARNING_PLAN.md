@@ -22,6 +22,10 @@ untrained. **No training until Step 3b's generated parties exist** (user, 2026-1
 training/gate → Step 7 training. Step 3b implemented 2026-11-10 (233/0).
 **Ranger PIN lifted 2026-11-24**: `RANGER_SUBCLASSES_PLAN.md` R1–R5 are done (287/0), so the
 next step is Step 6 training/gate.
+**Step 5b added 2026-12-14 (user):** Level 4 never activates buffs (Rage, Shillelagh, Vow of
+Enmity, …), so behaviour cloning would never learn them. Two parts are agreed: a buff phase at
+turn start, and a `Buff` macro-action. They go in **before any training**, so the order is now
+**5b → Step 6 training/gate → Step 7 training**. 5b's details S1–S10 were **FROZEN 2026-12-14**.
 
 ---
 
@@ -420,6 +424,122 @@ Review aid: `tools/print_party.py` renders a build (or a seed's party) as a shor
   - **Not built:** the Playback HUD shows a macro only for Policy turns; it shows no Level 4 label
     on heuristic turns. Step 6's dataset writer calls `npc_heuristic_macro_action` itself.
 
+### Step 5b — Buffs: turn-start buff phase + `Buff` macro-action (added 2026-12-14)
+
+**Why.** No NPC executor activates a buff. Nothing in `combat_turn.cpp` calls `activateRage`,
+Shillelagh, Hunter's Mark, Hex, Vow of Enmity or any other `activate*` feature. The only
+exceptions are the `Support` planner's ally Help spells (Bless and the like) and casting
+invisibility on itself. Step 6 clones Level 4, so a buff Level 4 never uses is one the teacher
+never sees. Step 7 can't find it either, because no macro-action offers it. The PCs are
+automated too (Level 4 in `Heuristic` mode, a policy in `SelfPlay`), so they need the same fix.
+Otherwise the NPC trees train against a party that never Rages.
+
+**Agreed by the user 2026-12-14:** (1) add the buff phase, (2) add the `Buff` action.
+**S1–S10 FROZEN 2026-12-14** (user):
+
+| #  | Decision |
+| --- | -------- |
+| S1 | **Both sides.** The buff phase and the `Buff` kind live in the shared C++ turn code, so NPCs and automated PCs (Level 4 `Heuristic`, `level4+signatures`, `SelfPlay` policies) all get them. Nothing is NPC-only. |
+| S2 | **Buff phase = buffs that cost a Bonus Action, or no action at all.** It runs at the start of an automated turn, before the main action, at every level that automates (1–6 and Policy). It is a fixed rule, not a learned choice: the bonus action is cheap, and a rule keeps the action space small. |
+| S3 | **Buff phase trigger.** A buff fires when all of these hold: it isn't already active; its resource (uses, slot, Channel Divinity) is available; **combat is imminent**, meaning an enemy is within the actor's move + reach (melee buffs) or within range + LOS (ranged buffs) this turn; and, for a concentration buff, the actor isn't already concentrating. At most one buff per turn, since it spends the bonus action. |
+| S4 | **Buff phase priority.** The bonus action goes to a buff *unless* Level 4 would spend it on healing a downed ally (Healing Word and the like). A buff beats an off-hand attack and Spiritual Weapon. **A buff never stops the actor moving** (user, 2026-12-14): it still walks its full speed and takes its action as usual. The only thing it can give up is a *bonus-action* Dash (Cunning Action and the like). Even then, the buff yields to that Dash only when the Dash is what puts an enemy in reach this turn and the buff can wait a turn. An Action Dash is untouched. Among several buffs, the fixed order is: class rage/form (Rage, Wild Shape forms, Starry Form, Wrath of the Sea, transformations), then weapon buffs (Shillelagh, Sacred Weapon), then target marks (Hunter's Mark, Hex, Vow of Enmity on the turn's target). |
+| S5 | **Initial buff-phase list**, each checked against the engine's own entry point for its action cost when it is implemented: Rage (+ Rage of the Gods when Rage starts; the Wild Heart choice is Bear unless set), Shillelagh, Hunter's Mark, Hex, Vow of Enmity, Sacred Weapon, Innate Sorcery, Starry Form, Wrath of the Sea, Trance of Order, Revelation in Flesh, Dragon Wings, Celestial Revelation, Avenging Angel / Elder Champion / Living Legend, Tides of Chaos. Anything whose engine entry point turns out to cost an Action moves to S6. |
+| S6 | **`Buff` macro-action = buffs that cost an Action.** A 12th `NpcMacroKind`, **appended** so the 11 existing kinds keep their numbers. Candidates: castable Action-cost buff spells on the actor itself that `Support` doesn't already offer (Support stays the ally-buff kind), plus Action-cost features (Corona of Light, Elemental Attunement, Psychic Veil, Intimidating Presence, …). It gets one candidate per spell/feature, with the target (the actor or its ally) as the feature requires. Legality: the same resource, not-active and concentration tests as S3. Execution casts and then moves the actor toward its nearest enemy with its remaining speed (or holds position for a ranged actor already in range), through the existing caster executor's approach. |
+| S7 | **Level 4's rule for `Buff`**, so Step 6 has labels: on the first turn combat is imminent (S3), when no enemy is adjacent yet, Level 4 takes the best-ranked `Buff` candidate. **Buffing does not stop the advance** (user, 2026-12-14): a `Buff` turn casts and then still moves toward the fight with its full speed, the same as a Level 4 caster that closes in and casts. What it gives up is the Action, so it can't also Dash or attack. If no enemy is within one move but one is within a Dash, Level 4 Dashes instead and leaves the buff for the next turn. Otherwise it plays as today. `npc_heuristic_macro_action` labels it `Buff`. The rule is deliberately simple, because PPO (Step 7) is where "is the buff worth the turn" gets learned. |
+| S8 | **Python signatures.** `arena.signature_policy` stays spells-only. A signature that is now a buff (Hunter's Mark, Hex, Shillelagh) is fired by the buff phase rather than as the turn's macro. A feature signature (Rage, Vow of Enmity, Starry Form…) is covered by S5, which is what the template's `features` list always assumed. |
+| S9 | **Not in the engine, out of scope:** Abjure Foes (Paladin Channel Divinity) isn't implemented. Adding it is a separate engine item; once it exists, it joins S6 as a `Buff`/`Control` candidate. |
+| S10 | **Determinism.** This **changes Level 4's play**, so the determinism golden and `test_determinism.py` expectations are regenerated on purpose (an accepted exception to D8, made once in this step). The Step 5 parity check (`level4` vs `l4-macro`) and the Step 3b "first look" win rates are re-measured and recorded here. A per-agent "no auto-buff" switch is **not** built. |
+
+**Pre-coding amendments A1–A5 (user, 2026-12-14).** These came out of a read of the engine
+before any 5b code was written. A3–A5 amend the frozen S2–S5 above.
+
+| #  | Amendment |
+| --- | --------- |
+| A1 | **Hex is a bonus action.** `spells.json` gets `"casting_time": "BonusAction"` for Hex, as the rules say. This is a data fix that lands in the first 5b code step. |
+| A2 | **Each `activate*` entry point spends its own cost.** Today the engine's buff functions disagree on whether they or their caller spend the bonus action. They're made consistent: the engine function charges the action, bonus action or resource. The buff phase only checks that the cost can be paid, then calls it. |
+| A3 | **Free buffs (amends S3/S4).** Sacred Weapon, Vow of Enmity and Tides of Chaos cost no action in the engine. That matches the 2024 rules: Sacred Weapon and Vow trigger "when you take the Attack action", and Tides is free. The buff phase fires them **without spending the bonus action**, and they **don't count** toward S3's one-buff-per-turn limit. Sacred Weapon and Vow of Enmity fire only on a turn when the actor takes the Attack action. |
+| A4 | **Flight buffs are deferred (amends S5).** Dragon Wings and Revelation in Flesh are taken off the S5 list. They grant a fly speed, but the turn code walks whenever it can, so the buff gives it nothing. Follow-up item: "automated turns fly when they have a fly speed". Once that's done, the two rejoin S5. |
+| A5 | **Buff phase runs after the movement reset (amends S2).** Each turn resets movement after the point where the buff phase would run, which discards Rage's Instinctive Pounce (an extra half-speed move). The order becomes: reset the turn's movement, run the buff phase, then take the macro. A buff's extra movement then survives for that turn. |
+
+- **Observation.** Entity tokens gain "buff active" bits (raging, a form/transformation active,
+  a mark on this creature from the actor's side), so the policy can see buffs. The token
+  width changes, which is fine because nothing is trained yet.
+- **Trace / HUD.** The buff phase is recorded on the turn record as `buff: {name, target}` and
+  shown in Playback before the macro (`· Rage → Melee: Attack → Goblin`). A `Buff` macro
+  shows like any other.
+- **Tests** (`tests/test_npc_buffs.py`): each S5 buff fires on the imminent-combat turn and
+  never re-fires while active; concentration is respected; healing a downed ally beats a buff
+  (S4); a buffing actor still moves its full speed on the same turn, both for a buff-phase buff and for a `Buff` macro (S4/S7); the `Buff` kind is legal or illegal per S6, Level 4 picks it per S7 and the label
+  matches; and a PC-side agent in an arena episode Rages (S1).
+- **Order.** 5b is done before Step 6 trains anything. Step 6's dataset is regenerated after it.
+
+**Sub-steps (2026-12-14).** 5b.1 A1 + A2 · 5b.2 the buff phase (S2–S5, A3–A5, S8) ·
+5b.3 the `Buff` kind (S6, S7) and the observation bits · 5b.4 S10's re-measures and close-out.
+
+**As built: 5b.1 (331/0 with 5b.2, uncommitted).**
+- A1: Hex has `"casting_time": "BonusAction"`.
+- A2: Rage, Starry Form, Wrath of the Sea, Innate Sorcery, Dragon Wings (extending only; dismissing
+  is free), Draconic Resistance, Revelation in Flesh and Celestial Revelation now check for and spend
+  the bonus action themselves, like Avenging Angel, Elder Champion, Living Legend, Trance of Order and
+  Intimidating Presence already did. `activateRage` now returns `bool` and refuses when the agent is
+  already raging, has no bonus action, or has no Rage use left (it used to rage on 0 uses). Starry Form,
+  Wrath of the Sea and Innate Sorcery also refuse when already active.
+- GUI: `App.bonus_used = True` *spends* an engine bonus action, so every handler that set it after one
+  of those calls was charging twice (a real double charge for a creature with two bonus actions). The
+  handlers for Rage, Intimidating Presence, Innate Sorcery, Trance of Order, Revelation in Flesh,
+  Celestial Revelation, Avenging Angel, Living Legend and Elder Champion no longer set it. The Rage
+  button now logs a refusal instead of claiming a rage.
+- A5 part 1: Instinctive Pounce used to grant its half speed only to the engine's parallel budget,
+  which no mover reads, so it was lost in the GUI as well as under automation. It now adds to the
+  agent's own budget too.
+- Spell buffs (Shillelagh, Hunter's Mark, Hex) are not `activate*` entry points: executeSpell doesn't
+  charge casting time. The buff phase pays their bonus action before `beginCast`, as the conceal tail
+  already does for its bonus-action Invisibility.
+
+**As built: 5b.2 (331/0, uncommitted).** `gui/combat_npc_buffs.cpp`, `tests/test_npc_buffs.py`.
+- `runNpcTurn`, fresh turn: decide → seed the movement (A5) → `runNpcBuffPhase` → dispatch the macro.
+  Each executor's fresh-turn seeding goes through `npcSeedTurnMovement`, which skips when
+  `runNpcTurn` already seeded this agent's turn. A buff cast that parks (a Counterspell window) parks
+  the turn; the resume skips the phase and dispatches the decided turn. A NoOp (cowering) turn buffs
+  nothing.
+- Order: Tides of Chaos (free), then one bonus-action buff: Rage (+ Rage of the Gods, free), Starry
+  Form (Dragon constellation: the Archer and Chalice forms need bonus actions the automation never
+  takes), Wrath of the Sea, Celestial Revelation (Inner Radiance: no flight, per A4), Avenging Angel,
+  Elder Champion, Living Legend, Trance of Order, Innate Sorcery, then Shillelagh, then Hunter's Mark,
+  then Hex.
+- Imminence (S3): Rage and Shillelagh need an attackable enemy within the remaining move plus melee
+  reach. A mark needs its target within the spell's range and line of sight. The rest need either,
+  using the actor's longest ranged weapon or castable spell for the range. Distances are straight-line
+  footprint distances; walls are not pathed around.
+- **Own uses only.** The phase never pays a fallback currency: no level-5 slot for a capstone, no
+  Sorcery Points for Innate Sorcery or Trance of Order. A DM can still pay those by hand.
+- Mark target: the macro's target if the policy named one, else the target the decided strategy's
+  own priority picks (lowest HP for PreferRange/PreferHide, casters first for PreferTargetCaster).
+- S4 heal: when the turn is a heal turn (PreferHeal, or a `Heal` macro) and the planned heal is a
+  bonus-action spell, the phase leaves the bonus action alone. That covers any target, not only a
+  downed one, because the heal executor never checked the bonus action itself.
+- S4 Dash: a Cunning Action actor with no enemy in reach this turn but one within a Dash keeps its
+  bonus action, and the buff waits a turn.
+- A3: Sacred Weapon and Vow of Enmity fire from `runWeaponTurn` just before a swing
+  (`npcAttackActionBuffs`). Sacred Weapon only fires for a melee weapon. Vow of Enmity goes on that
+  swing's target, within 30 ft, unless a vow on a standing creature is still running. Neither touches
+  the bonus action.
+- New gate: every NPC planner reads its castable list through `npcCastableSpells`, which drops
+  bonus-action spells once the bonus action is spent. Without it, a caster that had just buffed could
+  also plan Spiritual Weapon or Misty Step as its action.
+- **Engine bug found and fixed:** `beginTurn` dropped any concentration that had no living
+  condition-target, and Hunter's Mark and Hex keep their mark on the caster's stats, not as a
+  condition. Both therefore lost concentration at the caster's next turn start, including a GUI
+  player's Hunter's Mark. They now keep it, and the mark can still be moved when its creature drops.
+- Trace and HUD: `NpcDecision.buffs` is a list of `{name, target}` (a list rather than the single
+  `buff` written above, because Tides of Chaos and Rage of the Gods can fire alongside the
+  bonus-action buff). It is traced as `decision.buffs`, and Playback shows
+  ` · Rage → Melee: Simple`.
+- S8 needed no code. Hunter's Mark and Hex are not offered by any macro kind, so
+  `arena.signature_policy` never matched them as signatures. The buff phase now fires them.
+- S10: the determinism golden is unchanged. Its automated NPCs have nothing to buff, so no
+  regeneration was needed.
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.
@@ -505,3 +625,7 @@ Review aid: `tools/print_party.py` renders a build (or a seed's party) as a shor
 3. ~~Scenario sources~~ → both (D12); the role table above is awaiting the user's check.
 4. ~~Trace retention~~ → 1-in-10 sample (D13).
 5. ~~Party template proportions and the 75/25 split~~ → 75/25 accepted; templates revised by the user.
+6. ~~Step 5b, S1–S10~~ → frozen 2026-12-14 (S4/S7 amended: buffing never stops the advance).
+7. ~~Step 5b pre-coding findings~~ → A1–A5 agreed 2026-12-14 (amend S2–S5).
+8. **Follow-up (from A4):** automated turns should fly when they have a fly speed. Dragon
+   Wings and Revelation in Flesh rejoin the buff phase once they do.
