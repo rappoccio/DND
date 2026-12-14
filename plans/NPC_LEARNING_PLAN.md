@@ -27,7 +27,7 @@ Enmity, …), so behaviour cloning would never learn them. Two parts are agreed:
 turn start, and a `Buff` macro-action. They go in **before any training**, so the order is now
 **5b → Step 6 training/gate → Step 7 training**. 5b's details S1–S10 were **FROZEN 2026-12-14**.
 **Step 5b complete 2026-12-14** (5b.1–5b.4; 331/0). **Step 5c added 2026-12-14** (turn scripts;
-drafted, not frozen). Order now **5c → Step 6 training/gate → Step 7**.
+C1–C12 **FROZEN 2026-12-14**). Order now **5c → Step 6 training/gate → Step 7**.
 
 ---
 
@@ -131,7 +131,7 @@ generated PCs play in the arena and so in Step 6's dataset; the tracked party ha
   where the executors or the 5b buff phase use them (Rage, Vow of Enmity, Sacred Weapon, Tides of
   Chaos, Starry Form, Wrath of the Sea…).
 
-**Turn script** (all 48 drafted with the user 2026-12-14; awaiting the 5c freeze). Each subclass's explicit turn, naming
+**Turn script** (all 48 drafted with the user 2026-12-14; 5c frozen 2026-12-14). Each subclass's explicit turn, naming
 the Attack action (Melee or Ranged) and the subsidiary actions around it. `A → B` = A, then B;
 `(…)` = a rider or choice inside the step; "Melee/Ranged Attacks" = the full Attack action with
 Extra Attack. Decided so far:
@@ -632,7 +632,7 @@ JSONL in `ml_runs/5b4/` (gitignored). The party pool is now the default `generat
 - The determinism golden needed no regeneration in 5b (its automated NPCs have nothing to buff).
   **Step 5b is complete.**
 
-### Step 5c — Turn scripts: class riders + per-build scripts (DRAFT 2026-12-14, not frozen)
+### Step 5c — Turn scripts: class riders + per-build scripts (C1–C12 FROZEN 2026-12-14)
 
 **Why.** The role table's *Turn script* column (all 48 agreed with the user 2026-12-14) says
 explicitly how each generated PC plays: which Attack action (Melee or Ranged), and the riders and
@@ -641,28 +641,28 @@ Brutal Strike, maneuvers, Action Surge, Metamagic), and the rest is only approxi
 `arena.signature_policy`'s "first legal signature spell". 5c makes the automation play the scripts,
 before Step 6 trains anything.
 
-**Proposed decisions C1–C12, for the user to check and freeze:**
+**Decisions C1–C12, frozen by the user 2026-12-14:**
 
-| #   | Decision (draft) |
+| #   | Decision |
 | --- | ---------------- |
-| C1  | **Two layers.** *Class riders* (C3–C7) are fixed rules in the shared C++ turn code, so every automated creature with the feature uses them, NPC or PC, as 5b's S1. *Per-build scripts* (C8) are data on generated PCs, run by the arena's PC policy. |
+| C1  | **Two layers.** *Class riders* (C3–C7) are fixed rules in the shared C++ turn code, so every automated creature with the feature uses them, NPC or PC, as 5b's S1 (user 2026-12-14: yes, NPC monsters too). *Per-build scripts* (C8) are data on generated PCs, run by the arena's PC policy. |
 | C2  | **Data.** `pc_templates.json` gains a `script` per subclass: an ordered list of steps, each a spell or action plus its conditions (turn 1 only; min enemies in the area; humanoid targets; not concentrating / while concentrating; an ally below half HP; an adjacent enemy) and an `upcast: max` flag. `signatures.spells` is rewritten to match the script (Fiend drops Scorching Ray). |
-| C3  | **Reckless Attack.** A Barbarian always declares Reckless Attack before its first melee attack of the turn. **Brutal Strike**, from level 9: on the first attack that has Reckless advantage, it gives up the advantage for a Brutal Strike, choosing at random among the options it knows. |
-| C4  | **Battle Master maneuvers.** One maneuver every turn while superiority dice last, chosen at random among those known and legal for the swing (attack-roll or on-hit). |
+| C3  | **Reckless Attack.** A Barbarian always declares Reckless Attack before its first melee attack of the turn, every turn (user 2026-12-14). **Brutal Strike**, from level 9: on the first attack that has Reckless advantage, it gives up the advantage for a Brutal Strike, choosing at random among the options it knows (user 2026-12-14). |
+| C4  | **Battle Master maneuvers.** One maneuver every turn while superiority dice last, chosen at random among those known and legal for the swing (attack-roll or on-hit) (user 2026-12-14). |
 | C5  | **Action Surge.** Every Fighter spends Action Surge on its first turn in combat, for a second Attack action. Eldritch Knight, turn 1: Haste → Attacks (Haste's extra action) → Action Surge → Attacks. |
 | C6  | **Metamagic.** Every Sorcerer applies one Metamagic to each leveled spell when it has the points: Careful Spell if an ally is in the area; otherwise Empowered Spell (not concentration) or Extended Spell (concentration). The generated builds' `metamagic_options` are reordered so Careful, Empowered and Extended are the first known. |
-| C7  | **Divine Smite.** A Paladin smites on its first hit each turn when the bonus action is still free, i.e. after turn 1's bonus-action buff (Shield of Faith, Hunter's Mark, Ensnaring Strike). *Open:* which slot (proposed: lowest available). |
+| C7  | **Divine Smite.** A Paladin smites on its first hit each turn when the bonus action is still free, i.e. after turn 1's bonus-action buff (Shield of Faith, Hunter's Mark, Ensnaring Strike). **Slot** (user 2026-12-14): the lowest available slot, except on a critical hit, which spends the highest available slot. |
 | C8  | **Script executor.** The arena's PC policy walks the build's `script` in order each turn and takes the first step whose conditions hold and whose macro candidate is legal (choosing the upcast candidate when `upcast: max`). If none, Level 4 plays the turn, as today. It replaces `signature_policy`'s ordering. Bonus-action and reaction steps that aren't macros (Bardic Inspiration, Healing Light, War Priest, Flurry of Blows, Shield, Counterspell, Projected Ward…) are covered by C9. |
 | C9  | **Audit first (5c.0).** Before any code, list each script step the engine's automation already does (Flurry of Blows, Stunning Strike, Open Hand Technique, Bardic Inspiration, War Priest, Healing Light, Wild Shape, Call Lightning re-bolts, the reaction hooks, Gloom Stalker picking its bow…) and each it doesn't. The gaps come back to the user to scope before 5c.1. |
 | C10 | **Engine checks**, in the audit: Haste grants its extra action on the casting turn; upcast Hold Person takes its extra targets; Hypnotic Pattern / Spike Growth / Hunger of Hadar candidates prefer the most enemies with no ally inside. |
 | C11 | **Determinism.** C3–C7 change Level 4's play for creatures with those features, so the determinism golden is regenerated if it changes (the S10 exception, once more). |
 | C12 | **Re-measure.** As S10: `level4` vs `l4-macro` parity and the first-look win rates, recorded under 5c. Step 6's dataset is generated after 5c. |
 
-**Proposed sub-steps.** 5c.0 audit (C9, C10) → 5c.1 martial riders (C3–C5, C7) → 5c.2 Metamagic
+**Sub-steps.** 5c.0 audit (C9, C10) → 5c.1 martial riders (C3–C5, C7) → 5c.2 Metamagic
 (C6) → 5c.3 script data + executor (C2, C8) → 5c.4 re-measure + close-out (C11, C12).
 
-**Open for the user:** C1 (riders on NPC monsters too?), C3 (random Brutal Strike option),
-C4 (random maneuver), C7 (smite slot level).
+All four open points settled by the user 2026-12-14 (C1 yes; C3 random, Reckless always;
+C4 random; C7 lowest slot, highest on a crit). **Next: 5c.0 audit.**
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
