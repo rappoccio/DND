@@ -1098,12 +1098,20 @@ Foundation + the on-hit damage-type cluster. `Weapon` gained heavy/light flags; 
 
 **Mage Slayer — Guarded Mind (GF2, 2026-12-11):** offered only in the `OnSaveFail` window, which covers spell saves (Single/Multiple-geometry Save spells and the Counterspell CON save). A failed INT/WIS/CHA save made anywhere else — monster abilities, area spells, zone ticks — does not offer it. Tracked by `Stats::guarded_mind_used` (cleared by a Short or Long Rest).
 
+**General feats open items (GF1–GF7, 2026-12-11, `plans/ADDRESSING_OPEN_ITEMS.md`).** Limits that remain:
+- **Fey / Shadow Touched:** the bonus spell is picked from the level-1 Divination/Enchantment (Illusion/Necromancy) spells in `spells.json`; the ability increase is not applied (as for every feat).
+- **War Caster — Reactive Spell:** the OA window offers only single-target spells with a one-Action casting time that the reactor can pay for (a granted free cast first, else the lowest fitting slot). Casters without the feat get weapons only (2024 rule). The Somatic-components clause is not modeled (components aren't).
+- **Shield Master:** Interpose is automatic (no prompt) and skipped where a successful save already takes nothing. Evasion still halves a *failed* save cantrip, as before.
+- **Polearm Master:** with Shillelagh active on a Quarterstaff, Shillelagh's die wins over Pole Strike's d4. Reactive Strike fires on a creature's own move (walk or fly) into reach, not on forced movement.
+- **Charger:** "straight" on the grid means a shortest route built from at most two step directions (the major-axis orthogonal and the diagonal beside it), whatever order the pathfinder takes them in (fixed 2026-12-14; it had required the exact `getCellsAlongPath` cells and refused about half of oblique charges). Only a committed walk counts (a fly move or a jump clears the route; a teleport or forced move of the charger breaks it, since the charger must still stand at the route's end). The push uses Crusher's size test.
+- **Not built:** Telepathic (note-only), Poisoner Brew Poison, Mounted Combatant (no mounts), Chef / Inspiring Leader (rest temp HP).
+
 </details>
 
 <details>
 <summary><b>General feats — phase G4 (bonus-attack + ranged-penalty) DONE 2026-06-11</b></summary>
 
-**Ranged-penalty (pure gating):** Sharpshooter (clears long-range + within-5-ft disadvantage, any ranged), Crossbow Expert (engagement disadvantage, crossbows only), Spell Sniper (`rollSpellAttack` no-disadvantage + `effectiveSpellRange` +60 ft). **Bonus-attack:** GWM Hew (Heavy melee crit/kill → bonus attack via `_start_extra_attack`; v1 forgoes remaining Attack-action attacks), Dual Wielder (+1 AC with two melee weapons). **Polearm Master DEFERRED** — needs a synthetic butt-end weapon profile (clause 1) + a new *enter-reach* reaction window (clause 2). Tests `test_general_feats_g4.py`.
+**Ranged-penalty (pure gating):** Sharpshooter (clears long-range + within-5-ft disadvantage, any ranged), Crossbow Expert (engagement disadvantage, crossbows only), Spell Sniper (`rollSpellAttack` no-disadvantage + `effectiveSpellRange` +60 ft). **Bonus-attack:** GWM Hew (Heavy melee crit/kill → bonus attack via `_start_extra_attack`; v1 forgoes remaining Attack-action attacks), Dual Wielder (+1 AC with two melee weapons). **Polearm Master** built in GF5/GF6 (2026-12-11), see *General feats open items* below. Tests `test_general_feats_g4.py`.
 
 </details>
 

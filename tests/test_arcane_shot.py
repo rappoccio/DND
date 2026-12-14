@@ -303,7 +303,7 @@ class _StubApp:
     def __init__(self, bm, engine):
         self.bm, self.combat = bm, engine
         self.log, self.asked, self.overlay = [], None, 0
-    def _ask_actor(self, idx, slot, title, options): self.asked = (title, options)
+    def _ask_actor(self, idx, slot, title, options, on_cancel=None): self.asked = (title, options)
     def _combat_log_add(self, m): self.log.append(m)
     def _flush_combat_log(self): pass
     def _drop_concentration_for_agent(self, i): pass

@@ -18,7 +18,6 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
-#include <cmath>
 #include <format>
 #include <fstream>
 #include <string>
@@ -559,7 +558,24 @@ bool CombatEngine::isChargeOn(const BattleMap& bm, int attacker_idx, int target_
     const PlacedAgent& me  = agents[static_cast<std::size_t>(attacker_idx)];
     const PlacedAgent& tgt = agents[static_cast<std::size_t>(target_idx)];
     if (route->back() != me.origin) return false;                       // moved some other way since
-    if (*route != getCellsAlongPath(route->front(), route->back())) return false;   // straight
+    // Straight (on the grid): a shortest route (one cell per 5 ft of Chebyshev distance) whose steps use
+    // at most two directions, the major-axis orthogonal and the diagonal beside it. Not cell-for-cell
+    // equal to getCellsAlongPath: the walk's pathfinder orders an oblique line's straight and diagonal
+    // steps differently from that rasterisation, which refused about half of all oblique charges in
+    // play. A detour round an obstacle needs a third direction and is refused.
+    {
+        const Cell a = route->front(), b = route->back();
+        const int dx = b.col - a.col, dy = b.row - a.row;
+        if (route->size() != static_cast<std::size_t>(std::max(std::abs(dx), std::abs(dy))) + 1) return false;
+        const int sx = (dx > 0) - (dx < 0), sy = (dy > 0) - (dy < 0);
+        const bool col_major = std::abs(dx) >= std::abs(dy);
+        for (std::size_t i = 1; i < route->size(); ++i) {
+            const int stx = (*route)[i].col - (*route)[i - 1].col, sty = (*route)[i].row - (*route)[i - 1].row;
+            const bool diag  = stx == sx && sty == sy;
+            const bool ortho = col_major ? (stx == sx && sty == 0) : (stx == 0 && sty == sy);
+            if (!diag && !ortho) return false;
+        }
+    }
     const int ms = me.agent->getSize(), ts = tgt.agent->getSize();
     int prev = footprintDistance(route->front(), ms, tgt.origin, ts);
     for (std::size_t i = 1; i < route->size(); ++i) {

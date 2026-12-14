@@ -1,6 +1,9 @@
 # General Feats — Implementation Plan (2024 PHB)
 
-Status: PLANNING (discuss before implementing). Builds on the feat system shipped 2026-06-09
+Status: COMPLETE 2026-12-11. The deferred rows (Fey/Shadow Touched, Polearm Master, War Caster
+Reactive Spell, Charger, Mage Slayer Guarded Mind, Shield Master Interpose) were finished as GF1–GF8 in
+`plans/ADDRESSING_OPEN_ITEMS.md`; Telepathic, Poisoner Brew, Mounted Combatant, Chef and Inspiring Leader
+stay not built. Builds on the feat system shipped 2026-06-09
 (`feats` vector + `hasFeat`/`addFeat` on `Agent::Stats`, GUI origin-feat picker). See
 `memory/feat_system.md` and `memory/known_limitations.md` ("Origin feats").
 
@@ -148,8 +151,9 @@ known_limitations.md "phase G5b".
 
 **Phase G6 — Spell-grant feats.** Fey Touched, Shadow Touched, Telepathic via the spell picker;
 note free-cast tracking. (Mostly data; least engine work.)
+**Done 2026-12-11 as GF1** (Fey / Shadow Touched; Telepathic stays note-only).
 
-**Deferred/phase-2 within feats:** Polearm Reactive Strike (enter-reach reaction window), War Caster
+**Deferred/phase-2 within feats** (Reactive Strike, Reactive Spell, Charger done 2026-12-11 as GF3/GF6/GF7; the rest not built): Polearm Reactive Strike (enter-reach reaction window), War Caster
 Reactive Spell, Poisoner Brew Poison, Charger Charge Attack (straight-line tracking), Mounted
 Combatant (no mount system), all rest-based temp-HP feats (Chef, Inspiring Leader).
 

@@ -139,6 +139,22 @@ def test_once_per_turn():
     print("✅ test_once_per_turn passed")
 
 
+def test_oblique_charge():
+    """Live check 2026-12-14: an off-axis approach was refused whenever the pathfinder took its
+    straight steps before its diagonal ones (a different cell order from getCellsAlongPath)."""
+    for size, tgt in ((1, (8, 8)), (3, (8, 8))):
+        for start, dest in (((3, 5), (7, 7)), ((3, 5), (7, 8)), ((3, 7), (7, 9)), ((4, 3), (7, 7)),
+                            ((3, 9), (7, 8)), ((4, 9), (7, 7))):
+            if size == 3 and dest[1] > 7:
+                continue
+            bm, engine, a, t = _setup(tgt_size=size, tgt_at=tgt)
+            _start_turn(bm, engine, a, start, budget=200)
+            _walk(bm, engine, a, dest)
+            route = [(c.col, c.row) for c in bm.last_move_path]
+            assert engine.is_charge_on(bm, a, t), f"size {size}: {start}->{dest} via {route} is a charge"
+    print("✅ test_oblique_charge passed")
+
+
 def test_no_charge_cases():
     # A 5-ft approach.
     bm, engine, a, t = _setup()
@@ -226,6 +242,7 @@ def main():
         test_charge_bonus_damage,
         test_charge_push,
         test_once_per_turn,
+        test_oblique_charge,
         test_no_charge_cases,
         test_too_large_to_push,
         test_crit_doubles,

@@ -48,11 +48,10 @@ Step 0 frozen 2026-11-16; **MC1–MC7 not started** (`tests/test_multiclass_pcs.
   (M0–M7 done; `MULTIPLAYER_PLAN_OWED.md` items all landed.)
 
 ### General feats (`plans/GENERAL_FEATS_PLAN.md`)
-- [code] G6 spell-grant feats: Fey Touched, Shadow Touched (and Telepathic) — still tagged
-  "soon" in `dialogs.py:965`.
-- Deferred inside the plan (in `known_limitations.md`): Polearm Master Pole Strike / Reactive
-  Strike, Shield Master Interpose, Mage Slayer Guarded Mind, War Caster Reactive Spell, Poisoner
-  Brew, Charger, Mounted Combatant, Chef / Inspiring Leader.
+- [done 2026-12-11, GF1–GF8] ~~Fey Touched, Shadow Touched, Polearm Master Pole Strike / Reactive
+  Strike, Shield Master Bash + Interpose, Mage Slayer Guarded Mind, War Caster Reactive Spell,
+  Charger~~ (`plans/ADDRESSING_OPEN_ITEMS.md`, *General feats open items*).
+- Not planned: Telepathic (note-only), Poisoner Brew, Mounted Combatant, Chef / Inspiring Leader.
 
 ### Spells (`plans/SPELL_IMPLEMENTATION_PLAN.md`, `CANTRIP_SCALING_HANDOFF.md`)
 None of these have a name-keyed path or a special payload in `spells.json`:

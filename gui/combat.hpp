@@ -2283,6 +2283,9 @@ public:
     // True when `comp_idx` is a Primal Companion whose action this turn is limited to Dodge: its
     // Ranger is alive, not Incapacitated, and did not command it (companion_commanded) on its turn.
     [[nodiscard]] bool companionRestricted(const BattleMap& bm, int comp_idx) const;
+    // Command (Flee): the caster whose Command binds this creature this turn, or -1. The GUI offers
+    // such a creature Dash as its only Action and no Bonus Action (it spends the turn moving away).
+    [[nodiscard]] int commandFleeSource(int agent_idx) const noexcept { return npcCommandFleeSource(agent_idx); }
 
     // Command (Bonus Action): the companion may take any action on its next turn (and, from L7,
     // Dash/Disengage/Hide with its Bonus Action; from L11, Beast's Strike twice). Spends the

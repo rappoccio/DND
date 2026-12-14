@@ -57,7 +57,8 @@ def offer_brutal_strike(app, atk_idx, target_idx, atk_name, tgt_name, result, at
         ]
     options.append(("Skip Brutal Strike", lambda: _apply([])))
 
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Brutal Strike", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Brutal Strike", options,
+                   on_cancel=lambda: _apply([]))   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_push(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, chained=False):
@@ -386,7 +387,8 @@ def offer_divine_strike(app, atk_idx, target_idx, atk_name, tgt_name, result, at
         ("Divine Strike: Necrotic", lambda: _apply(False)),
         ("Skip Divine Strike", lambda: _apply(None)),
     ]
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Divine Strike", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Divine Strike", options,
+                   on_cancel=lambda: _apply(None))   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_path_to_the_grave(app, cleric_idx, atk_idx, target_idx, result, state, then):
@@ -440,7 +442,8 @@ def offer_psionic_strike(app, atk_idx, target_idx, atk_name, tgt_name, result, a
         ("Psionic Strike (1 die → Force)", lambda: _apply(True)),
         ("Skip Psionic Strike", lambda: _apply(False)),
     ]
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Psionic Strike", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Psionic Strike", options,
+                   on_cancel=lambda: _apply(False))   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_psychic_blades(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=None):
@@ -470,7 +473,8 @@ def offer_psychic_blades(app, atk_idx, target_idx, atk_name, tgt_name, result, a
         (f"Psychic Blades (1 Bardic Insp. → {dice}d6 Psychic)", lambda: _apply(True)),
         ("Skip Psychic Blades", lambda: _apply(False)),
     ]
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Psychic Blades", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Psychic Blades", options,
+                   on_cancel=lambda: _apply(False))   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_arcane_shot(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=None):
@@ -529,7 +533,8 @@ def offer_arcane_shot(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_
     options = [(f"{name} — {note} (d{dice})", (lambda o=opt, nm=name: _apply(o, nm)))
                for (opt, name, note) in known]
     options.append(("Skip Arcane Shot", _skip))
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Arcane Shot ({left} left)", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Arcane Shot ({left} left)", options,
+                   on_cancel=_skip)   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_hand_of_harm(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg):
@@ -689,7 +694,8 @@ def offer_divine_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, atk
             options.append((f"Divine Smite ({_ordinal(lvl)} slot → {dice}d8 Radiant)",
                             lambda l=lvl: _apply(l)))
     options.append(("Skip Divine Smite", lambda: _apply(None)))
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Divine Smite", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Divine Smite", options,
+                   on_cancel=lambda: _apply(None))   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_eldritch_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=None):
@@ -723,7 +729,8 @@ def offer_eldritch_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, a
         options.append((f"Eldritch Smite (pact slot L{psl} → {dice}d8 Force + Prone)",
                         lambda l=psl: _apply(l)))
     options.append(("Skip Eldritch Smite", lambda: _apply(None)))
-    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Eldritch Smite", options)
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Eldritch Smite", options,
+                   on_cancel=lambda: _apply(None))   # dismissing = Skip, so the chained prompts still follow
 
 
 def offer_guided_strike(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg):

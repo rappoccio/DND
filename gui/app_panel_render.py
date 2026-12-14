@@ -541,8 +541,9 @@ def draw_combat_panel(app):
         y += B
         # Nick, if the menu offers it — the only button this arm can show.
         y = panel.draw_action_row(app, panel.menu_group(app, "action"), lx, y, W, gap)
-    elif cur_cond and cur_cond.frightened:
-        txt("Frightened — must Dash", lx, y, (180, 100, 200))  # Purple
+    elif cur_cond and (cur_cond.frightened or app.combat.command_flee_source(cur_idx) >= 0):
+        txt("Frightened — must Dash" if cur_cond.frightened else "Command (Flee) — Dash only",
+            lx, y, (180, 100, 200))  # Purple
         y += B
         y = panel.draw_action_row(app, panel.menu_group(app, "action"), lx, y, W, gap)
     else:
