@@ -1580,6 +1580,8 @@ class App:
                                ("construct", "is_construct")):
             if _needle in mtype and hasattr(stats, _flag):
                 setattr(stats, _flag, True)
+        # Humanoid (C18): only a stat block whose type is Humanoid ("Humanoid (Elf)" too).
+        stats.is_humanoid = mtype.startswith("humanoid")
         # Monsters whose bonus action grants Dash/Disengage (e.g. the Vampire
         # Spawn's "Deathless Agility") reuse the Cunning Action machinery, which
         # is what surfaces the bonus-action Dash/Disengage buttons in the GUI.

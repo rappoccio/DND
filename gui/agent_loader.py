@@ -50,6 +50,7 @@ def dict_to_stats(stats_dict):
             setattr(stats, _ct, bool(stats_dict.get(_ct, False)))
     stats.is_vampire = bool(stats_dict.get("is_vampire", False))
     stats.is_construct = bool(stats_dict.get("is_construct", False))
+    stats.is_humanoid = bool(stats_dict.get("is_humanoid", True))
     stats.magic_resistance = bool(stats_dict.get("magic_resistance", False))
     stats.pack_tactics = bool(stats_dict.get("pack_tactics", False))
     stats.death_burst_spell = str(stats_dict.get("death_burst_spell", ""))

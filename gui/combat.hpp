@@ -3225,6 +3225,19 @@ private:
     [[nodiscard]] NpcCastPlan npcPlanControlCast(const BattleMap& bm, int agent_idx) const noexcept;
     [[nodiscard]] NpcCastPlan npcPlanHealCast   (const BattleMap& bm, int agent_idx) const noexcept;
     [[nodiscard]] NpcCastPlan npcPlanSupportCast(const BattleMap& bm, int agent_idx) const noexcept;
+    // PreferBlast (C17, Step 5c.7a): Level 4's damage spell in place of a weapon. Among the castable Blast spells
+    // that spend no slot (cantrips; an NPC's spells; resource and item spells), the most average damage on the
+    // lowest-HP enemy it can reach from here; approach_target = the nearest enemy when none is in range.
+    [[nodiscard]] NpcCastPlan npcPlanBlastCast  (const BattleMap& bm, int agent_idx) const noexcept;
+    // A Blast spell: a Single / Multiple Harm spell cast as the Action that rolls damage, no weapon rider, not on
+    // the control list (a control spell is a Control candidate).
+    [[nodiscard]] bool npcIsBlastSpell(const Spell& sp) const noexcept;
+    // Average damage of a Blast cast at this slot (0 = base): its dice with cantrip tiers or upcast dice, times
+    // its beams / rays (Eldritch Blast, Scorching Ray). Ranks spells only.
+    [[nodiscard]] double npcBlastAvgDamage(const BattleMap& bm, int agent_idx, const Spell& sp, int slot) const noexcept;
+    // The slot an automated cast of spell_idx spends: the forced macro's slot_level (C19) when it names one that
+    // is still there, else npcCastSlotLevel's lowest slot.
+    [[nodiscard]] int npcMacroCastSlot(const BattleMap& bm, int agent_idx, int spell_idx) const noexcept;
     // Concentration guard (Control + Support, Steps 8/10): true if agent[agent_idx] already concentrates on
     // a spell, so its planner should not spend an action re-casting a concentration effect it already holds
     // (and never drop a live concentration effect for a weaker one). Reads Stats.concentrating.

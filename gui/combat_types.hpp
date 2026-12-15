@@ -929,8 +929,10 @@ struct InFlightTurn {
 //   Buff      — spend the Action on a buff for the actor itself (Step 5b S6): self-aura spell spell_idx, or
 //               Action-cost feature `feature`; then close on the nearest enemy with the remaining speed (a
 //               ranged actor with an enemy already in range holds). Appended, so the kinds above keep their numbers.
-enum class NpcMacroKind { Attack = 0, Kite, AoE, Control, Heal, Support, Hide, Dash, Disengage, Dodge, Flee, Buff };
-inline constexpr int kNpcMacroKindCount = 12;
+// Blast (C17, Step 5c.7a): a directly targeted damage spell (Eldritch Blast, Guiding Bolt, Scorching Ray), cantrips
+// included. Appended last so the older kinds keep their values.
+enum class NpcMacroKind { Attack = 0, Kite, AoE, Control, Heal, Support, Hide, Dash, Disengage, Dodge, Flee, Buff, Blast };
+inline constexpr int kNpcMacroKindCount = 13;
 
 // The Action-cost features a Buff macro-action can take (Step 5b S6). A Buff spell candidate has feature -1.
 enum class NpcBuffFeature { CoronaOfLight = 0, ElementalAttunement, PsychicVeil };
@@ -946,6 +948,9 @@ struct NpcMacroAction {
     int  spell_idx{-1};
     bool legal{false};
     int  feature{-1};   // Buff only: an NpcBuffFeature, or -1 for a spell buff (spell_idx)
+    // The slot a spell candidate casts at (C19, Step 5c.7a): 0 = the lowest slot that casts it, as before; > 0 = this
+    // slot. A leveled spell that gains targets or dice from a higher slot also gets a candidate at the highest slot left.
+    int  slot_level{0};
 };
 
 // Resumable state for one in-flight NPC-automation turn (NPC_AUTOMATION_PLAN.md Step 3). runNpcTurn
@@ -1130,7 +1135,7 @@ struct NpcAoePlan {
 // Which family of caster turn is being driven (NPC_AUTOMATION_PLAN.md Steps 8-10). Selects the planner
 // runCasterTurn calls; the executor itself (approach + single parkable cast + weapon fallback) is intent-
 // agnostic, mirroring how NpcStrategyPolicy parameterizes the one shared runWeaponTurn.
-enum class CasterIntent { Control, Heal, Support };
+enum class CasterIntent { Control, Heal, Support, Blast };
 
 // Pre-attack probability analysis for one NPC-automation attack (reported to the combat log just
 // before the swing). An ESTIMATE mirroring the engine's core to-hit math (attackModifier + bonus_hit,

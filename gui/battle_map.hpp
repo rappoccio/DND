@@ -395,6 +395,7 @@ enum class NpcAutomationStrategy {
     PreferHeal = 7,         // Heal the most-wounded ally (downed allies first)
     PreferSupport = 8,      // Buff nearby allies (e.g. Bless) that don't already carry the buff
     Policy = 9,             // A learned policy picks a macro-action (NPC_LEARNING_PLAN.md Step 5, CombatEngine::setNpcPolicy)
+    PreferBlast = 10,       // Cast a directly targeted damage spell at an enemy (C17: a caster's cantrip in place of a weapon)
 };
 
 struct PlacedAgent {

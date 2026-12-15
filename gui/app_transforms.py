@@ -108,6 +108,7 @@ def form_from_beast(app, beast: dict):
     if stats is not None:
         return stats, weapons
     stats = rpg.Stats()
+    stats.is_humanoid = False   # a Beast (C18)
     stats.str = int(beast.get("str", 10))
     stats.dex = int(beast.get("dex", 10))
     stats.con = int(beast.get("con", 10))

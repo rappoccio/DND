@@ -367,6 +367,7 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
         cs = rpg.Stats()
         for field, val in stats_d.items():
             setattr(cs, field, val)
+        cs.is_humanoid = False   # a summoned spirit is never a Humanoid (C18)
         app.combat.set_agent_stats(app.bm, new_idx, cs)
         weapons = [_dict_to_weapon(w) for w in
                    compute_summon_weapons(spirit, slot_level, spell_ability_mod)[:3]]
@@ -710,6 +711,7 @@ def summon_companion(app, ranger_idx: int, form: str):
     cs = rpg.Stats()
     for field, val in stats_d.items():
         setattr(cs, field, val)
+    cs.is_humanoid = False   # a Primal Companion is a Beast (C18)
     app.combat.set_agent_stats(app.bm, new_idx, cs)
     app.combat.set_agent_weapons(
         app.bm, new_idx, [_dict_to_weapon(weapon_d), rpg.Weapon(), rpg.Weapon()])

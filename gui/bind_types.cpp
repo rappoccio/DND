@@ -835,6 +835,11 @@ void bindTypes(py::module_& m) {
              "Creature type is Aberration (a Hallow / Glyph of Warding warded type).")
         .def_readwrite("is_vampire", &Agent::Stats::is_vampire,
              "Creature type is Vampire (takes 20 radiant damage at turn start in Sunlight).")
+        .def_readwrite("is_humanoid", &Agent::Stats::is_humanoid,
+             "Creature type is Humanoid (C18; default True, cleared for a non-Humanoid bestiary monster).\n"
+             "A Fey creature is never treated as Humanoid. Hold Person keeps to Humanoids.")
+        .def("creature_type_mask", &Agent::Stats::creatureTypeMask,
+             "OR of the creature's CreatureType bits (wards, type-limited spells and damage).")
         .def_readwrite("is_construct", &Agent::Stats::is_construct,
              "Creature type is Construct (a Dhampir's Vampiric Bite can't empower off one).")
         .def_readwrite("magic_resistance", &Agent::Stats::magic_resistance,
@@ -1342,7 +1347,8 @@ void bindTypes(py::module_& m) {
         .value("Fey",        CT_Fey)
         .value("Fiend",      CT_Fiend)
         .value("Undead",     CT_Undead)
-        .value("Vampire",    CT_Vampire);
+        .value("Vampire",    CT_Vampire)
+        .value("Humanoid",   CT_Humanoid);
 
     // ── Damage type enums ─────────────────────────────────────────────────────
     py::enum_<MagicDamage_t>(m, "MagicDamage")
@@ -1654,7 +1660,8 @@ void bindTypes(py::module_& m) {
         .value("Disengage", NpcMacroKind::Disengage)
         .value("Dodge",     NpcMacroKind::Dodge)
         .value("Flee",      NpcMacroKind::Flee)
-        .value("Buff",      NpcMacroKind::Buff);
+        .value("Buff",      NpcMacroKind::Buff)
+        .value("Blast",     NpcMacroKind::Blast);
     m.attr("NPC_MACRO_KIND_COUNT") = kNpcMacroKindCount;
 
     py::enum_<NpcBuffFeature>(m, "NpcBuffFeature",
@@ -1668,21 +1675,24 @@ void bindTypes(py::module_& m) {
         "One macro-action candidate: what to do (kind) and to whom (target_agent / target_cell / spell_idx).\n"
         "Unused fields are -1. legal: it has work to do for the agent now.")
         .def(py::init<>())
-        .def(py::init([](NpcMacroKind kind, int target_agent, Cell target_cell, int spell_idx, int feature) {
-                 return NpcMacroAction{kind, target_agent, target_cell, spell_idx, true, feature};
+        .def(py::init([](NpcMacroKind kind, int target_agent, Cell target_cell, int spell_idx, int feature,
+                         int slot_level) {
+                 return NpcMacroAction{kind, target_agent, target_cell, spell_idx, true, feature, slot_level};
              }),
              py::arg("kind"), py::arg("target_agent") = -1, py::arg("target_cell") = Cell{-1, -1},
-             py::arg("spell_idx") = -1, py::arg("feature") = -1)
+             py::arg("spell_idx") = -1, py::arg("feature") = -1, py::arg("slot_level") = 0)
         .def_readwrite("kind",         &NpcMacroAction::kind)
         .def_readwrite("target_agent", &NpcMacroAction::target_agent, "the creature acted on; -1 = none")
         .def_readwrite("target_cell",  &NpcMacroAction::target_cell,  "AoE / area-control aim cell (the target's cell)")
         .def_readwrite("spell_idx",    &NpcMacroAction::spell_idx,    "index into the actor's spells; -1 = no spell")
         .def_readwrite("legal",        &NpcMacroAction::legal)
         .def_readwrite("feature",      &NpcMacroAction::feature,      "Buff only: an NpcBuffFeature value; -1 = a spell buff")
+        .def_readwrite("slot_level",   &NpcMacroAction::slot_level,
+             "the slot a spell casts at: 0 = the lowest that casts it; > 0 = an upcast candidate (C19)")
         .def("__repr__", [](const NpcMacroAction& a) {
-            return std::format("NpcMacroAction(kind={}, target_agent={}, target_cell=({}, {}), spell_idx={}, feature={}, legal={})",
+            return std::format("NpcMacroAction(kind={}, target_agent={}, target_cell=({}, {}), spell_idx={}, feature={}, slot_level={}, legal={})",
                                static_cast<int>(a.kind), a.target_agent, a.target_cell.col, a.target_cell.row,
-                               a.spell_idx, a.feature, a.legal);
+                               a.spell_idx, a.feature, a.slot_level, a.legal);
         });
 
     py::class_<NpcEntityObservation>(m, "NpcEntityObservation",
@@ -1721,6 +1731,7 @@ void bindTypes(py::module_& m) {
         .value("PreferHeal",         NpcAutomationStrategy::PreferHeal)
         .value("PreferSupport",      NpcAutomationStrategy::PreferSupport)
         .value("Policy",             NpcAutomationStrategy::Policy)
+        .value("PreferBlast",        NpcAutomationStrategy::PreferBlast)
         .export_values();
 
     py::enum_<NpcConcealRoute>(m, "NpcConcealRoute")

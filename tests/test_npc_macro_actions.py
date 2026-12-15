@@ -24,7 +24,7 @@ import sim_trace
 from test_helpers import (setup_battle_map, setup_combat_engine,
                           create_test_agent, add_agent_to_battle, create_melee_weapon)
 from test_npc_automation import (_arm_ranged, _automate, _aoe_cantrip, _control_spell,
-                                 _heal_spell, _buff_spell, _set_hp, _fp_dist)
+                                 _heal_spell, _buff_spell, _set_hp, _fp_dist, _hp)
 
 K = rpg.NpcMacroKind
 S = rpg.NpcAutomationStrategy
@@ -104,7 +104,7 @@ def test_candidates_order_and_legality():
     assert ally not in {a.target_agent for a in acts}, "allies are never weapon targets"
     assert _find(acts, K.Attack, near).target_cell.col == 6
     mask = engine.macro_action_mask(bm, npc)
-    assert len(mask) == rpg.NPC_MACRO_KIND_COUNT == 12
+    assert len(mask) == rpg.NPC_MACRO_KIND_COUNT == 13
     assert mask[int(K.Hide)] is False and mask[int(K.Attack)] is True and mask[int(K.Heal)] is False
 
     # A downed enemy is listed but can't be attacked; an incapacitated actor has nothing legal.
@@ -466,6 +466,117 @@ def test_heuristic_macro_labels():
     lab = engine.npc_heuristic_macro_action(bm, archer)
     assert (lab.kind, lab.target_agent) == (K.Kite, weak)
     print("✅ test_heuristic_macro_labels passed")
+
+
+# ── Blast, upcast, Humanoids (Step 5c.7a: C17–C19) ──────────────────────────────
+
+def _blast_spell(name, level, dice, upcast=0, range_ft=120):
+    """A Single-target Harm spell with Automatic damage: a Blast candidate (C17)."""
+    s = rpg.Spell()
+    s.name = name
+    s.type = rpg.SpellType.Harm
+    s.geometry = rpg.SpellGeometry.Single
+    s.attack_type = rpg.SpellAttack.Automatic
+    s.range = range_ft
+    s.level = level
+    s.upcast_dice_bonus = upcast
+    roll = rpg.MagicDamageRoll()
+    roll.type = rpg.MagicDamage.Fire
+    roll.num_dice = dice
+    roll.die_size = 10
+    s.magic_damage_rolls = [roll]
+    return s
+
+
+def _slots(engine, bm, idx, slots):
+    s = engine.get_agent_stats(bm, idx)
+    s.spell_slots_max = list(slots)
+    s.spell_slots_remaining = list(slots)
+    engine.set_agent_stats(bm, idx, s)
+
+
+def test_blast_candidates_level4_and_upcast():
+    """C17: a damage spell is a Blast candidate at each enemy; Level 4's caster casts the cantrip (no slot)
+    in place of a weapon. C19: the leveled spell gets an upcast twin at the highest slot, which spends it."""
+    bm, engine = _board()
+    mage = _add(bm, engine, "Mage", 1, 1, 1)
+    foe = _add(bm, engine, "Foe", 6, 1, 2, hp=200)
+    engine.set_agent_spells(bm, mage, [_blast_spell("Test Bolt", 0, 1),
+                                       _blast_spell("Test Ray", 1, 2, upcast=1)])
+    _slots(engine, bm, mage, [2, 0, 1, 0, 0, 0, 0, 0, 0])
+    acts = engine.available_macro_actions(bm, mage)
+    bolt = [a for a in acts if a.kind == K.Blast and a.spell_idx == 0]
+    ray = [a for a in acts if a.kind == K.Blast and a.spell_idx == 1]
+    assert [(a.target_agent, a.slot_level, a.legal) for a in bolt] == [(foe, 0, True)], "a cantrip has no twin"
+    assert [(a.target_agent, a.slot_level) for a in ray] == [(foe, 0), (foe, 3)], ray
+    assert engine.macro_action_mask(bm, mage)[int(K.Blast)]
+
+    lab = engine.npc_heuristic_macro_action(bm, mage)
+    assert (lab.kind, lab.spell_idx, lab.target_agent, lab.slot_level) == (K.Blast, 0, foe, 0), lab
+    _automate(bm, mage)
+    bm.set_agent_npc_automation_difficulty(mage, 4)
+    assert engine.resolve_strategy(bm, mage) == S.PreferBlast
+    engine.begin_turn(bm, mage)
+    _drive(engine, bm, mage, lambda: engine.run_npc_turn(bm, mage))
+    assert _hp(engine, bm, foe) < 200, "Level 4 cast the cantrip"
+    assert list(engine.get_agent_stats(bm, mage).spell_slots_remaining)[:3] == [2, 0, 1], "and spent no slot"
+
+    engine.begin_turn(bm, mage)
+    before = _hp(engine, bm, foe)
+    _drive(engine, bm, mage, lambda: engine.execute_macro_action(bm, mage, ray[1]))
+    assert _hp(engine, bm, foe) < before
+    assert list(engine.get_agent_stats(bm, mage).spell_slots_remaining)[:3] == [2, 0, 0], "the 3rd-level slot paid"
+    assert not any(a.kind == K.Blast and a.slot_level for a in engine.available_macro_actions(bm, mage)), \
+        "no slot above the lowest is left: no twin"
+    print("✅ test_blast_candidates_level4_and_upcast passed")
+
+
+def test_hold_person_humanoids_and_upcast():
+    """C18: Hold Person keeps to Humanoids (a Beast and a Fey creature are no targets). C19: cast from the
+    4th-level slot it holds three, the chosen one plus the nearest other Humanoids."""
+    bm, engine = _board()
+    bard = _add(bm, engine, "Bard", 1, 1, 1)
+    beast = _add(bm, engine, "Wolf", 2, 1, 2)
+    fey = _add(bm, engine, "Pixie", 3, 1, 2)
+    h1 = _add(bm, engine, "H1", 4, 1, 2)
+    h2 = _add(bm, engine, "H2", 5, 1, 2)
+    h3 = _add(bm, engine, "H3", 6, 1, 2)
+    h4 = _add(bm, engine, "H4", 7, 1, 2)
+    s = engine.get_agent_stats(bm, beast); s.is_humanoid = False; engine.set_agent_stats(bm, beast, s)
+    s = engine.get_agent_stats(bm, fey); s.is_fey = True; engine.set_agent_stats(bm, fey, s)
+    assert engine.get_agent_stats(bm, h1).creature_type_mask() & int(rpg.CreatureType.Humanoid)
+    assert not engine.get_agent_stats(bm, fey).creature_type_mask() & int(rpg.CreatureType.Humanoid)
+
+    hp = _control_spell("Hold Person", rpg.SpellGeometry.Multiple, "Paralyzed")
+    hp.level = 2
+    hp.num_targets = 1
+    hp.targets_per_upcast_level = 1
+    hp.affects_creature_mask = int(rpg.CreatureType.Humanoid)
+    engine.set_agent_spells(bm, bard, [hp])
+    _slots(engine, bm, bard, [0, 1, 0, 1, 0, 0, 0, 0, 0])
+    acts = engine.available_macro_actions(bm, bard)
+    assert not _find(acts, K.Control, beast, 0).legal and not _find(acts, K.Control, fey, 0).legal
+    twin = [a for a in acts if a.kind == K.Control and a.target_agent == h1]
+    assert [(a.slot_level, a.legal) for a in twin] == [(0, True), (4, True)], twin
+
+    engine.begin_turn(bm, bard)
+    _drive(engine, bm, bard, lambda: engine.execute_macro_action(bm, bard, twin[1]))
+    held = [i for i in (beast, fey, h1, h2, h3, h4) if engine.get_agent_conditions(bm, i).paralyzed]
+    assert held == [h1, h2, h3], held
+    assert list(engine.get_agent_stats(bm, bard).spell_slots_remaining)[:4] == [0, 1, 0, 0]
+    print("✅ test_hold_person_humanoids_and_upcast passed")
+
+
+def test_humanoid_flag_from_the_bestiary():
+    """C18: a bestiary monster is a Humanoid only when its meta.type says so; PCs default to one."""
+    import copy
+    from main import App
+    best = json.load(open("DND2024_MonsterStats.json"))
+    kind = {n: App._mob_stats_to_d_d_stats(None, copy.deepcopy(best[n])).is_humanoid
+            for n in ("Bandit", "Guard", "Wolf", "Pixie")}
+    assert kind == {"Bandit": True, "Guard": True, "Wolf": False, "Pixie": False}, kind
+    assert rpg.Stats().is_humanoid, "a PC, or an old save without the field"
+    print("✅ test_humanoid_flag_from_the_bestiary passed")
 
 
 # ── Entity observation ──────────────────────────────────────────────────────────

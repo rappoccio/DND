@@ -959,7 +959,42 @@ pattern); the cloud's centre is a simplification (RAW: any point within 120 ft a
 
 *Silent:* Careful's spare SP competes with Bastion of Law's ward (whichever comes first in the turn).
 
-Next: 5c.7 script data + executor, incl. upcast multi-target Hold Person (C2, C8).
+#### Amendment 2026-12-15: three gaps found starting 5c.7 (C17–C19, user)
+
+| #   | Decision |
+| --- | -------- |
+| C17 | **Blast macro, Level 4 too.** Automated turns never cast single-target damage spells (Eldritch Blast, Guiding Bolt, Scorching Ray, Dissonant Whispers, Inflict Wounds, Sacred Flame); only War Magic does. A 13th macro kind, `Blast`: a Single / Multiple Harm spell that rolls damage, cantrips included, aimed at one enemy. Level 4 also uses it: a caster with one casts its best damage spell instead of a weapon attack. The determinism golden is regenerated if it changes (C11). |
+| C18 | **Humanoid, engine RAW.** `Stats::is_humanoid` from the bestiary's `meta.type` and, for PCs, the species (Fey species are not). Spells limited to Humanoids (Hold Person) refuse other targets for everyone, GUI included. |
+| C19 | **Upcast on the candidate.** `NpcMacroAction.slot_level` (0 = the lowest slot, as today). A leveled spell that gains targets or dice from a higher slot gets one more candidate at the highest slot left. The forced plan fills a Control spell's extra targets with the nearest valid enemies in range. |
+
+**Sub-steps, amended:** 5c.7a engine (C17–C19) → 5c.7b script data + executor (C2, C8) → 5c.8
+re-measure + close-out (C11, C12).
+
+**5c.7a as built (2026-12-15, 333/0).** Tests in `tests/test_npc_macro_actions.py` (3 new).
+- **C18:** a `CreatureType.Humanoid` bit (`CT_Humanoid`), set by `Stats::is_humanoid` (default true: PCs and
+  old saves) unless the creature is Fey, so a Fairy PC is not one. The bestiary loader sets it from
+  `meta.type` ("Humanoid (Bandit)" counts); summoned spirits, Primal Companions and fallback beast forms
+  clear it. Saved and restored. The limit reuses the existing `affects_creature_types` path (Ravenloft
+  M4/M8): `spells.json` gives Hold Person, Charm Person (both), Dominate Person and Calm Emotions
+  `["Humanoid"]`, so `executeSpell` drops other direct targets for everyone. Bound `is_humanoid` and
+  `Stats.creature_type_mask()`.
+- **C19:** `NpcMacroAction.slot_level` (bound; `same_macro` compares it). Every AoE, Control, Heal,
+  Support and Blast candidate of a slot-paying caster whose spell gains targets or dice
+  (`targets_per_upcast_level` / `upcast_dice_bonus`) is followed by a twin at the highest slot left, when
+  that is above the lowest. The executors spend it (`npcMacroCastSlot`). The forced plan fills a Multiple
+  Control or Blast's extra targets with the nearest wanted enemies in range and sight (type-limited
+  spells skip the wrong types); beams and rays all go to the target. Candidate legality checks the type
+  limit too. `ml/features.py` adds an `upcast` candidate field (FEATURE_VERSION 3).
+- **C17:** `NpcMacroKind.Blast` (13th, appended) and `NpcAutomationStrategy.PreferBlast` (10). A Blast spell:
+  Single / Multiple Harm, cast as an Action, rolls damage, no weapon rider, not on the control list.
+  Level 4: a Caster with nothing to heal, control, support or AoE resolves `PreferBlast` when
+  `npcPlanBlastCast` has a plan, before the `PreferRange` weapon fallback. *Silent:* Level 4 only blasts
+  with spells that spend no slot (cantrips; an NPC's spells; resource and item spells), so a PC keeps its
+  slots for the script and Level 4's other planners; the target is the weakest enemy a blast reaches, else
+  it approaches the nearest. The archetype models (Levels 5/6) are unchanged.
+- The determinism golden did not change.
+
+Next: 5c.7b script data + executor (C2, C8).
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,

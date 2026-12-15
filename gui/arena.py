@@ -525,9 +525,10 @@ class Arena:
 # installs: rank(agent_idx, archetype, actions) -> candidate indices, best first.
 
 def same_macro(a, b) -> bool:
-    """Two NpcMacroActions name the same choice (``legal`` aside)."""
+    """Two NpcMacroActions name the same choice (``legal`` aside), at the same slot (C19)."""
     return (a.kind == b.kind and a.target_agent == b.target_agent and a.spell_idx == b.spell_idx
-            and a.target_cell.col == b.target_cell.col and a.target_cell.row == b.target_cell.row)
+            and a.target_cell.col == b.target_cell.col and a.target_cell.row == b.target_cell.row
+            and a.slot_level == b.slot_level)
 
 
 def l4_macro_policy(eng, bm, seed: int):

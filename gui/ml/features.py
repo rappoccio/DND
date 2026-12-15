@@ -20,7 +20,8 @@ import numpy as np
 
 import rpg_battle_map as rpg
 
-FEATURE_VERSION = 2   # 2: Step 5b — the Buff kind, the buff-feature one-hot, the token buff bits
+FEATURE_VERSION = 3   # 2: Step 5b — the Buff kind, the buff-feature one-hot, the token buff bits
+                      # 3: Step 5c.7a — the Blast kind, a candidate's upcast levels
 
 ENTITY_FIELDS = list(rpg.CombatEngine.entity_observation_fields())
 MAP_FIELDS = list(rpg.CombatEngine.map_observation_fields())
@@ -39,7 +40,7 @@ SPELL_FIELDS = ["spell_level", "cantrip", "harm", "heal", "help", "transport",
                 "concentration", "save", "bonus_action"]
 CAND_FIELDS = ([f"kind_{n}" for n in KIND_NAMES] +
                ["has_target", "has_spell", "has_cell", "cell_dx", "cell_dy", "cell_dist"] +
-               SPELL_FIELDS +
+               SPELL_FIELDS + ["upcast"] +                     # slot levels above the spell's own / 9 (C19)
                [f"feature_{n}" for n in BUFF_FEATURE_NAMES])   # a Buff candidate's Action-cost feature
 CAND_DIM = len(CAND_FIELDS)
 
@@ -96,8 +97,10 @@ def featurize(eng, bm, idx: int, archetype, actions) -> dict:
             if si not in spell_feats:
                 spell_feats[si] = spell_features(spells[si])
             row += spell_feats[si]
+            up = int(a.slot_level) - int(spells[si].level)
+            row.append(up / 9.0 if int(a.slot_level) > 0 and up > 0 else 0.0)
         else:
-            row += _NO_SPELL
+            row += _NO_SPELL + [0.0]
         feat = [0.0] * BUFF_FEATURE_COUNT
         if 0 <= int(a.feature) < BUFF_FEATURE_COUNT:
             feat[int(a.feature)] = 1.0

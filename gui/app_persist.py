@@ -405,6 +405,7 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
                 "is_aberration": getattr(s, "is_aberration", False),
                 "is_vampire": s.is_vampire,
                 "is_construct": s.is_construct,
+                "is_humanoid": s.is_humanoid,
                 # Magic Resistance trait (Advantage on saves vs spells/magical effects). Must
                 # round-trip or a reloaded Pit Fiend/Balor loses it (dict_to_stats reads it back).
                 "magic_resistance": s.magic_resistance,

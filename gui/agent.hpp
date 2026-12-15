@@ -85,6 +85,9 @@ namespace rpg {
     // Not a creature type but a kind (vampires and vampire spawn): lets a spell or weapon entry
     // single them out (the Holy Symbol of Ravenkind's Hold Vampires). No ward uses it.
     CT_Vampire    = 1u << 6,
+    // Humanoid (NPC_LEARNING_PLAN.md C18): set from Stats::is_humanoid, unless the creature is Fey (a
+    // Fairy PC). Lets a spell keep to Humanoids (Hold Person). No ward uses it.
+    CT_Humanoid   = 1u << 7,
   };
 
   // ── Abstract base class implementing the AgentLike contract ───────────────
@@ -803,6 +806,8 @@ namespace rpg {
       bool is_aberration{false};                                 // creature type Aberration
       bool is_vampire{false};                                    // creature type Vampire (Sunlight vulnerability)
       bool is_construct{false};                                  // creature type Construct (no ward bit; Dhampir Vampiric Bite can't empower off one)
+      bool is_humanoid{true};                                    // creature type Humanoid (C18): PCs and old saves default to it;
+                                                                 // a bestiary monster's loader clears it unless meta.type is Humanoid
 
       // OR of the six Magic Circle / Hallow creature-type flags into a CreatureTypeBit mask.
       // Used by BattleMap::movementWardBlocks to test a mover against a ward's warded-type set.
@@ -815,6 +820,7 @@ namespace rpg {
           if (is_fiend)      m |= CT_Fiend;
           if (is_undead)     m |= CT_Undead;
           if (is_vampire)    m |= CT_Vampire;
+          if (is_humanoid && !is_fey) m |= CT_Humanoid;
           return m;
       }
       bool magic_resistance{false};                              // Magic Resistance trait: Advantage on saves vs spells & other magical effects (Pit Fiend, Balor, many fiends/elementals)

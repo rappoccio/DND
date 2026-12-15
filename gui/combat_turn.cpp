@@ -1727,6 +1727,11 @@ NpcAutomationStrategy CombatEngine::resolveHeuristicStrategy(const BattleMap& bm
     }
     if (eff >= 3 && npcHasCastableAoeSpell(bm, agent_idx))   // L3+: blast when an AoE is castable now
         return NpcAutomationStrategy::PreferAOE;
+    // C17 (Step 5c.7a): L4 casts a damage spell that spends no slot (a cantrip) in place of a weapon.
+    if (eff >= 4) {
+        const NpcCastPlan b = npcPlanBlastCast(bm, agent_idx);
+        if (b.spell_idx >= 0 || b.approach_target >= 0) return NpcAutomationStrategy::PreferBlast;
+    }
     return NpcAutomationStrategy::PreferRange;               // L2 baseline caster behaviour
 }
 
@@ -2080,6 +2085,7 @@ FlowStatus CombatEngine::dispatchNpcTurn(BattleMap& bm, int agent_idx, NpcAutoma
             case NpcAutomationStrategy::PreferControl: return runCasterTurn(bm, agent_idx, CasterIntent::Control);
             case NpcAutomationStrategy::PreferHeal:    return runCasterTurn(bm, agent_idx, CasterIntent::Heal);
             case NpcAutomationStrategy::PreferSupport: return runCasterTurn(bm, agent_idx, CasterIntent::Support);
+            case NpcAutomationStrategy::PreferBlast:   return runCasterTurn(bm, agent_idx, CasterIntent::Blast);
             default:                                   return runAoeTurn(bm, agent_idx);
         }
     }
@@ -2143,6 +2149,9 @@ FlowStatus CombatEngine::dispatchNpcTurn(BattleMap& bm, int agent_idx, NpcAutoma
         case NpcAutomationStrategy::PreferSupport:
             // Step 10: buff allies that don't already carry the buff. Caster turn with the Support planner.
             return runCasterTurn(bm, agent_idx, CasterIntent::Support);
+        case NpcAutomationStrategy::PreferBlast:
+            // C17 (Step 5c.7a): a damage spell at an enemy. Caster turn with the Blast planner, weapon fallback.
+            return runCasterTurn(bm, agent_idx, CasterIntent::Blast);
         case NpcAutomationStrategy::Simple:
         default:
             break;   // Simple == "preferMelee" (NPC_AUTOMATION_PLAN.md Step 3)
@@ -3508,7 +3517,7 @@ FlowStatus CombatEngine::runAoeTurn(BattleMap& bm, int agent_idx)
     SpellAction action;
     action.caster_idx     = agent_idx;
     action.spell_idx      = plan.spell_idx;
-    action.slot_level     = npcCastSlotLevel(bm, agent_idx, plan.spell_idx);
+    action.slot_level     = npcMacroCastSlot(bm, agent_idx, plan.spell_idx);   // C19: a forced upcast
     action.aoe_col        = plan.aim.col;
     action.aoe_row        = plan.aim.row;
     action.target_indices = {};              // engine computes the area's targets (resolveAoeTargets)
@@ -3552,8 +3561,107 @@ NpcCastPlan CombatEngine::npcPlanCasterCast(const BattleMap& bm, int agent_idx,
         case CasterIntent::Control: return npcPlanControlCast(bm, agent_idx);
         case CasterIntent::Heal:    return npcPlanHealCast   (bm, agent_idx);
         case CasterIntent::Support: return npcPlanSupportCast(bm, agent_idx);
+        case CasterIntent::Blast:   return npcPlanBlastCast  (bm, agent_idx);
     }
     return {};
+}
+
+// ── PreferBlast (C17, NPC_LEARNING_PLAN.md Step 5c.7a) ──────────────────────
+bool CombatEngine::npcIsBlastSpell(const Spell& sp) const noexcept
+{
+    if (sp.geometry != Spell::Single && sp.geometry != Spell::Multiple) return false;
+    if (sp.type != Spell::Harm || sp.casting_time != Spell::Action || sp.weapon_rider.num_dice > 0) return false;
+    if (npcSpellAvgDamage(sp) <= 0.0) return false;
+    const auto& control = npcControlPriority();
+    return std::find(control.begin(), control.end(), sp.name) == control.end();
+}
+
+double CombatEngine::npcBlastAvgDamage(const BattleMap& bm, int agent_idx, const Spell& sp, int slot) const noexcept
+{
+    const Agent::Stats st = bm.getAgentStats(agent_idx);
+    double avg = npcSpellAvgDamage(sp);
+    // The extra dice (a cantrip's tier, an upcast's dice) are the first damage roll's die.
+    int die = 0;
+    if (!sp.magic_damage_rolls.empty())         die = sp.magic_damage_rolls.front().die_size;
+    else if (!sp.physical_damage_rolls.empty()) die = sp.physical_damage_rolls.front().die_size;
+    int extra = 0;
+    if (sp.level == 0 && sp.cantrip_dice_per_tier > 0) extra += sp.cantrip_dice_per_tier * rules::cantripTier(st);
+    const int at = std::max(slot, sp.level);
+    if (sp.level > 0 && at > sp.level) extra += sp.upcast_dice_bonus * (at - sp.level);
+    avg += extra * (die + 1) / 2.0;
+    // Beams and rays all land; a Multiple spell's distinct targets are a bonus not counted here.
+    if (repeatTargetSpell(sp)) avg *= std::max(1, getNumTargetsForSpell(sp, at, st.char_level, false));
+    return avg;
+}
+
+int CombatEngine::npcMacroCastSlot(const BattleMap& bm, int agent_idx, int spell_idx) const noexcept
+{
+    const int lowest = npcCastSlotLevel(bm, agent_idx, spell_idx);
+    const auto& f = npc_.forcedMacro();
+    if (lowest > 0 && f && f->spell_idx == spell_idx && f->slot_level > lowest && f->slot_level <= 9 &&
+        bm.getAgentStats(agent_idx).spell_slots_remaining[static_cast<std::size_t>(f->slot_level - 1)] > 0)
+        return f->slot_level;
+    return lowest;
+}
+
+NpcCastPlan CombatEngine::npcPlanBlastCast(const BattleMap& bm, int agent_idx) const noexcept
+{
+    NpcCastPlan plan;
+    const auto cheb = [](Cell a, Cell b) { return std::max(std::abs(a.col - b.col), std::abs(a.row - b.row)); };
+    const auto agents = bm.placedAgents();
+    const int  n = static_cast<int>(agents.size());
+    if (agent_idx < 0 || agent_idx >= n) return plan;
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    const int  ms   = me.agent ? me.agent->getSize() : 1;
+    const bool conc = npcHoldsConcentration(bm, agent_idx);
+
+    std::vector<int> blasts;
+    for (int si : npcCastableSpells(bm, agent_idx)) {
+        const Spell& sp = me.spells[static_cast<std::size_t>(si)];
+        if (!npcIsBlastSpell(sp)) continue;
+        if (npcCastSlotLevel(bm, agent_idx, si) != 0) continue;   // Level 4 spends no slot on a blast
+        if (conc && sp.requires_concentration) continue;          // never drop a live effect
+        blasts.push_back(si);
+    }
+    if (blasts.empty()) return plan;
+
+    // The weakest enemy some blast reaches from here (ties → more damage, then nearer), its best blast.
+    int bestT = -1, bestS = -1, bestHp = std::numeric_limits<int>::max(), bestDist = 0;
+    double bestDmg = -1.0;
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, agent_idx, j)) continue;
+        const PlacedAgent& tp = agents[static_cast<std::size_t>(j)];
+        const int js = tp.agent ? tp.agent->getSize() : 1;
+        if (!bm.hasLineOfSight(me.origin, ms, tp.origin, js)) continue;
+        const uint32_t mask = bm.getAgentStats(j).creatureTypeMask();
+        int s = -1;
+        double dmg = -1.0;
+        for (int si : blasts) {
+            const Spell& sp = me.spells[static_cast<std::size_t>(si)];
+            if (sp.affects_creature_mask && !(mask & sp.affects_creature_mask)) continue;
+            if (cheb(tp.origin, me.origin) * 5 > effectiveSpellRange(bm, agent_idx, sp)) continue;
+            const double d = npcBlastAvgDamage(bm, agent_idx, sp, 0);
+            if (d > dmg) { dmg = d; s = si; }
+        }
+        if (s < 0) continue;
+        const int hp   = bm.getAgentStats(j).hp_cur;
+        const int dist = cheb(tp.origin, me.origin);
+        if (bestT < 0 || hp < bestHp || (hp == bestHp && (dmg > bestDmg || (dmg == bestDmg && dist < bestDist)))) {
+            bestT = j; bestS = s; bestHp = hp; bestDmg = dmg; bestDist = dist;
+        }
+    }
+    if (bestT < 0) {   // a blast is held but nobody is in reach: close on the nearest enemy
+        plan.approach_target = npcSelectTarget(bm, agent_idx);
+        return plan;
+    }
+    const Spell& sp = me.spells[static_cast<std::size_t>(bestS)];
+    plan.spell_idx = bestS;
+    plan.aim       = agents[static_cast<std::size_t>(bestT)].origin;
+    plan.target_indices.assign(repeatTargetSpell(sp)
+        ? static_cast<std::size_t>(std::max(1, getNumTargetsForSpell(sp, sp.level, bm.getAgentStats(agent_idx).char_level, false)))
+        : 1u, bestT);
+    plan.score = bestDmg;
+    return plan;
 }
 
 // ── NPC-automation tuning config (gui/npc_automation_config.json) ─────────────
@@ -4063,7 +4171,7 @@ FlowStatus CombatEngine::runCasterTurn(BattleMap& bm, int agent_idx, CasterInten
     SpellAction action;
     action.caster_idx     = agent_idx;
     action.spell_idx      = plan.spell_idx;
-    action.slot_level     = npcCastSlotLevel(bm, agent_idx, plan.spell_idx);
+    action.slot_level     = npcMacroCastSlot(bm, agent_idx, plan.spell_idx);   // C19: a forced upcast
     action.aoe_col        = plan.aim.col;
     action.aoe_row        = plan.aim.row;
     action.target_indices = plan.target_indices;   // explicit targets (Single/Multiple/Heal/Support)
@@ -4504,6 +4612,7 @@ bool CombatEngine::npcStrategyActionable(const BattleMap& bm, int agent_idx,
         case NpcAutomationStrategy::PreferControl:      return castOk(npcPlanControlCast(bm, agent_idx));
         case NpcAutomationStrategy::PreferHeal:         return castOk(npcPlanHealCast(bm, agent_idx));
         case NpcAutomationStrategy::PreferSupport:      return castOk(npcPlanSupportCast(bm, agent_idx));
+        case NpcAutomationStrategy::PreferBlast:        return castOk(npcPlanBlastCast(bm, agent_idx));
         case NpcAutomationStrategy::Policy:             return false;   // a policy is not a stand-in model entry
     }
     return false;
@@ -4565,6 +4674,7 @@ const char* npcMacroKindName(NpcMacroKind k) noexcept
         case NpcMacroKind::Dodge:     return "Dodge";
         case NpcMacroKind::Flee:      return "Flee";
         case NpcMacroKind::Buff:      return "Buff";
+        case NpcMacroKind::Blast:     return "Blast";
     }
     return "?";
 }
@@ -4639,38 +4749,66 @@ std::vector<NpcMacroAction> CombatEngine::availableMacroActions(const BattleMap&
     const auto& spells = at(agent_idx).spells;
     const auto spellAt = [&](int si) -> const Spell& { return spells[static_cast<std::size_t>(si)]; };
 
+    // C19 (Step 5c.7a): the highest slot a spell can be upcast to, when a slot-paying caster has one above the
+    // lowest and the spell gains targets or dice from it; 0 = no upcast candidate.
+    const auto upcastSlot = [&](int si) {
+        const Spell& sp = spellAt(si);
+        const int lowest = npcCastSlotLevel(bm, agent_idx, si);
+        if (lowest <= 0 || (sp.targets_per_upcast_level <= 0 && sp.upcast_dice_bonus <= 0)) return 0;
+        for (int lvl = 9; lvl > lowest; --lvl)
+            if (selfStats.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0) return lvl;
+        return 0;
+    };
+    // A spell candidate, then its upcast twin right after it.
+    const auto addSpell = [&](K k, int tgt, Cell cell, int si, bool legal, int up) {
+        add(k, tgt, cell, si, legal);
+        if (up > 0) {
+            out.push_back(out.back());
+            out.back().slot_level = up;
+        }
+    };
+    // C18: a spell kept to some creature types (Hold Person: Humanoids) has nothing to do to anyone else.
+    const auto typeOk = [&](const Spell& sp, int j) {
+        return !sp.affects_creature_mask || (bm.getAgentStats(j).creatureTypeMask() & sp.affects_creature_mask) != 0;
+    };
+
     for (int si : castable) {
         const Spell& sp = spellAt(si);
         if (!isAoeBlastSpell(sp)) continue;
+        const int up = upcastSlot(si);
         for (int j : enemies)
-            add(K::AoE, j, at(j).origin, si, canHit(j) && npcAreaNetEnemies(bm, sp, agent_idx, at(j).origin) > 0);
+            addSpell(K::AoE, j, at(j).origin, si,
+                     canHit(j) && npcAreaNetEnemies(bm, sp, agent_idx, at(j).origin) > 0, up);
     }
     const std::vector<std::string>& control = npcControlPriority();
     for (int si : castable) {
         const Spell& sp = spellAt(si);
         if (std::find(control.begin(), control.end(), sp.name) == control.end()) continue;
         const bool blocked = concentrating && sp.requires_concentration;   // never drop a live effect
+        const int up = upcastSlot(si);
         for (int j : enemies)
-            add(K::Control, j, at(j).origin, si,
-                !blocked && canHit(j) &&
-                (!npcIsAreaSpell(sp) || npcAreaNetEnemies(bm, sp, agent_idx, at(j).origin) > 0));
+            addSpell(K::Control, j, at(j).origin, si,
+                     !blocked && canHit(j) && (npcIsAreaSpell(sp) || typeOk(sp, j)) &&
+                     (!npcIsAreaSpell(sp) || npcAreaNetEnemies(bm, sp, agent_idx, at(j).origin) > 0), up);
     }
     for (int si : castable) {
         if (!isHpHealSpell(spellAt(si))) continue;
+        const int up = upcastSlot(si);
         for (int a : allies) {
             const Agent::Stats s = bm.getAgentStats(a);
-            add(K::Heal, a, at(a).origin, si, s.hp_max > 0 && s.hp_cur < s.hp_max);
+            addSpell(K::Heal, a, at(a).origin, si, s.hp_max > 0 && s.hp_cur < s.hp_max, up);
         }
     }
     for (int si : castable) {
         const Spell& sp = spellAt(si);
         if (!isSupportBuffSpell(sp)) continue;
         const bool blocked = concentrating && sp.requires_concentration;
+        const int up = upcastSlot(si);
         for (int a : allies) {
             const auto c = bm.getAgentConditions(a);
             const bool standing = !c.unconscious && bm.getAgentStats(a).hp_cur > 0;
-            add(K::Support, a, at(a).origin, si,
-                !blocked && standing && !npcHasBuff(activeAgentConditions(), a, sp));
+            addSpell(K::Support, a, at(a).origin, si,
+                     !blocked && standing && !npcHasBuff(activeAgentConditions(), a, sp), up);
         }
     }
 
@@ -4684,6 +4822,16 @@ std::vector<NpcMacroAction> CombatEngine::availableMacroActions(const BattleMap&
     const std::size_t firstBuff = out.size();
     npcAppendBuffCandidates(bm, agent_idx, out);
     for (std::size_t i = firstBuff; i < out.size(); ++i) out[i].legal = out[i].legal && canAct;
+
+    // Blast (C17, Step 5c.7a): a directly targeted damage spell at each enemy, cantrips included.
+    for (int si : castable) {
+        const Spell& sp = spellAt(si);
+        if (!npcIsBlastSpell(sp)) continue;
+        const bool blocked = concentrating && sp.requires_concentration;
+        const int up = upcastSlot(si);
+        for (int j : enemies)
+            addSpell(K::Blast, j, at(j).origin, si, !blocked && canHit(j) && typeOk(sp, j), up);
+    }
     return out;
 }
 
@@ -4754,6 +4902,7 @@ FlowStatus CombatEngine::executeMacroAction(BattleMap& bm, int agent_idx, const 
         case K::Control: return runCasterTurn(bm, agent_idx, CasterIntent::Control);
         case K::Heal:    return runCasterTurn(bm, agent_idx, CasterIntent::Heal);
         case K::Support: return runCasterTurn(bm, agent_idx, CasterIntent::Support);
+        case K::Blast:   return runCasterTurn(bm, agent_idx, CasterIntent::Blast);
         case K::Dash:
         case K::Disengage:
         case K::Dodge:
@@ -4812,8 +4961,12 @@ NpcCastPlan CombatEngine::npcForcedCastPlan(const BattleMap& bm, int agent_idx, 
         if (at(j).removed_from_play || at(j).on_deck) return false;
         if (rules::untouchableApart(bm, agent_idx, j)) return false;   // Untouchable: out of reach
         const bool friendly = j == agent_idx || areAllies(bm, agent_idx, j);
+        // C18: a spell kept to some creature types (Hold Person: Humanoids) skips anyone else.
+        const bool typeOk = npcIsAreaSpell(sp) || !sp.affects_creature_mask ||
+                            (bm.getAgentStats(j).creatureTypeMask() & sp.affects_creature_mask) != 0;
         switch (a.kind) {
-            case K::Control: return npcAttackable(bm, agent_idx, j);
+            case K::Control:
+            case K::Blast:   return npcAttackable(bm, agent_idx, j) && typeOk;
             case K::Heal: {
                 if (!friendly || getAgentConditions(bm, j).dead) return false;
                 const Agent::Stats s = bm.getAgentStats(j);
@@ -4859,6 +5012,32 @@ NpcCastPlan CombatEngine::npcForcedCastPlan(const BattleMap& bm, int agent_idx, 
     plan.aim            = at(t).origin;
     plan.target_indices = {t};
     plan.score          = 1;
+    // C17 / C19 (Step 5c.7a): the targets the cast's slot allows. Beams and rays (Eldritch Blast, Scorching Ray)
+    // all go to the target; a Multiple control or damage spell (upcast Hold Person) fills its other targets with
+    // the nearest wanted enemies in range and sight.
+    if (a.kind == K::Control || a.kind == K::Blast) {
+        const int slot = (a.slot_level > 0 &&
+                          bm.getAgentStats(agent_idx).spell_slots_remaining[static_cast<std::size_t>(
+                              std::min(a.slot_level, 9) - 1)] > 0)
+                       ? a.slot_level : npcCastSlotLevel(bm, agent_idx, a.spell_idx);
+        const int cap = std::max(1, getNumTargetsForSpell(sp, std::max(slot, sp.level),
+                                                         bm.getAgentStats(agent_idx).char_level, false));
+        if (repeatTargetSpell(sp)) {
+            plan.target_indices.assign(static_cast<std::size_t>(cap), t);
+        } else if (sp.geometry == Spell::Multiple && cap > 1) {
+            std::vector<int> extra;
+            for (int j = 0; j < n; ++j)
+                if (j != t && wanted(j) && inRange(j)) extra.push_back(j);
+            std::stable_sort(extra.begin(), extra.end(), [&](int x, int y) {
+                return chebyshevCells(at(x).origin, me.origin) < chebyshevCells(at(y).origin, me.origin);
+            });
+            for (int j : extra) {
+                if (static_cast<int>(plan.target_indices.size()) >= cap) break;
+                plan.target_indices.push_back(j);
+            }
+        }
+        plan.score = static_cast<double>(plan.target_indices.size());
+    }
     // A Multiple heal or buff fills its other targets with wanted allies in range: heals downed first, then
     // by missing HP (npcPlanHealCast's order); buffs by index.
     if (sp.geometry == Spell::Multiple && (a.kind == K::Heal || a.kind == K::Support)) {
@@ -5014,6 +5193,7 @@ NpcMacroAction CombatEngine::npcHeuristicMacroAction(const BattleMap& bm, int ag
         case S::PreferControl: cast(K::Control, npcPlanControlCast(bm, agent_idx)); break;
         case S::PreferHeal:    cast(K::Heal,    npcPlanHealCast(bm, agent_idx));    break;
         case S::PreferSupport: cast(K::Support, npcPlanSupportCast(bm, agent_idx)); break;
+        case S::PreferBlast:   cast(K::Blast,   npcPlanBlastCast(bm, agent_idx));   break;
         default: break;        // Simple: Attack the nearest
     }
 
