@@ -29,8 +29,10 @@ turn start, and a `Buff` macro-action. They go in **before any training**, so th
 **Step 5b complete 2026-12-14** (5b.1–5b.4; 331/0). **Step 5c added 2026-12-14** (turn scripts;
 C1–C12 **FROZEN 2026-12-14**). Order now **5c → Step 6 training/gate → Step 7**.
 **Step 5c complete 2026-12-15** (5c.1–5c.8; 333/0); Step 5 and its 5b/5c additions are closed.
-Next, before Step 6 (user, 2026-12-15): settle a data format for the arena ("toy experiment") results,
-for statistics and analysis algorithms, with Step 6's training targets taken from it. Not yet drafted.
+**Step 5d added 2026-12-15 (user):** encounter records — a structured, per-roll record of every
+combat, stored as Parquet, from which statistics are computed and Step 6's targets are read. E1–E19
+agreed in a grilling session 2026-12-15; **FROZEN 2026-12-15** after the user's review. Order
+now **5d → Step 6 training/gate → Step 7**. Analysis (a matplotlib reader GUI) is a separate plan.
 
 ---
 
@@ -1039,7 +1041,102 @@ outcomes with `winner: null`.
   a fifth of fights. If that proves too thin, the Step 3b lever (harder XP budgets) is the knob.
 - **C11:** the determinism golden did not change in 5c; no regeneration. **Step 5c is complete.**
 
-Next: an experiment data-format step (to be drafted with the user), then Step 6 training / gate.
+Next: Step 5d (encounter records), then Step 6 training / gate.
+
+### Step 5d — Encounter records (E1–E19 FROZEN 2026-12-15)
+
+Why: arena outcomes today are one JSONL line per episode (winner, reason, rounds, standing, HP
+fraction), BC records its own npz shards in a separate loop, and dice exist only as combat-log
+text. 5d gives every combat one structured record, rich enough to replay each turn as text with
+its dice, from which statistics and Step 6's training targets are both read.
+
+**Decisions (agreed with the user 2026-12-15; FROZEN 2026-12-15):**
+
+- **E1 — Unit and batch.** The recorded unit is one **encounter** (one combat). A **batch** is
+  many encounters run under one config (scenario generator settings, policies, seeds), plus a
+  manifest. A batch may hold several **arms** (e.g. `level4` vs `bc`) on the same scenario seeds;
+  `encounters.arm` makes a paired comparison a group-by inside one batch.
+- **E2 — Source.** A C++ recorder inside the engine, fed at the dice chokepoints (`d20TestFor`,
+  `d20Test`, `rollAdvantage`/`rollDisadvantage`, `rollToHit`, `rollSpellAttack`, `rollSpellSave`,
+  `rollFixedDcSave`, `rollDamage`/`rollDamageDice`/`rollSpellTypeDamage`, `rollDeathSave`,
+  initiative, …). The combat log is not parsed.
+- **E3 — Hierarchy.** encounter → round → turn → **segment** (Move, Action, Bonus Action,
+  Reaction, Free, Legendary) → **resolutions** (an attack roll, each target's save, damage,
+  healing, a condition applied/ended). A reaction is a segment by the reactor, nested in the turn
+  that triggered it.
+- **E4 — Roll contents.** d20 tests: kind (attack / save / check / death save / initiative /
+  concentration), roller, **every d20 face** (both under adv/dis), the named sources of advantage
+  and disadvantage, the **named modifier list** (ability, proficiency, item, Bless/Bane, cover,
+  Bardic Inspiration, …), total, target number (AC / DC), result incl. crit / natural 1, and any
+  reroll or replacement (Lucky, Portent, Halfling Luck, Silvery Barbs) with who made it. Damage:
+  dice expression, each face, flat bonuses, type, crit doubling, resistance / vulnerability /
+  immunity applied, temp HP absorbed, HP before and after.
+- **E5 — Movement.** A Move segment holds start cell, end cell, full path, mode (walk / fly /
+  teleport), feet spent, and any opportunity attacks it provoked. Forced movement (Push, Topple,
+  Thunderwave) is an **effect** on the target, not a segment.
+- **E6 — Decisions.** For automated turns, the turn carries the decision context: macro chosen,
+  the legal candidates, Level 4's pick (the BC label, incl. Defer). Feature tensors go in a
+  separate table keyed by (encounter, turn), tagged with `FEATURE_VERSION`; a version change means
+  re-recording, as today.
+- **E7 — Storage.** **Parquet is canonical** (columnar, typed, compressed: several times smaller
+  than JSON at arena volume, ~86k encounters/hour). Nothing human-readable is stored; text and
+  nested JSON are rendered on demand (E16).
+- **E8 — Tables.** `encounters` (config, seed, arm, split, map, winner, reason, rounds, HP left per
+  side), `creatures` (per-encounter roster: name, side, class/subclass/level or CR, archetype,
+  role, party template, start cell, max HP), `turns`, `segments` (kind, actor, action, spell, slot
+  level, targets, path), `rolls`, `modifiers` (one row per named modifier), `damage`, `effects`
+  (conditions, healing, forced movement, concentration, death), `decisions`, `features` (own table,
+  so analysis never loads tensors). Keys: `encounter_id`, `turn`, `segment`, `roll`.
+- **E9 — Layout.** `experiments/<batch>/manifest.json` + one folder per table, one
+  `part-NNN.parquet` per worker, read back as one pyarrow dataset. `encounter_id` =
+  `<batch>:<index>`. `experiments/` is gitignored.
+- **E10 — Provenance.** The manifest holds git SHA + dirty flag, the `.so` hash, hashes of the
+  data JSONs (spells, bestiary, `pc_templates.json`, …), `FEATURE_VERSION`, `RECORD_VERSION`, the
+  full CLI args and seeds. Readers warn when mixing batches whose SHA or data hashes differ.
+- **E11 — Schema version.** `RECORD_VERSION` in the manifest; readers refuse to merge batches
+  with different versions (and different `FEATURE_VERSION`s, for `features`).
+- **E12 — Completeness is enforced.** The dice helpers count every die rolled with no record
+  attached during a recorded encounter; a test asserts the count is zero across a spread of arena
+  encounters, so a new feature cannot roll dice off the record.
+- **E13 — Zero cost when off.** Recording is opt-in in the arena (`--record`) and always on in the
+  GUI. On or off, the RNG stream is identical: **the determinism golden does not change.** The
+  arena slowdown with recording on is measured and reported (≈30% is acceptable).
+- **E14 — GUI encounters.** A GUI fight writes a one-encounter batch into the current run's save
+  directory, `encounter_id` = timestamp + dungeon + map, so a later tool can collect live
+  encounters across runs (and Step 10 can use them).
+- **E15 — Human turns.** Recorded by the same recorder, marked `driver: human`, with no decision
+  context.
+- **E16 — Printer.** `tools/print_encounter.py` reads the Parquet tables and prints one encounter
+  as one line per turn, or as nested JSON (`--json`). Shorthand:
+  - `Karlach: Move (3,4)→(5,6); Bonus Action: Rage; Action: Greataxe on Zombie [d20(14)+7 = 21 vs AC 8 → hit; 1d12(6)+3+2 = 11 slashing]`
+  - adv / dis, kept face starred: `adv(14*,7)+5 = 19 vs AC 15 → hit`, `dis(14,7*)+5 = 12`
+  - save: `Zombie DEX save d20(9)+1 = 10 vs DC 14 → fail`
+  - damage: `2d6(3,5)+3 = 11 slashing`; crit `crit 4d6(3,5,1,6)+3 = 18`; `→ 9 (resist)`
+  - a changed d20: `d20(4→17 Portent)`
+  - `--verbose` names the modifiers: `+5[STR 3, prof 2] +1d4(3)[Bless]`
+- **E17 — Playback traces stay separate.** `sim_trace` JSONL is unchanged (it carries display
+  snapshots and visual events); each trace gains the `encounter_id` so the two can be joined.
+  Merging them is a later, separate decision.
+- **E18 — BC reads the encounter record.** `gui/ml/dataset.py`'s own npz recording loop is
+  removed; Step 6 reads `decisions` + `features` from a batch recorded with the NPCs on `l4-macro`.
+  The gate and PPO eval use the same reader. One writer, one reader; the model and gate are
+  unchanged.
+- **E19 — Analysis is out of scope.** Statistics and plots are a separate plan: a **matplotlib
+  reader GUI** over these tables. (pandas 2.2.3, pyarrow 18.1.0 and matplotlib 3.9.2 were added to
+  the Dockerfile's ML layer 2026-12-15; the user rebuilds the image.)
+
+**Sub-steps** (each: test → commit on request → handoff):
+- **5d.1** — C++ recorder: segment/resolution/roll/damage/effect structs, hooks at the dice
+  chokepoints and the turn/segment boundaries, bindings to drain it; E12 completeness counter +
+  test; golden unchanged.
+- **5d.2** — Parquet writer + manifest (E8–E11), arena `--record` and arms (E1, E13), throughput
+  measured.
+- **5d.3** — GUI recording into the run directory (E14, E15); `encounter_id` in traces (E17).
+- **5d.4** — `tools/print_encounter.py` (E16).
+- **5d.5** — BC on the encounter record (E18): `dataset.py` becomes a reader, the npz loop goes,
+  `tests/test_ml_bc.py` moves over.
+
+Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+), not a silent change.
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
