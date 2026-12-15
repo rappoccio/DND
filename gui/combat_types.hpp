@@ -327,26 +327,35 @@ struct ShieldBashResult {
 //  Result of Monk Stunning Strike: CON save or Stunned
 // ─────────────────────────────────────────────────────────────────────────────
 struct StunningStrikeResult {
-    bool valid = false;     // stunning_strike_available was set on the attacker
-    int  save_dc = 0;       // CON save DC = 8 + attacker's DEX mod + prof bonus
+    bool valid = false;     // stunning_strike_available was set and a Focus Point was spent
+    int  save_dc = 0;       // CON save DC = the Focus save DC, 8 + WIS mod + prof bonus (SRD 5.2)
     int  save_roll = 0;     // target's d20 + CON save mod
     bool stunned = false;   // target failed the save and is now Stunned
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Result of Monk Warrior of the Open Hand rider (Knockdown, Push, or Deny Reaction)
+//  Result of Monk Warrior of the Open Hand — Open Hand Technique (SRD 5.2: Topple, Push or Addle)
 // ─────────────────────────────────────────────────────────────────────────────
+// Option codes for applyOpenHandRider / executeFlurryOfBlows. OpenHandToppleElsePush is the automated
+// choice (the turn script): Topple, or Push a target that is already Prone.
+inline constexpr int OpenHandTopple         = 0;
+inline constexpr int OpenHandPush           = 1;
+inline constexpr int OpenHandAddle          = 2;
+inline constexpr int OpenHandToppleElsePush = 3;
+
 struct OpenHandRiderResult {
     bool valid = false;        // open_hand_rider_available was set on the attacker
-    int  option = -1;          // 0=Knockdown, 1=Push, 2=DenyReaction
-    // Knockdown fields
-    int  knockdown_save_dc = 0;   // STR save DC for Knockdown
-    int  knockdown_save_roll = 0; // target's d20 + STR save mod
+    int  option = -1;          // the option applied: 0=Topple, 1=Push, 2=Addle
+    // Topple fields (DEX save or Prone)
+    int  knockdown_save_dc = 0;   // the Focus save DC (8 + WIS + PB)
+    int  knockdown_save_roll = 0; // target's d20 + DEX save mod
     bool target_knocked_prone = false;
-    // Push fields
-    int  push_distance = 0;       // feet pushed (depends on implementation)
-    // Deny Reaction field
-    bool reaction_denied = false; // reaction_used was set on target
+    // Push fields (STR save or pushed up to 15 ft)
+    int  push_save_dc = 0;
+    int  push_save_roll = 0;      // target's d20 + STR save mod
+    int  push_distance = 0;       // feet actually pushed (0 on a save or when blocked)
+    // Addle field
+    bool target_addled = false;   // the target can't make Opportunity Attacks until its next turn
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -449,6 +458,8 @@ struct FlurryResult {
     OpenHandRiderResult rider1;        // rider applied on first hit (if Way of Open Hand)
     OpenHandRiderResult rider2;        // rider applied on second hit (if Way of Open Hand)
     OpenHandRiderResult rider3;        // rider applied on third hit (if Way of Open Hand)
+    HandOfHealingResult healing;       // Warrior of Mercy: the free Hand of Healing that replaced a strike
+    bool valid = false;                // the Focus Point and Bonus Action were spent and the strikes ran
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -970,6 +981,10 @@ struct NpcTurnState {
     // launched so far (Action Surge follows an Attack action that actually swung).
     bool maneuver_used{false};
     int  swings{0};
+    // Step 5c.2: Elemental Burst took this turn's Action (no Attack action follows), and the Monk's
+    // Bonus Action step after the attacks already ran (a park→resume must not repeat it).
+    bool elemental_burst_cast{false};
+    bool monk_bonus_done{false};
     // Beast Master: the Ranger's last attack was traded for Beast's Strike (decided once a turn), and an
     // uncommanded companion's Dodge turn already ran (a park on its move must not re-Dodge or re-move).
     bool beast_strike_traded{false};

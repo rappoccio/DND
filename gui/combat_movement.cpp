@@ -654,7 +654,9 @@ CombatEngine::detectProvokes(const BattleMap& bm, int mover_idx,
         const int strike = strike_ft / 5;
         // Disengage suppresses the OA for an ordinary threatener, but a Sentinel-feated one still provokes.
         // It never stops Reactive Strike, which isn't an Opportunity Attack.
-        const bool oa_allowed = !disengaging || ra.agent->getStats().has_sentinel;
+        // Open Hand Technique's Addle bars the reactor's Opportunity Attacks (not Reactive Strike).
+        const bool oa_allowed = (!disengaging || ra.agent->getStats().has_sentinel) &&
+                                !bm.getAgentConditions(r).addled;
         if (!oa_allowed && strike == 0) continue;
 
         const int rSize = ra.agent->getSize();

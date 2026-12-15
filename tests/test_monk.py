@@ -160,11 +160,11 @@ def test_stunning_strike_eligibility():
 def test_stunning_strike_applies_stunned():
     """Stunning Strike on a low-CON target: target fails the save and is Stunned, 1 Focus spent.
 
-    DC = 8 + DEX mod + prof. With DEX 20 (+5) and prof +6 → DC 19. A CON-1 target
-    (mod -5, no save prof) maxes its save at 20-5 = 15 < 19, so it is always Stunned.
+    DC = the Focus save DC, 8 + WIS mod + prof (SRD 5.2). With WIS 20 (+5) and prof +6 → DC 19. A
+    CON-1 target (mod -5, no save prof) maxes its save at 20-5 = 15 < 19, so it is always Stunned.
     (prof_bonus is set explicitly: set_class_level does not derive it from level.)
     """
-    bm, engine, atk, tgt = _setup(17, dex=20)
+    bm, engine, atk, tgt = _setup(17, dex=10, wis=20)
 
     # Pin the attacker's proficiency bonus so the save DC is deterministic.
     a = engine.get_agent_stats(bm, atk)
@@ -205,12 +205,13 @@ def test_stunning_strike_applies_stunned():
 
 
 def test_stunning_strike_resisted():
-    """Stunning Strike on a high-CON target: target makes the save, no Stun, but 1 Focus is still spent.
+    """Stunning Strike on a high-CON target: target makes the save, no Stun, but 1 Focus is still spent,
+    and (SRD 5.2) its Speed is halved and the next attack against it has Advantage.
 
-    L1 monk with DEX 10 → DC 8+0+2 = 10. A CON-30 target with save proficiency
+    Monk with WIS 10 → DC 8+0+2 = 10. A CON-30 target with save proficiency
     (mod +10, +2 prof) mins its save at 1+12 = 13 >= 10, so it always resists.
     """
-    bm, engine, atk, tgt = _setup(1, dex=10)
+    bm, engine, atk, tgt = _setup(5, dex=20, wis=10)
 
     # Pin the attacker's proficiency bonus so the save DC is deterministic (8+0+2 = 10).
     a = engine.get_agent_stats(bm, atk)
@@ -235,10 +236,25 @@ def test_stunning_strike_resisted():
 
     tgt_cond = engine.get_agent_conditions(bm, tgt)
     assert not tgt_cond.stunned, "target should not have the Stunned condition"
-
     # Focus Point is consumed regardless of save outcome.
     fp_after = engine.get_agent_stats(bm, atk).get_resource("Focus Points").current
     assert fp_after == fp_before - 1, f"should spend 1 Focus Point even on resist ({fp_before}->{fp_after})"
+    assert tgt_cond.stunning_strike_slowed and tgt_cond.stunning_strike_exposed, \
+        "a successful save still halves Speed and exposes the target to the next attack"
+    # The next attack roll against it has Advantage and spends the exposure.
+    log = rpg.MessageLogger(); engine.set_logger(log)
+    engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+    assert any("shook off a Stunning Strike" in ln for ln in log.flush()), "no Advantage from the exposure"
+    assert not engine.get_agent_conditions(bm, tgt).stunning_strike_exposed
+    # Speed halved on its next turn: the movement budget is half its walking speed.
+    walk = engine.get_agent_stats(bm, tgt).speed_walk
+    engine.begin_turn(bm, tgt)
+    assert engine.get_walk_remaining(tgt) == walk // 2, "Speed should be halved"
+    # The effect ends when the Monk's next turn starts (its caster-ticked conditions tick then).
+    engine.begin_turn(bm, atk)
+    engine.tick_agent_conditions_for_caster(bm, atk)
+    assert not engine.get_agent_conditions(bm, tgt).stunning_strike_slowed
+
     print("✅ test_stunning_strike_resisted passed")
 
 
@@ -337,7 +353,13 @@ def test_l10_heightened_focus_flurry():
     assert fp.current >= 1, f"L10 Monk should have at least 1 Focus Point for Flurry, got {fp.current}"
 
     # Execute Flurry of Blows (no rider)
+    fp0 = fp.current
     result = engine.execute_flurry_of_blows(bm, atk, tgt, -1)
+    assert result.valid, "Flurry should run"
+    assert engine.get_agent_stats(bm, atk).get_resource("Focus Points").current == fp0 - 1, \
+        "Flurry of Blows costs 1 Focus Point"
+    assert not engine.has_bonus_action(bm, atk), "Flurry of Blows takes the Bonus Action"
+    assert not engine.execute_flurry_of_blows(bm, atk, tgt, -1).valid, "no second Flurry this turn"
     assert result.attack1.valid, "First Flurry attack should be valid"
     assert result.attack2.valid, "Second Flurry attack should be valid"
     assert result.attack3.valid, "Third Flurry attack should be valid (L10 Heightened Focus)"
@@ -1012,14 +1034,15 @@ def test_flurry_of_healing_and_harm_l11():
     assert harm_hits == 1, f"Flurry of Healing and Harm should apply Hand of Harm once, got {harm_hits}"
 
     fp_after = engine.get_agent_stats(bm, mon).get_resource("Focus Points").current
-    assert fp_after == fp_before, "Flurry's folded Hand of Harm costs no Focus Point at L11"
+    assert fp_after == fp_before - 1, \
+        "Flurry costs its 1 Focus Point; the folded Hand of Harm costs none at L11"
     print("✅ test_flurry_of_healing_and_harm_l11 passed")
 
 
-def test_hand_of_healing_free_at_l11():
-    """L11 Hand of Healing with free=True folds into a Flurry strike: no Focus / Bonus Action spent."""
-    bm, engine, mon, ally = _setup(11, wis=16)
-    _mercy_monk(engine, bm, mon, 11, wis=16)
+def test_hand_of_healing_free_in_a_flurry():
+    """Hand of Healing with free=True folds into a Flurry strike (L3 RAW): no Focus / Bonus Action spent."""
+    bm, engine, mon, ally = _setup(3, wis=16)
+    _mercy_monk(engine, bm, mon, 3, wis=16)
 
     a = engine.get_agent_stats(bm, ally)
     a.hp_cur = 1
@@ -1035,7 +1058,7 @@ def test_hand_of_healing_free_at_l11():
         "free Hand of Healing spends no Focus Point"
     assert engine.get_agent_stats(bm, mon).bonus_actions_remaining == ba_before, \
         "free Hand of Healing spends no Bonus Action"
-    print("✅ test_hand_of_healing_free_at_l11 passed")
+    print("✅ test_hand_of_healing_free_in_a_flurry passed")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1612,7 +1635,7 @@ if __name__ == "__main__":
     test_physicians_touch_l6()
     test_hand_of_harm_l11_free_and_once_per_target()
     test_flurry_of_healing_and_harm_l11()
-    test_hand_of_healing_free_at_l11()
+    test_hand_of_healing_free_in_a_flurry()
     # Warrior of the Elements subclass (L3 / L6)
     test_elemental_attunement_activate()
     test_elemental_attunement_damage_type()

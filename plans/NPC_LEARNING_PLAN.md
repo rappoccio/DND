@@ -767,6 +767,49 @@ swing offered, then clears the offers it passed over, so an offer never carries 
 - **Psionic Strike:** every hit that offers it (once a turn) while Psionic Energy lasts.
 - The determinism golden did not change.
 
+**5c.2 as built (2026-12-15, 332/0).** Monk automation in `gui/combat_npc_riders.cpp`; tests in
+`tests/test_npc_riders.py` (+7). Engine rules fixed to SRD 5.2 first (user 2026-12-15, "fix all"):
+- **Flurry of Blows** now spends its Focus Point and the Bonus Action in the engine (neither the
+  engine nor the GUI charged the Focus Point before); returns `valid=False` without them, and stops
+  if the target drops.
+- **Stunning Strike:** DC is the Focus DC (8 + WIS + PB, was DEX); L5+; a Monk weapon or an Unarmed
+  Strike (no Simple/Martial data, so a Monk weapon = melee, not Heavy, not two-handed). On a
+  success, the caster-ticked `StunningStrikeSaved` condition halves Speed (`initMovement` and the
+  engine budget) and gives Advantage to the next attack roll against the target, until the Monk's
+  next turn.
+- **Open Hand Technique:** free (was 1 Focus); Topple = DEX save or Prone, Push = STR save or up to
+  15 ft, **Addle** (replaces Deny Reaction) = no Opportunity Attacks until its next turn
+  (`conditions.addled`, read by `detectProvokes`); Focus DC. GUI menus relabelled.
+- **Hand of Healing in place of a Flurry strike** is allowed from L3 (RAW; the engine had it at L11
+  only): `executeFlurryOfBlows(…, heal_target)`.
+
+Automation (C14; where the script is silent, as noted):
+- **Stunning Strike** on the first hit while Focus lasts, for Open Hand, Shadow and subclass-less
+  Monks; not on a Stunned or immune target. *Silent:* Mercy and Elements don't use it (their Focus
+  goes to Hand of Harm and Flurry / Burst).
+- **Hand of Harm** (Mercy) on a hit while offered.
+- **Bonus Action after the attacks** (`npcMonkBonusAction`): Flurry of Blows on the target (else the
+  weakest enemy in reach) while Focus lasts; Open Hand uses Topple, Push on a Prone target; Mercy
+  replaces a strike with Hand of Healing on the most-wounded creature on its side within 5 ft
+  (itself included) below half HP. With nobody in reach, a Mercy Monk heals with a standalone Hand
+  of Healing before it moves. *Silent:* with no Focus, one **Martial Arts** strike when the Attack
+  action swung.
+- **Shadow Step** (L6+, Bonus Action): to the nearest free cell within the engine's 30 ft that
+  reaches the target, even when already adjacent (for the Advantage); the engine's light gate
+  applies. It takes the Bonus Action, so no Flurry that turn.
+- **Elemental Burst** (L6+, Action, 2 Focus) when an aim within 120 ft catches two or more
+  enemies; element = least resisted. The Monk then closes in (no Dash) and Flurries if in reach.
+  Elemental Attunement stays in the 5b buff phase, which spends a turn, so the Burst comes on later
+  turns. *Silent:* no Elemental Strikes push/pull.
+- The determinism golden did not change.
+
+Not checked against the 2024 PHB (not in the SRD), left as is: Shadow Step's 30 ft range and
+unchecked destination light; Elemental Burst's damage (Martial Arts die count × d8) and its sparing
+of allies; Elemental Attunement as a Magic action; a standalone Hand of Healing as a Bonus Action.
+Found along the way: Hamstring Blow and the Slow mastery reduce only the engine's movement budget,
+not the agent's own (`initMovement`), so automated creatures ignore them; the GUI's Martial Arts
+bonus strike also offers Open Hand Technique (RAW: Flurry strikes only).
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

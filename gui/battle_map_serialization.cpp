@@ -192,7 +192,7 @@ namespace {
     X(zealot_divine_fury_used) X(pull_of_death_turn) X(grave_cursed_by) X(howled_by) X(celestial_revelation_dmg_used) X(keeper_of_souls_pending) X(fanatical_focus_used) X(brutal_strike_available) \
     X(hamstrung) X(sundering_target_idx) X(staggered_next_save) X(radiant_soul_used) \
     X(sneak_attack_used) X(cunning_strike_available) X(steady_aim) \
-    X(stunning_strike_available) X(stunning_strike_used) X(open_hand_rider_available) \
+    X(stunning_strike_available) X(stunning_strike_used) X(stunning_strike_slowed) X(stunning_strike_exposed) X(addled) X(open_hand_rider_available) \
     X(open_hand_rider_used) X(quivering_palm_available) X(fleet_step_used) \
     X(divine_strike_available) X(divine_strike_used) X(psionic_strike_available) \
     X(psionic_strike_used) X(arcane_shot_available) X(arcane_shot_used) X(psychic_blades_available) X(psychic_blades_used) X(curving_shot_available) X(hand_of_harm_available) \

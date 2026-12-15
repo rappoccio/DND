@@ -7,6 +7,11 @@ Master spends one maneuver a turn; a Fighter surges once a combat; a Paladin smi
 hit with its lowest slot (highest on a critical hit), only while the bonus action is free, and a
 Glory Paladin follows it with Inspiring Smite; a Psi Warrior takes Psionic Strike. Action Surge
 lives in the engine (use_action_surge), which the GUI button calls.
+
+5c.2 (Monk, C14): Stunning Strike on the first hit (Open Hand, Shadow); Flurry of Blows after the
+Attack action, an Open Hand Monk Toppling then Pushing; Martial Arts when Focus is out; a Mercy
+Monk's Hand of Harm on a hit and Hand of Healing in place of a Flurry strike (or on its own with
+no enemy in reach); Shadow Step beside the target; Elemental Burst when two enemies fit in it.
 """
 
 import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.path first
@@ -206,6 +211,130 @@ def test_psi_warrior_takes_psionic_strike():
     print("✅ test_psi_warrior_takes_psionic_strike passed")
 
 
+# ── 5c.2: Monk ───────────────────────────────────────────────────────────────
+
+M = rpg.MonkSubclass
+
+
+def _monk(level, sub, foe_col=6, ally_hp=None, focus=None):
+    """An automated Monk (WIS 20, PB 6: DC 19) beside a foe that fails every save (STR/DEX/CON 1: at most 15)."""
+    b, me, foe = _duel(level, C.Monk, foe_col=foe_col, ally_hp=ally_hp, monk_subclass=sub)
+    b.edit(me, wis=20, dex=18, prof_bonus=6, num_attacks=2 if level >= 5 else 1)   # Focus DC 19
+    b.edit(foe, str=1, dex=1, con=1)
+    b.arm_melee(me, name="MonkUnarmed")
+    if focus is not None:
+        s = b.stats(me); r = s.get_resource("Focus Points"); r.current = focus
+        s.resources["Focus Points"] = r; b.eng.set_agent_stats(b.bm, me, s)
+        c = b.eng.get_agent_conditions(b.bm, me)
+        c.uncanny_metabolism_used_this_combat = True    # or the first turn refills the Focus
+        b.eng.set_agent_conditions(b.bm, me, c)
+    return b, me, foe
+
+
+def _logged_turn(b, me):
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    b.turn(me)
+    return log.flush()
+
+
+def test_open_hand_monk_stuns_then_flurries():
+    b, me, foe = _monk(5, M.WarriorOfTheOpenHand)
+    fp0 = _res(b, me, "Focus Points")
+    at0 = b.origin(foe)
+    lines = _logged_turn(b, me)
+    assert b.eng.get_agent_conditions(b.bm, foe).stunned, "Stunning Strike on the first hit"
+    assert any("Flurry of Blows" in ln for ln in lines), "Flurry after the Attack action"
+    assert _res(b, me, "Focus Points") == fp0 - 2, "Stunning Strike + Flurry: 2 Focus Points"
+    assert not b.eng.has_bonus_action(b.bm, me)
+    # Open Hand Technique: Topple on the first Flurry hit, Push the Prone target on the second.
+    assert b.eng.get_agent_conditions(b.bm, foe).prone, "Topple"
+    assert b.origin(foe) != at0, "Push once the target is Prone"
+    print("✅ test_open_hand_monk_stuns_then_flurries passed")
+
+
+def test_monk_with_no_focus_uses_martial_arts():
+    b, me, foe = _monk(5, M.WarriorOfTheOpenHand, focus=0)
+    lines = _logged_turn(b, me)
+    assert any("Martial Arts" in ln for ln in lines), "the free bonus Unarmed Strike"
+    assert not any("Flurry of Blows" in ln for ln in lines)
+    assert not b.eng.get_agent_conditions(b.bm, foe).stunned, "no Focus, no Stunning Strike"
+    print("✅ test_monk_with_no_focus_uses_martial_arts passed")
+
+
+def test_mercy_monk_harms_and_heals_in_the_flurry():
+    b, me, foe = _monk(5, M.WarriorOfMercy, ally_hp=10)
+    ally = b.ally
+    fp0 = _res(b, me, "Focus Points")
+    lines = _logged_turn(b, me)
+    assert any("Hand of Harm" in ln for ln in lines), "Hand of Harm on a hit"
+    assert any("Hand of Healing" in ln and "(free)" in ln for ln in lines), "a strike traded for the heal"
+    assert b.stats(ally).hp_cur > 10, "the wounded ally was healed"
+    assert _res(b, me, "Focus Points") == fp0 - 2, "Hand of Harm + Flurry; the heal is free"
+    assert not b.eng.get_agent_conditions(b.bm, foe).stunned, "Mercy keeps its Focus off Stunning Strike"
+    print("✅ test_mercy_monk_harms_and_heals_in_the_flurry passed")
+
+
+def test_mercy_monk_heals_while_closing_in():
+    b, me, foe = _monk(5, M.WarriorOfMercy, foe_col=30, ally_hp=10)
+    ally = b.ally
+    fp0 = _res(b, me, "Focus Points")
+    b.turn(me)
+    assert b.stats(ally).hp_cur > 10, "no enemy in reach: a standalone Hand of Healing"
+    assert _res(b, me, "Focus Points") == fp0 - 1
+    print("✅ test_mercy_monk_heals_while_closing_in passed")
+
+
+def test_shadow_monk_steps_beside_its_target():
+    b, me, foe = _monk(11, M.WarriorOfShadow, foe_col=10)   # 25 ft away, L11: any light
+    lines = _logged_turn(b, me)
+    assert any("Shadow Step" in ln for ln in lines), "Shadow Step to the target"
+    assert any("Advantage" in ln for ln in lines)
+    assert not any("Flurry of Blows" in ln for ln in lines), "the Bonus Action went to Shadow Step"
+    assert b.eng.get_agent_conditions(b.bm, foe).stunned, "then Stunning Strike"
+    print("✅ test_shadow_monk_steps_beside_its_target passed")
+
+
+def _elements(foes):
+    """An automated L6 Elements Monk (attunement already up) at (5,5) and enemies at `foes`."""
+    b = Board()
+    me = b.add("Monk", 5, 5, faction=1, hp=80)
+    idx = [b.add(f"Foe{i}", c, r, faction=2, hp=60) for i, (c, r) in enumerate(foes)]
+    s = b.stats(me)
+    s.character_class = C.Monk
+    s.char_level = 6
+    s.monk_subclass = M.WarriorOfFourElements
+    s.wis, s.dex, s.speed_walk, s.num_attacks = 20, 18, 30, 2
+    s.initialize_class_resources(C.Monk, 6)
+    b.eng.set_agent_stats(b.bm, me, s)
+    for f in idx:
+        b.edit(f, base_ac=1, dex=1)
+    b.arm_melee(me, name="MonkUnarmed")
+    b.automate(me)
+    c = b.eng.get_agent_conditions(b.bm, me); c.elemental_attunement_active = True
+    b.eng.set_agent_conditions(b.bm, me, c)
+    return b, me, idx
+
+
+def test_elements_monk_bursts_two_enemies():
+    b, me, foes = _elements([(14, 5), (14, 6)])
+    fp0 = _res(b, me, "Focus Points")
+    hp0 = [b.stats(f).hp_cur for f in foes]
+    lines = _logged_turn(b, me)
+    assert any("Elemental Burst" in ln for ln in lines), "two enemies fit: Burst"
+    assert all(b.stats(f).hp_cur < h for f, h in zip(foes, hp0)), "both enemies caught"
+    assert _res(b, me, "Focus Points") <= fp0 - 2
+    assert not any("Martial Arts" in ln for ln in lines), "no Attack action after the Burst"
+    print("✅ test_elements_monk_bursts_two_enemies passed")
+
+
+def test_elements_monk_holds_the_burst_for_one_enemy():
+    b, me, foes = _elements([(6, 5)])
+    lines = _logged_turn(b, me)
+    assert not any("Elemental Burst" in ln for ln in lines), "one enemy: Melee Attacks instead"
+    assert any("Flurry of Blows" in ln for ln in lines)
+    print("✅ test_elements_monk_holds_the_burst_for_one_enemy passed")
+
+
 if __name__ == "__main__":
     test_barbarian_declares_reckless_attack()
     test_brutal_strike_on_a_reckless_hit()
@@ -219,4 +348,11 @@ if __name__ == "__main__":
     test_no_smite_without_the_bonus_action()
     test_glory_paladin_follows_with_inspiring_smite()
     test_psi_warrior_takes_psionic_strike()
+    test_open_hand_monk_stuns_then_flurries()
+    test_monk_with_no_focus_uses_martial_arts()
+    test_mercy_monk_harms_and_heals_in_the_flurry()
+    test_mercy_monk_heals_while_closing_in()
+    test_shadow_monk_steps_beside_its_target()
+    test_elements_monk_bursts_two_enemies()
+    test_elements_monk_holds_the_burst_for_one_enemy()
     print("\nAll NPC rider tests passed!")

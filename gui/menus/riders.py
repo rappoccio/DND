@@ -897,7 +897,8 @@ def offer_stunning_strike(app, atk_idx, target_idx, atk_name, tgt_name, result, 
                 app._spawn_flash(target_idx, "Failed", FLASH_BAD)
             else:
                 app._combat_log_add(
-                    f"  → CON save DC {res.save_dc}: rolled {res.save_roll} vs DC {res.save_dc} — Resisted")
+                    f"  → CON save DC {res.save_dc}: rolled {res.save_roll} vs DC {res.save_dc} — Resisted "
+                    f"(Speed halved; the next attack against it has Advantage)")
                 app._spawn_flash(target_idx, "Saved", FLASH_GOOD)
 
         # Log original attack
@@ -924,72 +925,46 @@ def offer_stunning_strike(app, atk_idx, target_idx, atk_name, tgt_name, result, 
 
 
 def offer_open_hand_rider(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg):
-    """Show Open Hand rider menu after a qualifying Flurry hit.
-    Warrior of the Open Hand can spend 1 Focus Point to apply one of three riders:
-    0=Knockdown (STR save or Prone), 1=Push (5 ft), 2=Deny Reaction.
+    """Show the Open Hand Technique menu after a qualifying Flurry hit (SRD 5.2, no Focus Point):
+    0=Topple (DEX save or Prone), 1=Push (STR save or up to 15 ft), 2=Addle (no Opportunity Attacks
+    until its next turn). The saves use the Focus DC (8 + WIS + PB).
     """
-    atk_stats = app.combat.get_agent_stats(app.bm, atk_idx)
-    fp = atk_stats.get_resource("Focus Points")
-
-    # Can't use Open Hand rider if no Focus Points
-    if not fp or fp.current <= 0:
+    def _finish():
         app._combat_log_add(atk_msg)
         app._flush_combat_log()
-        return
+        app._continue_attack_sequence_after_rider(atk_idx)
 
-    def _apply_knockdown():
-        # Knockdown: STR save DC = 8 + DEX mod + prof, on fail apply Prone
-        res = app.combat.apply_open_hand_rider(app.bm, atk_idx, target_idx, 0)
+    def _apply(option):
+        res = app.combat.apply_open_hand_rider(app.bm, atk_idx, target_idx, option)
         if res.valid:
-            if res.target_knocked_prone:
-                app._combat_log_add(
-                    f"  → Knockdown (STR save DC {res.knockdown_save_dc}: rolled {res.knockdown_save_roll}) — Prone!")
-            else:
-                app._combat_log_add(
-                    f"  → Knockdown (STR save DC {res.knockdown_save_dc}: rolled {res.knockdown_save_roll}) — Resisted")
-        app._combat_log_add(atk_msg)
-        app._flush_combat_log()
-        app._continue_attack_sequence_after_rider(atk_idx)
-
-    def _apply_push():
-        # Push: 5 feet
-        res = app.combat.apply_open_hand_rider(app.bm, atk_idx, target_idx, 1)
-        if res.valid:
-            app._combat_log_add(f"  → Push: {tgt_name} pushed back {res.push_distance} feet")
-        app._combat_log_add(atk_msg)
-        app._flush_combat_log()
-        app._continue_attack_sequence_after_rider(atk_idx)
-
-    def _apply_deny_reaction():
-        # Deny Reaction: set reaction_used on target
-        res = app.combat.apply_open_hand_rider(app.bm, atk_idx, target_idx, 2)
-        if res.valid:
-            app._combat_log_add(f"  → Deny Reaction: {tgt_name} cannot use a reaction this turn")
-        app._combat_log_add(atk_msg)
-        app._flush_combat_log()
-        app._continue_attack_sequence_after_rider(atk_idx)
-
-    def _skip_open_hand():
-        app._combat_log_add(atk_msg)
-        app._flush_combat_log()
-        app._continue_attack_sequence_after_rider(atk_idx)
-
-    def _qp_continue():
-        app._combat_log_add(atk_msg)
-        app._flush_combat_log()
-        app._continue_attack_sequence_after_rider(atk_idx)
+            app._combat_log_add(open_hand_log(res, tgt_name))
+        _finish()
 
     options = [
-        (f"Knockdown (1 FP, STR save)", _apply_knockdown),
-        (f"Push (1 FP, 5 ft)", _apply_push),
-        (f"Deny Reaction (1 FP)", _apply_deny_reaction),
+        ("Topple (DEX save or Prone)", lambda: _apply(0)),
+        ("Push (STR save or 15 ft)", lambda: _apply(1)),
+        ("Addle (no Opportunity Attacks)", lambda: _apply(2)),
     ]
     # Quivering Palm (L17) is an alternate use of the same unarmed hit — offer it alongside.
-    qp = app._quivering_palm_option(atk_idx, target_idx, tgt_name, _qp_continue)
+    qp = app._quivering_palm_option(atk_idx, target_idx, tgt_name, _finish)
     if qp:
         options.append(qp)
-    options.append(("Don't use", _skip_open_hand))
+    options.append(("Don't use", _finish))
     app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Open Hand Technique", options)
+
+
+def open_hand_log(res, tgt_name):
+    """One combat-log line for an applied Open Hand Technique (an OpenHandRiderResult)."""
+    if res.option == 0:
+        outcome = "Prone!" if res.target_knocked_prone else "Resisted"
+        return (f"  → Topple (DEX save DC {res.knockdown_save_dc}: rolled "
+                f"{res.knockdown_save_roll}) — {outcome}")
+    if res.option == 1:
+        outcome = (f"pushed {res.push_distance} ft" if res.push_save_roll < res.push_save_dc
+                   else "Resisted")
+        return (f"  → Push (STR save DC {res.push_save_dc}: rolled {res.push_save_roll}) — "
+                f"{tgt_name} {outcome}")
+    return f"  → Addle: {tgt_name} can't make Opportunity Attacks until its next turn"
 
 
 def offer_maneuver(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg):
@@ -1323,9 +1298,9 @@ def offer_bonus_maneuver(app, idx: int):
 def show_flurry_rider_menu(app, atk_idx):
     """Show Open Hand rider menu when Flurry of Blows is activated (Way of the Open Hand only)."""
     options = [
-        ("Knockdown", lambda: app._execute_flurry(atk_idx, 0)),
-        ("Push", lambda: app._execute_flurry(atk_idx, 1)),
-        ("Deny Reaction", lambda: app._execute_flurry(atk_idx, 2)),
+        ("Topple (DEX save or Prone)", lambda: app._execute_flurry(atk_idx, 0)),
+        ("Push (STR save or 15 ft)", lambda: app._execute_flurry(atk_idx, 1)),
+        ("Addle (no Opportunity Attacks)", lambda: app._execute_flurry(atk_idx, 2)),
         ("No Rider", lambda: app._execute_flurry(atk_idx, -1)),
     ]
     app._ask_actor(atk_idx, "action",

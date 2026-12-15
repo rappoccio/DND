@@ -117,9 +117,9 @@ HandOfHealingResult CombatEngine::handOfHealing(BattleMap& bm, int monk_idx, int
         ms.monk_subclass  != WarriorOfMercyPath ||
         ms.classLevel(CharacterClass::Monk) < 3) return res;
 
-    // "free" (no Focus Point, no Bonus Action) is only granted at L11 (Flurry of Healing and Harm),
-    // where a Flurry strike may be replaced with a use of Hand of Healing.
-    const bool actually_free = free && ms.classLevel(CharacterClass::Monk) >= 11;
+    // "free" (no Focus Point, no Bonus Action): the heal replaces one of a Flurry of Blows' strikes,
+    // which Hand of Healing allows from L3 (executeFlurryOfBlows is the caller that passes it).
+    const bool actually_free = free;
 
     if (!actually_free) {
         if (!hasBonusAction(bm, monk_idx)) return res;
@@ -208,46 +208,40 @@ StunningStrikeResult CombatEngine::applyStunningStrike(BattleMap& bm, int attack
 
     Agent::Conditions ac = bm.getAgentConditions(attacker_idx);
     if (!ac.stunning_strike_available) return res;
+    const Agent::Stats as = bm.getAgentStats(attacker_idx);
+    const Resource* fp = as.getResource("Focus Points");
+    if (!fp || fp->current <= 0) return res;              // 1 Focus Point, or no Stunning Strike
     ac.stunning_strike_available = false;
     ac.stunning_strike_used = true;
     bm.setAgentConditions(attacker_idx, ac);
+    spendResource(bm, attacker_idx, "Focus Points", 1);
     res.valid = true;
 
-    // Spend 1 Focus Point
-    Agent::Stats as = bm.getAgentStats(attacker_idx);
-    auto fp = as.getResource("Focus Points");
-    if (fp && fp->current > 0) {
-        spendResource(bm, attacker_idx, "Focus Points", 1);
-    }
+    // SRD 5.2: a Focus save DC is 8 + WIS modifier + Proficiency Bonus.
+    const int dc = rules::spellSaveDcFromAbility(as, SaveWis);
+    res.save_dc   = dc;
+    res.save_roll = roll(20, saveModFor(bm, target_idx, SaveCon));
 
-    Agent::Stats ts = bm.getAgentStats(target_idx);
-
-    // Save DC = 8 + attacker's DEX mod + proficiency bonus
-    int dex_mod = (as.dex - 10) / 2;
-    if (as.dex < 10 && (as.dex - 10) % 2 != 0) --dex_mod;
-    int dc = 8 + dex_mod + as.prof_bonus;
-    res.save_dc = dc;
-
-    // Target CON save (with proficiency), floored correctly for odd negative scores
-    int con_mod = (ts.con - 10) / 2;
-    if (ts.con < 10 && (ts.con - 10) % 2 != 0) --con_mod;
-    if (ts.save_prof_con) con_mod += ts.prof_bonus;
-    res.save_roll = roll(20, con_mod);
-
+    ActiveAgentCondition cond;
+    cond.agent_idx       = target_idx;
+    cond.caster_idx      = attacker_idx;
+    cond.turns_remaining = 1;                              // until the start of the Monk's next turn
     if (res.save_roll < dc) {
-        // Apply Stunned condition for 1 turn
-        ActiveAgentCondition cond;
-        cond.agent_idx = target_idx;
-        cond.caster_idx = attacker_idx;
         cond.condition_name = "Stunned";
-        cond.turns_remaining = 1;
         res.stunned = addAgentCondition(bm, cond) >= 0;   // -1: immune to Stunned
         if (res.stunned)
             log_("{} is Stunned (Stunning Strike — save {} vs DC {})",
                  agentName(bm, target_idx), res.save_roll, dc);
+        else
+            log_("{} is immune to Stunned (Stunning Strike)", agentName(bm, target_idx));
     } else {
-        log_("{} resists Stunning Strike (save {} vs DC {})",
-             agentName(bm, target_idx), res.save_roll, dc);
+        // On a success: Speed halved, and the next attack roll against it has Advantage. No save ends
+        // it early (beginTurn's repeat save would end it at the target's own turn start).
+        cond.condition_name    = "StunningStrikeSaved";
+        cond.save_repeat_turns = -1;
+        (void)addAgentCondition(bm, cond);
+        log_("{} resists Stunning Strike (save {} vs DC {}): Speed halved, the next attack against it "
+             "has Advantage", agentName(bm, target_idx), res.save_roll, dc);
     }
     return res;
 }
@@ -261,35 +255,24 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
 
     Agent::Conditions ac = bm.getAgentConditions(attacker_idx);
     if (!ac.open_hand_rider_available) return res;
-
+    if (option == OpenHandToppleElsePush)                 // automation: Topple, or Push a Prone target
+        option = bm.getAgentConditions(target_idx).prone ? OpenHandPush : OpenHandTopple;
+    if (option < OpenHandTopple || option > OpenHandAddle) return res;
+    ac.open_hand_rider_available = false;
+    ac.open_hand_rider_used = true;
     bm.setAgentConditions(attacker_idx, ac);
-    res.valid = true;
+    res.valid  = true;
     res.option = option;
 
-    // Spend 1 Focus Point
-    Agent::Stats as = bm.getAgentStats(attacker_idx);
-    auto fp = as.getResource("Focus Points");
-    if (fp && fp->current > 0) {
-        spendResource(bm, attacker_idx, "Focus Points", 1);
-    }
+    // SRD 5.2 Open Hand Technique: no Focus Point; the saves use the Focus save DC (8 + WIS + PB).
+    const Agent::Stats as = bm.getAgentStats(attacker_idx);
+    const int dc = rules::spellSaveDcFromAbility(as, SaveWis);
 
-    Agent::Stats ts = bm.getAgentStats(target_idx);
-
-    if (option == 0) {
-        // Knockdown: STR save DC = 8 + attacker's DEX mod + prof, on failure apply Prone
-        int dex_mod = (as.dex - 10) / 2;
-        if (as.dex < 10 && (as.dex - 10) % 2 != 0) --dex_mod;
-        int dc = 8 + dex_mod + as.prof_bonus;
-        res.knockdown_save_dc = dc;
-
-        // Target STR save (with proficiency)
-        int str_mod = (ts.str - 10) / 2;
-        if (ts.str < 10 && (ts.str - 10) % 2 != 0) --str_mod;
-        if (ts.save_prof_str) str_mod += ts.prof_bonus;
-        res.knockdown_save_roll = roll(20, str_mod);
-
+    if (option == OpenHandTopple) {
+        // Topple: DEX save or Prone.
+        res.knockdown_save_dc   = dc;
+        res.knockdown_save_roll = roll(20, saveModFor(bm, target_idx, SaveDex));
         if (res.knockdown_save_roll < dc) {
-            // Apply Prone condition for 1 turn
             ActiveAgentCondition cond;
             cond.agent_idx = target_idx;
             cond.caster_idx = attacker_idx;
@@ -297,78 +280,84 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
             cond.turns_remaining = 1;
             res.target_knocked_prone = addAgentCondition(bm, cond) >= 0;   // -1: immune to Prone
             if (res.target_knocked_prone)
-                log_("{} is knocked Prone (Open Hand Knockdown — save {} vs DC {})",
+                log_("{} is knocked Prone (Open Hand Topple — DEX save {} vs DC {})",
                      agentName(bm, target_idx), res.knockdown_save_roll, dc);
         } else {
-            log_("{} resists Open Hand Knockdown (save {} vs DC {})",
+            log_("{} resists Open Hand Topple (DEX save {} vs DC {})",
                  agentName(bm, target_idx), res.knockdown_save_roll, dc);
         }
-    } else if (option == 1) {
-        // Push: forceMoveAgent for 5 feet
-        const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
-        int cells_moved = bm.forceMoveAgent(target_idx, origin, 5);
-        res.push_distance = cells_moved * 5;  // Convert cells to feet
-        log_("{} is pushed back {} feet (Open Hand Push)",
-             agentName(bm, target_idx), res.push_distance);
-    } else if (option == 2) {
-        // Deny Reaction: set reaction_used on target
+    } else if (option == OpenHandPush) {
+        // Push: STR save or pushed up to 15 ft away.
+        res.push_save_dc   = dc;
+        res.push_save_roll = roll(20, saveModFor(bm, target_idx, SaveStr));
+        if (res.push_save_roll < dc) {
+            const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
+            res.push_distance = bm.forceMoveAgent(target_idx, origin, 15) * 5;
+            log_("{} is pushed back {} feet (Open Hand Push — STR save {} vs DC {})",
+                 agentName(bm, target_idx), res.push_distance, res.push_save_roll, dc);
+        } else {
+            log_("{} resists Open Hand Push (STR save {} vs DC {})",
+                 agentName(bm, target_idx), res.push_save_roll, dc);
+        }
+    } else {
+        // Addle: no Opportunity Attacks until the start of its next turn.
         Agent::Conditions tc = bm.getAgentConditions(target_idx);
-        tc.reaction_used = true;
+        tc.addled = true;
         bm.setAgentConditions(target_idx, tc);
-        res.reaction_denied = true;
-        log_("{} cannot use a reaction (Open Hand Deny Reaction)",
+        res.target_addled = true;
+        log_("{} is Addled: no Opportunity Attacks until its next turn (Open Hand)",
              agentName(bm, target_idx));
     }
-
     return res;
 }
 
-FlurryResult CombatEngine::executeFlurryOfBlows(BattleMap& bm, int attacker_idx, int target_idx, int rider_option) noexcept
+FlurryResult CombatEngine::executeFlurryOfBlows(BattleMap& bm, int attacker_idx, int target_idx, int rider_option,
+                                                int heal_target) noexcept
 {
     FlurryResult result;
-    const Agent::Stats& stats = bm.getAgentStats(attacker_idx);
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return result;
+    const Agent::Stats stats = bm.getAgentStats(attacker_idx);
+    if (stats.lacksClass(CharacterClass::Monk)) return result;
+
+    // SRD 5.2: Flurry of Blows costs 1 Focus Point and the Bonus Action.
+    const Resource* fp = stats.getResource("Focus Points");
+    if (!fp || fp->current <= 0 || !hasBonusAction(bm, attacker_idx)) return result;
+    spendResource(bm, attacker_idx, "Focus Points", 1);
+    (void)spendBonusAction(bm, attacker_idx);
+    result.valid = true;
 
     // L10 Heightened Focus: Flurry grants 3 strikes instead of 2
-    int num_flurry_attacks = (stats.classLevel(CharacterClass::Monk) >= 10 && stats.hasClass(CharacterClass::Monk)) ? 3 : 2;
+    int num_flurry_attacks = stats.classLevel(CharacterClass::Monk) >= 10 ? 3 : 2;
 
     // L11 Warrior of Mercy — Flurry of Healing and Harm: each Flurry strike that hits also delivers a free
     // Hand of Harm (no Focus Point), capped at once per target by applyHandOfHarmEffect itself.
-    const bool mercy_flurry_harm =
-        stats.hasClass(CharacterClass::Monk) &&
-        stats.monk_subclass  == WarriorOfMercyPath && stats.classLevel(CharacterClass::Monk) >= 11;
+    const bool mercy_l11 =
+        stats.monk_subclass == WarriorOfMercyPath && stats.classLevel(CharacterClass::Monk) >= 11;
+    // Hand of Healing (L3): one strike may be replaced by a free heal (heal_target >= 0), taken first.
+    if (stats.monk_subclass == WarriorOfMercyPath && heal_target >= 0) {
+        result.healing = handOfHealing(bm, attacker_idx, heal_target, /*free=*/true);
+        if (result.healing.valid) --num_flurry_attacks;
+    }
 
     auto apply_riders = [&](AttackResult& atk_result, OpenHandRiderResult& rider) {
         if (!atk_result.valid || !atk_result.hit) return;
-        if (rider_option >= 0 && rider_option <= 2) {
-            if (bm.getAgentConditions(attacker_idx).open_hand_rider_available)
-                rider = applyOpenHandRider(bm, attacker_idx, target_idx, rider_option);
-        }
-        if (mercy_flurry_harm && bm.getAgentConditions(attacker_idx).hand_of_harm_available)
+        if (rider_option >= 0 && bm.getAgentConditions(attacker_idx).open_hand_rider_available)
+            rider = applyOpenHandRider(bm, attacker_idx, target_idx, rider_option);
+        if (mercy_l11 && bm.getAgentConditions(attacker_idx).hand_of_harm_available)
             applyHandOfHarmEffect(bm, attacker_idx, target_idx, atk_result);
     };
+    auto strike = [&](AttackResult& out, OpenHandRiderResult& rider) {
+        if (bm.getAgentStats(target_idx).hp_cur <= 0) return;   // the target dropped: the rest are lost
+        Attack atk(attacker_idx, target_idx, 0);  // weapon 0 = unarmed
+        atk.attack_slot = "bonus";
+        out = executeAction(bm, atk);
+        apply_riders(out, rider);
+    };
 
-    // Execute first attack
-    Attack atk1(attacker_idx, target_idx, 0);  // weapon 0 = unarmed
-    atk1.is_offhand = true;
-    atk1.attack_slot = "bonus";
-    result.attack1 = executeAction(bm, atk1);
-    apply_riders(result.attack1, result.rider1);
-
-    // Execute second attack
-    Attack atk2(attacker_idx, target_idx, 0);  // weapon 0 = unarmed
-    atk2.is_offhand = true;
-    atk2.attack_slot = "bonus";
-    result.attack2 = executeAction(bm, atk2);
-    apply_riders(result.attack2, result.rider2);
-
-    // Execute third attack if L10+ (Heightened Focus)
-    if (num_flurry_attacks >= 3) {
-        Attack atk3(attacker_idx, target_idx, 0);  // weapon 0 = unarmed
-        atk3.is_offhand = true;
-        atk3.attack_slot = "bonus";
-        result.attack3 = executeAction(bm, atk3);
-        apply_riders(result.attack3, result.rider3);
-    }
+    if (num_flurry_attacks >= 1) strike(result.attack1, result.rider1);
+    if (num_flurry_attacks >= 2) strike(result.attack2, result.rider2);
+    if (num_flurry_attacks >= 3) strike(result.attack3, result.rider3);
 
     Agent::Conditions ac = bm.getAgentConditions(attacker_idx);
     ac.open_hand_rider_available = false;

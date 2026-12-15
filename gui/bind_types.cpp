@@ -1202,6 +1202,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("steady_aim", &Agent::Conditions::steady_aim)
         .def_readwrite("stunning_strike_available", &Agent::Conditions::stunning_strike_available)
         .def_readwrite("stunning_strike_used", &Agent::Conditions::stunning_strike_used)
+        .def_readwrite("stunning_strike_slowed", &Agent::Conditions::stunning_strike_slowed)
+        .def_readwrite("stunning_strike_exposed", &Agent::Conditions::stunning_strike_exposed)
+        .def_readwrite("addled", &Agent::Conditions::addled)
         .def_readwrite("open_hand_rider_available", &Agent::Conditions::open_hand_rider_available)
         .def_readwrite("open_hand_rider_used", &Agent::Conditions::open_hand_rider_used)
         .def_readwrite("quivering_palm_available", &Agent::Conditions::quivering_palm_available)
@@ -2589,8 +2592,10 @@ void bindTypes(py::module_& m) {
         .def_readonly("knockdown_save_dc",       &OpenHandRiderResult::knockdown_save_dc)
         .def_readonly("knockdown_save_roll",     &OpenHandRiderResult::knockdown_save_roll)
         .def_readonly("target_knocked_prone",    &OpenHandRiderResult::target_knocked_prone)
+        .def_readonly("push_save_dc",            &OpenHandRiderResult::push_save_dc)
+        .def_readonly("push_save_roll",          &OpenHandRiderResult::push_save_roll)
         .def_readonly("push_distance",           &OpenHandRiderResult::push_distance)
-        .def_readonly("reaction_denied",         &OpenHandRiderResult::reaction_denied);
+        .def_readonly("target_addled",           &OpenHandRiderResult::target_addled);
 
     // ── HandOfHealingResult (Monk Warrior of Mercy) ──────────────────────────
     py::class_<HandOfHealingResult>(m, "HandOfHealingResult")
@@ -2629,7 +2634,9 @@ void bindTypes(py::module_& m) {
         .def_readonly("attack3",  &FlurryResult::attack3)
         .def_readonly("rider1",   &FlurryResult::rider1)
         .def_readonly("rider2",   &FlurryResult::rider2)
-        .def_readonly("rider3",   &FlurryResult::rider3);
+        .def_readonly("rider3",   &FlurryResult::rider3)
+        .def_readonly("healing",  &FlurryResult::healing)
+        .def_readonly("valid",    &FlurryResult::valid);
 
     // ── TerrainTickResult ────────────────────────────────────────────────────
     py::class_<TerrainTickResult>(m, "TerrainTickResult")

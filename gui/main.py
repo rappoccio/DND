@@ -796,7 +796,7 @@ class App:
         self._reaction_cell_option_index = -1   # Masterful Shots / Indomitable Teleport: the same, for its pick
         self._vitality_option_index    = -1    # the chosen reaction option index to submit once a target is picked
         self.pending_flurry_atk_idx    = -1    # attacker index for Flurry
-        self.pending_flurry_rider_option = -1  # Open Hand rider option (0=Knockdown, 1=Push, 2=DenyReaction, -1=None)
+        self.pending_flurry_rider_option = -1  # Open Hand Technique (0=Topple, 1=Push, 2=Addle, -1=None)
         self._unarmed_strike_original_weapons = None  # (idx, weapons) to restore after attack
         self.pending_bite_empower      = 0     # Dhampir Vampiric Bite: 1 Drain / 2 Strengthen for the armed bite
         # Reaction system: OA detection/resolution lives in the C++ engine

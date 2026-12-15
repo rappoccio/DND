@@ -1297,6 +1297,14 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                 auto ac = bm.getAgentConditions(cond.agent_idx);
                 ac.speed_zeroed = true;
                 bm.setAgentConditions(cond.agent_idx, ac);
+            } else if (cond.condition_name == "StunningStrikeSaved") {
+                // Stunning Strike, saved (SRD 5.2): Speed halved and the next attack roll against the
+                // target has Advantage, until the start of the MONK's next turn — caster-ticked like
+                // SpeedZero, so a condition_duration of 1 ends it then.
+                auto ac = bm.getAgentConditions(cond.agent_idx);
+                ac.stunning_strike_slowed  = true;
+                ac.stunning_strike_exposed = true;
+                bm.setAgentConditions(cond.agent_idx, ac);
             } else if (cond.condition_name == "DenyReactions") {
                 // Balor Lightning Blade — the target can't take ANY Reaction (opportunity attacks,
                 // Shield, Uncanny Dodge, …) until the SOURCE's next turn. The flag is distinct from

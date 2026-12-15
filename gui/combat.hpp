@@ -2096,20 +2096,22 @@ public:
     // element, half on a success. `element` is a MagicDamage_t value. Returns true on success.
     bool elementalBurst(BattleMap& bm, int idx, int target_col, int target_row, int element) noexcept;
 
-    // Monk Stunning Strike: a qualifying unarmed hit (stunning_strike_available) forces the target to
-    // make a CON save (DC 8 + attacker's DEX mod + prof bonus) or be Stunned for 1 turn. Spends
-    // 1 Focus Point. Clears the flag and sets stunning_strike_used.
+    // Monk Stunning Strike (SRD 5.2): after a hit with a Monk weapon or an Unarmed Strike
+    // (stunning_strike_available), spend 1 Focus Point; the target makes a CON save against the Focus
+    // DC (8 + WIS + PB) or is Stunned until the start of the Monk's next turn. On a success its Speed is
+    // halved and the next attack roll against it has Advantage, for as long. Once per turn.
     StunningStrikeResult applyStunningStrike(BattleMap& bm, int attacker_idx, int target_idx) noexcept;
 
-    // Monk Warrior of the Open Hand: a qualifying Flurry hit (open_hand_rider_available) applies one of
-    // three riders: Knockdown (STR save or Prone), Push (forceMoveAgent), or Deny Reaction (set reaction_used).
-    // Spends 1 Focus Point. Clears the flag and sets open_hand_rider_used.
+    // Monk Warrior of the Open Hand — Open Hand Technique (SRD 5.2): a Flurry hit
+    // (open_hand_rider_available) imposes one effect, free: Topple (DEX save or Prone), Push (STR save or
+    // pushed up to 15 ft) or Addle (no Opportunity Attacks until its next turn), against the Focus DC.
+    // `option` is an OpenHand* code; OpenHandToppleElsePush picks Topple, or Push on a Prone target.
     OpenHandRiderResult applyOpenHandRider(BattleMap& bm, int attacker_idx, int target_idx, int option) noexcept;
 
     // Monk Warrior of Mercy — Hand of Healing (L3+): a Bonus Action that spends 1 Focus Point to heal a
     // creature within reach for (Martial Arts die + WIS mod). At L6 (Physician's Touch) it also ends one
-    // of Blinded/Deafened/Paralyzed/Poisoned/Stunned on the target. Pass free=true (only honored at L11,
-    // Flurry of Healing and Harm) to fold the heal into a Flurry strike: no Focus Point and no Bonus Action.
+    // of Blinded/Deafened/Paralyzed/Poisoned/Stunned on the target. free=true folds the heal into a Flurry
+    // strike that it replaces (L3 RAW; executeFlurryOfBlows passes it): no Focus Point, no Bonus Action.
     HandOfHealingResult handOfHealing(BattleMap& bm, int monk_idx, int target_idx, bool free = false) noexcept;
 
     // Monk Warrior of the Open Hand — Wholeness of Body (L6+): a Bonus Action that spends one use of the
@@ -2124,10 +2126,13 @@ public:
     // but only once per target. Mirrors applyPsionicStrikeEffect (deferred on-hit rider).
     void applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int target_idx, AttackResult& result) noexcept;
 
-    // Monk Flurry of Blows: executes two bonus-action unarmed strikes against the same target,
-    // optionally applying an Open Hand rider on each hit (option: 0=Knockdown, 1=Push, 2=DenyReaction, -1=None).
-    // Spends 1 Focus Point. Returns both attack results and rider results.
-    FlurryResult executeFlurryOfBlows(BattleMap& bm, int attacker_idx, int target_idx, int rider_option) noexcept;
+    // Monk Flurry of Blows (SRD 5.2): spends 1 Focus Point and the Bonus Action for two unarmed strikes
+    // (three from L10) against target_idx, stopping if it drops. An Open Hand Monk applies Open Hand
+    // Technique on each hit (rider_option: an OpenHand* code, -1 = none). A Warrior of Mercy may pass
+    // heal_target >= 0 to replace one strike with a free Hand of Healing on that creature. Returns
+    // valid=false (nothing spent) without a Focus Point or a Bonus Action.
+    FlurryResult executeFlurryOfBlows(BattleMap& bm, int attacker_idx, int target_idx, int rider_option,
+                                      int heal_target = -1) noexcept;
 
     // ══ Paladin (combat_paladin.cpp) ═════════════════════════════════════════════════════════════
     // Lay on Hands (Paladin): spends from the "Lay on Hands" pool resource to heal a target.
@@ -2986,6 +2991,14 @@ private:
     void npcAfterSwing(BattleMap& bm, int idx);
     // The Attack action has run out: a Fighter's once-a-combat Action Surge (C5). True if surged.
     bool npcTryActionSurge(BattleMap& bm, int idx);
+    // Monk (5c.2): Elemental Burst as the turn's Action when two or more enemies fit (true if cast);
+    // Shadow Step beside target_idx for the Advantage (true if it teleported); the Bonus Action after
+    // the Attack action (Flurry of Blows / Hand of Healing / Martial Arts). `attacked`: the Attack
+    // action swung, which Martial Arts needs.
+    bool npcTryElementalBurst(BattleMap& bm, int idx);
+    bool npcTryShadowStep(BattleMap& bm, int idx, int target_idx, int weapon_idx);
+    void npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bool attacked);
+    [[nodiscard]] bool npcMonkCanStrike(const BattleMap& bm, int idx, int t) const;
     // Seed the actor's own movement budget for a fresh automated turn, unless runNpcTurn already did so
     // this turn ahead of the buff phase (A5). Every executor's fresh-turn seeding goes through this.
     void npcSeedTurnMovement(BattleMap& bm, int agent_idx);

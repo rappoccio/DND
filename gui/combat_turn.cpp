@@ -1196,12 +1196,14 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
     // paladin itself always qualifies). A budget bonus for this turn — no stat mutation.
     if (hasAuraOfAlacrity(bm, agent_idx)) speed_bonus += 10;
     if (cond.ambushers_leap) speed_bonus += 10;   // Gloom Stalker Ambusher's Leap (first turn of combat)
+    // Stunning Strike, saved: Speed halved this turn (Agent::initMovement halves the agent's own budget).
+    const int speed_div = cond.stunning_strike_slowed ? 2 : 1;
     // seedMoveBudgets clamps each to >= 0, exactly as the four std::max calls here did.
     mv_.seedMoveBudgets(agent_idx,
-                        stats.speed_walk + speed_bonus - move_penalty,
-                        stats.speed_fly    - move_penalty,
-                        stats.speed_swim   - move_penalty,
-                        stats.speed_burrow - move_penalty);
+                        (stats.speed_walk + speed_bonus) / speed_div - move_penalty,
+                        stats.speed_fly    / speed_div - move_penalty,
+                        stats.speed_swim   / speed_div - move_penalty,
+                        stats.speed_burrow / speed_div - move_penalty);
 
     // Warrior of Shadow L17 Cloak of Shadows: Invisibility expires if agent moves to bright light
     if (cond.cloak_of_shadows_active) {
@@ -2543,6 +2545,10 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
         kite = true;
 
     if (st.phase == NpcTurnState::PickAndMove) {
+        // Step 5c.2: a Warrior of the Elements spends the Action on Elemental Burst when two or more
+        // enemies fit in it, then still closes in for its Bonus Action (no Attack action follows).
+        if (!policy.conceal && !st.elemental_burst_cast)
+            st.elemental_burst_cast = npcTryElementalBurst(bm, agent_idx);
         st.target_idx = selectTarget();
         if (st.target_idx < 0) {                       // no enemies on the field
             log_("NPC {} has no target — passing", agentName(bm, agent_idx));
@@ -2567,6 +2573,9 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
             if (biteVictim >= 0 && biteSlot != st.weapon_idx)
                 st.pending_segments.push_back({biteSlot, 1});
         }
+        // Step 5c.2: a Warrior of Shadow Shadow Steps beside its target (Bonus Action) for the Advantage.
+        if (!policy.prefer_ranged && !kite && !st.elemental_burst_cast)
+            (void)npcTryShadowStep(bm, agent_idx, st.target_idx, st.weapon_idx);
         const bool reachNow = inReachOf(st.target_idx, st.weapon_idx);
         // Non-kiters already in reach swing where they stand. Kiters always look for a better-spaced cell
         // first (findPositionCell includes the current cell, so "stay put" remains an option).
@@ -2651,8 +2660,20 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
                         // 2) No Dash reaches anyone → spend the ACTION to Dash and merely close on the nearest
                         //    target, but only if that actually gets us a cell closer (else don't waste the
                         //    Action either — just hold position).
+                        // Step 5c.2: nobody is in reach this turn, so the Monk's Bonus Action (a Mercy
+                        // Monk's Hand of Healing on a wounded ally beside it) goes first, before it moves
+                        // away. No Attack action swings, so no Martial Arts.
+                        if (!st.monk_bonus_done) {
+                            st.monk_bonus_done = true;
+                            npcMonkBonusAction(bm, agent_idx, st.target_idx, /*attacked=*/false);
+                        }
+                        // After an Elemental Burst the Action is gone: close in on the plain move only.
                         Cell adv{};
-                        if (findApproachCell(st.target_idx, adv, dashedBudget)) {
+                        if (st.elemental_burst_cast) {
+                            if (findApproachCell(st.target_idx, adv) &&
+                                beginMove(bm, agent_idx, adv, moveType) == FlowStatus::AwaitingDecision)
+                                return FlowStatus::AwaitingDecision;
+                        } else if (findApproachCell(st.target_idx, adv, dashedBudget)) {
                             bm.applyDash(agent_idx);
                             log_("NPC {} dashes toward {}", agentName(bm, agent_idx), agentName(bm, st.target_idx));
                             if (beginMove(bm, agent_idx, adv, moveType) == FlowStatus::AwaitingDecision)
@@ -2747,6 +2768,7 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
         while (true) {
             if (gloomAfterHit()) return FlowStatus::AwaitingDecision;
             if (beastStrikes()) return FlowStatus::AwaitingDecision;
+            if (st.elemental_burst_cast) break;   // Step 5c.2: the Action went to Elemental Burst
             if (tradeLastAttack()) continue;
             if (st.attacks_remaining <= 0) {
                 // Step 5c C5: a Fighter's once-a-combat Action Surge buys a second Attack action, after
@@ -2864,6 +2886,11 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
                 if (beginAttack(bm, a) == FlowStatus::AwaitingDecision)
                     return FlowStatus::AwaitingDecision;
             }
+        }
+        // Step 5c.2: the Monk's Bonus Action (Flurry of Blows, Hand of Healing, Martial Arts).
+        if (!st.monk_bonus_done) {
+            st.monk_bonus_done = true;
+            npcMonkBonusAction(bm, agent_idx, st.target_idx, st.swings > 0 && !st.elemental_burst_cast);
         }
     }
 
@@ -4066,7 +4093,7 @@ NpcAttackAnalysis CombatEngine::npcAnalyzeAttack(const BattleMap& bm, int attack
     if (ac.invisible && !canPerceiveTarget(bm, target_idx, attacker_idx)) adv = true;
     if (ac.reckless_attack && w.type == WeaponType::Melee) adv = true;
     if (tc.paralyzed || tc.blinded || tc.stunned || tc.unconscious ||
-        tc.restrained || tc.reckless_attack || tc.outlined) adv = true;
+        tc.restrained || tc.reckless_attack || tc.outlined || tc.stunning_strike_exposed) adv = true;
     const int dist = footprintDistance(ap.origin, atk_sz, tp.origin, tgt_sz);
     if (tc.prone) {
         if (dist <= 1) adv = true;

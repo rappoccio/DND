@@ -3038,6 +3038,15 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         log_("Advantage: target is outlined (Faerie Fire)");
     }
 
+    // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
+    if (tgt_cond.stunning_strike_exposed) {
+        adv = true;
+        Agent::Conditions tc = bm.getAgentConditions(action.target_idx);
+        tc.stunning_strike_exposed = false;
+        bm.setAgentConditions(action.target_idx, tc);
+        log_("Advantage: target shook off a Stunning Strike (next attack against it)");
+    }
+
     // Target is blinded: attacker gets advantage
     if (tgt_cond.blinded) {
         adv = true;
@@ -3581,10 +3590,15 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     }
 
     // ── Monk Stunning Strike eligibility ────────────────────────────────────
-    // Monks can, once per turn, spend 1 Focus Point to force a CON save (Stunned on fail)
-    // The save is applied out of band via applyStunningStrikeEffect.
+    // Once per turn, on a hit with a Monk weapon or an Unarmed Strike (SRD 5.2, L5), a Monk may spend
+    // 1 Focus Point to force a CON save. Applied out of band via applyStunningStrike. The engine has no
+    // Simple/Martial category, so a Monk weapon is approximated as a melee weapon that is neither Heavy
+    // nor two-handed (a Monk's Quarterstaff, Spear, Shortsword, Scimitar…).
+    const bool monk_weapon_or_unarmed =
+        w.name == "MonkUnarmed" || w.name == "Unarmed" ||
+        (w.type == WeaponType::Melee && !w.heavy && !w.two_handed && !w.is_shield && !action.thrown);
     if (r.hit && atk_stats.hasClass(CharacterClass::Monk) &&
-        (w.name == "MonkUnarmed" || w.name == "Unarmed") &&
+        atk_stats.classLevel(CharacterClass::Monk) >= 5 && monk_weapon_or_unarmed &&
         !atk_cond.stunning_strike_used) {
         updated_atk_cond.stunning_strike_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);

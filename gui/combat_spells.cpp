@@ -295,6 +295,15 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         log_("Advantage: target is outlined (Faerie Fire)");
     }
 
+    // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
+    if (agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().stunning_strike_exposed) {
+        caster_adv = true;
+        Agent::Conditions tc = bm.getAgentConditions(tgt_idx);
+        tc.stunning_strike_exposed = false;
+        bm.setAgentConditions(tgt_idx, tc);
+        log_("Advantage: target shook off a Stunning Strike (next attack against it)");
+    }
+
     // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
     if (rules::holyAuraOver(bm, tgt_idx)) {
         caster_dis = true;
@@ -4727,6 +4736,7 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
     else if (n == "Charmed")       { ac.charmed = false; ac.charmed_by = -1; }
     else if (n == "Frightened")    { ac.frightened = false; }
     else if (n == "Restrained")    { if (!ac.netted) ac.restrained = false; }  // a Net lasts "until it escapes" — see escapeNet
+    else if (n == "StunningStrikeSaved") { ac.stunning_strike_slowed = false; ac.stunning_strike_exposed = false; }
     else if (n == "DenyReactions") { ac.reactions_denied = false; }  // Balor Lightning Blade lock lifts at the source's next turn (or on death cleanup — so a revived creature isn't stuck reaction-locked)
     else if (n == "SpeedZero") {
         // Another SpeedZero still on this creature (a second source) keeps it pinned.

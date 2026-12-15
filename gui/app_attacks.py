@@ -1408,7 +1408,7 @@ def resolve_flurry_target(app, target_idx):
     rider_option = app.pending_flurry_rider_option
     app._drop_pick("flurry_target")
 
-    # Execute Flurry in C++
+    # Execute Flurry in C++ (it spends the Focus Point and the Bonus Action itself).
     result = app.combat.execute_flurry_of_blows(
         app.bm, atk_idx, target_idx, rider_option
     )
@@ -1417,60 +1417,26 @@ def resolve_flurry_target(app, target_idx):
     atk_name = agents[atk_idx].name if atk_idx < len(agents) else "?"
     tgt_name = agents[target_idx].name if target_idx < len(agents) else "?"
 
-    # Log both attacks
-    if result.attack1.valid:
-        msg1 = f"{atk_name}→{tgt_name}: "
-        if result.attack1.hit:
-            msg1 += f"HIT {result.attack1.total_damage} Bludgeoning"
+    if not result.valid:
+        app._combat_log_add(f"{atk_name}: Flurry of Blows needs 1 Focus Point and a Bonus Action")
+        app._flush_combat_log()
+        return
+
+    for atk, rider in ((result.attack1, result.rider1), (result.attack2, result.rider2),
+                       (result.attack3, result.rider3)):
+        if not atk.valid:
+            continue
+        if atk.hit:
+            app._combat_log_add(f"{atk_name}→{tgt_name}: HIT {atk.total_damage}")
+            app._spawn_flash(target_idx, f"Hit ({atk.total_damage})",
+                              FLASH_CRIT if atk.critical else FLASH_GOOD)
         else:
-            msg1 += "MISS"
-        app._combat_log_add(msg1)
-        if result.attack1.hit:
-            app._spawn_flash(target_idx, f"Hit ({result.attack1.total_damage})",
-                              FLASH_CRIT if result.attack1.critical else FLASH_GOOD)
-        else:
+            app._combat_log_add(f"{atk_name}→{tgt_name}: MISS")
             app._spawn_flash(target_idx, "Miss", FLASH_BAD)
-
-    if result.attack2.valid:
-        msg2 = f"{atk_name}→{tgt_name}: "
-        if result.attack2.hit:
-            msg2 += f"HIT {result.attack2.total_damage} Bludgeoning"
-        else:
-            msg2 += "MISS"
-        app._combat_log_add(msg2)
-        if result.attack2.hit:
-            app._spawn_flash(target_idx, f"Hit ({result.attack2.total_damage})",
-                              FLASH_CRIT if result.attack2.critical else FLASH_GOOD)
-        else:
-            app._spawn_flash(target_idx, "Miss", FLASH_BAD)
-
-    # Log rider results if applicable
-    if result.rider1.valid and result.attack1.hit:
-        if result.rider1.option == 0:
-            app._combat_log_add(
-                f"  → Knockdown (STR save DC {result.rider1.knockdown_save_dc}: rolled {result.rider1.knockdown_save_roll}) "
-                f"— {'Prone!' if result.rider1.target_knocked_prone else 'Resisted'}")
-            app._spawn_flash(target_idx, "Failed" if result.rider1.target_knocked_prone else "Saved",
-                              FLASH_BAD if result.rider1.target_knocked_prone else FLASH_GOOD)
-        elif result.rider1.option == 1:
-            app._combat_log_add(f"  → Push: {tgt_name} pushed back {result.rider1.push_distance} feet")
-        elif result.rider1.option == 2:
-            app._combat_log_add(f"  → Deny Reaction: {tgt_name} cannot use a reaction")
-
-    if result.rider2.valid and result.attack2.hit:
-        if result.rider2.option == 0:
-            app._combat_log_add(
-                f"  → Knockdown (STR save DC {result.rider2.knockdown_save_dc}: rolled {result.rider2.knockdown_save_roll}) "
-                f"— {'Prone!' if result.rider2.target_knocked_prone else 'Resisted'}")
-            app._spawn_flash(target_idx, "Failed" if result.rider2.target_knocked_prone else "Saved",
-                              FLASH_BAD if result.rider2.target_knocked_prone else FLASH_GOOD)
-        elif result.rider2.option == 1:
-            app._combat_log_add(f"  → Push: {tgt_name} pushed back {result.rider2.push_distance} feet")
-        elif result.rider2.option == 2:
-            app._combat_log_add(f"  → Deny Reaction: {tgt_name} cannot use a reaction")
+        if rider.valid and atk.hit:
+            app._combat_log_add(riders.open_hand_log(rider, tgt_name))
 
     app._flush_combat_log()
-    app.bonus_used = True
 
 
 def plant_quivering_palm(app, atk_idx, target_idx, tgt_name):

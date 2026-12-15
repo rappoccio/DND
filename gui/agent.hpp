@@ -1629,7 +1629,10 @@ namespace rpg {
       bool steady_aim{false};               // Rogue L3: Steady Aim grants advantage on the next attack this turn
       bool stunning_strike_available{false}; // Monk: a qualifying unarmed hit can apply Stunning Strike this attack
       bool stunning_strike_used{false};     // Monk: Stunning Strike already applied this turn (once per turn)
-      bool open_hand_rider_available{false}; // Monk Open Hand: a Flurry hit can apply a rider (Knockdown/Push/Deny Reaction)
+      bool stunning_strike_slowed{false};   // Stunning Strike, saved: Speed halved until the start of the Monk's next turn (caster-ticked "StunningStrikeSaved"; initMovement halves the budget)
+      bool stunning_strike_exposed{false};  // Stunning Strike, saved: the next attack roll against this creature has Advantage (consumed by that roll; lapses at the Monk's next turn)
+      bool addled{false};                   // Open Hand Technique, Addle: can't make Opportunity Attacks until the start of its next turn (cleared in Agent::turn)
+      bool open_hand_rider_available{false}; // Monk Open Hand: a Flurry hit can apply Open Hand Technique (Addle / Push / Topple)
       bool open_hand_rider_used{false};     // Monk Open Hand: rider already applied this turn (once per turn)
       bool quivering_palm_available{false}; // Monk Open Hand L17: an unarmed hit can plant Quivering Palm vibrations this attack
       bool fleet_step_used{false};          // Monk Open Hand L11 Fleet Step: the free Step of the Wind (no Focus / no Bonus Action) has been used this turn
@@ -1881,6 +1884,7 @@ namespace rpg {
       conditions_.sentinel_guard_available     = false;
       conditions_.soul_of_vengeance_available  = false;
       conditions_.inspiring_smite_used         = false;
+      conditions_.addled                       = false;  // Open Hand Addle lasts until the start of its next turn
       conditions_.fleet_step_used              = false;  // Monk Open Hand L11: free Step of the Wind refreshes each turn
       conditions_.unerring_strike_used         = false;
       conditions_.peerless_aim_used            = false;  // Boon of Combat Prowess: resets "at the start of your next turn"
@@ -2008,6 +2012,9 @@ namespace rpg {
     // Seed remaining movement budgets from speed values (call at turn start).
     void initMovement(int walk_ft, int fly_ft = 0,
                       int swim_ft = 0, int burrow_ft = 0) noexcept {
+      if (conditions_.stunning_strike_slowed) {   // Stunning Strike, saved: Speed halved for this turn
+        walk_ft /= 2; fly_ft /= 2; swim_ft /= 2; burrow_ft /= 2;
+      }
       speed_walk_remaining_   = walk_ft;
       speed_fly_remaining_    = fly_ft;
       speed_swim_remaining_   = swim_ft;

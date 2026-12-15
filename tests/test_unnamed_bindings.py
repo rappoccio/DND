@@ -12,7 +12,7 @@ when called on its own, so a later move or refactor that changes a body shows up
              no flag or no dice does nothing
   Feats    · can_peerless_aim: feat + alive + unused
            · apply_sentinel_guard: a melee attack at the attacker that spends the Reaction
-  Monk     · apply_open_hand_rider: Knockdown / Push / Deny Reaction, Focus Point, no-flag refusal
+  Monk     · apply_open_hand_rider: Topple / Push / Addle (SRD 5.2, free), no-flag refusal
   Shared   · consume_bonus_attack: counts down, True while attacks remain
            · tick_light_effects_for_turn: ticks own + DM lights, re-evaluates blinding on expiry
   Wizard   · regenerate_portent_dice: Diviners only, one d20 per Portent Die use
@@ -290,13 +290,15 @@ def _open_hand_scene():
     s = engine.get_agent_stats(bm, monk)
     s.set_class_level(rpg.CharacterClass.Monk, 3)
     s.initialize_class_resources(rpg.CharacterClass.Monk, 3)
-    s.dex = 20
-    s.prof_bonus = 6                       # DC 8 + 5 + 6 = 19
+    s.wis = 20
+    s.prof_bonus = 6                       # Focus DC 8 + 5 + 6 = 19
     s.hp_max = s.hp_cur = 50
     engine.set_agent_stats(bm, monk, s)
     t = engine.get_agent_stats(bm, tgt)
-    t.str = 1                              # STR save d20 - 5: at most 15 < 19
+    t.str = 1                              # STR / DEX saves d20 - 5: at most 15 < 19
+    t.dex = 1
     t.save_prof_str = False
+    t.save_prof_dex = False
     t.hp_max = t.hp_cur = 50
     engine.set_agent_stats(bm, tgt, t)
     _cond(engine, bm, monk, open_hand_rider_available=True)
@@ -307,42 +309,64 @@ def _fp(engine, bm, i):
     return engine.get_agent_stats(bm, i).get_resource("Focus Points").current
 
 
-def test_open_hand_knockdown():
+def test_open_hand_topple():
     bm, engine, monk, tgt = _open_hand_scene()
     fp0 = _fp(engine, bm, monk)
     r = engine.apply_open_hand_rider(bm, monk, tgt, 0)
     assert r.valid and r.option == 0
-    assert r.knockdown_save_dc == 19 and r.knockdown_save_roll < 19
+    assert r.knockdown_save_dc == 19 and r.knockdown_save_roll < 19, "a DEX save against the Focus DC"
     assert r.target_knocked_prone and engine.get_agent_conditions(bm, tgt).prone
-    assert _fp(engine, bm, monk) == fp0 - 1, "spends 1 Focus Point"
-    print("✅ test_open_hand_knockdown")
+    assert _fp(engine, bm, monk) == fp0, "Open Hand Technique costs no Focus Point (SRD 5.2)"
+    print("✅ test_open_hand_topple")
 
 
 def test_open_hand_push():
     bm, engine, monk, tgt = _open_hand_scene()
     r = engine.apply_open_hand_rider(bm, monk, tgt, 1)
-    assert r.valid and r.option == 1 and r.push_distance == 5
-    assert _at(bm, tgt) == (12, 10), "pushed 5 ft straight away from the Monk"
+    assert r.valid and r.option == 1 and r.push_save_dc == 19 and r.push_save_roll < 19
+    assert r.push_distance == 15
+    assert _at(bm, tgt) == (14, 10), "pushed 15 ft straight away from the Monk"
     print("✅ test_open_hand_push")
 
 
-def test_open_hand_deny_reaction():
+def test_open_hand_addle():
     bm, engine, monk, tgt = _open_hand_scene()
     r = engine.apply_open_hand_rider(bm, monk, tgt, 2)
-    assert r.valid and r.reaction_denied
-    assert engine.get_agent_conditions(bm, tgt).reaction_used
-    assert not engine.get_agent_conditions(bm, tgt).prone and _at(bm, tgt) == (11, 10)
-    print("✅ test_open_hand_deny_reaction")
+    assert r.valid and r.target_addled
+    c = engine.get_agent_conditions(bm, tgt)
+    assert c.addled and not c.reaction_used, "Addle bars Opportunity Attacks, not every reaction"
+    assert not c.prone and _at(bm, tgt) == (11, 10)
+    # The Monk walks away: an Addled creature makes no Opportunity Attack; an un-Addled one does.
+    assert not _walk_away_parks(addled=True), "an Addled creature made an Opportunity Attack"
+    assert _walk_away_parks(addled=False), "control: the walk-away should provoke"
+    print("✅ test_open_hand_addle")
+
+
+def _walk_away_parks(addled):
+    """Monk (faction 1) walks out of the target's (faction 2) reach; True if it parks at an OA."""
+    bm, engine, monk, tgt = _open_hand_scene()
+    bm.set_agent_faction(monk, 1)
+    bm.set_agent_faction(tgt, 2)
+    _cond(engine, bm, tgt, addled=addled)
+    engine.begin_turn(bm, monk)
+    status = engine.begin_move(bm, monk, rpg.Cell(8, 10), rpg.MovementType.Walk)
+    return status == rpg.FlowStatus.AwaitingDecision
+
+
+def test_open_hand_topple_else_push():
+    bm, engine, monk, tgt = _open_hand_scene()
+    _cond(engine, bm, tgt, prone=True)
+    r = engine.apply_open_hand_rider(bm, monk, tgt, 3)
+    assert r.valid and r.option == 1, "a Prone target is Pushed instead of Toppled"
+    print("✅ test_open_hand_topple_else_push")
 
 
 def test_open_hand_refused():
     bm, engine, monk, tgt = _open_hand_scene()
     _cond(engine, bm, monk, open_hand_rider_available=False)
-    fp0 = _fp(engine, bm, monk)
     r = engine.apply_open_hand_rider(bm, monk, tgt, 2)
-    assert not r.valid and not r.reaction_denied
-    assert not engine.get_agent_conditions(bm, tgt).reaction_used
-    assert _fp(engine, bm, monk) == fp0
+    assert not r.valid and not r.target_addled
+    assert not engine.get_agent_conditions(bm, tgt).addled
     assert not engine.apply_open_hand_rider(bm, monk, 99, 0).valid
     print("✅ test_open_hand_refused")
 
@@ -596,9 +620,10 @@ if __name__ == "__main__":
     test_precision_refused()
     test_can_peerless_aim()
     test_sentinel_guard()
-    test_open_hand_knockdown()
+    test_open_hand_topple()
     test_open_hand_push()
-    test_open_hand_deny_reaction()
+    test_open_hand_addle()
+    test_open_hand_topple_else_push()
     test_open_hand_refused()
     test_consume_bonus_attack()
     test_light_tick_expiry_reevaluates_blinding()

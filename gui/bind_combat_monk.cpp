@@ -71,15 +71,16 @@ void bindCombatMonk(py::class_<CombatEngine>& engine) {
         .def("apply_stunning_strike",
              &CombatEngine::applyStunningStrike,
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"),
-             "Monk Stunning Strike: after a qualifying unarmed hit (conditions.stunning_strike_available),\n"
-             "spend 1 Focus Point and force a CON save (DC 8 + DEX mod + prof) or the target is Stunned.\n"
-             "Returns a StunningStrikeResult.")
+             "Monk Stunning Strike: after a hit with a Monk weapon or an unarmed strike\n"
+             "(conditions.stunning_strike_available), spend 1 Focus Point; CON save against the Focus DC\n"
+             "(8 + WIS + prof) or Stunned until the Monk's next turn; on a success Speed is halved and the\n"
+             "next attack against it has Advantage. Returns a StunningStrikeResult.")
         .def("apply_open_hand_rider",
              &CombatEngine::applyOpenHandRider,
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("option"),
-             "Monk Warrior of the Open Hand: after a qualifying Flurry hit (conditions.open_hand_rider_available),\n"
-             "spend 1 Focus Point and apply one of three riders: 0=Knockdown (STR save or Prone),\n"
-             "1=Push (5 feet), 2=Deny Reaction. Returns an OpenHandRiderResult.")
+             "Monk Open Hand Technique: after a Flurry hit (conditions.open_hand_rider_available), free:\n"
+             "0=Topple (DEX save or Prone), 1=Push (STR save or up to 15 ft), 2=Addle (no Opportunity\n"
+             "Attacks until its next turn), 3=Topple, or Push if already Prone. Returns an OpenHandRiderResult.")
         .def("hand_of_healing",
              &CombatEngine::handOfHealing,
              py::arg("battle_map"), py::arg("monk_idx"), py::arg("target_idx"), py::arg("free") = false,
@@ -104,9 +105,11 @@ void bindCombatMonk(py::class_<CombatEngine>& engine) {
         .def("execute_flurry_of_blows",
              &CombatEngine::executeFlurryOfBlows,
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("rider_option"),
-             "Monk Flurry of Blows: spend 1 Focus Point to make two bonus-action unarmed strikes\n"
-             "against the same target, optionally applying an Open Hand rider on each hit.\n"
-             "rider_option: -1=None, 0=Knockdown, 1=Push, 2=DenyReaction.\n"
-             "Returns a FlurryResult containing both attack results and rider results.")
+             py::arg("heal_target") = -1,
+             "Monk Flurry of Blows: spend 1 Focus Point and the Bonus Action for two unarmed strikes\n"
+             "(three from L10) against the same target, applying Open Hand Technique on each hit.\n"
+             "rider_option: -1=None, 0=Topple, 1=Push, 2=Addle, 3=Topple (Push if already Prone).\n"
+             "heal_target >= 0 (Warrior of Mercy): replace one strike with a free Hand of Healing.\n"
+             "Returns a FlurryResult (valid=False, nothing spent, without Focus or a Bonus Action).")
         ;
 }
