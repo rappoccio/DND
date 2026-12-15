@@ -213,6 +213,7 @@ namespace {
     X(crusher_marked) X(crusher_marked_by) X(slasher_marked) X(slasher_marked_by) \
     X(cleave_available) X(cleave_used_this_turn) X(offhand_attack_used) \
     X(zealous_blessing) X(zealous_blessing_by) X(has_taken_turn_this_combat) X(surprise_attack_used) X(action_surge_used_this_combat) \
+    X(mantle_inspiration_used_this_combat) \
     X(uncanny_metabolism_used_this_combat) X(superior_defense_active) \
     X(shadow_step_advantage) X(bonus_reach_available) X(cloak_of_shadows_active) \
     X(elemental_attunement_active)

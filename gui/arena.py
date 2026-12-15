@@ -667,11 +667,17 @@ def _vitality_target(bm, src: int) -> int:
 
 # ── The turn loop ───────────────────────────────────────────────────────────
 
+# A Trickery Cleric's Invoke Duplicity illusion (Step 5c.3): an intangible summon, never a combatant.
+ILLUSION = "Invoke Duplicity"
+
+
 def side_hp_frac(bm, faction: int) -> float:
     """A side's remaining HP as a share of its maximum, over every creature in play (the
     fallen count at 0). Step 7's reward shaping reads it at each decision."""
     cur = tot = 0
     for pt in bm.placed_agents:
+        if pt.summon_spell == ILLUSION:
+            continue
         if pt.faction == faction and not pt.removed_from_play:
             cur += max(0, pt.stats.hp_cur)
             tot += max(1, pt.stats.hp_max)
@@ -708,6 +714,8 @@ class _Fight:
         out = {f: 0 for f in SIDES}
         for i, pt in enumerate(self.bm.placed_agents):
             if pt.removed_from_play or self.bm.is_agent_on_deck(i) or pt.faction not in out:
+                continue
+            if pt.summon_spell == ILLUSION:     # an Invoke Duplicity illusion isn't a combatant
                 continue
             if pt.stats.hp_cur > 0 and not pt.conditions.dead:
                 out[pt.faction] += 1

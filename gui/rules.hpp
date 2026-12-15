@@ -130,6 +130,14 @@ inline int spellcastingAbilityMod(const Agent::Stats& s) noexcept;
 
 // Shillelagh (SP2, D4): is this the weapon the holder's active Shillelagh imbues? A melee
 // attack with the named Club / Quarterstaff while shillelagh_turns > 0.
+// Wild Shape (2024): a Druid in a beast form can't cast spells, until Beast Spells at Druid level 18.
+// Only Wild Shape proper (no transform_spell): Shapechange keeps Spellcasting, and the shape spells'
+// own rules are checked where they're cast.
+inline bool wildShapeBarsSpells(const Agent::Stats& s) noexcept
+{
+    return s.wild_shape_active && s.transform_spell.empty() && s.classLevel(CharacterClass::Druid) < 18;
+}
+
 inline bool shillelaghOn(const Weapon& w, const Agent::Stats& s) noexcept
 {
     return s.shillelagh_turns > 0 && !s.shillelagh_weapon.empty() &&

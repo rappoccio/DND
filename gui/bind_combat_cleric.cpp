@@ -113,6 +113,12 @@ void bindCombatCleric(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("cleric_idx"), py::arg("dup_idx"),
              py::arg("target_col"), py::arg("target_row"),
              "Trickery Cleric Invoke Duplicity: move the illusory duplicate up to 30 ft. Returns True iff moved.")
+        .def("invoke_duplicity",
+             &CombatEngine::invokeDuplicity,
+             py::arg("battle_map"), py::arg("cleric_idx"), py::arg("cells"),
+             "Trickery Cleric Invoke Duplicity (Bonus Action, one Channel Divinity use): replace the\n"
+             "cleric's illusions with one per cell (up to four from level 17), each a free cell within\n"
+             "30 ft in sight. Returns the number placed (0: nothing spent).")
         .def("swap_with_duplicate",
              &CombatEngine::swapWithDuplicate,
              py::arg("battle_map"), py::arg("cleric_idx"), py::arg("dup_idx"),

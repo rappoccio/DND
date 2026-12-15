@@ -1754,9 +1754,16 @@ public:
 
     // Trickery Domain Cleric — Invoke Duplicity duplicate movement (Bonus Action, later turns): move
     // the cleric's illusory duplicate (summon_spell == "Invoke Duplicity") up to 30 ft. Returns true
-    // iff moved. Creation lives in the GUI (shares the summon-spawn path).
+    // iff moved. Creation: invokeDuplicity below (automation); the GUI still spawns its own.
     bool moveDuplicate(BattleMap& bm, int cleric_idx, int dup_idx,
                        int target_col, int target_row) noexcept;
+
+    // Trickery Domain Cleric — Invoke Duplicity (Bonus Action, one Channel Divinity use): ends any
+    // illusions the cleric already has, then places one per cell in `cells` (one below level 17, up to
+    // four from 17), each a free cell within 30 ft the cleric can see. The illusion is an intangible
+    // 1-HP summon (summon_spell "Invoke Duplicity", 10 rounds) on the cleric's side. Spends the Channel
+    // Divinity use and the Bonus Action only when at least one lands. Returns the number placed.
+    int invokeDuplicity(BattleMap& bm, int cleric_idx, const std::vector<Cell>& cells);
 
     // Trickster's Transposition (L6+): swap the cleric's position with their duplicate. No resource or
     // action cost (it rides on creating/moving the duplicate). Returns true iff swapped.
@@ -3011,11 +3018,25 @@ private:
     bool npcTryShadowStep(BattleMap& bm, int idx, int target_idx, int weapon_idx);
     void npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bool attacked);
     // 5c.3: the turn's start and end. npcTurnStartFeatures runs on a fresh automated turn before the
-    // decision (Steps of the Fey away from an adjacent enemy). npcSpareBonusAction runs when the turn
-    // completes with its Bonus Action unspent: Healing Light, War Priest, the Soulknife's bonus blade,
-    // Bardic Inspiration, in that order.
-    void npcTurnStartFeatures(BattleMap& bm, int idx);
+    // decision: Steps of the Fey away from an adjacent enemy, Moon Wild Shape, Invoke Duplicity and
+    // Mantle of Inspiration (Bonus Actions), then Preserve Life or Bastion of Law, which take the turn's
+    // Action: it returns the feature's name when one did, and the turn ends there ("" otherwise).
+    // npcSpareBonusAction runs when the turn completes with its Bonus Action unspent: Healing Light, War
+    // Priest, the Soulknife's bonus blade, Bardic Inspiration, Mantle of Majesty's Command, moving the
+    // Invoke Duplicity illusion, in that order.
+    std::string npcTurnStartFeatures(BattleMap& bm, int idx);
     void npcSpareBonusAction(BattleMap& bm, int idx);
+    // 5c.3: Moon Wild Shape (Bonus Action): the best Circle Form allowed, from beast_forms.json. True
+    // if it shaped. npcTryWarMagic: an Eldritch Knight's War Magic on the Attack action's first swing,
+    // a damage cantrip at target_idx in place of the attack. True if it cast.
+    bool npcTryWildShape(BattleMap& bm, int idx);
+    bool npcTryWarMagic(BattleMap& bm, int idx, int target_idx);
+    // npcTurnStartFeatures' steps, each true if it fired (rules in combat_npc_riders.cpp).
+    bool npcTryStepsOfTheFey(BattleMap& bm, int idx);
+    bool npcTryInvokeDuplicity(BattleMap& bm, int idx);
+    bool npcTryMantleOfInspiration(BattleMap& bm, int idx);
+    bool npcTryPreserveLife(BattleMap& bm, int idx);
+    bool npcTryBastionOfLaw(BattleMap& bm, int idx);
     // An automated holder's Bardic Inspiration die on a missed attack roll the die could still turn
     // (5c.3): roll it; if the total reaches the AC the miss becomes a hit. True if the die was spent.
     bool npcSpendBardicDieOnMiss(BattleMap& bm, const Attack& action, AttackResult& r);

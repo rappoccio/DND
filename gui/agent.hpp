@@ -1739,6 +1739,7 @@ namespace rpg {
       // ── Per-COMBAT marker (NOT reset in turn()) ─────────────────────────────
       bool ambushers_leap{false};           // Gloom Stalker Ambusher's Leap: +10 ft walk this turn (set by beginTurn on the first turn of combat)
       bool action_surge_used_this_combat{false}; // Fighter: automated turns surge once a combat (Step 5c C5); reset with has_taken_turn_this_combat
+      bool mantle_inspiration_used_this_combat{false}; // Glamour Bard: automated turns weave Mantle of Inspiration once a combat (Step 5c.3); reset with has_taken_turn_this_combat
       bool surprise_attack_used{false};     // Bugbear Surprise Attack (D13): spent this combat; reset with has_taken_turn_this_combat
       bool has_taken_turn_this_combat{false}; // set true at the start of this agent's first turn (CombatEngine::beginTurn); drives Assassin "Assassinate" Advantage vs creatures that haven't acted yet. Reset to false at combat start (GUI _start_combat).
       // ── Monk Phase 0 Features ────────────────────────────────────────────────

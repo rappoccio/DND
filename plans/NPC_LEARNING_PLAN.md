@@ -838,8 +838,53 @@ Primal Companion command).
   Refreshing Step below level 6, Dreadful Step from 6.
 - The determinism golden did not change.
 
-Second half (next): Preserve Life, Invoke Duplicity (creation is GUI-only, like War Priest was),
-Mantle of Inspiration, Mantle of Majesty, Bastion of Law, Moon Wild Shape, War Magic.
+**5c.3, second half, as built (2026-12-15, 332/0).** In `gui/combat_npc_riders.cpp`; tests in
+`tests/test_npc_riders.py` (+9). `npcTurnStartFeatures` now runs the Bonus Action features in order
+(Steps of the Fey, Wild Shape, Invoke Duplicity, Mantle of Inspiration; at most one, since each needs
+the Bonus Action), then the Action features (Preserve Life, Bastion of Law). An Action feature ends the
+turn there: the creature doesn't move, its spare Bonus Action still goes, and the decision carries the
+feature's name as `macro_text` (trace / Playback HUD).
+- **Moon Wild Shape:** a Bonus Action when an enemy is in play and it isn't in a form; again once the
+  form's Temporary HP are gone (2024: using Wild Shape again ends the old form). *Silent:* the beast in
+  `beast_forms.json` with the most HP, then AC, within Circle Forms' CR (druid level ÷ 3, rounded
+  down; no fly speed below level 8); its first attack is the form's weapon. **RAW gate added:** a
+  creature in Wild Shape proper (not Shapechange or another shape spell) can't cast spells until Druid
+  level 18 (`rules::wildShapeBarsSpells`, in `castableSpellIndices` and `npcIsCaster`), so the form
+  fights as a beast. This also empties a GUI player's castable list while shaped.
+- **Invoke Duplicity (C13):** creation is now in the engine, `CombatEngine::invokeDuplicity`
+  (bound `invoke_duplicity(bm, cleric, cells)`), mirroring the GUI's spawn: one illusion (four from
+  level 17), free cells within 30 ft in sight, Channel Divinity + Bonus Action spent only when one lands,
+  the cleric's old illusions end first; 10 rounds on the fixed-duration summon timer (RAW 1 minute).
+  The GUI's own button flow is unchanged. Automation: turn start, no illusion standing, beside the enemy
+  nearest the cleric on the free cell nearest the cleric. Spare Bonus Action (*silent*): when the cleric
+  stands beside an enemy the illusion isn't beside, move it there to flank. **RAW gates added:** the
+  illusion is intangible (`npcAttackable` skips it), takes no turn of its own, and fades on its turn
+  once its cleric is down or Incapacitated; the arena doesn't count it as standing or in side HP.
+- **Mantle of Inspiration:** once a combat (`conditions.mantle_inspiration_used_this_combat`, reset
+  with the other per-combat markers), at the first turn with an ally in range. *Silent:* up to CHA mod
+  allies within 60 ft in sight, those beside an enemy first, then the nearest. The recipients'
+  reaction move isn't taken.
+- **Mantle of Majesty:** from level 6, after the Mantle of Inspiration turn, opened when not
+  concentrating, then a free Command (no slot) as the spare Bonus Action each turn, so Level 4's
+  Healing Word comes first. *Silent:* Halt, at the enemy with the most HP within 60 ft in sight that
+  can still act. Cast with `resolveCast` (reaction windows resolved inline).
+- **Preserve Life:** the Action, when two or more allies (itself not counted) within its 30 ft are
+  below half HP and can be healed; the pool goes to the lowest HP fraction first, itself included.
+- **Bastion of Law** (*silent* on when): in place of the cantrip, i.e. while its concentration spell
+  runs and Aid isn't due (two or more allies hurt with Aid castable). An ally within 30 ft in sight,
+  beside an enemy, with no ward, the lowest HP fraction first; all its Sorcery Points up to 5 (5c.6's
+  Metamagic will compete for them).
+- **War Magic:** the Attack action's first swing becomes a cantrip at the same target (once a turn).
+  *Silent:* the most damage dice, skipping a ranged spell attack while an enemy is adjacent, so
+  Shocking Grasp in melee and Fire Bolt at range.
+- **Engine bug fixed:** `beginTurn` dropped Mantle of Majesty's (and Unbreakable Majesty's)
+  concentration at the Bard's next turn start for having no condition-target, as Hunter's Mark had.
+- The determinism golden did not change.
+
+Found along the way, not changed: the Duplicity illusion can still be caught in area spells and
+targeted by a GUI player (only automated attackers skip it).
+
+Next: 5c.4 reaction windows (Protective Field, Beguiling Twist, Portent).
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,

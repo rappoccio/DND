@@ -167,8 +167,8 @@ void CombatEngine::applyGuidedStrike(BattleMap& bm, const Attack& action, int cl
 
 // Trickery Domain Cleric — Invoke Duplicity duplicate movement (Bonus Action on later turns):
 // move the cleric's illusory duplicate up to 30 ft to (target_col, target_row). The duplicate is an
-// intangible summon (summon_spell == "Invoke Duplicity") owned by the cleric. Creation lives in the
-// GUI (it shares the summon-spawn path); this owns the RAW 30-ft range + ownership rule. Returns
+// intangible summon (summon_spell == "Invoke Duplicity") owned by the cleric. Creation: invokeDuplicity
+// (automation; the GUI spawns its own); this owns the RAW 30-ft range + ownership rule. Returns
 // true iff the duplicate moved.
 bool CombatEngine::moveDuplicate(BattleMap& bm, int cleric_idx, int dup_idx,
                                  int target_col, int target_row) noexcept
@@ -193,6 +193,86 @@ bool CombatEngine::moveDuplicate(BattleMap& bm, int cleric_idx, int dup_idx,
     if (!teleportAgent(bm, dup_idx, target_col, target_row)) return false;
     log_("{}: moves the illusory duplicate {} ft", agentName(bm, cleric_idx), dcells * 5);
     return true;
+}
+
+// Trickery Domain Cleric — Invoke Duplicity (NPC_LEARNING_PLAN.md 5c.3: the engine can create the
+// illusion, so automated turns can). Mirrors the GUI's app_summons.resolve_invoke_duplicity: an
+// intangible, attackless 1-HP Medium summon wearing the cleric's sprite, on the cleric's side. RAW
+// (2024) it lasts 1 minute and isn't Concentration, so it runs on the fixed-duration summon timer.
+int CombatEngine::invokeDuplicity(BattleMap& bm, int cleric_idx, const std::vector<Cell>& cells)
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (cleric_idx < 0 || cleric_idx >= n || cells.empty()) return 0;
+    const Agent::Stats cs = bm.getAgentStats(cleric_idx);
+    if (cs.lacksClass(CharacterClass::Cleric) || cs.cleric_subclass != TrickeryDomain ||
+        cs.classLevel(CharacterClass::Cleric) < 3) return 0;
+    const Resource* cd = cs.getResource("Channel Divinity");
+    if (!cd || cd->current <= 0 || !hasBonusAction(bm, cleric_idx)) return 0;
+    const int cap = cs.classLevel(CharacterClass::Cleric) >= 17 ? 4 : 1;   // Improved Duplicity
+
+    // Validate every cell before anything is spent or ended.
+    const PlacedAgent me = bm.placedAgents()[static_cast<std::size_t>(cleric_idx)];
+    std::vector<Cell> ok;
+    for (const Cell& c : cells) {
+        if (static_cast<int>(ok.size()) >= cap) break;
+        const double dx = c.col - me.origin.col, dy = c.row - me.origin.row;
+        if (std::sqrt(dx * dx + dy * dy) * 5.0 > 30.0 + 1e-6) continue;
+        if (!isValidTeleportDestination(bm, c.col, c.row)) continue;
+        if (!bm.hasLineOfSight(me.origin, me.agent->getSize(), c, 1)) continue;
+        bool taken = false;   // a living creature's footprint (a corpse or a tombstone doesn't block)
+        for (const PlacedAgent& p : bm.placedAgents()) {
+            if (p.removed_from_play || p.agent->getConditions().dead) continue;
+            const int ps = p.agent->getSize();
+            if (c.col >= p.origin.col && c.col < p.origin.col + ps &&
+                c.row >= p.origin.row && c.row < p.origin.row + ps) { taken = true; break; }
+        }
+        if (taken) continue;
+        if (std::find(ok.begin(), ok.end(), c) != ok.end()) continue;
+        ok.push_back(c);
+    }
+    if (ok.empty()) return 0;
+
+    // One set at a time: the cleric's standing illusions end.
+    for (int i = 0; i < n; ++i) {
+        const PlacedAgent& p = bm.placedAgents()[static_cast<std::size_t>(i)];
+        if (p.summoner_idx == cleric_idx && !p.removed_from_play && p.summon_spell == "Invoke Duplicity")
+            bm.setAgentRemovedFromPlay(i, true);
+    }
+    const int faction = bm.getAgentFaction(cleric_idx);
+    const std::string sprite = me.agent->getSprite().string();
+    const std::string name   = agentName(bm, cleric_idx);
+    int placed = 0;
+    for (const Cell& c : ok) {
+        AgentConfig cfg;
+        cfg.name       = name + " (Duplicate)";
+        cfg.spritePath = sprite;
+        cfg.size       = 1;
+        cfg.startCol   = c.col;
+        cfg.startRow   = c.row;
+        const int d = bm.spawnAgent(cfg);
+        if (d < 0) continue;
+        Agent::Stats ds{};
+        ds.base_ac = 10;
+        ds.hp_cur = ds.hp_max = 1;
+        ds.str = ds.dex = ds.con = ds.intel = ds.wis = ds.cha = 10;
+        ds.prof_bonus  = 2;
+        ds.num_attacks = 0;
+        ds.is_npc      = true;
+        ds.speed_walk  = 0;
+        ds.speed_fly   = 0;
+        bm.setAgentStats(d, ds);
+        bm.setAgentSummonerIdx(d, cleric_idx);
+        bm.setAgentSummonSpell(d, "Invoke Duplicity");
+        bm.setAgentSummonRoundsLeft(d, 10);
+        bm.setAgentFaction(d, faction);
+        ++placed;
+    }
+    if (placed == 0) return 0;
+    (void)spendResource(bm, cleric_idx, "Channel Divinity", 1);
+    (void)spendBonusAction(bm, cleric_idx);
+    log_("{}: Invoke Duplicity — {} illusory duplicate{} appear{}", name, placed, placed == 1 ? "" : "s",
+         placed == 1 ? "s" : "");
+    return placed;
 }
 
 // Trickster's Transposition (Trickery Cleric L6+): swap the cleric's position with their duplicate.

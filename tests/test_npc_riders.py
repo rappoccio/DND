@@ -12,6 +12,12 @@ lives in the engine (use_action_surge), which the GUI button calls.
 Attack action, an Open Hand Monk Toppling then Pushing; Martial Arts when Focus is out; a Mercy
 Monk's Hand of Harm on a hit and Hand of Healing in place of a Flurry strike (or on its own with
 no enemy in reach); Shadow Step beside the target; Elemental Burst when two enemies fit in it.
+
+5c.3 (C13, C14): Haste's extra attack, War Priest, Healing Light, Bardic Inspiration (and its holder
+spending the die), the Soulknife's second blade, Steps of the Fey; then Moon Wild Shape (no spells in
+the form), Invoke Duplicity (engine-made, intangible, fades with its cleric) and moving it to flank,
+Mantle of Inspiration once a combat, Mantle of Majesty's free Command, Preserve Life for two hurt
+allies, Bastion of Law on an engaged ally, and War Magic's cantrip in place of an attack.
 """
 
 import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.path first
@@ -19,6 +25,7 @@ import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.
 import rpg_battle_map as rpg
 from test_npc_buffs import Board
 from test_helpers import create_ranged_weapon
+from test_cantrip_scaling import _load_spell
 
 
 C = rpg.CharacterClass
@@ -455,6 +462,171 @@ def test_archfey_stays_put_with_no_enemy_adjacent():
     print("✅ test_archfey_stays_put_with_no_enemy_adjacent passed")
 
 
+# ── 5c.3, second half: Wild Shape, Invoke Duplicity, the Mantles, Preserve Life, Bastion of Law,
+#    War Magic ────────────────────────────────────────────────────────────────
+
+def _caster(b, idx, ability, spells, slots=(4, 3, 3)):
+    s = b.stats(idx)
+    s.can_cast_spell = True
+    s.spellcasting_ability = ability
+    s.spell_slots_remaining = list(slots) + [0] * (9 - len(slots))
+    b.eng.set_agent_stats(b.bm, idx, s)
+    b.eng.set_agent_spells(b.bm, idx, [_load_spell(n) for n in spells])
+
+
+def test_moon_druid_wild_shapes_and_bites():
+    b, me, foe = _duel(3, C.Druid, druid_circle=rpg.DruidCircle.CircleOfMoon, wis=16)
+    _caster(b, me, 4, ["Moonbeam"])
+    uses0, hp0 = _res(b, me, "Wild Shape"), b.stats(foe).hp_cur
+    b.turn(me)
+    s = b.stats(me)
+    assert s.wild_shape_active and s.wild_shape_form_name == "Giant Spider", s.wild_shape_form_name
+    assert _res(b, me, "Wild Shape") == uses0 - 1
+    assert not b.eng.available_castable_spells(b.bm, me), "no spells in a beast form"
+    assert b.stats(foe).hp_cur < hp0, "it fights in the form"
+    b.turn(me)
+    assert _res(b, me, "Wild Shape") == uses0 - 1, "the form still has its Temporary HP"
+    print("✅ test_moon_druid_wild_shapes_and_bites passed")
+
+
+def _dups(b, cleric):
+    return [i for i, p in enumerate(b.bm.placed_agents)
+            if p.summoner_idx == cleric and not p.removed_from_play and p.summon_spell == "Invoke Duplicity"]
+
+
+def test_trickery_cleric_invokes_duplicity_beside_the_foe():
+    b, me, foe = _duel(3, C.Cleric, foe_col=8, cleric_subclass=rpg.ClericSubclass.TrickeryDomain, wis=16)
+    cd0 = _res(b, me, "Channel Divinity")
+    b.turn(me)
+    dups = _dups(b, me)
+    assert len(dups) == 1, dups
+    (dc, dr), (fc, fr) = b.origin(dups[0]), b.origin(foe)
+    assert max(abs(dc - fc), abs(dr - fr)) == 1, "beside the foe"
+    assert _res(b, me, "Channel Divinity") == cd0 - 1
+    assert b.bm.get_agent_faction(dups[0]) == b.bm.get_agent_faction(me)
+    b.turn(me)
+    assert _res(b, me, "Channel Divinity") == cd0 - 1 and len(_dups(b, me)) == 1, "one illusion at a time"
+    # The illusion takes no turn, and fades once its cleric is down.
+    b.edit(me, hp_cur=0)
+    assert b.eng.run_npc_turn(b.bm, dups[0]) == rpg.FlowStatus.Completed
+    assert b.bm.placed_agents[dups[0]].removed_from_play
+    print("✅ test_trickery_cleric_invokes_duplicity_beside_the_foe passed")
+
+
+def test_trickery_duplicate_moves_to_flank():
+    b, me, foe = _duel(3, C.Cleric, cleric_subclass=rpg.ClericSubclass.TrickeryDomain, wis=16)
+    far = rpg.Cell(); far.col, far.row = 2, 5
+    assert b.eng.invoke_duplicity(b.bm, me, [far]) == 1
+    dup = _dups(b, me)[0]
+    b.turn(me)
+    (dc, dr), (fc, fr) = b.origin(dup), b.origin(foe)
+    assert max(abs(dc - fc), abs(dr - fr)) == 1, ("the illusion flanks the foe", b.origin(dup))
+    assert not b.eng.has_bonus_action(b.bm, me)
+    print("✅ test_trickery_duplicate_moves_to_flank passed")
+
+
+def test_glamour_bard_weaves_mantle_of_inspiration_once():
+    b, me, foe = _duel(3, C.Bard, ally_hp=40, bard_subclass=rpg.BardCollege.Glamour, cha=16)
+    uses0 = _res(b, me, "Bardic Inspiration")
+    b.turn(me)
+    assert b.stats(b.ally).temp_hp > 0, "the ally gains Temporary HP"
+    assert _res(b, me, "Bardic Inspiration") == uses0 - 1
+    assert b.eng.get_agent_conditions(b.bm, me).mantle_inspiration_used_this_combat
+    assert b.stats(b.ally).bardic_inspiration_die == 0, "Glamour keeps its uses for the Mantle"
+    b.turn(me)
+    assert _res(b, me, "Bardic Inspiration") == uses0 - 1, "once a combat"
+    print("✅ test_glamour_bard_weaves_mantle_of_inspiration_once passed")
+
+
+def test_glamour_bard_commands_under_mantle_of_majesty():
+    b, me, foe = _duel(6, C.Bard, ally_hp=40, bard_subclass=rpg.BardCollege.Glamour, cha=18)
+    _caster(b, me, 5, ["Command"])
+    b.edit(foe, wis=1)
+    maj0 = _res(b, me, "Mantle of Majesty")
+    b.turn(me)                                       # turn 1: Mantle of Inspiration
+    assert _res(b, me, "Mantle of Majesty") == maj0
+    lines = _logged_turn(b, me)                      # turn 2: the Mantle opens with a free Command
+    assert _res(b, me, "Mantle of Majesty") == maj0 - 1
+    assert b.stats(me).mantle_majesty_turns > 0
+    assert any("Command" in ln and "Halt" in ln for ln in lines), [ln for ln in lines if "Command" in ln]
+    slots = list(b.stats(me).spell_slots_remaining)
+    b.eng.tick_agent_conditions_for_caster(b.bm, me)   # the round passes: the Halt wears off
+    assert not b.eng.get_agent_conditions(b.bm, foe).incapacitated
+    lines = _logged_turn(b, me)                      # turn 3: Command again, no use, no slot
+    assert any("Command" in ln and "Halt" in ln for ln in lines)
+    assert _res(b, me, "Mantle of Majesty") == maj0 - 1
+    assert list(b.stats(me).spell_slots_remaining) == slots
+    assert b.eng.get_agent_conditions(b.bm, me).concentrating, "the Mantle's concentration holds"
+    print("✅ test_glamour_bard_commands_under_mantle_of_majesty passed")
+
+
+def _life_cleric(hurt):
+    """A Life Cleric (level 5: 25-HP pool) with two allies at 40 HP max, `hurt` of them at 5 HP."""
+    b = Board()
+    me = b.add("Cleric", 5, 5, faction=1, hp=40)
+    foe = b.add("Ogre", 6, 5, faction=2, hp=500)
+    allies = [b.add("A", 4, 5, faction=1, hp=40), b.add("B", 5, 4, faction=1, hp=40)]
+    for a in allies[:hurt]:
+        b.edit(a, hp_cur=5)
+    s = b.stats(me)
+    s.character_class = C.Cleric; s.char_level = 5; s.wis = 16
+    s.cleric_subclass = rpg.ClericSubclass.LifeDomain
+    s.initialize_class_resources(C.Cleric, 5)
+    b.eng.set_agent_stats(b.bm, me, s)
+    b.arm_melee(me)
+    b.automate(me)
+    return b, me, foe, allies
+
+
+def test_life_cleric_preserves_life():
+    b, me, foe, allies = _life_cleric(hurt=2)
+    cd0, hp0 = _res(b, me, "Channel Divinity"), b.stats(foe).hp_cur
+    d = b.turn(me)
+    assert _res(b, me, "Channel Divinity") == cd0 - 1
+    assert [b.stats(a).hp_cur for a in allies] == [20, 15], [b.stats(a).hp_cur for a in allies]   # 15 + 10 = the 25-HP pool
+    assert b.stats(foe).hp_cur == hp0, "Preserve Life is the turn's Action"
+    assert d.macro_text == "Preserve Life" and d.agent_idx == me
+    print("✅ test_life_cleric_preserves_life passed")
+
+
+def test_no_preserve_life_for_one_hurt_ally():
+    b, me, foe, allies = _life_cleric(hurt=1)
+    cd0 = _res(b, me, "Channel Divinity")
+    b.turn(me)
+    assert _res(b, me, "Channel Divinity") == cd0
+    print("✅ test_no_preserve_life_for_one_hurt_ally passed")
+
+
+def test_clockwork_sorcerer_wards_an_engaged_ally():
+    b, me, foe = _duel(6, C.Sorcerer, foe_col=9, ally_hp=40,
+                       sorcerer_subclass=rpg.SorcererSubclass.Clockwork, cha=16)
+    b.bm.set_agent_position(b.ally, _cell(8, 5))     # beside the foe, 15 ft from the Sorcerer
+    _caster(b, me, 5, ["Haste"])
+    a = rpg.SpellAction(); a.caster_idx = me; a.spell_idx = 0; a.slot_level = 3; a.target_indices = [b.ally]
+    assert b.eng.execute_spell(b.bm, a).valid
+    sp0 = _res(b, me, "Sorcery Points")
+    d = b.turn(me)
+    assert b.stats(b.ally).bastion_ward > 0, "the engaged ally is warded"
+    assert _res(b, me, "Sorcery Points") == sp0 - min(5, sp0)
+    assert d.macro_text == "Bastion of Law"
+    print("✅ test_clockwork_sorcerer_wards_an_engaged_ally passed")
+
+
+def _cell(col, row):
+    c = rpg.Cell(); c.col, c.row = col, row
+    return c
+
+
+def test_eldritch_knight_swaps_an_attack_for_a_cantrip():
+    b, me, foe = _duel(7, C.Fighter, fighter_subclass=rpg.FighterSubclass.EldritchKnight, intel=16)
+    _caster(b, me, 3, ["Fire Bolt", "Shocking Grasp"], slots=(4, 2))
+    lines = _logged_turn(b, me)
+    assert any("War Magic" in ln and "Shocking Grasp" in ln for ln in lines), \
+        [ln for ln in lines if "War Magic" in ln]
+    assert b.eng.get_agent_conditions(b.bm, me).war_magic_used
+    print("✅ test_eldritch_knight_swaps_an_attack_for_a_cantrip passed")
+
+
 if __name__ == "__main__":
     test_barbarian_declares_reckless_attack()
     test_brutal_strike_on_a_reckless_hit()
@@ -485,4 +657,13 @@ if __name__ == "__main__":
     test_soulknife_throws_the_second_blade()
     test_archfey_steps_away_from_an_adjacent_enemy()
     test_archfey_stays_put_with_no_enemy_adjacent()
+    test_moon_druid_wild_shapes_and_bites()
+    test_trickery_cleric_invokes_duplicity_beside_the_foe()
+    test_trickery_duplicate_moves_to_flank()
+    test_glamour_bard_weaves_mantle_of_inspiration_once()
+    test_glamour_bard_commands_under_mantle_of_majesty()
+    test_life_cleric_preserves_life()
+    test_no_preserve_life_for_one_hurt_ally()
+    test_clockwork_sorcerer_wards_an_engaged_ally()
+    test_eldritch_knight_swaps_an_attack_for_a_cantrip()
     print("\nAll NPC rider tests passed!")

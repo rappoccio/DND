@@ -964,6 +964,11 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         if (!has_living_targets &&
             (cond.concentrating_on == "Hunter's Mark" || cond.concentrating_on == "Hex"))
             has_living_targets = true;
+        // Mantle of Majesty / Unbreakable Majesty are the Bard's own appearance (mantle_majesty_turns /
+        // majestic_presence_turns end them above), never a condition on another creature (5c.3).
+        if (!has_living_targets &&
+            (cond.concentrating_on == "Mantle of Majesty" || cond.concentrating_on == "Unbreakable Majesty"))
+            has_living_targets = true;
         if (!has_living_targets) {
             log_("Concentration on {} dropped: no living targets remaining", cond.concentrating_on);
             cond.concentrating = false;
@@ -1909,6 +1914,22 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
             ctx_.npc_recording_ = false;   // a parked turn's actor died mid-park — stop the event stream too
             return FlowStatus::Completed;
         }
+        // An Invoke Duplicity illusion (5c.3) takes no turn of its own; it ends (RAW 2024) once its cleric
+        // is Incapacitated or down.
+        if (self.summon_spell == "Invoke Duplicity") {
+            const int c = self.summoner_idx;
+            const bool clericOk = c >= 0 && c < n && !bm.placedAgents()[static_cast<std::size_t>(c)].removed_from_play &&
+                                  bm.getAgentStats(c).hp_cur > 0 && [&] {
+                                      const auto cc = bm.getAgentConditions(c);
+                                      return !(cc.dead || cc.unconscious || cc.incapacitated || cc.paralyzed ||
+                                               cc.stunned || cc.petrified);
+                                  }();
+            if (!clericOk) {
+                bm.setAgentRemovedFromPlay(agent_idx, true);
+                log_("{} fades (its cleric can't keep it up)", agentName(bm, agent_idx));
+            }
+            return FlowStatus::Completed;
+        }
     }
 
     // Visual event stream (NpcVisualEvent): record everything this turn does so the GUI can play it
@@ -1970,11 +1991,26 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
         hasMacro = npc_.lastDecision().has_macro;
         macro    = npc_.lastDecision().macro;
     } else {
-        // Step 5c.3: Steps of the Fey away from an adjacent enemy, before the turn is decided, so the
-        // decision sees where the creature landed. A bystander (configured No-op) takes no step.
+        // Step 5c.3: the turn-start features (Steps of the Fey, Wild Shape, Invoke Duplicity, Mantle of
+        // Inspiration), before the turn is decided, so the decision sees where and what the creature now
+        // is. Preserve Life or Bastion of Law take the Action, and the turn ends there (its spare Bonus
+        // Action still goes below). A bystander (configured No-op) does none of it.
         if (freshTurn && bm.placedAgents()[static_cast<std::size_t>(agent_idx)].npc_automation_strategy !=
-                             NpcAutomationStrategy::NoOp)
-            npcTurnStartFeatures(bm, agent_idx);
+                             NpcAutomationStrategy::NoOp) {
+            const std::string spent = npcTurnStartFeatures(bm, agent_idx);
+            if (!spent.empty()) {
+                NpcDecision d{};
+                d.agent_idx  = agent_idx;
+                d.archetype  = npcClassifyArchetype(bm, agent_idx);
+                d.macro_text = spent;   // the trace / Playback HUD show the feature
+                npc_.lastDecision() = d;
+                npc_.turn() = NpcTurnState{};
+                npcSpareBonusAction(bm, agent_idx);
+                if (canCommandCompanion(bm, agent_idx)) (void)commandCompanion(bm, agent_idx);
+                ctx_.npc_recording_ = false;
+                return FlowStatus::Completed;
+            }
+        }
         npc_.lastDecision() = npcDecide(bm, agent_idx);   // the trace / Playback HUD read it back
         if (const std::exception_ptr err = takeNpcPolicyError()) {   // the policy threw: surface it
             ctx_.npc_recording_ = false;
@@ -2168,6 +2204,7 @@ bool CombatEngine::npcAttackable(const BattleMap& bm, int agent_idx, int target_
     if (target_idx < 0 || target_idx >= n || target_idx == agent_idx) return false;
     const PlacedAgent& t = agents[static_cast<std::size_t>(target_idx)];
     if (t.removed_from_play || t.on_deck)          return false;   // tombstoned / reserve: not in play
+    if (t.summon_spell == "Invoke Duplicity")      return false;   // an intangible illusion (5c.3)
     // Untouchable: out of reach. (Not the Forcecage seal — a boxed NPC still wants its enemies, to
     // teleport toward them; its attacks are filtered by availableAttacks / resolveAttack.)
     if (rules::untouchableApart(bm, agent_idx, target_idx)) return false;
@@ -2189,6 +2226,7 @@ bool CombatEngine::npcIsCaster(const BattleMap& bm, int idx) const noexcept
     // An item-granted spell counts only while its item can pay for it (ENSPELLED E5): a fighter whose
     // Mace of Terror is spent goes back to fighting like one, rather than kiting as a "caster".
     if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
+    if (rules::wildShapeBarsSpells(bm.getAgentStats(idx))) return false;   // a beast form fights as one
     const std::set<std::string>& ignore = npcClassificationIgnore();
     const PlacedAgent& pa = bm.placedAgents()[static_cast<std::size_t>(idx)];
     for (const Spell& sp : bm.getAgentSpells(idx)) {
@@ -2851,6 +2889,12 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
             // Step 5b A3: the free buffs that ride on the Attack action (Sacred Weapon, Vow of Enmity on
             // this target). Each checks it isn't already running, so a later swing or a resume adds nothing.
             npcAttackActionBuffs(bm, agent_idx, st.target_idx, st.weapon_idx);
+            // Step 5c.3: an Eldritch Knight's War Magic turns the Attack action's first swing into a cantrip.
+            if (st.swings == 0 && npcTryWarMagic(bm, agent_idx, st.target_idx)) {
+                ++st.swings;
+                --st.attacks_remaining;
+                continue;
+            }
             npcBeforeSwing(bm, agent_idx, st.weapon_idx);   // Step 5c C3: Reckless Attack
             ++st.swings;
             Attack a;

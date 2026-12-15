@@ -549,13 +549,16 @@ def begin_combat(app):
         # Also clear Warrior of the Elements' Elemental Attunement (a per-encounter marker; the
         # unarmed damage override it sets is reset in initializeClassResources). Re-activate each combat.
         # Bugbear Surprise Attack (MORE_SPECIES_PLAN.md D13) is once per combat: re-armed here too.
-        # An automated Fighter's once-a-combat Action Surge (Step 5c C5) re-arms with them.
+        # An automated Fighter's once-a-combat Action Surge (Step 5c C5) re-arms with them, and so
+        # does an automated Glamour Bard's turn-1 Mantle of Inspiration (5c.3).
         if (cond.has_taken_turn_this_combat or cond.elemental_attunement_active
-                or cond.surprise_attack_used or cond.action_surge_used_this_combat):
+                or cond.surprise_attack_used or cond.action_surge_used_this_combat
+                or cond.mantle_inspiration_used_this_combat):
             cond.has_taken_turn_this_combat = False
             cond.elemental_attunement_active = False
             cond.surprise_attack_used = False
             cond.action_surge_used_this_combat = False
+            cond.mantle_inspiration_used_this_combat = False
             app.combat.set_agent_conditions(app.bm, i, cond)
     # A lair creature's Lair entry at count 20 (lair.py): turn_idx stays 0, so it can act first.
     lair.ensure_entry(app, shift=False)

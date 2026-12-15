@@ -3562,6 +3562,7 @@ std::vector<int> CombatEngine::castableSpellIndices(
     const PlacedAgent& pa = agents[static_cast<std::size_t>(agent_idx)];
     const Agent::Stats& stats = pa.agent->getStats();
     const auto& spells = pa.spells;
+    if (rules::wildShapeBarsSpells(stats)) return result;
 
     for (size_t i = 0; i < spells.size(); ++i) {
         const Spell& spell = spells[i];

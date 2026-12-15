@@ -18,6 +18,13 @@
 //    · npcMonkBonusAction, after the Attack action: Flurry of Blows (Open Hand Technique, Mercy's
 //      Hand of Healing in place of a strike), else a standalone Hand of Healing, else Martial Arts.
 //  npcAfterSwing also spends Stunning Strike and Hand of Harm.
+//  and (5c.3) around the turn:
+//    · npcTurnStartFeatures, on a fresh turn before the decision: Steps of the Fey, Moon Wild Shape,
+//      Invoke Duplicity, Mantle of Inspiration (Bonus Actions), then Preserve Life or Bastion of Law,
+//      which take the Action and end the turn;
+//    · npcSpareBonusAction, when the turn leaves its Bonus Action unspent: Healing Light, War Priest,
+//      the second Psychic Blade, Bardic Inspiration, Mantle of Majesty's Command, moving the duplicate;
+//    · npcTryWarMagic, on the Attack action's first swing: an Eldritch Knight's cantrip in its place.
 //
 //  Each reads the flags the attack's resolution left on the attacker (`*_available`), so it only
 //  ever spends what the engine offered for that swing, then clears whatever it passed over: an
@@ -32,8 +39,13 @@
 #include "combat_internal.hpp"
 #include "rules.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <fstream>
+#include <utility>
 #include <format>
 #include <limits>
 #include <string>
@@ -90,6 +102,19 @@ bool onBoardR(const BattleMap& bm, int i)
     if (i < 0 || i >= static_cast<int>(agents.size())) return false;
     const PlacedAgent& p = agents[static_cast<std::size_t>(i)];
     return !p.removed_from_play && !p.on_deck && !bm.getAgentConditions(i).dead;
+}
+
+// Can an illusion be spawned on `cell`? As BattleMap::spawnAgent: no living creature's footprint
+// there (a corpse or a tombstone doesn't block; a downed body does).
+bool spawnCellFree(const BattleMap& bm, Cell cell)
+{
+    for (const PlacedAgent& p : bm.placedAgents()) {
+        if (p.removed_from_play || p.agent->getConditions().dead) continue;
+        const int ps = p.agent->getSize();
+        if (cell.col >= p.origin.col && cell.col < p.origin.col + ps &&
+            cell.row >= p.origin.row && cell.row < p.origin.row + ps) return false;
+    }
+    return true;
 }
 
 int chaModR(const Agent::Stats& s)
@@ -541,13 +566,12 @@ bool CombatEngine::npcSpendBardicDieOnMiss(BattleMap& bm, const Attack& action, 
 // the Bonus Action, to the cell within 30 ft it can see that lies farthest from the nearest enemy
 // (ties: the shorter step), at least 10 ft from every enemy. Rider (script silent): Refreshing Step
 // below level 6, Dreadful Step from 6 (the adjacent enemies are left at the departure square).
-void CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
+bool CombatEngine::npcTryStepsOfTheFey(BattleMap& bm, int idx)
 {
-    if (!aliveInPlay(bm, idx) || !canActR(bm, idx)) return;
     const Agent::Stats s = bm.getAgentStats(idx);
     if (!s.hasClass(CharacterClass::Warlock) || s.warlock_subclass != ArchfeyPath ||
         s.classLevel(CharacterClass::Warlock) < 3 || resourceLeftR(s, "Steps of the Fey") <= 0 ||
-        !hasBonusAction(bm, idx)) return;
+        !hasBonusAction(bm, idx)) return false;
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
@@ -560,7 +584,7 @@ void CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
         const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
         if (footprintDistance(me.origin, ms, e.origin, e.agent->getSize()) <= 1) adjacent = true;
     }
-    if (!adjacent) return;
+    if (!adjacent) return false;
 
     constexpr int kRangeCells = 30 / 5;
     bool found = false;
@@ -583,10 +607,343 @@ void CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
             best = c; bestNear = near; bestSteps = steps; found = true;
         }
     }
-    if (!found) return;
+    if (!found) return false;
     const int effect = s.classLevel(CharacterClass::Warlock) >= 6 ? 4 : 1;
-    if (stepsOfTheFey(bm, idx, best.col, best.row, effect))
-        recordNpcAnnounce(idx, -1, std::format("{} steps away through the Feywild!", agentName(bm, idx)));
+    if (!stepsOfTheFey(bm, idx, best.col, best.row, effect)) return false;
+    recordNpcAnnounce(idx, -1, std::format("{} steps away through the Feywild!", agentName(bm, idx)));
+    return true;
+}
+
+
+// Moon Druid, Wild Shape (Turn script: "Wild Shape (Circle Forms) → Melee Attacks in beast form; Wild
+// Shape again when the form drops"): a Bonus Action, when an enemy is in play. The form: the beast in
+// beast_forms.json with the most HP (then AC) within Circle Forms' CR (druid level ÷ 3, rounded down)
+// and, below level 8, without a fly speed. Its first attack becomes the form's weapon (as the GUI's
+// menu). In a form, it shapes again only once the form's Temporary HP are gone.
+bool CombatEngine::npcTryWildShape(BattleMap& bm, int idx)
+{
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Druid) || s.druid_circle != CircleOfMoon ||
+        s.classLevel(CharacterClass::Druid) < 3 || resourceLeftR(s, "Wild Shape") <= 0 ||
+        !hasBonusAction(bm, idx)) return false;
+    if (s.wild_shape_active && (!s.transform_spell.empty() || s.temp_hp > 0)) return false;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    bool foe = false;
+    for (int j = 0; j < n && !foe; ++j) foe = npcAttackable(bm, idx, j);
+    if (!foe) return false;
+
+    nlohmann::json beasts;
+    for (const char* path : {"beast_forms.json", "./beast_forms.json", "../gui/beast_forms.json"}) {
+        try {
+            std::ifstream f(path);
+            if (f.is_open()) { f >> beasts; break; }
+        } catch (...) {}
+    }
+    if (!beasts.is_array()) return false;
+    const int lvl = s.classLevel(CharacterClass::Druid);
+    const double cap = static_cast<double>(lvl / 3);
+    const nlohmann::json* best = nullptr;
+    for (const auto& b : beasts) {
+        if (b.value("cr", 99.0) > cap + 1e-9) continue;
+        if (lvl < 8 && b.value("fly_speed", false)) continue;
+        if (!b.contains("attacks") || !b["attacks"].is_array() || b["attacks"].empty()) continue;
+        if (!best || b.value("hp", 0) > best->value("hp", 0) ||
+            (b.value("hp", 0) == best->value("hp", 0) && b.value("ac", 0) > best->value("ac", 0)))
+            best = &b;
+    }
+    if (!best) return false;
+    const nlohmann::json& atk = (*best)["attacks"][0];
+    Weapon w;
+    w.name       = atk.value("name", std::string("Bite"));
+    w.type       = WeaponType::Melee;
+    w.reach_ft   = 5;
+    w.proficient = true;
+    const std::string dtype = atk.value("damage_type", std::string("Piercing"));
+    if (const auto it = physicalDamageMap.find(dtype); it != physicalDamageMap.end()) {
+        PhysicalDamageRoll r;
+        r.type = it->second;
+        r.num_dice = atk.value("num_dice", 1);
+        r.die_size = atk.value("die_size", 6);
+        w.physicalDamageRolls.push_back(r);
+    } else if (const auto mt = magicDamageMap.find(dtype); mt != magicDamageMap.end()) {
+        MagicDamageRoll r;
+        r.type = mt->second;
+        r.num_dice = atk.value("num_dice", 1);
+        r.die_size = atk.value("die_size", 6);
+        w.magicDamageRolls.push_back(r);
+    }
+    if (atk.contains("condition_rider") && atk["condition_rider"].is_string())
+        w.condition_rider = atk["condition_rider"].get<std::string>();
+
+    const std::string form = best->value("name", std::string());
+    if (s.wild_shape_active) deactivateWildShape(bm, idx);   // using Wild Shape again ends the old form
+    if (!activateWildShape(bm, idx, form, {w, Weapon{}, Weapon{}})) return false;
+    (void)spendBonusAction(bm, idx);
+    log_("{}: Wild Shape — becomes a {}", agentName(bm, idx), form);
+    recordNpcAnnounce(idx, -1, std::format("{} becomes a {}!", agentName(bm, idx), form));
+    return true;
+}
+
+// Trickery Domain, Invoke Duplicity (Turn script: "Turn 1: Invoke Duplicity → Hold Person …"): a Bonus
+// Action when the cleric has no illusion standing. Script silent on where: beside the enemy nearest the
+// cleric (Improved Duplicity, level 17: one beside each of the four nearest), on the free cell within
+// 30 ft in sight nearest the cleric.
+bool CombatEngine::npcTryInvokeDuplicity(BattleMap& bm, int idx)
+{
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Cleric) || s.cleric_subclass != TrickeryDomain ||
+        s.classLevel(CharacterClass::Cleric) < 3 || resourceLeftR(s, "Channel Divinity") <= 0 ||
+        !hasBonusAction(bm, idx)) return false;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    for (int j = 0; j < n; ++j) {
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        if (p.summoner_idx == idx && !p.removed_from_play && p.summon_spell == "Invoke Duplicity") return false;
+    }
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int ms = me.agent->getSize();
+    std::vector<std::pair<int, int>> foes;   // (distance, index)
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, idx, j)) continue;
+        const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+        foes.emplace_back(footprintDistance(me.origin, ms, e.origin, e.agent->getSize()), j);
+    }
+    std::sort(foes.begin(), foes.end());
+    const std::size_t cap = s.classLevel(CharacterClass::Cleric) >= 17 ? 4 : 1;
+    std::vector<Cell> cells;
+    for (const auto& [dist, j] : foes) {
+        if (cells.size() >= cap) break;
+        (void)dist;
+        const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+        const int es = e.agent->getSize();
+        bool found = false;
+        Cell pick{};
+        double pickD = 0.0;
+        for (int c = e.origin.col - 1; c <= e.origin.col + es; ++c)
+        for (int r = e.origin.row - 1; r <= e.origin.row + es; ++r) {
+            const Cell cell{c, r, e.origin.z};
+            if (footprintDistance(cell, 1, e.origin, es) != 1) continue;
+            if (std::find(cells.begin(), cells.end(), cell) != cells.end()) continue;
+            const double dx = c - me.origin.col, dy = r - me.origin.row;
+            const double d = std::sqrt(dx * dx + dy * dy);
+            if (d * 5.0 > 30.0 + 1e-6) continue;
+            if (!isValidTeleportDestination(bm, c, r) || !spawnCellFree(bm, cell)) continue;
+            if (!bm.hasLineOfSight(me.origin, ms, cell, 1)) continue;
+            if (!found || d < pickD) { pick = cell; pickD = d; found = true; }
+        }
+        if (found) cells.push_back(pick);
+    }
+    if (cells.empty()) return false;
+    const int placed = invokeDuplicity(bm, idx, cells);
+    if (placed <= 0) return false;
+    recordNpcAnnounce(idx, -1, std::format("{} conjures an illusory duplicate!", agentName(bm, idx)));
+    return true;
+}
+
+// Glamour, Mantle of Inspiration (Turn script: "Turn 1: Mantle of Inspiration → Command"): once a
+// combat, a Bonus Action and a Bardic Inspiration use, on its first turn with an ally in range. Script
+// silent on who: up to CHA modifier allies within 60 ft in sight, those beside an enemy first, then the
+// nearest. The recipients' reaction move isn't taken.
+bool CombatEngine::npcTryMantleOfInspiration(BattleMap& bm, int idx)
+{
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Bard) || s.bard_subclass != GlamourPath ||
+        s.classLevel(CharacterClass::Bard) < 3 || resourceLeftR(s, "Bardic Inspiration") <= 0 ||
+        !hasBonusAction(bm, idx) || bm.getAgentConditions(idx).mantle_inspiration_used_this_combat) return false;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int ms = me.agent->getSize();
+    std::vector<std::pair<int, int>> ranked;   // (score, index)
+    for (int j = 0; j < n; ++j) {
+        if (j == idx || !areAllies(bm, idx, j) || !aliveInPlay(bm, j)) continue;
+        const PlacedAgent& pj = agents[static_cast<std::size_t>(j)];
+        if (pj.summon_spell == "Invoke Duplicity") continue;
+        const int d = footprintDistance(me.origin, ms, pj.origin, pj.agent->getSize());
+        if (d * 5 > 60 || !bm.hasLineOfSight(me.origin, ms, pj.origin, pj.agent->getSize())) continue;
+        bool engaged = false;
+        for (int k = 0; k < n && !engaged; ++k) {
+            if (!npcAttackable(bm, idx, k)) continue;
+            const PlacedAgent& pk = agents[static_cast<std::size_t>(k)];
+            engaged = footprintDistance(pj.origin, pj.agent->getSize(), pk.origin, pk.agent->getSize()) <= 1;
+        }
+        ranked.emplace_back((engaged ? 0 : 1000) + d, j);
+    }
+    if (ranked.empty()) return false;
+    std::sort(ranked.begin(), ranked.end());
+    const std::size_t cap = static_cast<std::size_t>(std::max(1, dndMod(s.cha)));
+    std::vector<int> targets;
+    for (const auto& [score, j] : ranked) {
+        (void)score;
+        if (targets.size() >= cap) break;
+        targets.push_back(j);
+    }
+    if (bardMantleOfInspiration(bm, idx, targets) <= 0) return false;
+    Agent::Conditions c = bm.getAgentConditions(idx);
+    c.mantle_inspiration_used_this_combat = true;
+    bm.setAgentConditions(idx, c);
+    (void)spendBonusAction(bm, idx);
+    recordNpcAnnounce(idx, -1, std::format("{} weaves a Mantle of Inspiration!", agentName(bm, idx)));
+    return true;
+}
+
+// Life Domain, Preserve Life (Turn script: "Preserve Life when two or more allies are below half HP"):
+// the Action and a Channel Divinity use, when two or more allies (itself not counted) within its 30 ft
+// are below half HP and can be healed. The pool goes to the lowest HP fraction first, itself included.
+bool CombatEngine::npcTryPreserveLife(BattleMap& bm, int idx)
+{
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Cleric) || s.cleric_subclass != LifeDomain ||
+        s.classLevel(CharacterClass::Cleric) < 3 || resourceLeftR(s, "Channel Divinity") <= 0 ||
+        bm.getAgentConditions(idx).action_used) return false;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const Cell o = agents[static_cast<std::size_t>(idx)].origin;
+    std::vector<std::pair<float, int>> hurt;
+    int others = 0;
+    for (int j = 0; j < n; ++j) {
+        if (j != idx && !areAllies(bm, idx, j)) continue;
+        if (!onBoardR(bm, j)) continue;
+        if (agents[static_cast<std::size_t>(j)].summon_spell == "Invoke Duplicity") continue;
+        const Cell p = agents[static_cast<std::size_t>(j)].origin;
+        const double dx = p.col - o.col, dy = p.row - o.row;
+        if (std::sqrt(dx * dx + dy * dy) * 5.0 > 30.0) continue;   // usePreserveLife's own reach
+        const Agent::Stats js = bm.getAgentStats(j);
+        if (js.is_undead || js.cant_heal || js.hp_max <= 0 || js.hp_cur >= js.hp_max / 2) continue;
+        hurt.emplace_back(static_cast<float>(js.hp_cur) / static_cast<float>(js.hp_max), j);
+        if (j != idx) ++others;
+    }
+    if (others < 2) return false;
+    std::sort(hurt.begin(), hurt.end());
+    std::vector<int> order;
+    for (const auto& [frac, j] : hurt) { (void)frac; order.push_back(j); }
+    const PreserveLifeResult r = usePreserveLife(bm, idx, order);
+    if (!r.valid) return false;
+    Agent::Conditions c = bm.getAgentConditions(idx);
+    c.action_used = true;
+    bm.setAgentConditions(idx, c);
+    recordNpcAnnounce(idx, -1, std::format("{} channels Preserve Life ({} HP)!", agentName(bm, idx), r.spent));
+    return true;
+}
+
+// Clockwork Sorcerer, Bastion of Law (Turn script: "… else a cantrip; Bastion of Law on an ally"):
+// script silent on when, so in place of the cantrip: the Action, while its concentration spell (Haste)
+// runs and Aid isn't due (two or more allies hurt with Aid castable). An ally within 30 ft in sight,
+// beside an enemy and with no ward, the lowest HP fraction first; as many Sorcery Points as it has, up
+// to 5.
+bool CombatEngine::npcTryBastionOfLaw(BattleMap& bm, int idx)
+{
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Sorcerer) || s.sorcerer_subclass != SorcererSubclass::ClockworkPath ||
+        s.classLevel(CharacterClass::Sorcerer) < 6 || resourceLeftR(s, "Sorcery Points") <= 0) return false;
+    const Agent::Conditions mc = bm.getAgentConditions(idx);
+    if (mc.action_used || !mc.concentrating) return false;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int ms = me.agent->getSize();
+
+    int hurtAllies = 0;
+    bool aidCastable = false;
+    {
+        const auto spells = bm.getAgentSpells(idx);
+        for (int si : npcCastableSpells(bm, idx))
+            if (spells[static_cast<std::size_t>(si)].name == "Aid") aidCastable = true;
+    }
+    int pick = -1;
+    float pickFrac = 2.0f;
+    for (int j = 0; j < n; ++j) {
+        if (j == idx || !areAllies(bm, idx, j) || !aliveInPlay(bm, j)) continue;
+        const PlacedAgent& pj = agents[static_cast<std::size_t>(j)];
+        if (pj.summon_spell == "Invoke Duplicity") continue;
+        const Agent::Stats js = bm.getAgentStats(j);
+        if (js.hp_cur < js.hp_max) ++hurtAllies;
+        if (js.bastion_ward > 0) continue;
+        const int pjs = pj.agent->getSize();
+        if (footprintDistance(me.origin, ms, pj.origin, pjs) * 5 > 30) continue;
+        if (!bm.hasLineOfSight(me.origin, ms, pj.origin, pjs)) continue;
+        bool engaged = false;
+        for (int k = 0; k < n && !engaged; ++k) {
+            if (!npcAttackable(bm, idx, k)) continue;
+            const PlacedAgent& pk = agents[static_cast<std::size_t>(k)];
+            engaged = footprintDistance(pj.origin, pjs, pk.origin, pk.agent->getSize()) <= 1;
+        }
+        if (!engaged) continue;
+        const float frac = js.hp_max > 0 ? static_cast<float>(js.hp_cur) / static_cast<float>(js.hp_max) : 1.0f;
+        if (frac < pickFrac) { pickFrac = frac; pick = j; }
+    }
+    if (pick < 0 || (aidCastable && hurtAllies >= 2)) return false;
+    const int sp = std::min(5, resourceLeftR(s, "Sorcery Points"));
+    if (activateBastionOfLaw(bm, idx, pick, sp) < 0) return false;
+    Agent::Conditions c = bm.getAgentConditions(idx);
+    c.action_used = true;
+    bm.setAgentConditions(idx, c);
+    recordNpcAnnounce(idx, pick, std::format("{} wards {} with a Bastion of Law!", agentName(bm, idx),
+                                             agentName(bm, pick)));
+    return true;
+}
+
+// Eldritch Knight, War Magic (Turn script: "Melee Attacks (War Magic swaps one attack for a cantrip)"):
+// the Attack action's first swing becomes a damage cantrip at the same target. Script silent on which:
+// the most damage dice, skipping a ranged spell attack while an enemy is beside it (Disadvantage), so
+// Shocking Grasp in melee and Fire Bolt at range.
+bool CombatEngine::npcTryWarMagic(BattleMap& bm, int idx, int target_idx)
+{
+    if (!canUseWarMagic(bm, idx) || !npcAttackable(bm, idx, target_idx)) return false;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const PlacedAgent& tp = agents[static_cast<std::size_t>(target_idx)];
+    const int ms = me.agent->getSize();
+    const int dist = footprintDistance(me.origin, ms, tp.origin, tp.agent->getSize());
+    bool engaged = false;
+    for (int k = 0; k < n && !engaged; ++k) {
+        if (!npcAttackable(bm, idx, k)) continue;
+        const PlacedAgent& pk = agents[static_cast<std::size_t>(k)];
+        engaged = footprintDistance(me.origin, ms, pk.origin, pk.agent->getSize()) <= 1;
+    }
+    const auto spells = bm.getAgentSpells(idx);
+    int best = -1;
+    int bestDice = 0;
+    for (int si : availableWarMagicSpells(bm, idx)) {
+        const Spell& sp = spells[static_cast<std::size_t>(si)];
+        if (sp.level != 0 || sp.type != Spell::Harm || sp.geometry != Spell::Single) continue;
+        int dice = 0;
+        for (const auto& r : sp.magic_damage_rolls)    dice += r.num_dice * (r.die_size + 1);
+        for (const auto& r : sp.physical_damage_rolls) dice += r.num_dice * (r.die_size + 1);
+        if (dice <= 0 || dist * 5 > std::max(5, sp.range)) continue;
+        if (engaged && sp.attack_type == Spell::AttackRoll && sp.range > 5) continue;
+        if (!bm.hasLineOfSight(me.origin, ms, tp.origin, tp.agent->getSize())) continue;
+        if (dice > bestDice) { bestDice = dice; best = si; }
+    }
+    if (best < 0) return false;
+    markWarMagicUsed(bm, idx);
+    SpellAction a;
+    a.caster_idx     = idx;
+    a.spell_idx      = best;
+    a.slot_level     = 0;
+    a.target_indices = {target_idx};
+    a.aoe_col        = tp.origin.col;
+    a.aoe_row        = tp.origin.row;
+    const std::string name = spells[static_cast<std::size_t>(best)].name;
+    log_("{}: War Magic — casts {} at {} in place of an attack", agentName(bm, idx), name, agentName(bm, target_idx));
+    renderAttack(idx, target_idx);
+    recordNpcAnnounce(idx, target_idx, std::format("{} casts {} at {} (War Magic)!", agentName(bm, idx), name,
+                                                   agentName(bm, target_idx)));
+    (void)resolveCast(bm, a);
+    return true;
+}
+
+std::string CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
+{
+    if (!aliveInPlay(bm, idx) || !canActR(bm, idx)) return {};
+    // The Bonus Action features: each needs the Bonus Action, so at most one fires.
+    (void)(npcTryStepsOfTheFey(bm, idx) || npcTryWildShape(bm, idx) || npcTryInvokeDuplicity(bm, idx) ||
+           npcTryMantleOfInspiration(bm, idx));
+    // The Action features: the turn ends after one.
+    if (npcTryPreserveLife(bm, idx)) return "Preserve Life";
+    if (npcTryBastionOfLaw(bm, idx)) return "Bastion of Law";
+    return {};
 }
 
 // The Bonus Action a completed turn left unspent, in a fixed order; each takes it only when it has a
@@ -717,6 +1074,89 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
             (void)spendBonusAction(bm, idx);
             recordNpcAnnounce(idx, pick, std::format("{} inspires {}!", agentName(bm, idx), agentName(bm, pick)));
             return;
+        }
+    }
+
+    // Glamour, Mantle of Majesty ("later turns … else Command"): from level 6, after the turn-1 Mantle of
+    // Inspiration. Opened when not concentrating (it is Concentration), then a free Command each turn as
+    // the Bonus Action, while the turn left it unspent (Healing Word comes first). Script silent on the
+    // target and word: the enemy with the most HP within 60 ft in sight that can still act, Halt.
+    if (s.hasClass(CharacterClass::Bard) && s.bard_subclass == GlamourPath && s.classLevel(CharacterClass::Bard) >= 6) {
+        const Agent::Conditions mc = bm.getAgentConditions(idx);
+        const bool open = s.mantle_majesty_turns > 0;
+        const bool canOpen = !open && resourceLeftR(s, "Mantle of Majesty") > 0 &&
+                             mc.mantle_inspiration_used_this_combat && !mc.concentrating;
+        const auto spells = bm.getAgentSpells(idx);
+        int command = -1;
+        for (int i = 0; i < static_cast<int>(spells.size()) && command < 0; ++i)
+            if (spells[static_cast<std::size_t>(i)].name == "Command") command = i;
+        if ((open || canOpen) && command >= 0) {
+            int t = -1;
+            for (int j = 0; j < n; ++j) {
+                if (!npcAttackable(bm, idx, j) || !sees(j) || cells(j) * 5 > 60) continue;
+                if (!canActR(bm, j)) continue;
+                if (t < 0 || bm.getAgentStats(j).hp_cur > bm.getAgentStats(t).hp_cur) t = j;
+            }
+            if (t >= 0 && (open || activateMantleOfMajesty(bm, idx))) {
+                SpellAction a;
+                a.caster_idx     = idx;
+                a.spell_idx      = command;
+                a.slot_level     = 1;
+                a.free_cast      = true;
+                a.command_word   = 3;   // Halt
+                a.target_indices = {t};
+                const Cell o     = agents[static_cast<std::size_t>(t)].origin;
+                a.aoe_col        = o.col;
+                a.aoe_row        = o.row;
+                recordNpcAnnounce(idx, t, std::format("{} commands {}: Halt! (Mantle of Majesty)", agentName(bm, idx),
+                                                      agentName(bm, t)));
+                (void)resolveCast(bm, a);
+                (void)spendBonusAction(bm, idx);
+                return;
+            }
+        }
+    }
+
+    // Trickery Domain, moving the Invoke Duplicity illusion (script silent): when the cleric stands beside
+    // an enemy the illusion isn't beside, to the free cell beside that enemy within the illusion's 30 ft,
+    // nearest the illusion, so the two flank it (Advantage). The weakest such enemy first.
+    if (s.hasClass(CharacterClass::Cleric) && s.cleric_subclass == TrickeryDomain &&
+        s.classLevel(CharacterClass::Cleric) >= 3) {
+        int dup = -1;
+        for (int j = 0; j < n && dup < 0; ++j) {
+            const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+            if (p.summoner_idx == idx && !p.removed_from_play && p.summon_spell == "Invoke Duplicity") dup = j;
+        }
+        if (dup >= 0) {
+            const PlacedAgent& d = agents[static_cast<std::size_t>(dup)];
+            int foe = -1;
+            for (int j = 0; j < n; ++j) {
+                if (!npcAttackable(bm, idx, j) || cells(j) > 1) continue;
+                const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+                if (footprintDistance(d.origin, 1, e.origin, e.agent->getSize()) <= 1) { foe = -1; break; }
+                if (foe < 0 || bm.getAgentStats(j).hp_cur < bm.getAgentStats(foe).hp_cur) foe = j;
+            }
+            if (foe >= 0) {
+                const PlacedAgent& e = agents[static_cast<std::size_t>(foe)];
+                const int es = e.agent->getSize();
+                bool found = false;
+                Cell pick{};
+                int pickD = 0;
+                for (int c = e.origin.col - 1; c <= e.origin.col + es; ++c)
+                for (int r = e.origin.row - 1; r <= e.origin.row + es; ++r) {
+                    const Cell cell{c, r, e.origin.z};
+                    if (footprintDistance(cell, 1, e.origin, es) != 1) continue;
+                    const int dd = std::max(std::abs(c - d.origin.col), std::abs(r - d.origin.row));
+                    if (dd * 5 > 30 || !isValidTeleportDestination(bm, c, r) || !spawnCellFree(bm, cell)) continue;
+                    if (!found || dd < pickD) { pick = cell; pickD = dd; found = true; }
+                }
+                if (found && moveDuplicate(bm, idx, dup, pick.col, pick.row)) {
+                    (void)spendBonusAction(bm, idx);
+                    recordNpcAnnounce(idx, foe, std::format("{}'s duplicate flanks {}!", agentName(bm, idx),
+                                                            agentName(bm, foe)));
+                    return;
+                }
+            }
         }
     }
 }
