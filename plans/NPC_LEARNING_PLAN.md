@@ -662,7 +662,107 @@ before Step 6 trains anything.
 (C6) → 5c.3 script data + executor (C2, C8) → 5c.4 re-measure + close-out (C11, C12).
 
 All four open points settled by the user 2026-12-14 (C1 yes; C3 random, Reckless always;
-C4 random; C7 lowest slot, highest on a crit). **Next: 5c.0 audit.**
+C4 random; C7 lowest slot, highest on a crit). **5c.0 audit done 2026-12-14 (below); the gaps
+go back to the user to scope before 5c.1.**
+
+#### 5c.0 audit (C9, C10), 2026-12-14, read from source at bb56fb4
+
+How automated turns reach a feature today: the **5b buff phase** (`combat_npc_buffs.cpp`), the
+**weapon executor** (`runWeaponTurn`), the **caster planners** (`npcPlan*Cast`), **resolution**
+(passive riders applied inside attack/spell resolution), and **reaction windows**, which the arena
+answers with the first non-Skip option (`arena.auto_reaction`). On-hit riders that the GUI offers as
+buttons are only flagged `*_available` on the attacker; no automated path spends them.
+
+**Already done by automation** (no 5c work):
+- Buff phase: Rage, Rage of the Wilds, Starry Form, Wrath of the Sea, Tides of Chaos, Innate
+  Sorcery, Hunter's Mark, Hex; Sacred Weapon and Vow of Enmity on the Attack action.
+- Resolution (passive): Frenzy, Divine Fury, Sneak Attack, Assassinate's advantage, Colossus Slayer,
+  Elemental Affinity, Potent Cantrip, Radiant Soul, Agonizing Blast, Dreadful Strike / Dread
+  Ambusher, Horde Breaker, Aura of Warding, Improved Critical.
+- Reaction windows: Shield, Counterspell, Cutting Words, Warding Flare, Restore Balance, Branches
+  of the Tree, Vitality of the Tree (arena picks the target), Guided Strike.
+- Turn code: Primal Companion command (unspent bonus action), Misty Wanderer, Cunning Action Hide
+  (PreferHide route B), Disengage / Dash macros, heals on an ally below half HP (Level 4's threshold).
+
+**Engine has it, automation never uses it** (5c work):
+- *Class riders, C3–C7 as frozen:* Reckless Attack and Brutal Strike (the `CombatDecider` hooks
+  default to no, and the arena sets no decider); Battle Master maneuvers; Divine Smite (flagged
+  available, never spent); **Action Surge exists only in the Python GUI** (`actions.py` /
+  `app_attacks.py`), so C1's "shared C++ turn code" means porting it into the engine first;
+  Metamagic (engine supports Careful / Empowered / Extended, no automated caller).
+- *On-hit riders, not covered by C3–C7:* Stunning Strike, Open Hand Technique, Hand of Harm,
+  Psionic Strike, Inspiring Smite.
+- *Bonus actions:* Flurry of Blows, **War Priest (Python GUI only, like Action Surge)**, Bardic
+  Inspiration, Healing Light, Hand of Healing, Shadow Step, Psychic Blades' bonus strike.
+- *Actions / features:* Moon Wild Shape, Mantle of Inspiration, Mantle of Majesty, Preserve Life,
+  Invoke Duplicity, Elemental Burst, Bastion of Law, Steps of the Fey Misty Step, War Magic.
+- *Reactions not offered through a window* (so the arena can't take them): Protective Field,
+  Beguiling Twist, Portent (`usePortentDie` exists, GUI-driven).
+
+**Not in the engine at all:** Sculpt Spells (only Careful Spell's `careful_targets` exists),
+Projected Ward, and Call Lightning's re-bolt (`spells.json` has it as a one-shot single-target
+DEX save; RAW it is an area that re-bolts each turn as an action).
+
+**C10 engine checks:**
+- **Haste:** the engine grants the extra action on the casting turn (`haste_action_available` is
+  set when the Hasted condition lands). Automation never spends it; only the GUI's Haste Action
+  button does. So the EK turn-1 script needs a 5c executor step.
+- **Upcast Hold Person:** the engine takes the extra targets
+  (`num_targets + (slot − level) × targets_per_upcast_level`) when the caller passes them and the
+  slot. Automation doesn't: `npcPlanControlCast` treats a Multiple control spell as single-target,
+  `npcForcedCastPlan` fills extra targets only for heals and buffs, and `npcCastSlotLevel` always
+  spends the lowest slot. Needs C2's `upcast: max` plus a multi-target control plan.
+- **Area targeting (Hypnotic Pattern, Spike Growth, Hunger of Hadar):** the planners aim at each
+  enemy's cell and maximise **enemies − allies** inside the area (`npcAreaNetEnemies`), so an ally
+  inside is a penalty, not a veto. The script says "no ally inside"; whether to make it a hard veto
+  is for the user.
+
+#### Amendment 2026-12-15: the audit's gaps are all in scope (C13–C16, user)
+
+| #   | Decision |
+| --- | -------- |
+| C13 | **Port Action Surge and War Priest** from the Python GUI into the engine, so the shared C++ turn code can use them (C1). The GUI buttons call the engine entry points afterwards. |
+| C14 | **Every "engine has it, automation never uses it" item is automated in 5c:** the on-hit riders (Stunning Strike, Open Hand Technique, Hand of Harm, Psionic Strike, Inspiring Smite), the bonus actions (Flurry of Blows, War Priest, Bardic Inspiration, Healing Light, Hand of Healing, Shadow Step, Psychic Blades), the actions and features (Moon Wild Shape, Mantle of Inspiration, Mantle of Majesty, Preserve Life, Invoke Duplicity, Elemental Burst, Bastion of Law, Steps of the Fey, War Magic, Haste's extra action), and the GUI-only reactions become reaction windows (Protective Field, Beguiling Twist, Portent). Each follows its subclass's Turn script; where the script is silent, the as-built notes say what was chosen. |
+| C15 | **Build the missing engine features:** Sculpt Spells, Projected Ward, and Call Lightning as RAW (area, re-bolt each later turn as an action while concentrating). |
+| C16 | **Area spells and allies:** an automated area cast never includes a living ally, unless the caster can protect it: an Evoker's Sculpt Spells, or a Sorcerer's Careful Spell paid for this cast. Replaces "enemies − allies" in the area planners. |
+
+**Sub-steps, amended 2026-12-15** (replacing the list above):
+5c.1 martial riders: Reckless Attack, Brutal Strike, maneuvers, Action Surge (ported, C13), Divine
+Smite, Inspiring Smite, Psionic Strike → 5c.2 Monk: Stunning Strike, Open Hand, Flurry of Blows,
+Hand of Harm / Healing, Shadow Step, Elemental Burst → 5c.3 other bonus actions and features: War
+Priest (ported), Bardic Inspiration, Healing Light, Psychic Blades, Wild Shape, the Mantles,
+Preserve Life, Invoke Duplicity, Bastion of Law, Steps of the Fey, War Magic, Haste's extra action
+→ 5c.4 reaction windows: Protective Field, Beguiling Twist, Portent → 5c.5 new engine features
+(C15) → 5c.6 Metamagic (C6) + the ally rule (C16) → 5c.7 script data + executor, incl. upcast
+multi-target Hold Person (C2, C8) → 5c.8 re-measure + close-out (C11, C12). Each sub-step: build,
+suite green, commit on request.
+
+**5c.1 as built (2026-12-15, 332/0).** New TU `gui/combat_npc_riders.cpp`; tests in
+`tests/test_npc_riders.py` (11). The weapon executor calls `npcBeforeSwing` before each
+Attack-action swing and `npcAfterSwing` after each swing resolves (inside the existing between-swing
+hook), and `npcTryActionSurge` when the Attack action runs out. `npcAfterSwing` spends only what the
+swing offered, then clears the offers it passed over, so an offer never carries to a later target.
+- **Reckless Attack:** declared before the first melee or thrown swing every turn (C3).
+- **Brutal Strike:** taken on the first Reckless hit, effect(s) at random: L9 Forceful / Hamstring,
+  L13 adds Staggering / Sundering, L17 two different ones. *Differs from C3's wording:* the engine
+  models Brutal Strike as an on-hit rider of a Reckless attack rather than as forgoing Advantage
+  before the roll, and the automation follows the engine, as the GUI does. Raise it if the engine
+  should change. Fixed along the way: Brutal Strike's damage now runs the concentration check and
+  on-damage handling like Divine Smite's.
+- **Maneuvers (C4):** one a turn. The engine stores no known-maneuver list (the GUI offers all), so
+  the random pick is among the engine's on-hit set, skipping the ones that do nothing to this target
+  (Trip on a Prone target, Menacing on a Frightened one, Disarming on an unarmed one, a repeat Goading
+  or Distracting). Sweeping is left out (it needs a second target). On a miss, Precision Attack when
+  the die can close the gap.
+- **Action Surge (C5, C13):** `CombatEngine::useActionSurge`, bound as `use_action_surge`; the GUI
+  button now calls it. Automation surges once a combat (`action_surge_used_this_combat`, reset at
+  combat start with the other per-combat markers), right after the first Attack action that actually
+  swung. A turn spent only closing in doesn't use it up.
+- **Divine Smite (C7):** first hit while the bonus action is free; the lowest slot, the highest on a
+  critical hit. **Inspiring Smite** follows it, to the living ally (or the Paladin) within 30 ft
+  with the most HP missing.
+- **Psionic Strike:** every hit that offers it (once a turn) while Psionic Energy lasts.
+- The determinism golden did not change.
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,

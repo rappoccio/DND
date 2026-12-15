@@ -1193,6 +1193,8 @@ void bindTypes(py::module_& m) {
         .def_readwrite("radiant_soul_used", &Agent::Conditions::radiant_soul_used)
         .def_readwrite("sneak_attack_used", &Agent::Conditions::sneak_attack_used)
         .def_readwrite("has_taken_turn_this_combat", &Agent::Conditions::has_taken_turn_this_combat)
+        .def_readwrite("action_surge_used_this_combat", &Agent::Conditions::action_surge_used_this_combat,
+             "Fighter: an automated turn has already spent Action Surge this combat (reset at combat start).")
         .def_readwrite("surprise_attack_used", &Agent::Conditions::surprise_attack_used,
              "Bugbear Surprise Attack spent this combat (reset at combat start).")
         .def_readwrite("cunning_strike_available", &Agent::Conditions::cunning_strike_available)

@@ -5036,16 +5036,12 @@ class App:
         """Fighter Action Surge: spend resource, regain an Action this turn."""
         if not (0 <= agent_idx < len(self.bm.placed_agents)):
             return
-        stats = self.combat.get_agent_stats(self.bm, agent_idx)
-        as_res = stats.get_resource("Action Surge")
-        if not (as_res and as_res.current > 0):
+        # The engine owns Action Surge (NPC_LEARNING_PLAN.md Step 5c C13): it spends the use and
+        # clears the engine's action_used; the GUI's own economy flag follows.
+        if not self.combat.use_action_surge(self.bm, agent_idx):
             self._combat_log_add(f"{self.bm.placed_agents[agent_idx].name}: No Action Surge uses left.")
             return
-        # Spend the resource
-        as_res.spend(1)
-        stats.resources["Action Surge"] = as_res
-        self.combat.set_agent_stats(self.bm, agent_idx, stats)
-        # Reset action_used to allow another action
+        stats = self.combat.get_agent_stats(self.bm, agent_idx)
         self.action_used = False
         self._combat_log_add(f"{self.bm.placed_agents[agent_idx].name}: Action Surge! You can take another Action this turn.")
 

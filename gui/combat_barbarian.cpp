@@ -93,6 +93,12 @@ void CombatEngine::applyBrutalStrikeEffect(BattleMap& bm, int attacker_idx, int 
     bm.setAgentConditions(attacker_idx, atk_cond);
     bm.setAgentStats(target_idx, tgt_stats);
     bm.setAgentConditions(target_idx, tgt_cond);
+
+    // The extra damage can break concentration and trigger on-damage effects, as Divine Smite's does.
+    if (bs_damage > 0) {
+        checkConcentrationOnDamage(bm, target_idx, bs_damage);
+        processDamageTaken(bm, target_idx, bs_damage);
+    }
 }
 
 AttackResult CombatEngine::applyRecklessReroll(BattleMap& bm, int attacker_idx,

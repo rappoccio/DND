@@ -2677,6 +2677,7 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
     // Sudden Strike it may have armed — between swings, so "immediately after" holds and a park→resume
     // re-enters here. Returns true iff the Sudden Strike parked.
     const auto gloomAfterHit = [&]() -> bool {
+        npcAfterSwing(bm, agent_idx);        // Step 5c: Brutal Strike, maneuver, Psionic Strike, Smite
         autoGiantAncestry(bm, agent_idx);    // Goliath Fire / Frost / Hill on the hit (SP6)
         autoShieldBash(bm, agent_idx);       // Shield Master: Prone on the hit (GF4, D10)
         autoChargeAttack(bm, agent_idx);     // Charger: +1d8 on the hit (GF7, D10)
@@ -2747,6 +2748,12 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
             if (beastStrikes()) return FlowStatus::AwaitingDecision;
             if (tradeLastAttack()) continue;
             if (st.attacks_remaining <= 0) {
+                // Step 5c C5: a Fighter's once-a-combat Action Surge buys a second Attack action, after
+                // an Attack action that swung. The target re-acquires below if this one dropped.
+                if (st.pending_segments.empty() && st.swings > 0 && npcTryActionSurge(bm, agent_idx)) {
+                    st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
+                    continue;
+                }
                 if (st.pending_segments.empty()) break;   // recipe exhausted (or legacy single-weapon done)
                 // Advance to the next recipe segment; skip invalid slots / empty weapons (empty-slot ruling).
                 const auto weapons = bm.getAgentWeapons(agent_idx);
@@ -2806,6 +2813,8 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
             // Step 5b A3: the free buffs that ride on the Attack action (Sacred Weapon, Vow of Enmity on
             // this target). Each checks it isn't already running, so a later swing or a resume adds nothing.
             npcAttackActionBuffs(bm, agent_idx, st.target_idx, st.weapon_idx);
+            npcBeforeSwing(bm, agent_idx, st.weapon_idx);   // Step 5c C3: Reckless Attack
+            ++st.swings;
             Attack a;
             a.attacker_idx = agent_idx;
             a.target_idx   = st.target_idx;

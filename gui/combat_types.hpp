@@ -966,6 +966,10 @@ struct NpcTurnState {
     // Stalker's Flurry Sudden Strike (Gloom Stalker L11): the free extra attack, launched at most once a
     // turn and flagged before its beginAttack for the same park→resume reason.
     bool sudden_strike_launched{false};
+    // Step 5c: a Battle Master maneuver was spent this turn (C4: one a turn), and the Attack-action swings
+    // launched so far (Action Surge follows an Attack action that actually swung).
+    bool maneuver_used{false};
+    int  swings{0};
     // Beast Master: the Ranger's last attack was traded for Beast's Strike (decided once a turn), and an
     // uncommanded companion's Dodge turn already ran (a park on its move must not re-Dodge or re-move).
     bool beast_strike_traded{false};

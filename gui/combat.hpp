@@ -1346,6 +1346,10 @@ public:
     // agent had >= amount and it was spent. Generic so any feature (War Priest bonus attack, Battle
     // Master maneuvers, …) can pay its cost; the actual attack goes through executeAction.
     bool spendResource(BattleMap& bm, int idx, const std::string& name, int amount = 1) noexcept;
+    // Fighter Action Surge (Step 5c C13, ported from the GUI): spend a use, clear action_used so one more
+    // Action can be taken this turn, and mark action_surge_used_this_combat. False if not a Fighter or
+    // no use is left.
+    bool useActionSurge(BattleMap& bm, int idx) noexcept;
 
     // Tick the given agent's terrain at the start of their turn. Decrements durations,
     // removes expired effects, and clears concentration if a concentration terrain expired.
@@ -2974,6 +2978,14 @@ private:
     // The free buffs taken WITH the Attack action (A3): Sacred Weapon and Vow of Enmity, fired by the
     // weapon executor just before a swing at target_idx. No-op when neither applies or both are active.
     void npcAttackActionBuffs(BattleMap& bm, int agent_idx, int target_idx, int weapon_idx);
+    // ── Class riders (NPC_LEARNING_PLAN.md Step 5c, combat_npc_riders.cpp) ──
+    // Before each Attack-action swing: Reckless Attack (C3).
+    void npcBeforeSwing(BattleMap& bm, int idx, int weapon_idx);
+    // After each swing resolves: Brutal Strike, a maneuver, Psionic Strike, Divine Smite (+ Inspiring
+    // Smite). Spends only what the swing offered, then clears the offers it passed over.
+    void npcAfterSwing(BattleMap& bm, int idx);
+    // The Attack action has run out: a Fighter's once-a-combat Action Surge (C5). True if surged.
+    bool npcTryActionSurge(BattleMap& bm, int idx);
     // Seed the actor's own movement budget for a fresh automated turn, unless runNpcTurn already did so
     // this turn ahead of the buff phase (A5). Every executor's fresh-turn seeding goes through this.
     void npcSeedTurnMovement(BattleMap& bm, int agent_idx);

@@ -84,6 +84,7 @@ pybind11_add_module(rpg_battle_map
     combat_wizard.cpp
     combat_turn.cpp
     combat_npc_buffs.cpp
+    combat_npc_riders.cpp
     combat_resources.cpp
     combat_spells.cpp
     combat_attack.cpp

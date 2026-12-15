@@ -73,6 +73,11 @@ void bindCombatFighter(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("idx"), py::arg("target_idx"),
              "Psi Warrior Telekinetic Movement: spend the once-per-rest use to push a creature up to\n"
              "30 ft straight away from the Psi Warrior. Returns feet moved, or -1 if unavailable.")
+        .def("use_action_surge",
+             &CombatEngine::useActionSurge,
+             py::arg("battle_map"), py::arg("idx"),
+             "Fighter Action Surge: spend a use and regain the Action this turn (clears\n"
+             "conditions.action_used). False if not a Fighter or no use is left.")
         .def("apply_maneuver_effect",
              &CombatEngine::applyManeuverEffect,
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("maneuver_type"),
