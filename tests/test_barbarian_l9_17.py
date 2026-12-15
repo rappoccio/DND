@@ -92,6 +92,7 @@ def test_brutal_strike_available_each_turn():
     c = engine.get_agent_conditions(bm, atk)
     c.raging = True
     c.reckless_attack = True
+    c.brutal_strike_declared = True    # 2024: declared before the roll, forgoing its Advantage
     engine.set_agent_conditions(bm, atk, c)
     engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
     assert engine.get_agent_conditions(bm, atk).brutal_strike_available, "BS should be available turn 1"
@@ -106,6 +107,7 @@ def test_brutal_strike_available_each_turn():
 
     # Re-declare Reckless Attack this turn -> Brutal Strike is eligible again.
     c2.reckless_attack = True
+    c2.brutal_strike_declared = True
     engine.set_agent_conditions(bm, atk, c2)
     engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
     assert engine.get_agent_conditions(bm, atk).brutal_strike_available, \

@@ -1208,6 +1208,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("fleet_step_used", &Agent::Conditions::fleet_step_used)
         .def_readwrite("fanatical_focus_used", &Agent::Conditions::fanatical_focus_used)
         .def_readwrite("brutal_strike_available", &Agent::Conditions::brutal_strike_available)
+        .def_readwrite("brutal_strike_declared", &Agent::Conditions::brutal_strike_declared,
+             "Brutal Strike declared for the next eligible attack roll (it forgoes Reckless Advantage).")
+        .def_readwrite("brutal_strike_used_this_turn", &Agent::Conditions::brutal_strike_used_this_turn)
         .def_readwrite("divine_strike_available", &Agent::Conditions::divine_strike_available)
         .def_readwrite("divine_strike_used", &Agent::Conditions::divine_strike_used)
         .def_readwrite("psionic_strike_available", &Agent::Conditions::psionic_strike_available)

@@ -1426,6 +1426,7 @@ std::vector<AttackResult> CombatEngine::runRound(
         cond.zealot_divine_fury_used = false;
         cond.brutal_strike_available = false;
         cond.brutal_strike_used_this_turn = false;
+        cond.brutal_strike_declared = false;
         cond.stunning_strike_available = false;
         cond.stunning_strike_used = false;
         cond.psionic_strike_available = false;

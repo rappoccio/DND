@@ -168,6 +168,7 @@ CLASS: dict[str, str] = {
     "one_with_shadows": I,
     "merge_shadows": I,
     "action_surge": I,
+    "brutal_strike": I,
     "lay_on_hands": A,
     "grant_inspiration": A,
     "mantle": A_MULTI,

@@ -8486,6 +8486,16 @@ class App:
             idx = self._current_agent_idx()
             if 0 <= idx < len(self.bm.placed_agents):
                 self._use_action_surge(idx)
+        # Brutal Strike is declared before the roll and costs nothing itself (Step 5c, C3 amended):
+        # the engine spends it on the next eligible attack, which forgoes its Advantage.
+        if action_id == "brutal_strike":
+            idx = self._current_agent_idx()
+            if 0 <= idx < len(self.bm.placed_agents):
+                cond = self.combat.get_agent_conditions(self.bm, idx)
+                cond.brutal_strike_declared = True
+                self.combat.set_agent_conditions(self.bm, idx, cond)
+                self._combat_log_add(f"{self.bm.placed_agents[idx].name}: Brutal Strike on the next "
+                                     "attack (forgoes Advantage; on a hit, pick the effect).")
         # Ending Draconic Flight is free (SPECIES_PLAN.md D8), so it is outside the gate too.
         if action_id == "draconic_flight_end":
             self._toggle_draconic_flight()

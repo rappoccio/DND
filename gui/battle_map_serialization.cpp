@@ -188,7 +188,7 @@ namespace {
     X(multiattack_def_hit_by) X(dreadful_strike_available) X(dreadful_strike_used) \
     X(dreadful_strike_target) X(dreadful_strike_weapon) X(stalkers_flurry_pending) \
     X(ambushers_leap) X(sudden_strike_available) X(berserker_frenzy_used) X(vitality_used_this_turn) \
-    X(branches_speed_zeroed) X(brutal_strike_used_this_turn) \
+    X(branches_speed_zeroed) X(brutal_strike_used_this_turn) X(brutal_strike_declared) \
     X(zealot_divine_fury_used) X(pull_of_death_turn) X(grave_cursed_by) X(howled_by) X(celestial_revelation_dmg_used) X(keeper_of_souls_pending) X(fanatical_focus_used) X(brutal_strike_available) \
     X(hamstrung) X(sundering_target_idx) X(staggered_next_save) X(radiant_soul_used) \
     X(sneak_attack_used) X(cunning_strike_available) X(steady_aim) \

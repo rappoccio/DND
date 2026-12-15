@@ -1611,6 +1611,7 @@ namespace rpg {
       bool vitality_used_this_turn{false};  // World Tree Vitality of the Tree turn-start grant used this turn
       bool branches_speed_zeroed{false};    // World Tree Branches of the Tree: target's Speed is 0 until the end of THIS turn (set on a failed save, cleared in turn())
       bool brutal_strike_used_this_turn{false}; // Brutal Strike effect already used this turn
+      bool brutal_strike_declared{false};   // Brutal Strike declared for the next eligible attack roll: it forgoes Reckless Advantage (2024 RAW)
       bool zealot_divine_fury_used{false};  // Zealot Divine Fury bonus already applied this turn
       bool keeper_of_souls_pending{false};  // Grave Domain Keeper of Souls: an enemy died within 60 ft and the GUI owes this cleric the heal prompt
       bool celestial_revelation_dmg_used{false}; // Aasimar Celestial Revelation (D6): the once-per-turn extra damage already dealt this turn
@@ -1807,6 +1808,7 @@ namespace rpg {
       conditions_.reckless_reroll_available    = false;
       conditions_.brutal_strike_used_this_turn = false;
       conditions_.brutal_strike_available      = false;
+      conditions_.brutal_strike_declared       = false;
       conditions_.berserker_frenzy_used        = false;
       conditions_.colossus_slayer_used         = false;
       conditions_.horde_breaker_available      = false;

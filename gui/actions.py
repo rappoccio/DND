@@ -103,6 +103,7 @@ _BONUS_ECONOMY = {
     "sudden_strike":         ECONOMY_FREE,     # Gloom Stalker L11: Stalker's Flurry grants it
     "beasts_strike":         ECONOMY_ATTACK,   # Beast Master: replaces one attack of the Attack action
     "action_surge":          ECONOMY_FREE,     # Fighter: grants an extra Action, costs none
+    "brutal_strike":         ECONOMY_FREE,     # Barbarian L9: declared before an attack roll, forgoes its Advantage
     "draconic_flight_end":   ECONOMY_FREE,     # Dragonborn: dismissing Draconic Flight is free
     "large_form_end":        ECONOMY_FREE,     # Goliath: ending Large Form is free
     "celestial_revelation_end": ECONOMY_FREE,  # Aasimar: dismissing Celestial Revelation is free
@@ -699,6 +700,14 @@ class ActionMenu:
         if (stats.character_class == rpg.CharacterClass.Fighter
                 and _res(stats, "Action Surge") > 0):
             out.append(Action("action_surge", "Action Surge", GROUP_BONUS))
+        # Brutal Strike (Barbarian L9+, 2024): declared before the roll, once a turn, while Reckless;
+        # the next Strength attack forgoes its Advantage and, on a hit, takes the Brutal Strike.
+        if (stats.has_class(rpg.CharacterClass.Barbarian)
+                and stats.class_level(rpg.CharacterClass.Barbarian) >= 9
+                and cond.reckless_attack and not cond.brutal_strike_used_this_turn
+                and not cond.brutal_strike_declared):
+            out.append(Action("brutal_strike", "💥 Brutal Strike next attack (no Advantage)",
+                              GROUP_BONUS))
         # Dragonborn Draconic Flight (SPECIES_PLAN.md D8): dismissing it costs nothing.
         if stats.draconic_flight_rounds > 0:
             out.append(Action("draconic_flight_end",

@@ -54,6 +54,7 @@ def _scene(cls, level, feats, shield, dist, reckless=False):
     assert app.bm.set_agent_position(t, C(ao.col + dist, ao.row))
     c = app.combat.get_agent_conditions(app.bm, a)
     c.raging = reckless; c.reckless_attack = reckless
+    c.brutal_strike_declared = reckless   # 2024: Brutal Strike is declared before the roll
     app.combat.set_agent_conditions(app.bm, a, c)
     app.bm.placed_agents[a].init_movement(40)
     if dist > 1:

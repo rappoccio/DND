@@ -3179,15 +3179,26 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
 
 
     
-    // Check Brutal Strike eligibility (L9+: Reckless Attack + melee weapon, once per turn)
+    // Brutal Strike (Barbarian L9+, 2024 RAW): having used Reckless Attack, the Barbarian may forgo any
+    // Advantage on one Strength attack roll a turn that has no Disadvantage; if that roll hits, the
+    // Brutal Strike damage and effect apply (brutal_strike_available → applyBrutalStrikeEffect). It is
+    // declared before the roll (conditions.brutal_strike_declared, by the GUI's action or automation)
+    // and spent on the roll it is taken on, hit or miss. A declaration waits while the roll would
+    // have Disadvantage.
     bool can_use_brutal_strike = false;
-    if (atk_stats.hasClass(CharacterClass::Barbarian) &&
+    if (atk_cond.brutal_strike_declared && !dis &&
+        atk_stats.hasClass(CharacterClass::Barbarian) &&
         atk_stats.classLevel(CharacterClass::Barbarian) >= 9 &&
         atk_cond.reckless_attack &&
         !atk_cond.brutal_strike_used_this_turn &&
         (w.type == WeaponType::Melee || w.thrown)) {
         can_use_brutal_strike = true;
-        log_("Brutal Strike eligible: L9+ Barbarian with Reckless Attack + melee weapon");
+        adv = false;
+        Agent::Conditions bc = bm.getAgentConditions(action.attacker_idx);
+        bc.brutal_strike_declared       = false;
+        bc.brutal_strike_used_this_turn = true;
+        bm.setAgentConditions(action.attacker_idx, bc);
+        log_("Brutal Strike: {} forgoes Advantage on this attack", agentName(bm, action.attacker_idx));
     }
 
     // Rogue Elusive (L18+): no attack roll can have advantage against you unless Incapacitated.

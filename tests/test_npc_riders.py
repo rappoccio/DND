@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Automated turns spend their class riders (NPC_LEARNING_PLAN.md Step 5c).
 
-5c.1 (C3-C5, C7, C13): a Barbarian declares Reckless Attack and takes Brutal Strike; a Battle
+5c.1 (C3-C5, C7, C13): a Barbarian declares Reckless Attack and takes Brutal Strike on its first
+Reckless roll, giving up that roll's Advantage; a Battle
 Master spends one maneuver a turn; a Fighter surges once a combat; a Paladin smites on its first
 hit with its lowest slot (highest on a critical hit), only while the bonus action is free, and a
 Glory Paladin follows it with Inspiring Smite; a Psi Warrior takes Psionic Strike. Action Surge
@@ -62,13 +63,36 @@ def test_barbarian_declares_reckless_attack():
 def test_brutal_strike_on_a_reckless_hit():
     b, me, foe = _duel(9, C.Barbarian, barbarian_subclass=rpg.BarbianSubclass.Berserker)
     hp0, at0 = b.stats(foe).hp_cur, b.origin(foe)
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
     b.turn(me)
+    lines = log.flush()
+    assert any("forgoes Advantage" in ln for ln in lines), "Brutal Strike must give up the Advantage"
+    c = b.eng.get_agent_conditions(b.bm, me)
+    assert c.brutal_strike_used_this_turn and not c.brutal_strike_declared
     # Level 9 knows Forceful Blow (a push) and Hamstring Blow: one of them landed.
     fc = b.eng.get_agent_conditions(b.bm, foe)
     assert fc.hamstrung or b.origin(foe) != at0, "Brutal Strike not taken"
     assert not b.eng.get_agent_conditions(b.bm, me).brutal_strike_available, "the offer must not linger"
     assert b.stats(foe).hp_cur < hp0
     print("✅ test_brutal_strike_on_a_reckless_hit passed")
+
+
+def test_brutal_strike_waits_out_disadvantage():
+    b, me, foe = _duel(9, C.Barbarian, barbarian_subclass=rpg.BarbianSubclass.Berserker)
+    c = b.eng.get_agent_conditions(b.bm, me); c.poisoned = True     # Disadvantage on attack rolls
+    b.eng.set_agent_conditions(b.bm, me, c)
+    b.eng.begin_turn(b.bm, me)
+    c = b.eng.get_agent_conditions(b.bm, me); c.poisoned = True
+    b.eng.set_agent_conditions(b.bm, me, c)
+    status = b.eng.run_npc_turn(b.bm, me)
+    while status == rpg.FlowStatus.AwaitingDecision:
+        resp = rpg.ReactionResponse(); resp.option = -1
+        b.eng.submit_decision(b.bm, resp)
+        status = b.eng.run_npc_turn(b.bm, me)
+    c = b.eng.get_agent_conditions(b.bm, me)
+    assert c.brutal_strike_declared and not c.brutal_strike_used_this_turn, \
+        "a roll with Disadvantage must not take the Brutal Strike"
+    print("✅ test_brutal_strike_waits_out_disadvantage passed")
 
 
 # ── C4: one maneuver a turn ──────────────────────────────────────────────────
@@ -185,6 +209,7 @@ def test_psi_warrior_takes_psionic_strike():
 if __name__ == "__main__":
     test_barbarian_declares_reckless_attack()
     test_brutal_strike_on_a_reckless_hit()
+    test_brutal_strike_waits_out_disadvantage()
     test_battle_master_spends_one_maneuver_a_turn()
     test_fighter_surges_once_a_combat()
     test_no_surge_without_an_attack_action()

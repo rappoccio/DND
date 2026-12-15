@@ -743,11 +743,14 @@ Attack-action swing and `npcAfterSwing` after each swing resolves (inside the ex
 hook), and `npcTryActionSurge` when the Attack action runs out. `npcAfterSwing` spends only what the
 swing offered, then clears the offers it passed over, so an offer never carries to a later target.
 - **Reckless Attack:** declared before the first melee or thrown swing every turn (C3).
-- **Brutal Strike:** taken on the first Reckless hit, effect(s) at random: L9 Forceful / Hamstring,
-  L13 adds Staggering / Sundering, L17 two different ones. *Differs from C3's wording:* the engine
-  models Brutal Strike as an on-hit rider of a Reckless attack rather than as forgoing Advantage
-  before the roll, and the automation follows the engine, as the GUI does. Raise it if the engine
-  should change. Fixed along the way: Brutal Strike's damage now runs the concentration check and
+- **Brutal Strike** (engine changed to 2024 RAW, user 2026-12-15): declared before the roll
+  (`conditions.brutal_strike_declared`), it makes the next Strength attack with no Disadvantage
+  forgo its Advantage, and is spent on that roll, hit or miss; on a hit the damage and effect
+  apply. A roll with Disadvantage leaves the declaration for a later swing. Automation declares it
+  on the first Reckless swing each turn, effect(s) at random: L9 Forceful / Hamstring, L13 adds
+  Staggering / Sundering, L17 two different ones. The GUI gains a free "💥 Brutal Strike next
+  attack (no Advantage)" action (offer class I for players); the post-hit effect menu is
+  unchanged. Fixed along the way: Brutal Strike's damage now runs the concentration check and
   on-damage handling like Divine Smite's.
 - **Maneuvers (C4):** one a turn. The engine stores no known-maneuver list (the GUI offers all), so
   the random pick is among the engine's on-hit set, skipping the ones that do nothing to this target

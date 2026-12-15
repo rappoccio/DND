@@ -6,7 +6,8 @@
 //  The on-hit and around-the-swing riders the GUI offers as buttons, spent by a fixed rule for
 //  every automated creature that has the feature, NPC or PC (C1). The weapon executor
 //  (runWeaponTurn) calls in at three points:
-//    · npcBeforeSwing, just before each Attack-action swing: Reckless Attack (C3);
+//    · npcBeforeSwing, just before each Attack-action swing: Reckless Attack, and from level 9 the
+//      Brutal Strike declaration that gives up its Advantage (C3);
 //    · npcAfterSwing, after each swing resolves and before the next: Brutal Strike (C3), a Battle
 //      Master maneuver (C4), Psionic Strike, Divine Smite (C7) and Inspiring Smite after it;
 //    · npcTryActionSurge, when the Attack action runs out: a Fighter's Action Surge (C5).
@@ -70,15 +71,21 @@ void CombatEngine::npcBeforeSwing(BattleMap& bm, int idx, int weapon_idx)
     const Agent::Stats s = bm.getAgentStats(idx);
     if (!s.hasClass(CharacterClass::Barbarian) || s.classLevel(CharacterClass::Barbarian) < 2) return;
     Agent::Conditions c = bm.getAgentConditions(idx);
-    if (c.reckless_attack) return;   // declared on an earlier swing this turn
     const auto weapons = bm.getAgentWeapons(idx);
     if (weapon_idx < 0 || weapon_idx >= static_cast<int>(weapons.size())) return;
     const Weapon& w = weapons[static_cast<std::size_t>(weapon_idx)];
     if (w.type != WeaponType::Melee && !w.thrown) return;   // Reckless needs a Strength attack
-    c.reckless_attack = true;
+    if (!c.reckless_attack) {
+        c.reckless_attack = true;
+        log_("{} attacks recklessly (Advantage on Strength attacks; attacks against them have Advantage)",
+             agentName(bm, idx));
+    }
+    // C3 (amended 2026-12-15): from level 9, Brutal Strike on the first Reckless attack of the turn,
+    // giving up its Advantage (the engine spends the declaration on that roll; a roll with
+    // Disadvantage keeps it for the next swing).
+    if (s.classLevel(CharacterClass::Barbarian) >= 9 && !c.brutal_strike_used_this_turn)
+        c.brutal_strike_declared = true;
     bm.setAgentConditions(idx, c);
-    log_("{} attacks recklessly (Advantage on Strength attacks; attacks against them have Advantage)",
-         agentName(bm, idx));
 }
 
 // ── After a swing: the on-hit / on-miss riders ───────────────────────────────
@@ -121,7 +128,7 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         if (mr.valid && turnState) npc_.turn().maneuver_used = true;
     }
 
-    // C3: Brutal Strike on the hit Reckless Attack powered, effects at random among those known
+    // C3: Brutal Strike's damage and effect on the declared roll's hit, effects at random among those known
     // (L9 Forceful / Hamstring, L13 adds Staggering / Sundering, L17 two different ones).
     if (bm.getAgentConditions(idx).brutal_strike_available && aliveInPlay(bm, t)) {
         const int lvl = s0.classLevel(CharacterClass::Barbarian);
