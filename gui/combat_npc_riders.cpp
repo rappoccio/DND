@@ -20,8 +20,8 @@
 //  npcAfterSwing also spends Stunning Strike and Hand of Harm.
 //  and (5c.3) around the turn:
 //    · npcTurnStartFeatures, on a fresh turn before the decision: Steps of the Fey, Moon Wild Shape,
-//      Invoke Duplicity, Mantle of Inspiration (Bonus Actions), then Preserve Life or Bastion of Law,
-//      which take the Action and end the turn;
+//      Invoke Duplicity, Mantle of Inspiration (Bonus Actions), then a Call Lightning bolt (5c.5),
+//      Preserve Life or Bastion of Law, which take the Action and end the turn;
 //    · npcSpareBonusAction, when the turn leaves its Bonus Action unspent: Healing Light, War Priest,
 //      the second Psychic Blade, Bardic Inspiration, Mantle of Majesty's Command, moving the duplicate;
 //    · npcTryWarMagic, on the Attack action's first swing: an Eldritch Knight's cantrip in its place.
@@ -787,6 +787,47 @@ bool CombatEngine::npcTryMantleOfInspiration(BattleMap& bm, int idx)
     return true;
 }
 
+// Call Lightning (5c.5, Sea Druid Turn script: "later turns a Call Lightning bolt each turn"; any other
+// caster concentrating on it does the same): the Action, while its storm lasts, at the enemy cell within
+// 60 ft of the cloud and in sight whose 5-ft burst catches the most enemies and no living ally, itself
+// included. Ties keep the first enemy in board order. No legal point: no bolt, Level 4 plays the turn.
+bool CombatEngine::npcTryCallLightningBolt(BattleMap& bm, int idx)
+{
+    const int si = callLightningSpellIdx(bm, idx);
+    if (si < 0 || bm.getAgentConditions(idx).action_used) return false;
+    const Agent::Conditions c = bm.getAgentConditions(idx);
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const Spell sp = bm.getAgentSpells(idx)[static_cast<std::size_t>(si)];
+    Cell best{-1, -1};
+    int bestEnemies = 0;
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, idx, j)) continue;
+        const Cell aim = agents[static_cast<std::size_t>(j)].origin;
+        if (std::max(std::abs(aim.col - c.call_lightning_col), std::abs(aim.row - c.call_lightning_row)) * 5 >
+            kCallLightningCloudFt) continue;
+        if (!bm.hasLineOfSight(me.origin, me.agent->getSize(), aim, 1)) continue;
+        int enemies = 0;
+        bool ally = false;
+        for (int t : resolveAoeTargets(bm, sp, idx, aim.col, aim.row)) {
+            if (npcAttackable(bm, idx, t)) { ++enemies; continue; }
+            if ((t == idx || areAllies(bm, idx, t)) && onBoardR(bm, t) && bm.getAgentStats(t).hp_cur > 0) ally = true;
+        }
+        if (ally || enemies <= bestEnemies) continue;
+        best = aim;
+        bestEnemies = enemies;
+    }
+    if (bestEnemies <= 0) return false;
+    recordNpcAnnounce(idx, -1, std::format("{} calls down a bolt of lightning!", agentName(bm, idx)));
+    const SpellResult r = callLightningBolt(bm, idx, best.col, best.row);
+    if (!r.valid) return false;
+    Agent::Conditions after = bm.getAgentConditions(idx);
+    after.action_used = true;
+    bm.setAgentConditions(idx, after);
+    return true;
+}
+
 // Life Domain, Preserve Life (Turn script: "Preserve Life when two or more allies are below half HP"):
 // the Action and a Channel Divinity use, when two or more allies (itself not counted) within its 30 ft
 // are below half HP and can be healed. The pool goes to the lowest HP fraction first, itself included.
@@ -941,6 +982,7 @@ std::string CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
     (void)(npcTryStepsOfTheFey(bm, idx) || npcTryWildShape(bm, idx) || npcTryInvokeDuplicity(bm, idx) ||
            npcTryMantleOfInspiration(bm, idx));
     // The Action features: the turn ends after one.
+    if (npcTryCallLightningBolt(bm, idx)) return "Call Lightning bolt";
     if (npcTryPreserveLife(bm, idx)) return "Preserve Life";
     if (npcTryBastionOfLaw(bm, idx)) return "Bastion of Law";
     return {};

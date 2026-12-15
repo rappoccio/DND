@@ -151,7 +151,12 @@ def start_cast_spell(app, slot: str):
     _all = app.combat.get_agent_spells(app.bm, idx)
     available_indices = [i for i in available_indices
                          if is_breath_weapon(_all[i]) == (slot == "breath")]
-    if not available_indices:
+    # Call Lightning (5c.5): while its storm lasts, the Action can call another bolt — no slot, and
+    # not a new cast, so it is listed even when no slot or leveled-spell use is left this turn.
+    bolt_si = app.combat.call_lightning_spell_idx(app.bm, idx) if slot == "action" else -1
+    if bolt_si >= 0:
+        available_indices = [i for i in available_indices if i != bolt_si]
+    if not available_indices and bolt_si < 0:
         # Nothing was cast, so nothing is spent: the Action and its attacks remain available.
         app._combat_log_add("No available spells!")
         return
@@ -189,6 +194,12 @@ def start_cast_spell(app, slot: str):
     # leveled player spells with more than one castable level open a follow-up popup to
     # pick the slot level, instead of flooding this list with one row per spell per level.
     options = []
+    if bolt_si >= 0:
+        def _pick_bolt(s=slot, si_=bolt_si):
+            lvl = app.combat.get_agent_conditions(app.bm, idx).call_lightning_slot
+            _activate(s, si_, lvl)
+            app.cast_setup.rebolt = True
+        options.append(("Call Lightning — call a bolt (no slot)", _pick_bolt))
     for si in available_indices:
         # Spells injected by a past Wish or Divine Intervention live in the caster's list only so
         # the engine can cast them by index; they must never reappear as normal slot-castable options.
@@ -317,6 +328,7 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     # normally False (a normal cast expends a slot); the Wish flow passes True.
     app.cast_setup.damage_type = -1
     app.cast_setup.free_cast    = free_cast
+    app.cast_setup.rebolt       = False   # only the Call Lightning bolt row sets it, after this
     # Granted spell (SPECIES_PLAN.md D3): the menu's "free" row pays with a free cast, no slot.
     app.cast_setup.use_grant    = use_grant
     app.cast_setup.command_word = -1
@@ -814,6 +826,7 @@ def resolve_spell_cast_aoe(app, cell):
     action.target_indices = []
     action.free_cast      = app.cast_setup.free_cast  # Wish-duplicated AoE: no slot of its own
     action.use_grant      = app.cast_setup.use_grant  # granted spell's free cast (D3)
+    action.rebolt         = app.cast_setup.rebolt     # Call Lightning bolt from the storm (5c.5)
     action.overchannel    = app.overchannel_armed  # Evoker L14 (engine ignores if ineligible)
     apply_dispel_selection(app, action)  # Dispel Magic picker (cell-aimed dispel of an AoE)
     apply_armed_metamagic(app, action, caster_idx)  # Sorcerer Metamagic (engine no-ops if inapplicable)
@@ -838,13 +851,14 @@ def resolve_spell_cast_aoe(app, cell):
     # the spell resolves; _finish_cast does the post-resolution logging (incl. AoE no-targets and
     # slip handling) whether the cast resolves inline or after a parked reaction.
     app._cast_post = dict(caster_idx=caster_idx, slot=slot, spell_idx=ps.idx,
-                           aoe=True, free_cast=action.free_cast or action.use_grant,
+                           aoe=True, free_cast=action.free_cast or action.use_grant or action.rebolt,
                            slot_level=ps.slot_level)
     app._reaction_finish = app._finish_cast
 
     app._disarm(pending.Spell)
     app.cast_setup.free_cast  = False
     app.cast_setup.use_grant  = False
+    app.cast_setup.rebolt     = False
     app.spell_hover_cell         = None
     app.spell_anchor_cell        = None
 

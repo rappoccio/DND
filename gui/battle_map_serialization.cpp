@@ -168,7 +168,7 @@ namespace {
     X(dashing) X(dodging) X(disengaging) X(action_used) X(reaction_used) X(reactions_denied) \
     X(hidden) X(invisible) X(invisible_persists_on_action) X(attacked_while_invisible) \
     X(incapacitated) X(sanctuary_active) X(sanctuary_dc) X(concentrating) \
-    X(concentrating_on) X(has_advantage) X(has_disadvantage) X(paralyzed) X(blinded) \
+    X(concentrating_on) X(call_lightning_slot) X(call_lightning_col) X(call_lightning_row) X(has_advantage) X(has_disadvantage) X(paralyzed) X(blinded) \
     X(deafened) X(stunned) X(prone) X(charmed) X(charmed_by) X(frightened) \
     X(slipped_this_turn) X(restrained) X(netted) X(net_escape_dc) X(forcecaged) X(speed_zeroed) \
     X(forcecage_dc) X(forcecage_sealed) X(untouchable) X(burning) X(poisoned) X(petrified) \

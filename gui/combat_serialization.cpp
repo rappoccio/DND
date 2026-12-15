@@ -77,7 +77,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     damage_type_override, chromatic_leap_targets, free_cast, use_grant,
     command_word, curse_choice, overchannel, enhanced_necromancy,
     dispel_condition_ids, dispel_spell_effect_ids, dispel_terrain_ids,
-    ward_creature_mask, ward_traps, forcecage_sealed, enlarge)
+    ward_creature_mask, ward_traps, forcecage_sealed, enlarge, rebolt)
 
 // ── Results ──────────────────────────────────────────────────────────────────
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
@@ -147,6 +147,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     d20_reactors, d20_cursor, d20_window_built,
     sentinel_reactors, sentinel_cursor, sentinel_window_built, sentinel_parked,
     pf_reactors, pf_cursor, pf_window_built, pf_parked,
+    pw_reactors, pw_cursor, pw_window_built, pw_parked,
     can_use_brutal_strike, tgt_incapacitated_at_attack, tgt_unconscious_at_attack,
     consume_vex, consume_sap, consume_mocked, consume_distracted, attacker_was_hidden,
     atk_sz, tgt_sz, was_thrown)

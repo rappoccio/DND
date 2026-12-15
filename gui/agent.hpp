@@ -1528,6 +1528,12 @@ namespace rpg {
       int  sanctuary_dc{0};         // WIS save DC an attacker must beat to target the Sanctuary-warded creature (the caster's spell save DC)
       bool concentrating{false}; // concentrating on a spell; breaks on damage CON save failure
       std::string concentrating_on{}; // name of the spell being concentrated on
+      // Call Lightning (5c.5): while concentrating on it, the stored storm. call_lightning_slot is the
+      // level the spell was cast at (0 = no storm); col/row the cloud's centre (the first bolt's point).
+      // A later Action may call another bolt within 60 ft of it (SpellAction::rebolt).
+      int  call_lightning_slot{0};
+      int  call_lightning_col{-1};
+      int  call_lightning_row{-1};
       bool has_advantage{false};   // advantage on attack rolls, ability checks, saving throws
       bool has_disadvantage{false}; // disadvantage on attack rolls, ability checks, saving throws
       bool paralyzed{false};     // cannot move, speed 0, auto-fail STR/DEX saves, attacks have advantage and auto-crit within 5ft

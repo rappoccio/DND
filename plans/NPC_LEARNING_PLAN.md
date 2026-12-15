@@ -908,7 +908,34 @@ targeted by a GUI player (only automated attackers skip it).
 Found along the way, not changed: Protective Field covers weapon attacks only (not spell or other
 damage); a pending GUI Portent (`use_portent_die`) is still consumed by the next die of any size.
 
-Next: 5c.5 new engine features (C15): Sculpt Spells, Projected Ward, Call Lightning as RAW.
+**5c.5 as built (2026-12-15, 332/0).** C15's three features. Tests in `tests/test_npc_riders.py`.
+- **Sculpt Spells** (user, 2026-12-15): the audit was wrong, the engine had it as the Evoker
+  safe-target list (safe = unaffected, the same outcome as RAW's auto-success plus no damage on a
+  success). The list stays the generic DM tool; `sculptSpellsPicks` adds, per cast, an Evoker L6+'s
+  visible allies in an Evocation area's footprint (never itself), up to 1 + the spell's level, for
+  human and automated Evokers. `npcAreaNetEnemies` counts safe-listed and sculpted creatures as spared.
+  Bound `sculpt_spells_picks`.
+- **Projected Ward** (spell damage included, user): `canProjectedWard` (Abjurer L6+, ward > 0, reaction,
+  an ally it sees within 30 ft, never itself or an enemy). Weapon attacks: an OnHit window after
+  Protective Field (`pw_*` cursor; GUI label "Projected Ward"; the arena's `auto_reaction` takes it).
+  Spell damage: `spellDamageWards` at the five spell damage sites, after Bastion of Law: the decider if
+  installed, else an automated Abjurer always; a human Abjurer is not asked mid-spell. Bound
+  `can_projected_ward`.
+- **Call Lightning** (GUI + automation, user): `spells.json` 5-ft Sphere. The storm's slot level and
+  cloud (the first bolt's point) live on `Conditions::call_lightning_*`; `SpellAction.rebolt` calls a
+  bolt within 60 ft of the cloud: no slot, no Counterspell window, not the turn's leveled spell,
+  concentration kept (also across turn starts). Bound `call_lightning_spell_idx`, `call_lightning_bolt`.
+  GUI: "Call Lightning — call a bolt (no slot)" in the Action's cast menu. Automation
+  (`npcTryCallLightningBolt`, in `npcTurnStartFeatures` ahead of Preserve Life): the cell catching the
+  most enemies and no living ally, itself included; the bolt is the turn's Action and ends the turn.
+  `npcCastableSpells` drops Call Lightning while its storm lasts. *Silent:* any caster concentrating on
+  it bolts, not only the Sea Druid.
+- The determinism golden did not change.
+
+Found along the way, not changed: a bolt ends the caster's turn without moving (the Preserve Life
+pattern); the cloud's centre is a simplification (RAW: any point within 120 ft above the caster).
+
+Next: 5c.6 Metamagic (C6) + the ally rule (C16).
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,

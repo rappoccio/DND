@@ -39,6 +39,17 @@ void bindCombatWizard(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("agent_idx"),
              "Regenerate Portent Dice pool after long rest (for Diviner Wizards).\n"
              "Rolls new d20s and populates agent's portent_dice deque.")
+        .def("can_projected_ward",
+             &CombatEngine::canProjectedWard,
+             py::arg("battle_map"), py::arg("reactor_idx"), py::arg("protected_idx"),
+             "Abjurer Projected Ward (L6, 5c.5) gate: the reactor's Arcane Ward (temp_hp) may soak damage\n"
+             "an ally it can see within 30 ft takes, for its reaction. Never for itself or an enemy.")
+        .def("sculpt_spells_picks",
+             &CombatEngine::sculptSpellsPicks,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("spell"), py::arg("spell_level"),
+             py::arg("hit"), py::arg("already_safe"),
+             "Evoker Sculpt Spells (L6, 5c.5): the creatures among `hit` an Evocation area spares: visible\n"
+             "allies, not already safe, up to 1 + spell_level. Empty for any other caster or spell.")
         .def("expend_arcane_ward_slot",
              &CombatEngine::expendArcaneWardSlot,
              py::arg("battle_map"), py::arg("agent_idx"), py::arg("slot_level"),

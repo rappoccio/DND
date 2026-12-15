@@ -6161,7 +6161,8 @@ class App:
                          "AbsorbElements": "Absorb Elements",
                          "GloriousDefense": "Glorious Defense",
                          "SentinelAtDeathsDoor": "Sentinel at Death's Door",
-                         "ProtectiveField": "Protective Field"}
+                         "ProtectiveField": "Protective Field",
+                         "ProjectedWard": "Projected Ward"}
                 choices = " / ".join(names.get(f, f) for f in feats) or "Shield"
                 title = (
                     f"{agents[ctx.reactor_idx].name} may react ({choices}) vs "

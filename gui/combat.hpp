@@ -1936,6 +1936,41 @@ public:
                                                            const AttackResult& r) const;
     bool maybeProtectiveFieldInline(BattleMap& bm, const Attack& action, AttackResult& r);
 
+    // Abjurer Projected Ward (L6, 5c.5): "when a creature that you can see within 30 feet of yourself
+    // takes damage, you can take a Reaction to cause your Arcane Ward to absorb that damage". The ward
+    // is the Abjurer's temp_hp; it soaks what it can and the rest goes through. Offered for an ally,
+    // never for an enemy nor for the Abjurer itself (its own ward already shields it). Weapon attacks
+    // get an OnHit window after Protective Field (GUI parks, auto asks the decider); spell damage is
+    // warded inline by spellDamageWards: the decider when one is installed, else an automated
+    // Abjurer by rule (always), and a human Abjurer is not asked (the GUI can't pause a spell's damage).
+    [[nodiscard]] bool canProjectedWard(const BattleMap& bm, int reactor_idx, int protected_idx) const;
+    // Soak `damage` meant for protected_idx with reactor_idx's ward, spending its reaction. Returns the
+    // damage left over. No checks: callers test canProjectedWard first.
+    int absorbProjectedWard(BattleMap& bm, int reactor_idx, int protected_idx, int damage);
+    bool applyProjectedWardToHit(BattleMap& bm, int reactor_idx, int protected_idx, AttackResult& r);
+    [[nodiscard]] std::vector<int> projectedWardReactors(const BattleMap& bm, int source_idx,
+                                                         int protected_idx) const;
+    bool maybeProjectedWardInline(BattleMap& bm, const Attack& action, AttackResult& r);
+    // The wards a spell's damage passes through before temp HP: Bastion of Law, then Projected Ward.
+    int spellDamageWards(BattleMap& bm, int caster_idx, int tgt_idx, Agent::Stats& tgt_stats, int damage);
+
+    // Evoker Sculpt Spells (L6, SRD 5.2, 5c.5): for an Evocation area spell, the creatures among `hit`
+    // the caster shields, in order: its allies it can see (never itself), not already in `already_safe`,
+    // up to 1 + spell_level. Empty for anyone else, or a Single/Multiple spell. executeSpell adds them to
+    // the cast's safe set; the area planners count them as spared.
+    [[nodiscard]] std::vector<int> sculptSpellsPicks(const BattleMap& bm, int caster_idx, const Spell& sp,
+                                                     int spell_level, const std::vector<int>& hit,
+                                                     const std::vector<int>& already_safe) const;
+
+    // Call Lightning re-bolt (5c.5). callLightningSpellIdx: the caster's "Call Lightning" entry while it
+    // concentrates on the storm (-1 otherwise). callLightningBolt: a bolt at (col,row) as a resolved
+    // SpellAction with rebolt set (no slot, no Counterspell window; the caller charges the Action).
+    [[nodiscard]] int callLightningSpellIdx(const BattleMap& bm, int caster_idx) const;
+    SpellResult callLightningBolt(BattleMap& bm, int caster_idx, int col, int row);
+    // Automated: on a fresh turn, a caster concentrating on Call Lightning calls a bolt as its Action
+    // where it catches the most enemies and no living ally (itself included). True if it bolted.
+    bool npcTryCallLightningBolt(BattleMap& bm, int idx);
+
     // Psi Warrior Telekinetic Movement: spend the once-per-rest "Telekinetic Movement" use to push a
     // creature up to 30 ft straight away from the Psi Warrior. Returns feet moved, or -1 if unavailable.
     int applyTelekineticMovement(BattleMap& bm, int idx, int target_idx) noexcept;

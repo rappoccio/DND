@@ -35,6 +35,9 @@ namespace rpg {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Standard D&D ability modifier formula.
+// Call Lightning (5c.5): a re-bolt lands within this many feet of the storm cloud's centre.
+inline constexpr int kCallLightningCloudFt = 60;
+
 inline constexpr int abilityMod(int score) noexcept
 {
     return (score - 10) / 2;   // integer truncation rounds toward zero,

@@ -3,8 +3,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //
 //  Part of the split-out CombatEngine implementation (see combat_internal.hpp).
-//  Subclasses: Diviner.
-//  Contents: Portent dice.
+//  Subclasses: Diviner, Abjurer, Evoker.
+//  Contents: Portent dice, Arcane Ward charging, Projected Ward (5c.5), Sculpt Spells (5c.5).
 //
 //  Split out of combat_riders.cpp and combat_resources.cpp in COMBAT_REFACTOR_PLAN.md R6
 //  (plans/archive/COMBAT_CLASS_SPLIT_PLAN.md).
@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -249,5 +250,147 @@ bool CombatEngine::expendArcaneWardSlot(BattleMap& bm, int agent_idx, int slot_l
     return true;
 }
 
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Projected Ward (Abjurer L6) and Sculpt Spells (Evoker L6) — NPC_LEARNING_PLAN.md 5c.5
+// ─────────────────────────────────────────────────────────────────────────────
+
+bool CombatEngine::canProjectedWard(const BattleMap& bm, int reactor_idx, int protected_idx) const
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (reactor_idx < 0 || reactor_idx >= n || protected_idx < 0 || protected_idx >= n) return false;
+    if (reactor_idx == protected_idx) return false;        // its own ward already shields it
+    if (bm.isAgentOnDeck(reactor_idx)) return false;
+    const PlacedAgent& rp = agents[static_cast<std::size_t>(reactor_idx)];
+    if (rp.removed_from_play) return false;
+    const Agent::Stats s = bm.getAgentStats(reactor_idx);
+    if (s.hp_cur <= 0 || s.lacksClass(Wizard) || s.wizard_subclass != AbjurerPath ||
+        s.classLevel(CharacterClass::Wizard) < 6 || s.temp_hp <= 0) return false;
+    if (!canTakeReaction(bm.getAgentConditions(reactor_idx))) return false;
+    if (!areAllies(bm, reactor_idx, protected_idx)) return false;
+    const PlacedAgent& pp = agents[static_cast<std::size_t>(protected_idx)];
+    if (pp.removed_from_play || pp.on_deck || bm.getAgentStats(protected_idx).hp_cur <= 0) return false;
+    if (rules::untouchableApart(bm, reactor_idx, protected_idx)) return false;
+    if (!canSee(bm, reactor_idx, protected_idx)) return false;
+    return footprintDistance(rp.origin, rp.agent->getSize(), pp.origin, pp.agent->getSize()) <= 6;
+}
+
+int CombatEngine::absorbProjectedWard(BattleMap& bm, int reactor_idx, int protected_idx, int damage)
+{
+    if (damage <= 0) return damage;
+    Agent::Stats s = bm.getAgentStats(reactor_idx);
+    const int soaked = std::min(s.temp_hp, damage);
+    s.temp_hp -= soaked;
+    bm.setAgentStats(reactor_idx, s);
+    Agent::Conditions c = bm.getAgentConditions(reactor_idx);
+    c.reaction_used = true;
+    bm.setAgentConditions(reactor_idx, c);
+    log_("{}: Projected Ward — the Arcane Ward absorbs {} damage meant for {} ({} ward left)",
+         agentName(bm, reactor_idx), soaked, agentName(bm, protected_idx), s.temp_hp);
+    recordNpcAnnounce(reactor_idx, protected_idx,
+                      std::format("{} uses Projected Ward!", agentName(bm, reactor_idx)));
+    return damage - soaked;
+}
+
+bool CombatEngine::applyProjectedWardToHit(BattleMap& bm, int reactor_idx, int protected_idx, AttackResult& r)
+{
+    if (!r.hit || r.total_damage <= 0) return false;
+    if (!canProjectedWard(bm, reactor_idx, protected_idx)) return false;
+    const int before = r.total_damage;
+    r.total_damage = absorbProjectedWard(bm, reactor_idx, protected_idx, before);
+    r.damage_breakdown.push_back({"projected ward", r.total_damage - before});   // negative: absorbed
+    return true;
+}
+
+std::vector<int> CombatEngine::projectedWardReactors(const BattleMap& bm, int source_idx, int protected_idx) const
+{
+    std::vector<int> out;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    for (int i = 0; i < n; ++i)
+        if (i != source_idx && canProjectedWard(bm, i, protected_idx)) out.push_back(i);
+    return out;
+}
+
+bool CombatEngine::maybeProjectedWardInline(BattleMap& bm, const Attack& action, AttackResult& r)
+{
+    // Auto/RL only: the GUI (no decider) gets the suspendable window in advanceAttack.
+    if (!decider_ || !r.hit || r.total_damage <= 0) return false;
+    bool any = false;
+    for (int abj : projectedWardReactors(bm, action.attacker_idx, action.target_idx)) {
+        if (!r.hit || r.total_damage <= 0) break;
+        if (!canProjectedWard(bm, abj, action.target_idx)) continue;
+        ReactionCtx ctx;
+        ctx.window      = ReactionWindow::OnHit;
+        ctx.reactor_idx = abj;
+        ctx.source_idx  = action.attacker_idx;
+        ctx.damage      = r.total_damage;
+        ctx.options.push_back(ReactionOption{ReactionOption::Feature, -1,
+            std::format("Projected Ward (your Arcane Ward absorbs the damage to {})",
+                        agentName(bm, action.target_idx)), "ProjectedWard"});
+        ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
+        const ReactionResponse resp = decider_->chooseReaction(ctx);
+        if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) continue;
+        const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
+        if (opt.kind != ReactionOption::Feature || opt.feature != "ProjectedWard") continue;
+        any |= applyProjectedWardToHit(bm, abj, action.target_idx, r);
+    }
+    return any;
+}
+
+int CombatEngine::spellDamageWards(BattleMap& bm, int caster_idx, int tgt_idx, Agent::Stats& tgt_stats, int damage)
+{
+    damage = applyBastionWard(bm, tgt_idx, tgt_stats, damage);
+    if (damage <= 0) return damage;
+    const auto& agents = bm.placedAgents();
+    // Any Abjurer on the target's side, the caster included (an Evocation that catches its own ally).
+    for (int abj : projectedWardReactors(bm, -1, tgt_idx)) {
+        if (damage <= 0) break;
+        if (!canProjectedWard(bm, abj, tgt_idx)) continue;
+        bool take = false;
+        if (decider_) {
+            ReactionCtx ctx;
+            ctx.window      = ReactionWindow::OnHit;
+            ctx.reactor_idx = abj;
+            ctx.source_idx  = caster_idx;
+            ctx.damage      = damage;
+            ctx.options.push_back(ReactionOption{ReactionOption::Feature, -1,
+                std::format("Projected Ward (your Arcane Ward absorbs the damage to {})",
+                            agentName(bm, tgt_idx)), "ProjectedWard"});
+            ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
+            const ReactionResponse resp = decider_->chooseReaction(ctx);
+            take = resp.option >= 0 && resp.option < static_cast<int>(ctx.options.size()) &&
+                   ctx.options[static_cast<std::size_t>(resp.option)].feature == "ProjectedWard";
+        } else {
+            take = agents[static_cast<std::size_t>(abj)].is_npc_automated;   // a human isn't asked mid-spell
+        }
+        if (take) damage = absorbProjectedWard(bm, abj, tgt_idx, damage);
+    }
+    return damage;
+}
+
+std::vector<int> CombatEngine::sculptSpellsPicks(const BattleMap& bm, int caster_idx, const Spell& sp,
+                                                 int spell_level, const std::vector<int>& hit,
+                                                 const std::vector<int>& already_safe) const
+{
+    std::vector<int> out;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (caster_idx < 0 || caster_idx >= n) return out;
+    if (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple || sp.school != Spell::Evocation)
+        return out;
+    const Agent::Stats s = bm.getAgentStats(caster_idx);
+    if (s.lacksClass(Wizard) || s.wizard_subclass != EvokerPath || s.classLevel(CharacterClass::Wizard) < 6)
+        return out;
+    const int cap = 1 + std::max(0, spell_level);
+    for (int t : hit) {
+        if (static_cast<int>(out.size()) >= cap) break;
+        if (t == caster_idx || t < 0 || t >= n || !areAllies(bm, caster_idx, t)) continue;
+        if (std::find(already_safe.begin(), already_safe.end(), t) != already_safe.end()) continue;
+        if (std::find(out.begin(), out.end(), t) != out.end()) continue;
+        if (!canSee(bm, caster_idx, t)) continue;
+        out.push_back(t);
+    }
+    return out;
+}
 
 } // namespace rpg

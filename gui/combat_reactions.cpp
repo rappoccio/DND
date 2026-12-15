@@ -349,6 +349,14 @@ CombatEngine::submitDecision(BattleMap& bm, const ReactionResponse& resp)
                 (void)applyProtectiveFieldToHit(bm, ctx.reactor_idx, rx_.attack().action.target_idx,
                                                 rx_.attack().r);
             ++rx_.attack().pf_cursor;
+        } else if (rx_.attack().pw_parked) {
+            // Projected Ward (multi-reactor cursor after Protective Field).
+            rx_.attack().pw_parked = false;
+            if (resp.option >= 0 && resp.option < static_cast<int>(ctx.options.size()) &&
+                ctx.options[static_cast<std::size_t>(resp.option)].feature == "ProjectedWard")
+                (void)applyProjectedWardToHit(bm, ctx.reactor_idx, rx_.attack().action.target_idx,
+                                              rx_.attack().r);
+            ++rx_.attack().pw_cursor;
         } else {
             applyAttackReaction(bm, ctx, resp);
         }
@@ -532,6 +540,30 @@ FlowStatus CombatEngine::advanceAttack(BattleMap& bm)
             " by 1 Psionic die + INT)", "ProtectiveField"});
         ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
         s.pf_parked = true;
+        rx_.park(ctx);   // suspend; GUI resumes via submitDecision
+        return FlowStatus::AwaitingDecision;
+    }
+    // Projected Ward window (Abjurers L6+, 5c.5): each eligible Abjurer in turn may soak the hit on an
+    // ally within 30 ft with its Arcane Ward before it lands.
+    if (s.interactive && !s.pw_window_built) {
+        if (s.r.hit && s.r.total_damage > 0)
+            s.pw_reactors = projectedWardReactors(bm, s.action.attacker_idx, s.action.target_idx);
+        s.pw_window_built = true;
+    }
+    while (s.interactive && s.pw_cursor < s.pw_reactors.size()) {
+        if (!s.r.hit || s.r.total_damage <= 0) break;
+        const int abj = s.pw_reactors[s.pw_cursor];
+        if (!canProjectedWard(bm, abj, s.action.target_idx)) { ++s.pw_cursor; continue; }
+        ReactionCtx ctx;
+        ctx.window      = ReactionWindow::OnHit;
+        ctx.reactor_idx = abj;
+        ctx.source_idx  = s.action.attacker_idx;
+        ctx.damage      = s.r.total_damage;
+        ctx.options.push_back(ReactionOption{ReactionOption::Feature, -1,
+            "Projected Ward (your Arcane Ward absorbs the damage to " +
+            agentName(bm, s.action.target_idx) + ")", "ProjectedWard"});
+        ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
+        s.pw_parked = true;
         rx_.park(ctx);   // suspend; GUI resumes via submitDecision
         return FlowStatus::AwaitingDecision;
     }

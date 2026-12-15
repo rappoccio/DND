@@ -666,6 +666,31 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         action.slot_level = sp.level;
         action.free_cast  = true;    // skips the slot decrement; the grant is spent below
     }
+    // Call Lightning re-bolt (5c.5): not a new cast. Only from the storm the caster concentrates on,
+    // within 60 ft of its cloud, at the storm's own slot level; no slot, no Metamagic, no grant.
+    if (action.rebolt) {
+        const Agent::Conditions& cc = caster_pa.agent->getConditions();
+        if (sp.name != "Call Lightning" || !cc.concentrating || cc.concentrating_on != sp.name ||
+            cc.call_lightning_slot <= 0) {
+            log_("{} has no storm to call a bolt from", agentName(bm, action.caster_idx));
+            return result;
+        }
+        const int d = std::max(std::abs(action.aoe_col - cc.call_lightning_col),
+                               std::abs(action.aoe_row - cc.call_lightning_row));
+        if (d * 5 > kCallLightningCloudFt) {
+            log_("{} can't call a bolt there: {} ft from the storm cloud (60 ft at most)",
+                 agentName(bm, action.caster_idx), d * 5);
+            return result;
+        }
+        action.slot_level = cc.call_lightning_slot;
+        action.free_cast  = true;
+        action.use_grant  = false;
+        action.metamagic  = MetamagicNone;
+        action.metamagic2 = MetamagicNone;
+        action.overchannel = false;
+        log_("{} calls down another bolt of Call Lightning", agentName(bm, action.caster_idx));
+    }
+
     // A granted spell uses its own casting ability for the whole cast (free or with a slot),
     // put back when executeSpell returns. By caster index: a summon may grow the agent list.
     struct GrantAbilityGuard {
@@ -1099,8 +1124,9 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         }
     }
 
-    // Concentration management: check if casting a concentration spell
-    if (sp.requires_concentration) {
+    // Concentration management: check if casting a concentration spell (a Call Lightning re-bolt is
+    // the same spell's ongoing effect, not a new cast: concentration is kept).
+    if (sp.requires_concentration && !action.rebolt) {
         Agent::Conditions cond = bm.getAgentConditions(action.caster_idx);
         if (cond.concentrating) {
             // Drop previous concentration
@@ -1217,6 +1243,20 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     if (sp.geometry != Spell::Single && sp.geometry != Spell::Multiple) {
         std::vector<int> safe = effects_.getSafeTargets(action.caster_idx);
         safe.insert(safe.end(), careful_set.begin(), careful_set.end());
+        // Sculpt Spells (Evoker L6, 5c.5): the visible allies in an Evocation area join the safe set,
+        // up to 1 + the spell's level. Safe means unaffected, which is RAW's "automatically succeed and
+        // take no damage on a success" for the creature.
+        {
+            const std::vector<int> sculpted = sculptSpellsPicks(bm, action.caster_idx, sp,
+                                                                std::max(action.slot_level, sp.level),
+                                                                targets, safe);
+            if (!sculpted.empty()) {
+                std::string names;
+                for (int t : sculpted) names += (names.empty() ? "" : ", ") + agentName(bm, t);
+                log_("Sculpt Spells: {} shapes {} around {}", agentName(bm, action.caster_idx), sp.name, names);
+                safe.insert(safe.end(), sculpted.begin(), sculpted.end());
+            }
+        }
         // Careful Spell always spares the caster from their OWN area (a Careful caster never
         // catches themselves in the blast). This is separate from the CHA-mod-capped set of
         // chosen allies (careful_set) — protecting yourself doesn't consume one of those slots.
@@ -1481,7 +1521,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     }
                     thunder = static_cast<int>(static_cast<float>(rolled) *
                         effectiveMagicDamageMult(caster_stats, tgt_stats, Thunder, true, &bm, tgt_idx));
-                    thunder = applyBastionWard(bm, tgt_idx, tgt_stats, std::max(0, thunder));
+                    thunder = spellDamageWards(bm, action.caster_idx, tgt_idx, tgt_stats, std::max(0, thunder));
                     const int overflow = std::max(0, thunder - tgt_stats.temp_hp);
                     tgt_stats.temp_hp  = std::max(0, tgt_stats.temp_hp - thunder);
                     tgt_stats.hp_cur   = std::max(0, tgt_stats.hp_cur - overflow);
@@ -1703,7 +1743,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 } else if  (sp.type == Spell::Harm) {
                     tr.total_damage  = std::max(0, dmg);
                     // Bastion of Law ward (Clockwork L6) soaks damage before temp HP.
-                    tr.total_damage  = applyBastionWard(bm, tgt_idx, tgt_stats, tr.total_damage);
+                    tr.total_damage  = spellDamageWards(bm, action.caster_idx, tgt_idx, tgt_stats, tr.total_damage);
                     // Temporary HP absorbs damage first, then overflow damages hp_cur
                     int overflow = std::max(0, tr.total_damage - tgt_stats.temp_hp);
                     tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - tr.total_damage);
@@ -1798,7 +1838,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 dmg /= 2;  // half on a miss
                 tr.dice_results = dice;
                 tr.total_damage = std::max(0, dmg);
-                tr.total_damage = applyBastionWard(bm, tgt_idx, tgt_stats, tr.total_damage);
+                tr.total_damage = spellDamageWards(bm, action.caster_idx, tgt_idx, tgt_stats, tr.total_damage);
                 int overflow = std::max(0, tr.total_damage - tgt_stats.temp_hp);
                 tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - tr.total_damage);
                 tgt_stats.hp_cur = std::max(0, tgt_stats.hp_cur - overflow);
@@ -1969,7 +2009,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             } else {
                 tr.total_damage  = std::max(0, dmg);
                 // Bastion of Law ward (Clockwork L6) soaks damage before temp HP.
-                tr.total_damage  = applyBastionWard(bm, tgt_idx, tgt_stats, tr.total_damage);
+                tr.total_damage  = spellDamageWards(bm, action.caster_idx, tgt_idx, tgt_stats, tr.total_damage);
                 // Temporary HP absorbs damage first, then overflow damages hp_cur
                 int overflow = std::max(0, tr.total_damage - tgt_stats.temp_hp);
                 tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - tr.total_damage);
@@ -2277,7 +2317,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             } else {
                 tr.total_damage  = std::max(0, total);
                 // Bastion of Law ward (Clockwork L6) soaks damage before temp HP.
-                tr.total_damage  = applyBastionWard(bm, tgt_idx, tgt_stats, tr.total_damage);
+                tr.total_damage  = spellDamageWards(bm, action.caster_idx, tgt_idx, tgt_stats, tr.total_damage);
                 // Temporary HP absorbs damage first, then overflow damages hp_cur
                 int overflow = std::max(0, tr.total_damage - tgt_stats.temp_hp);
                 tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - tr.total_damage);
@@ -2930,6 +2970,13 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         Agent::Conditions cond = bm.getAgentConditions(action.caster_idx);
         cond.concentrating    = true;
         cond.concentrating_on = sp.name;
+        // Call Lightning (5c.5): the storm's slot level and its cloud, centred on the first bolt's
+        // point, for the re-bolts. A re-bolt keeps the storm it came from.
+        if (sp.name == "Call Lightning" && !action.rebolt) {
+            cond.call_lightning_slot = std::max(action.slot_level, sp.level);
+            cond.call_lightning_col  = center_col;
+            cond.call_lightning_row  = center_row;
+        }
         bm.setAgentConditions(action.caster_idx, cond);
     }
 
@@ -3423,8 +3470,9 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         }
     }
 
-    // Decrement resources (uses or spell slots) after successful cast
-    if (result.valid) {
+    // Decrement resources (uses or spell slots) after successful cast. A Call Lightning re-bolt is no
+    // cast: it spends nothing and doesn't count as the turn's leveled spell.
+    if (result.valid && !action.rebolt) {
         PlacedAgent& pa = bm.placedAgentMut(action.caster_idx);
         Spell& spell_mut = pa.spells[static_cast<std::size_t>(action.spell_idx)];
         Agent::Stats& stats = pa.agent->getStats();
@@ -3525,7 +3573,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // Battle Magic (Valor Bard L14+): casting a Bard spell via the Magic action sets a flag
     // enabling a bonus-action weapon attack. Gate on Valor L14+ (no class-feature check; we
     // assume this is called only for Bard spells; the GUI enforces that).
-    if (result.valid && caster_pa.agent->getStats().hasClass(CharacterClass::Bard) &&
+    if (result.valid && !action.rebolt && caster_pa.agent->getStats().hasClass(CharacterClass::Bard) &&
         caster_pa.agent->getStats().bard_subclass == ValorPath &&
         caster_pa.agent->getStats().classLevel(CharacterClass::Bard) >= 14) {
         Agent::Conditions c = bm.getAgentConditions(action.caster_idx);
@@ -5326,6 +5374,7 @@ CombatEngine::declareCastReactors(const BattleMap& bm, const SpellAction& action
     std::vector<int> reactors;
     const auto& agents = bm.placedAgents();
     if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return reactors;
+    if (action.rebolt) return reactors;   // a Call Lightning re-bolt is a Magic action, not a cast (5c.5)
     const auto& spells = bm.getAgentSpells(action.caster_idx);
     if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return reactors;
     const std::string castName = spells[static_cast<std::size_t>(action.spell_idx)].name;
@@ -5525,6 +5574,34 @@ void CombatEngine::castCounterspell(BattleMap& bm, int reactor, int /*target_cas
     // (canCastCounterspell was already validated at enumeration/choice time.)
     spendCounterspellCost(bm, reactor);
     log_("{} casts Counterspell, interrupting the spell", agentName(bm, reactor));
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Call Lightning re-bolt (NPC_LEARNING_PLAN.md 5c.5, C15)
+// ─────────────────────────────────────────────────────────────────────────────
+
+int CombatEngine::callLightningSpellIdx(const BattleMap& bm, int caster_idx) const
+{
+    if (caster_idx < 0 || caster_idx >= static_cast<int>(bm.placedAgents().size())) return -1;
+    const Agent::Conditions c = bm.getAgentConditions(caster_idx);
+    if (!c.concentrating || c.concentrating_on != "Call Lightning" || c.call_lightning_slot <= 0) return -1;
+    const auto& spells = bm.getAgentSpells(caster_idx);
+    for (int i = 0; i < static_cast<int>(spells.size()); ++i)
+        if (spells[static_cast<std::size_t>(i)].name == "Call Lightning") return i;
+    return -1;
+}
+
+SpellResult CombatEngine::callLightningBolt(BattleMap& bm, int caster_idx, int col, int row)
+{
+    const int si = callLightningSpellIdx(bm, caster_idx);
+    if (si < 0) return SpellResult{};
+    SpellAction a;
+    a.caster_idx = caster_idx;
+    a.spell_idx  = si;
+    a.aoe_col    = col;
+    a.aoe_row    = row;
+    a.rebolt     = true;
+    return resolveCast(bm, a);
 }
 
 } // namespace rpg

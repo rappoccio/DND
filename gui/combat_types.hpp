@@ -170,6 +170,11 @@ struct SpellAction {
     // executeSpell skips the player slot decrement. The action economy (action/bonus) is still
     // charged by the caller.
     bool free_cast = false;
+    // Call Lightning re-bolt (5c.5): "until the spell ends, you can take a Magic action to call down
+    // lightning in that way again". Not a new cast: no slot, no Counterspell window, concentration kept;
+    // the bolt uses the storm's stored slot level and must land within 60 ft of its cloud. Refused unless
+    // the caster is concentrating on this Call Lightning. The caller charges the Action.
+    bool rebolt = false;
     // Granted spell (SPECIES_PLAN.md D3): pay with one of the spell's free casts per Long
     // Rest instead of a slot. Refused when none is left. No slot, so the one-slot-per-turn
     // rule doesn't see it, and the spell is cast at its base level.
@@ -871,6 +876,11 @@ struct InFlightAttack {
     std::size_t      pf_cursor{0};
     bool             pf_window_built{false};
     bool             pf_parked{false};         // the parked decision belongs to this window
+    // ── Projected Ward window (Abjurers L6+ may soak the hit with their Arcane Ward; after Protective Field) ──
+    std::vector<int> pw_reactors;              // eligible Abjurers (never the target itself)
+    std::size_t      pw_cursor{0};
+    bool             pw_window_built{false};
+    bool             pw_parked{false};         // the parked decision belongs to this window
     // Pre-roll snapshots applyAttackResult needs (taken before this attack's own effects mutate state):
     bool can_use_brutal_strike{false};
     bool tgt_incapacitated_at_attack{false};

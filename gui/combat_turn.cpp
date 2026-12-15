@@ -969,6 +969,9 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         if (!has_living_targets &&
             (cond.concentrating_on == "Mantle of Majesty" || cond.concentrating_on == "Unbreakable Majesty"))
             has_living_targets = true;
+        // Call Lightning's storm is the spell, whoever the last bolt hit (5c.5).
+        if (!has_living_targets && cond.concentrating_on == "Call Lightning" && cond.call_lightning_slot > 0)
+            has_living_targets = true;
         if (!has_living_targets) {
             log_("Concentration on {} dropped: no living targets remaining", cond.concentrating_on);
             cond.concentrating = false;
@@ -1874,6 +1877,8 @@ void CombatEngine::npcSeedTurnMovement(BattleMap& bm, int agent_idx)
 std::vector<int> CombatEngine::npcCastableSpells(const BattleMap& bm, int agent_idx) const
 {
     std::vector<int> out = availableCastableSpells(bm, agent_idx);
+    // While its storm lasts, Call Lightning is re-bolted (npcTryCallLightningBolt), never cast again.
+    if (const int cl = callLightningSpellIdx(bm, agent_idx); cl >= 0) std::erase(out, cl);
     if (hasBonusAction(bm, agent_idx)) return out;
     const auto spells = bm.getAgentSpells(agent_idx);
     std::erase_if(out, [&](int si) {
@@ -3115,9 +3120,16 @@ int CombatEngine::npcAreaNetEnemies(const BattleMap& bm, const Spell& sp, int ag
     const auto agents = bm.placedAgents();
     // Same resolver executeSpell uses, so a planner counts EXACTLY the creatures the cast would hit.
     const std::vector<int> hit = resolveAoeTargets(bm, sp, agent_idx, aim.col, aim.row);
+    // Spared: the caster's safe list, and the allies its Sculpt Spells would shield (5c.5).
+    std::vector<int> spared = effects_.getSafeTargets(agent_idx);
+    {
+        const std::vector<int> sculpted = sculptSpellsPicks(bm, agent_idx, sp, sp.level, hit, spared);
+        spared.insert(spared.end(), sculpted.begin(), sculpted.end());
+    }
     int enemiesHit = 0, alliesHit = 0;
     for (int t : hit) {
         if (sp.excludes_caster && t == agent_idx) continue;               // "other than you" (Entangle)
+        if (t != agent_idx && std::find(spared.begin(), spared.end(), t) != spared.end()) continue;
         if (npcAttackable(bm, agent_idx, t)) { ++enemiesHit; continue; }   // living enemy in play
         if (t == agent_idx || areAllies(bm, agent_idx, t)) {              // friendly-fire candidate
             const PlacedAgent& tp = agents[static_cast<std::size_t>(t)];

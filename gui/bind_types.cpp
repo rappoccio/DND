@@ -1128,6 +1128,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("stabilized",    &Agent::Conditions::stabilized)
         .def_readwrite("concentrating",    &Agent::Conditions::concentrating)
         .def_readwrite("concentrating_on", &Agent::Conditions::concentrating_on)
+        .def_readwrite("call_lightning_slot", &Agent::Conditions::call_lightning_slot,
+                       "Call Lightning (5c.5): the slot level of the storm the agent concentrates on (0 = none).")
+        .def_readwrite("call_lightning_col", &Agent::Conditions::call_lightning_col)
+        .def_readwrite("call_lightning_row", &Agent::Conditions::call_lightning_row)
         .def_readwrite("has_advantage",   &Agent::Conditions::has_advantage)
         .def_readwrite("has_disadvantage", &Agent::Conditions::has_disadvantage)
         .def_readwrite("grappled",       &Agent::Conditions::grappled)
@@ -2370,6 +2374,9 @@ void bindTypes(py::module_& m) {
              "when one of the pair is Seeking (the option that stacks) or the caster has Sorcery\n"
              "Incarnate (Sorcerer L7 with Innate Sorcery active); otherwise execute_spell logs and\n"
              "ignores it, spending no SP. A duplicate of `metamagic` is ignored (never paid twice).")
+        .def_readwrite("rebolt",         &SpellAction::rebolt,
+             "Call Lightning re-bolt (5c.5): call another bolt from the storm the caster concentrates on.\n"
+             "No slot, no Counterspell window, concentration kept; aim within 60 ft of the cloud.")
         .def_readwrite("careful_targets", &SpellAction::careful_targets,
              "Careful Spell: allies excluded from this spell's area (up to the caster's CHA mod).")
         .def_readwrite("transmuted_damage_type", &SpellAction::transmuted_damage_type,

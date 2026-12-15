@@ -23,6 +23,12 @@ allies, Bastion of Law on an engaged ally, and War Magic's cantrip in place of a
 Warrior for itself or an ally it sees within 30 ft (never an enemy); an automated Diviner spends its
 lowest Portent die on the enemy whose save against its control spell the die makes fail, once a
 turn, and keeps a die no save used. (Beguiling Twist was already automated: test_ranger_subclasses.)
+
+5c.5 (C15): Projected Ward soaks an ally's hit (a reaction window) or spell damage (an automated
+Abjurer, inline) with the Arcane Ward; Sculpt Spells adds an Evoker's visible allies in an Evocation
+area to the cast's safe set, up to 1 + the spell's level; Call Lightning is a 5-ft area whose storm
+re-bolts as an Action (no slot, concentration kept, within 60 ft of the cloud), and an automated
+caster bolts the most enemies with no ally in the burst.
 """
 
 import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.path first
@@ -753,6 +759,211 @@ def test_diviner_keeps_portent_it_cannot_use():
     print("✅ test_diviner_keeps_portent_it_cannot_use passed")
 
 
+# ── 5c.5: Projected Ward, Sculpt Spells, Call Lightning ──────────────────────
+
+def _abjurer_board(abj_col, ward=20, automated=False):
+    """The Psi board's Ogre and Squire, with a level-6 Abjurer (ward `ward`) at column `abj_col`."""
+    b = Board()
+    ally = b.add("Squire", 5, 5, faction=1, hp=60)
+    abj = b.add("Abjurer", abj_col, 5, faction=1, hp=60)
+    foe = b.add("Ogre", 6, 5, faction=2, hp=500)
+    s = b.stats(abj)
+    s.character_class = C.Wizard
+    s.char_level = 6
+    s.wizard_subclass = rpg.WizardSubclass.Abjurer
+    s.intel = 16
+    s.initialize_class_resources(C.Wizard, 6)
+    s.temp_hp = ward
+    b.eng.set_agent_stats(b.bm, abj, s)
+    b.edit(ally, base_ac=1)
+    b.edit(foe, str=18)
+    b.arm_melee(foe)
+    b.automate(foe)
+    if automated:
+        b.automate(abj)
+    return b, ally, abj, foe
+
+
+def test_abjurer_projects_its_ward_over_an_ally():
+    b, ally, abj, foe = _abjurer_board(abj_col=2)
+    hp0 = b.stats(ally).hp_cur
+    seen = _turn_taking(b, foe, "ProjectedWard")
+    assert seen and seen[0][0] == abj and seen[0][1] > 0, seen
+    assert b.stats(abj).temp_hp == 20 - seen[0][1], "the ward soaks the whole hit"
+    assert b.stats(ally).hp_cur == hp0, "nothing gets through a ward bigger than the hit"
+    assert b.eng.get_agent_conditions(b.bm, abj).reaction_used
+    print("✅ test_abjurer_projects_its_ward_over_an_ally passed")
+
+
+def test_projected_ward_gates():
+    b, ally, abj, foe = _abjurer_board(abj_col=2)
+    assert b.eng.can_projected_ward(b.bm, abj, ally)
+    assert not b.eng.can_projected_ward(b.bm, abj, abj), "its own ward already shields it"
+    assert not b.eng.can_projected_ward(b.bm, abj, foe), "never for an enemy"
+    b.edit(abj, temp_hp=0)
+    assert not b.eng.can_projected_ward(b.bm, abj, ally), "no ward, nothing to project"
+    b, ally, abj, foe = _abjurer_board(abj_col=12)      # 35 ft from the Squire
+    assert not b.eng.can_projected_ward(b.bm, abj, ally)
+    b, ally, abj, foe = _abjurer_board(abj_col=2)
+    b.edit(abj, char_level=5)
+    s = b.stats(abj); s.initialize_class_resources(C.Wizard, 5); s.temp_hp = 20
+    b.eng.set_agent_stats(b.bm, abj, s)
+    assert not b.eng.can_projected_ward(b.bm, abj, ally), "a level-6 feature"
+    print("✅ test_projected_ward_gates passed")
+
+
+def _fireball_at(b, caster, col, row, slot=3):
+    a = rpg.SpellAction()
+    a.caster_idx, a.spell_idx, a.slot_level = caster, 0, slot
+    a.aoe_col, a.aoe_row = col, row
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    r = b.eng.resolve_cast(b.bm, a)
+    return r, log.flush()
+
+
+def test_automated_abjurer_wards_spell_damage():
+    b, ally, abj, foe = _abjurer_board(abj_col=10, ward=60, automated=True)
+    _caster(b, foe, 3, ["Fireball"])
+    hp0 = b.stats(ally).hp_cur
+    r, lines = _fireball_at(b, foe, 2, 5)               # the Squire inside; the Ogre, Abjurer outside
+    assert r.valid
+    assert any("Projected Ward" in ln and "Squire" in ln for ln in lines), lines
+    assert b.stats(ally).hp_cur == hp0, "a 60-point ward soaks a Fireball"
+    assert b.stats(abj).temp_hp < 60
+    # A human Abjurer isn't asked in the middle of a spell.
+    b, ally, abj, foe = _abjurer_board(abj_col=10, ward=60)
+    _caster(b, foe, 3, ["Fireball"])
+    hp0 = b.stats(ally).hp_cur
+    r, lines = _fireball_at(b, foe, 2, 5)
+    assert not any("Projected Ward" in ln for ln in lines)
+    assert b.stats(ally).hp_cur < hp0 and b.stats(abj).temp_hp == 60
+    print("✅ test_automated_abjurer_wards_spell_damage passed")
+
+
+def _evoker_board(level):
+    b = Board()
+    me = b.add("Evoker", 1, 5, faction=1, hp=60)
+    ally = b.add("Squire", 6, 5, faction=1, hp=60)
+    foe = b.add("Ogre", 7, 5, faction=2, hp=500)
+    s = b.stats(me)
+    s.character_class = C.Wizard
+    s.char_level = level
+    s.wizard_subclass = rpg.WizardSubclass.Evoker
+    s.intel = 18
+    s.initialize_class_resources(C.Wizard, level)
+    b.eng.set_agent_stats(b.bm, me, s)
+    _caster(b, me, 3, ["Fireball"])
+    return b, me, ally, foe
+
+
+def test_evoker_sculpts_its_ally_out_of_a_fireball():
+    b, me, ally, foe = _evoker_board(6)
+    hp0, foe0 = b.stats(ally).hp_cur, b.stats(foe).hp_cur
+    r, lines = _fireball_at(b, me, 7, 5)
+    assert r.valid
+    assert any("Sculpt Spells" in ln and "Squire" in ln for ln in lines), lines
+    assert b.stats(ally).hp_cur == hp0, "a sculpted ally is unaffected"
+    assert b.stats(foe).hp_cur < foe0
+    b, me, ally, foe = _evoker_board(5)                  # Sculpt Spells is level 6 (SRD 5.2)
+    hp0 = b.stats(ally).hp_cur
+    r, lines = _fireball_at(b, me, 7, 5)
+    assert not any("Sculpt Spells" in ln for ln in lines)
+    assert b.stats(ally).hp_cur < hp0
+    print("✅ test_evoker_sculpts_its_ally_out_of_a_fireball passed")
+
+
+def test_sculpt_spells_picks_cap_and_school():
+    b, me, ally, foe = _evoker_board(6)
+    a2 = b.add("Page", 6, 6, faction=1, hp=60)
+    a3 = b.add("Groom", 6, 4, faction=1, hp=60)
+    hands = _load_spell("Burning Hands")                 # an Evocation, level 1: 2 creatures
+    picks = list(b.eng.sculpt_spells_picks(b.bm, me, hands, 1, [foe, ally, a2, a3, me], []))
+    assert picks == [ally, a2], picks
+    assert list(b.eng.sculpt_spells_picks(b.bm, me, hands, 1, [ally, a2, a3], [ally])) == [a2, a3]
+    assert list(b.eng.sculpt_spells_picks(b.bm, me, hands, 3, [ally, a2, a3], [])) == [ally, a2, a3]
+    assert not list(b.eng.sculpt_spells_picks(b.bm, me, _load_spell("Sleep"), 1, [ally], [])), \
+        "Enchantment: no Sculpt"
+    print("✅ test_sculpt_spells_picks_cap_and_school passed")
+
+
+def _druid_board(ally_by_foe=False):
+    b = Board()
+    me = b.add("Druid", 1, 5, faction=1, hp=60)
+    foe = b.add("Ogre", 8, 5, faction=2, hp=500)
+    foe2 = b.add("Ogre 2", 8, 9, faction=2, hp=500)
+    if ally_by_foe:
+        b.ally = b.add("Squire", 8, 6, faction=1, hp=60)
+    s = b.stats(me)
+    s.character_class = C.Druid
+    s.char_level = 5
+    s.wis = 16
+    s.initialize_class_resources(C.Druid, 5)
+    b.eng.set_agent_stats(b.bm, me, s)
+    _caster(b, me, 4, ["Call Lightning"], slots=(4, 3, 2))
+    return b, me, foe, foe2
+
+
+def test_call_lightning_storm_rebolts_without_a_slot():
+    b, me, foe, foe2 = _druid_board()
+    b.eng.begin_turn(b.bm, me)
+    r, lines = _fireball_at(b, me, 8, 5)                # cast it at the first Ogre, 3rd-level slot
+    assert r.valid
+    c = b.eng.get_agent_conditions(b.bm, me)
+    assert c.concentrating and c.concentrating_on == "Call Lightning"
+    assert (c.call_lightning_slot, c.call_lightning_col, c.call_lightning_row) == (3, 8, 5)
+    assert list(b.stats(me).spell_slots_remaining[:3]) == [4, 3, 1]
+    assert [t.target_idx for t in r.target_results] == [foe], "a 5-ft burst: only the Ogre"
+    assert b.eng.call_lightning_spell_idx(b.bm, me) == 0
+    # Next turn: the storm holds, and a bolt costs no slot.
+    b.eng.begin_turn(b.bm, me)
+    assert b.eng.get_agent_conditions(b.bm, me).concentrating
+    hp0 = b.stats(foe2).hp_cur
+    r = b.eng.call_lightning_bolt(b.bm, me, 8, 9)
+    assert r.valid and b.stats(foe2).hp_cur < hp0
+    assert list(b.stats(me).spell_slots_remaining[:3]) == [4, 3, 1]
+    c = b.eng.get_agent_conditions(b.bm, me)
+    assert c.concentrating and (c.call_lightning_col, c.call_lightning_row) == (8, 5), "the cloud stays put"
+    # More than 60 ft from the cloud: refused.
+    c.call_lightning_col = -20; b.eng.set_agent_conditions(b.bm, me, c)
+    assert not b.eng.call_lightning_bolt(b.bm, me, 8, 9).valid
+    # No storm, no bolt.
+    c.concentrating = False; c.concentrating_on = ""; b.eng.set_agent_conditions(b.bm, me, c)
+    assert b.eng.call_lightning_spell_idx(b.bm, me) == -1
+    assert not b.eng.call_lightning_bolt(b.bm, me, 8, 5).valid
+    print("✅ test_call_lightning_storm_rebolts_without_a_slot passed")
+
+
+def test_automated_caster_bolts_from_its_storm():
+    b, me, foe, foe2 = _druid_board()
+    b.automate(me)
+    b.eng.begin_turn(b.bm, me)
+    assert _fireball_at(b, me, 8, 5)[0].valid
+    slots = list(b.stats(me).spell_slots_remaining[:3])
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    b.turn(me)
+    lines = log.flush()
+    assert any("another bolt" in ln for ln in lines), lines
+    assert list(b.stats(me).spell_slots_remaining[:3]) == slots, "a bolt is no cast"
+    assert b.eng.get_agent_conditions(b.bm, me).concentrating_on == "Call Lightning"
+    print("✅ test_automated_caster_bolts_from_its_storm passed")
+
+
+def test_no_bolt_onto_an_ally():
+    b, me, foe, foe2 = _druid_board(ally_by_foe=True)
+    b.automate(me)
+    b.edit(foe2, hp_cur=0)
+    c = b.eng.get_agent_conditions(b.bm, foe2); c.dead = True; b.eng.set_agent_conditions(b.bm, foe2, c)
+    c = b.eng.get_agent_conditions(b.bm, me)
+    c.concentrating, c.concentrating_on = True, "Call Lightning"
+    c.call_lightning_slot, c.call_lightning_col, c.call_lightning_row = 3, 8, 5
+    b.eng.set_agent_conditions(b.bm, me, c)
+    b.eng.begin_turn(b.bm, me)
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    b.turn(me)
+    assert not any("another bolt" in ln for ln in log.flush()), "the only enemy stands beside an ally"
+    print("✅ test_no_bolt_onto_an_ally passed")
+
+
 if __name__ == "__main__":
     test_barbarian_declares_reckless_attack()
     test_brutal_strike_on_a_reckless_hit()
@@ -797,4 +1008,12 @@ if __name__ == "__main__":
     test_no_protective_field_beyond_30_ft()
     test_diviner_portents_the_save_against_its_control_spell()
     test_diviner_keeps_portent_it_cannot_use()
+    test_abjurer_projects_its_ward_over_an_ally()
+    test_projected_ward_gates()
+    test_automated_abjurer_wards_spell_damage()
+    test_evoker_sculpts_its_ally_out_of_a_fireball()
+    test_sculpt_spells_picks_cap_and_school()
+    test_call_lightning_storm_rebolts_without_a_slot()
+    test_automated_caster_bolts_from_its_storm()
+    test_no_bolt_onto_an_ally()
     print("\nAll NPC rider tests passed!")

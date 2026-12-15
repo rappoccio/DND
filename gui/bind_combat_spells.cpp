@@ -45,6 +45,17 @@ void bindCombatSpells(py::class_<CombatEngine>& engine) {
         .def("last_cast_countered",
              &CombatEngine::lastCastCountered,
              "True if the most recent begin_cast/resolve_cast was countered (spell fizzled, slot kept).")
+        .def("call_lightning_spell_idx",
+             &CombatEngine::callLightningSpellIdx,
+             py::arg("battle_map"), py::arg("caster_idx"),
+             "Call Lightning (5c.5): the caster's Call Lightning spell index while it concentrates on the\n"
+             "storm and can call another bolt; -1 otherwise.")
+        .def("call_lightning_bolt",
+             &CombatEngine::callLightningBolt,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("col"), py::arg("row"),
+             "Call Lightning re-bolt (5c.5): a bolt at (col,row), within 60 ft of the storm cloud, at the\n"
+             "storm's slot level. No slot, no Counterspell window, concentration kept. The caller charges\n"
+             "the Action. Returns the SpellResult (valid False when refused).")
         .def("set_safe_targets",
              &CombatEngine::setSafeTargets,
              py::arg("caster_idx"), py::arg("targets"),

@@ -636,6 +636,22 @@ Requires parallel ward HP system separate from temp HP.
 
 Evoker **safe targets** (`safeTargets_`, caster→excluded indices; `set/getSafeTargets`) are fully excluded from that caster's AoE/zone effects — no save, no damage, no conditions — checked at the area-resolve sites in `combat_spells.cpp`. Allies are selected manually in the GUI for now; the same exclusion path backs Careful Spell + faction auto-sparing. See [[evoker_safe_targets]].
 
+**2026-12-15 (NPC_LEARNING_PLAN 5c.5):** the safe list stays the generic, DM-set tool (any caster, no cap). On top of it, each cast by an Evoker L6+ of an Evocation area spell adds the visible allies in its footprint (never the caster) to that cast's safe set, up to 1 + the spell's level (`sculptSpellsPicks`), for human and automated Evokers alike. The NPC area planners (`npcAreaNetEnemies`) count safe-listed and sculpted creatures as spared.
+
+</details>
+
+<details>
+<summary><b>Abjurer Projected Ward — IMPLEMENTED 2026-12-15 (5c.5)</b></summary>
+
+Reaction (L6): the Abjurer's Arcane Ward (`temp_hp`) soaks damage an ally it can see within 30 ft takes; the rest goes through. Weapon attacks: an OnHit window after Protective Field (GUI parks it, auto asks the decider). Spell damage: inline at the five spell damage sites (`spellDamageWards`, after Bastion of Law) — the decider when one is installed, otherwise an automated Abjurer always takes it. **Limit:** a human Abjurer in the GUI is never offered it against spell damage (the GUI can't pause mid-spell), and other damage (falling, zones ticking at turn start, Hellish Rebuke-style riders) is not covered. Not offered for the Abjurer itself (its own ward already applies) nor for an enemy. The ward is `temp_hp`, so other temporary HP on the Abjurer is spent the same way (existing Arcane Ward convention).
+
+</details>
+
+<details>
+<summary><b>Call Lightning re-bolt — IMPLEMENTED 2026-12-15 (5c.5)</b></summary>
+
+`spells.json`: a 5-ft Sphere (each creature within 5 ft of the bolt's point). The storm (`Conditions::call_lightning_slot/col/row`) is stored when cast; while concentrating, `SpellAction.rebolt` (or `call_lightning_bolt`) calls another bolt as the Action: no slot, no Counterspell window, not the turn's leveled spell, concentration kept, at the stored slot level. **Simplifications:** the cloud is centred on the first bolt's point (RAW: any point within 120 ft you can see above you), and re-bolts must land within 60 ft of it; the 10-minute duration isn't timed (concentration simply holds); the storm-weather +1d10 is not modelled. GUI: the Action's cast menu lists "Call Lightning — call a bolt (no slot)" while the storm lasts. Automation: on a fresh turn, before the decision, an automated caster bolts the cell that catches the most enemies and no living ally (itself included), and that ends its turn (like Preserve Life); Level 4 never re-casts Call Lightning while its storm lasts.
+
 </details>
 
 ### L6: Phantasmal Creatures (Illusionist) [DEFER]
