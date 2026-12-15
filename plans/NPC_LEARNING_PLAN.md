@@ -28,6 +28,9 @@ turn start, and a `Buff` macro-action. They go in **before any training**, so th
 **5b → Step 6 training/gate → Step 7 training**. 5b's details S1–S10 were **FROZEN 2026-12-14**.
 **Step 5b complete 2026-12-14** (5b.1–5b.4; 331/0). **Step 5c added 2026-12-14** (turn scripts;
 C1–C12 **FROZEN 2026-12-14**). Order now **5c → Step 6 training/gate → Step 7**.
+**Step 5c complete 2026-12-15** (5c.1–5c.8; 333/0); Step 5 and its 5b/5c additions are closed.
+Next, before Step 6 (user, 2026-12-15): settle a data format for the arena ("toy experiment") results,
+for statistics and analysis algorithms, with Step 6's training targets taken from it. Not yet drafted.
 
 ---
 
@@ -1015,8 +1018,28 @@ re-measure + close-out (C11, C12).
 - **Dead steps** (no macro kind offers the spell; a probe of 60 episodes never saw a candidate): War
   Cleric's **Spiritual Weapon**, Archfey's **Faerie Fire**. Both fall through to the next step.
 - The determinism golden did not change.
+- **Dead steps skipped** (user, 2026-12-15): no action type is added for Spiritual Weapon or Faerie Fire;
+  the steps stay in the data and fall through.
 
-Next: 5c.8 re-measure + close-out (C11, C12).
+**As built: 5c.8 — C11 / C12 re-measures (2026-12-15).** Same recipe as 5b.4: arena, seed 1, train
+split, 16 jobs, default pool (80 / 20); outcome JSONL in `ml_runs/5c8/` (gitignored). Draws are
+outcomes with `winner: null`.
+- **Parity** (300 episodes each, same scenarios + seeds): `level4` NPCs win **21.0%** (PCs 75.0%,
+  draws 4.0%), `l4-macro` **18.3%** (78.0 / 3.7), and **285/300** paired fights end the same (was
+  283/300). `random-macro` wins 2.3%. The macro path still reproduces Level 4 with C3–C7 and the Blast kind.
+- **First look** (400 episodes, Level 4 mobs, default pool): PCs **75.8%**, NPCs **20.5%**, draws
+  **3.8%** (5b.4: 58.2 / 30.8 / 11.0). Generated parties alone (scripted, `level4+script`): PCs 76.1%,
+  NPCs 19.6%, draws 4.3%. By difficulty, NPCs win 9.8% at Low, 18.7% at Moderate, 31.2% at High (was
+  10.7 / 36.7 / 40.6).
+- **Tracked party only** (400 episodes, unscripted `level4`): PCs 74.5%, NPCs 24.0%, draws 1.5% (was
+  70.2 / 28.0 / 1.8). By difficulty, NPCs win 6.2% at Low, 23.9% at Moderate, 40.6% at High.
+- **Reading.** Turn scripts made generated PCs much stronger: NPC wins on the default pool fell from 31%
+  to about 20%, and draws at the round cap nearly vanished (spells now end fights). The unscripted
+  tracked party moved only a little (riders, Blast). NPC wins, Step 6/7's training signal, are now about
+  a fifth of fights. If that proves too thin, the Step 3b lever (harder XP budgets) is the knob.
+- **C11:** the determinism golden did not change in 5c; no regeneration. **Step 5c is complete.**
+
+Next: an experiment data-format step (to be drafted with the user), then Step 6 training / gate.
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
