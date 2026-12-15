@@ -467,17 +467,18 @@ class Arena:
             npc_rank = MACRO_POLICIES[npc_policy](eng, bm, seed)
         pc_rank = pc_policy_factory(eng, bm, seed) if pc_policy_factory is not None else None
         agents = copy.deepcopy(scenario.agents)
-        # Heuristic PCs with signature spells (generated parties, B9a) run Level 4 with their
-        # signatures first, through the policy seam at Level 5. PCs without any stay plain Level 4.
-        signatures = {}
+        # Heuristic PCs with a Turn script (generated parties, Step 5c C8) play it through the
+        # policy seam at Level 5, Level 4 where it has nothing. PCs without one stay plain Level 4.
+        scripts = {}
         if pc_rank is None:
-            signatures = {i: list(a["signature_spells"]) for i, a in enumerate(agents)
-                          if int(a.get("faction", 0)) == PC_FACTION and a.get("signature_spells")}
+            scripts = {i: list(a["pc_script"]) for i, a in enumerate(agents)
+                       if int(a.get("faction", 0)) == PC_FACTION and a.get("pc_script")}
         pc_policy_name = ("level4" if pc_rank is None else
                           os.path.basename(pc_model) if pc_model else "policy")
-        if signatures:
-            pc_rank = signature_policy(eng, bm, signatures)
-            pc_policy_name = "level4+signatures"
+        fight = None
+        if scripts:
+            pc_rank = script_policy(eng, bm, scripts, round_of=lambda: fight.round_num if fight else 0)
+            pc_policy_name = "level4+script"
         if pc_rank is not None:
             eng.set_npc_policy(_side_dispatch(bm, npc_rank, pc_rank))
         elif npc_rank is not None:
@@ -489,7 +490,7 @@ class Arena:
             a["on_deck"] = False
             if not pc_side:
                 level = npc_level
-            elif pc_policy_factory is not None or i in signatures:
+            elif pc_policy_factory is not None or i in scripts:
                 level = PC_POLICY_LEVEL
             else:
                 level = PC_HEURISTIC_LEVEL
@@ -555,50 +556,118 @@ def random_macro_policy(eng, bm, seed: int):
 MACRO_POLICIES = {"l4-macro": l4_macro_policy, "random-macro": random_macro_policy}
 
 
-def signature_policy(eng, bm, signatures: dict):
-    """Level 4 with build-defining spells first (Step 3b, B9a). ``signatures``: agent index ->
-    spell names, best first. A creature with any of them castable now (a legal candidate) casts
-    the first such spell; otherwise it plays Level 4's own choice through the macro path, like
-    ``l4-macro``. A concentration signature is passed over while the caster concentrates, and a
-    heal only targets an ally below half HP (Level 4's own threshold)."""
+def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
+    """Each generated PC plays its subclass's Turn script (Step 5c, C2 / C8). ``scripts``: agent
+    index -> the ``pc_script`` steps, in order (``pc_templates.json`` ``scripts`` documents them).
+    Each turn the first step that has a legal matching candidate whose conditions hold is taken;
+    if none does, Level 4's own choice through the macro path, like ``l4-macro``. ``round_of``
+    gives the fight's 0-based round, for ``turn1``. A concentration spell is never picked while
+    the caster concentrates."""
+    kinds = {name: getattr(rpg.NpcMacroKind, name) for name in
+             ("Attack", "Kite", "AoE", "Control", "Heal", "Support", "Hide", "Dash", "Disengage",
+              "Dodge", "Flee", "Buff", "Blast")}
     heal = rpg.NpcMacroKind.Heal
+    direct = (rpg.SpellGeometry.Single, rpg.SpellGeometry.Multiple)
+
+    def cheb(a, b):
+        return max(abs(a.col - b.col), abs(a.row - b.row))
 
     def rank(idx, archetype, actions):
-        names = signatures.get(idx)
-        if names:
-            me = bm.placed_agents[idx]
-            spells = me.spells
-            concentrating = me.conditions.concentrating
-            agents = bm.placed_agents
-            for name in names:
-                best, best_key = -1, None
-                for i, a in enumerate(actions):
-                    si = int(a.spell_idx)
-                    if not a.legal or not (0 <= si < len(spells)) or spells[si].name != name:
-                        continue
-                    if concentrating and spells[si].requires_concentration:
-                        continue
-                    t = int(a.target_agent)
-                    if a.kind == heal:
-                        if not (0 <= t < len(agents)):
-                            continue
-                        st = agents[t].stats
-                        frac = st.hp_cur / max(1, st.hp_max)
-                        if frac >= 0.5:
-                            continue
-                        key = frac
-                    elif 0 <= t < len(agents):
-                        o = agents[t].origin
-                        key = float(max(abs(o.col - me.origin.col), abs(o.row - me.origin.row)))
-                    else:
-                        key = 0.0
-                    if best < 0 or key < best_key:
-                        best, best_key = i, key
-                if best >= 0:
-                    return [best]
+        script = scripts.get(idx)
+        if script:
+            pick = _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round_of())
+            if pick >= 0:
+                return [pick]
         want = eng.npc_heuristic_macro_action(bm, idx)
         return [i for i, a in enumerate(actions) if same_macro(a, want)][:1]
     return rank
+
+
+def _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round_num) -> int:
+    """The candidate index the first matching script step takes, or -1."""
+    agents = bm.placed_agents
+    me = agents[idx]
+    spells = me.spells
+    concentrating = bool(me.conditions.concentrating)
+    n = len(agents)
+    in_play = [j for j in range(n)
+               if not agents[j].removed_from_play and not agents[j].conditions.dead]
+    foes = [j for j in in_play if agents[j].faction != me.faction]
+    adjacent = any(cheb(agents[j].origin, me.origin) <= max(1, agents[j].size) for j in foes
+                   if not agents[j].conditions.unconscious)
+    hurt = sum(1 for j in in_play if agents[j].faction == me.faction
+               and agents[j].stats.hp_cur < agents[j].stats.hp_max)
+    want = None
+    for step in script:
+        if step.get("turn1") and round_num != 0:
+            continue
+        if "concentrating" in step and bool(step["concentrating"]) != concentrating:
+            continue
+        if step.get("adjacent_enemy") and not adjacent:
+            continue
+        if hurt < int(step.get("min_hurt_allies", 0)):
+            continue
+        name, kind = step.get("spell"), kinds.get(step.get("kind", ""))
+        cands = []
+        for i, a in enumerate(actions):
+            if not a.legal or (kind is not None and a.kind != kind):
+                continue
+            si = int(a.spell_idx)
+            sp = spells[si] if 0 <= si < len(spells) else None
+            if name is not None and (sp is None or sp.name != name):
+                continue
+            if sp is not None and concentrating and sp.requires_concentration:
+                continue
+            t = int(a.target_agent)
+            tgt = agents[t] if 0 <= t < n else None
+            if "target_hp_below" in step or step.get("target_down"):
+                if tgt is None:
+                    continue
+                frac = tgt.stats.hp_cur / max(1, tgt.stats.hp_max)
+                if step.get("target_down") and tgt.stats.hp_cur > 0:
+                    continue
+                if "target_hp_below" in step and frac >= float(step["target_hp_below"]):
+                    continue
+            caught = 1
+            if sp is not None and sp.geometry not in direct:
+                caught = eng.npc_area_net_enemies(bm, sp, idx, a.target_cell)
+            if caught < int(step.get("min_enemies", 1)):
+                continue
+            cands.append((i, a, sp, tgt, caught))
+        if not cands:
+            continue
+        if step.get("upcast") == "max":
+            up = [c for c in cands if int(c[1].slot_level) > 0]
+            cands = up or cands
+        else:
+            low = [c for c in cands if int(c[1].slot_level) == 0]
+            cands = low or cands
+        how = step.get("target")
+        if how == "self":
+            mine = [c for c in cands if int(c[1].target_agent) == idx]
+            if not mine:
+                continue
+            return mine[0][0]
+        if how == "strongest_ally":
+            ally = [c for c in cands if c[3] is not None and int(c[1].target_agent) != idx]
+            pool = ally or cands
+            return max(pool, key=lambda c: (c[3].stats.num_attacks if c[3] else 0,
+                                            c[3].stats.hp_max if c[3] else 0, -c[0]))[0]
+        if how == "toughest":
+            return max(cands, key=lambda c: (c[3].stats.hp_cur if c[3] else 0, -c[0]))[0]
+        if how is None and any(c[2] is not None and c[2].geometry not in direct for c in cands):
+            return max(cands, key=lambda c: (c[4], -c[0]))[0]
+        if how is None and cands[0][1].kind == heal:
+            return min(cands, key=lambda c: (c[3].stats.hp_cur / max(1, c[3].stats.hp_max)
+                                             if c[3] else 1.0, c[0]))[0]
+        if how is None:
+            if want is None:
+                want = eng.npc_heuristic_macro_action(bm, idx)
+            for c in cands:
+                if same_macro(c[1], want):
+                    return c[0]
+        return min(cands, key=lambda c: (cheb(c[3].origin, me.origin) if c[3] else 0, c[0]))[0]
+    return -1
 
 
 def _side_dispatch(bm, npc_rank, pc_rank):

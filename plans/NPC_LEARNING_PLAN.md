@@ -119,7 +119,7 @@ enums 2026-11-09, along with Druid Spores / Wildfire and Paladin Mounted Warrior
 
 **Signature sequence** (B9a, from `gui/pc_templates.json`). This is what
 generated PCs play in the arena and so in Step 6's dataset; the tracked party has none.
-- **Spells, in order.** Each turn, `arena.signature_policy` casts the first spell in the list that
+- **Spells, in order** (superseded by 5c.7b's Turn scripts, `arena.script_policy`). Each turn, `arena.signature_policy` casts the first spell in the list that
   has a legal macro candidate now (nearest enemy; a heal only on an ally below half HP; a
   concentration spell skipped while concentrating). If none is legal, the PC plays Level 4.
   A spell is listed only if the build has it prepared at that level, so low-level PCs run a
@@ -994,7 +994,29 @@ re-measure + close-out (C11, C12).
   it approaches the nearest. The archetype models (Levels 5/6) are unchanged.
 - The determinism golden did not change.
 
-Next: 5c.7b script data + executor (C2, C8).
+**5c.7b as built (2026-12-15, 333/0).** Tests in `tests/test_party_gen.py` (3 replace the signature test).
+- **C2, data:** `pc_templates.json` gains a top-level `scripts` block, one line per subclass (48), keyed like
+  `subclasses`, documented in `_scripts_doc`. A step names a `spell` and/or a macro `kind` (Attack = melee,
+  Kite = ranged, Hide = ranged + Cunning Action Hide, Blast = "a damage cantrip"), with conditions `turn1`,
+  `concentrating`, `min_enemies`, `adjacent_enemy`, `target_hp_below`, `target_down`, `min_hurt_allies`, plus
+  `upcast: max` and `target` (self / strongest_ally / toughest / nearest). Only the macro choice is scripted;
+  riders, bonus actions, reactions and the Action features stay the engine's (5c.1–5c.6). Signatures: Fiend
+  drops Scorching Ray; the rest are unchanged (they decide what is prepared). `party_gen` puts the script
+  on the record as `pc_script`.
+- **C8, executor:** `arena.script_policy` replaces `signature_policy` (removed). Each turn the first step with
+  a legal matching candidate whose conditions hold is taken; none → Level 4 through the macro path. A
+  concentration spell is never picked while concentrating. Target, when the step names none: an area the
+  most enemies caught (`npc_area_net_enemies`), a heal the lowest HP fraction, else Level 4's own target when
+  it matches, else the nearest. `turn1` reads the fight's round. Outcomes record `pc_policy: level4+script`;
+  every generated PC now runs at Level 5 (martial scripts are a single Attack / Kite / Hide step).
+- *Silent:* Aberrant puts Arms of Hadar (2+ enemies) before Dissonant Whispers, or it would never fire while
+  concentrating. Lore / Trickery / Arcane Trickster need no humanoid condition: Hold Person's candidates are
+  illegal on other types (C18), so the step falls through to Hypnotic Pattern / Sleep.
+- **Dead steps** (no macro kind offers the spell; a probe of 60 episodes never saw a candidate): War
+  Cleric's **Spiritual Weapon**, Archfey's **Faerie Fire**. Both fall through to the next step.
+- The determinism golden did not change.
+
+Next: 5c.8 re-measure + close-out (C11, C12).
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,

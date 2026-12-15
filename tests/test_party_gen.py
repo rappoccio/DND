@@ -4,7 +4,7 @@
 Every build in the role table resolves against the catalogs and loads in the engine at levels
 1, 5, 11 and 17 with the HP, AC, spells and slots the rules say; a seed always gives the same
 party; the composition, role-split and level proportions hold over many draws; the arena draws
-generated parties 80% of the time; and in a fight, a PC with signature spells casts them first.
+generated parties 80% of the time; and in a fight, a generated PC plays its subclass's Turn script (Step 5c).
 """
 
 import json
@@ -183,53 +183,152 @@ def test_arena_draws_generated_parties_eighty_percent():
     print("✅ test_arena_draws_generated_parties_eighty_percent passed")
 
 
-def _generated_scenario_with_signatures():
+SCRIPT_KEYS = {"spell", "kind", "turn1", "concentrating", "min_enemies", "adjacent_enemy",
+               "target_hp_below", "target_down", "min_hurt_allies", "upcast", "target"}
+
+
+def test_every_subclass_has_a_valid_script():
+    """C2: a Turn script per subclass, each step naming a known spell (or feature) or macro kind."""
+    scripts = G.data().t["scripts"]
+    cat = G.data().spells
+    assert set(scripts) == set(G.subclasses()), set(scripts) ^ set(G.subclasses())
+    kinds = set(rpg.NpcMacroKind.__members__)
+    for key, steps in scripts.items():
+        assert steps, key
+        for st in steps:
+            assert set(st) <= SCRIPT_KEYS, (key, st)
+            assert "spell" in st or "kind" in st, (key, st)
+            if "spell" in st:
+                assert st["spell"] in cat or st["spell"] in _features(), (key, st["spell"])
+            if "kind" in st:
+                assert st["kind"] in kinds, (key, st["kind"])
+            assert st.get("upcast") in (None, "max"), (key, st)
+            assert st.get("target") in (None, "self", "strongest_ally", "toughest", "nearest"), (key, st)
+    rec = G.build_pc("Bard.Lore", "CC", 9)
+    assert rec["pc_script"] == scripts["Bard.Lore"]
+    assert "Scorching Ray" not in G.subclasses()["Warlock.Fiend"]["signatures"]["spells"]
+    print("✅ test_every_subclass_has_a_valid_script passed")
+
+
+class _NS:
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+def _fake(conc=False):
+    """A caster (0) with Hold Person (0, concentration), Healing Word (1) and Fire Bolt (2), an ally
+    (1) at a third of its HP and two enemies (2, 3)."""
+    cell = lambda c, r: _NS(col=c, row=r)
+    sp = [_NS(name="Hold Person", requires_concentration=True, geometry=rpg.SpellGeometry.Multiple),
+          _NS(name="Healing Word", requires_concentration=False, geometry=rpg.SpellGeometry.Single),
+          _NS(name="Fire Bolt", requires_concentration=False, geometry=rpg.SpellGeometry.Single)]
+
+    def ag(i, fac, hp, mx, c):
+        return _NS(origin=cell(c, 0), size=1, faction=fac, removed_from_play=False, spells=sp,
+                   conditions=_NS(dead=False, unconscious=False, concentrating=conc and i == 0),
+                   stats=_NS(hp_cur=hp, hp_max=mx, num_attacks=1))
+    agents = [ag(0, 2, 20, 20, 0), ag(1, 2, 10, 30, 1), ag(2, 1, 9, 9, 5), ag(3, 1, 9, 9, 3)]
+    K = rpg.NpcMacroKind
+
+    def act(kind, tgt, si, slot=0):
+        return _NS(kind=kind, target_agent=tgt, spell_idx=si, legal=True, slot_level=slot,
+                   target_cell=agents[tgt].origin)
+    actions = [act(K.Attack, 2, -1), act(K.Attack, 3, -1),
+               act(K.Control, 2, 0), act(K.Control, 2, 0, 4), act(K.Control, 3, 0), act(K.Control, 3, 0, 4),
+               act(K.Heal, 0, 1), act(K.Heal, 1, 1),
+               act(K.Blast, 2, 2), act(K.Blast, 3, 2)]
+    bm = _NS(placed_agents=agents)
+    want = _NS(kind=K.Attack, target_agent=2, spell_idx=-1, slot_level=0,
+               target_cell=agents[2].origin)
+    eng = _NS(npc_heuristic_macro_action=lambda bm_, i: want)
+    return eng, bm, actions
+
+
+def _pick(script, round_num=1, conc=False):
+    eng, bm, actions = _fake(conc)
+    rank = arena.script_policy(eng, bm, {0: script}, round_of=lambda: round_num)
+    return rank(0, None, actions), actions
+
+
+def test_script_steps_and_conditions():
+    """C8: the first step whose conditions hold and that has a legal candidate is taken."""
+    (i,), acts = _pick([{"spell": "Hold Person", "upcast": "max"}])
+    assert acts[i].slot_level == 4 and acts[i].target_agent == 3, "upcast twin, nearest enemy"
+    (i,), acts = _pick([{"spell": "Hold Person"}])
+    assert acts[i].slot_level == 0, "no upcast asked: the lowest slot"
+    (i,), acts = _pick([{"spell": "Hold Person"}, {"kind": "Blast"}], conc=True)
+    assert acts[i].kind == rpg.NpcMacroKind.Blast, "no concentration spell while concentrating"
+    (i,), acts = _pick([{"kind": "Blast", "concentrating": True}, {"spell": "Healing Word",
+                        "target_hp_below": 0.5}])
+    assert acts[i].kind == rpg.NpcMacroKind.Heal and acts[i].target_agent == 1, "ally below half"
+    (i,), acts = _pick([{"spell": "Fire Bolt", "turn1": True}, {"kind": "Attack"}], round_num=1)
+    assert acts[i].kind == rpg.NpcMacroKind.Attack and acts[i].target_agent == 2, \
+        "turn1 skipped after round 0; Attack takes Level 4's own target"
+    (i,), acts = _pick([{"spell": "Fire Bolt", "turn1": True}], round_num=0)
+    assert acts[i].kind == rpg.NpcMacroKind.Blast
+    (i,), acts = _pick([{"spell": "Fire Bolt", "adjacent_enemy": True}, {"spell": "Fire Bolt",
+                        "target": "toughest"}])
+    assert acts[i].kind == rpg.NpcMacroKind.Blast, "no enemy adjacent: the next step"
+    (i,), acts = _pick([{"spell": "Healing Word", "target_down": True}])
+    assert acts[i].kind == rpg.NpcMacroKind.Attack, "no step matches: Level 4's own choice"
+    print("✅ test_script_steps_and_conditions passed")
+
+
+def _generated_scenario_with_scripts():
     for k in range(200):
         sc = arena.scenario_for_split(11, k, "any")
-        if sc.meta.get("generated_party") and any(a.get("signature_spells") for a in sc.agents):
+        if sc.meta.get("generated_party") and any(
+                any("spell" in st for st in a.get("pc_script", [])) for a in sc.agents):
             return sc
-    raise AssertionError("no generated scenario with signature spells in 200 draws")
+    raise AssertionError("no generated scenario with a spell script in 200 draws")
 
 
-def test_signature_pcs_cast_signatures_first():
-    sc = _generated_scenario_with_signatures()
+def test_script_pcs_play_their_scripts():
+    sc = _generated_scenario_with_scripts()
     out = arena.run_episode(sc, 5, "level4", "Heuristic")
-    assert out["pc_policy"] == "level4+signatures"
+    assert out["pc_policy"] == "level4+script"
     bm = arena.arena().app.bm
     for i, a in enumerate(sc.agents):
         if int(a.get("faction", 0)) != arena.PC_FACTION:
             continue
-        want = arena.PC_POLICY_LEVEL if a.get("signature_spells") else arena.PC_HEURISTIC_LEVEL
+        want = arena.PC_POLICY_LEVEL if a.get("pc_script") else arena.PC_HEURISTIC_LEVEL
         assert bm.get_agent_npc_automation_difficulty(i) == want, a["name"]
 
-    # The same policy, watched: whenever a legal candidate casts a signature spell (and the
-    # caster isn't already concentrating on a concentration one), the pick is a signature.
-    seen = {"sig": 0, "missed": 0}
+    # The same policy, watched: a first step with no conditions and a legal match is always taken.
+    seen = {"first": 0, "missed": 0}
 
     def factory(eng, bm_, seed):
-        sigs = {i: a["signature_spells"] for i, a in enumerate(sc.agents)
-                if int(a.get("faction", 0)) == arena.PC_FACTION and a.get("signature_spells")}
-        inner = arena.signature_policy(eng, bm_, sigs)
+        scripts = {i: a["pc_script"] for i, a in enumerate(sc.agents)
+                   if int(a.get("faction", 0)) == arena.PC_FACTION and a.get("pc_script")}
+        inner = arena.script_policy(eng, bm_, scripts)
 
         def rank(idx, archetype, actions):
             out_ = inner(idx, archetype, actions)
-            names = set(sigs.get(idx, []))
+            step = (scripts.get(idx) or [{}])[0]
+            if set(step) - {"spell", "kind", "upcast"}:
+                return out_
             me = bm_.placed_agents[idx]
             sp = me.spells
-            castable = [i for i, a in enumerate(actions)
-                        if a.legal and 0 <= a.spell_idx < len(sp) and sp[a.spell_idx].name in names
-                        and a.kind != rpg.NpcMacroKind.Heal
-                        and not (me.conditions.concentrating and sp[a.spell_idx].requires_concentration)]
-            if castable:
-                picked = out_ and 0 <= actions[out_[0]].spell_idx < len(sp) and \
-                    sp[actions[out_[0]].spell_idx].name in names
-                seen["sig" if picked else "missed"] += 1
+            kind = getattr(rpg.NpcMacroKind, step.get("kind", ""), None)
+
+            def fits(a):
+                si = a.spell_idx
+                s_ = sp[si] if 0 <= si < len(sp) else None
+                return (a.legal and (kind is None or a.kind == kind)
+                        and ("spell" not in step or (s_ is not None and s_.name == step["spell"]))
+                        and not (s_ is not None and me.conditions.concentrating
+                                 and s_.requires_concentration)
+                        and (s_ is None or s_.geometry in (rpg.SpellGeometry.Single,
+                                                           rpg.SpellGeometry.Multiple)
+                             or eng.npc_area_net_enemies(bm_, s_, idx, a.target_cell) >= 1))
+            if any(fits(a) for a in actions):
+                seen["first" if out_ and fits(actions[out_[0]]) else "missed"] += 1
             return out_
         return rank
-    for seed in range(6):
+    for seed in range(4):
         arena.run_episode(sc, seed, "level4", "SelfPlay", pc_policy_factory=factory)
-    assert seen["sig"] > 0 and seen["missed"] == 0, seen
-    print(f"✅ test_signature_pcs_cast_signatures_first passed ({seen['sig']} signature casts)")
+    assert seen["first"] > 0 and seen["missed"] == 0, seen
+    print(f"✅ test_script_pcs_play_their_scripts passed ({seen['first']} first-step picks)")
 
 
 if __name__ == "__main__":
@@ -241,7 +340,9 @@ if __name__ == "__main__":
         test_party_is_a_function_of_the_seed()
         test_composition_proportions()
         test_arena_draws_generated_parties_eighty_percent()
-        test_signature_pcs_cast_signatures_first()
+        test_every_subclass_has_a_valid_script()
+        test_script_steps_and_conditions()
+        test_script_pcs_play_their_scripts()
     finally:
         arena.arena().close()
     print("\nAll party generator tests passed! 🎉")

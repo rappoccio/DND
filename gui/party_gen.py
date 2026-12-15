@@ -27,8 +27,9 @@ species=)`` folds in what the loader takes as already applied (Speed, Dwarven To
 Fairy fly Speed); the loader re-derives the rest.
 
 Signature spells go on the record as ``signature_spells`` (names, including ones a subclass
-or a class feature grants, such as Radiance of the Dawn); the arena's automated PCs cast them
-first (``arena.signature_policy``).
+or a class feature grants, such as Radiance of the Dawn); they are prepared first. The
+subclass's Turn script (``pc_templates.json`` ``scripts``, Step 5c C2) goes on the record as
+``pc_script``; the arena's automated PCs play it (``arena.script_policy``, C8).
 """
 
 from __future__ import annotations
@@ -367,6 +368,7 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
     rec["signature_spells"] = [n for n in sig_spells
                                if n in granted or n not in data().spells]
     rec["signature_features"] = list((sc.get("signatures") or {}).get("features", []))
+    rec["pc_script"] = copy.deepcopy(data().t.get("scripts", {}).get(sub_key, []))
     rec["pc_build"] = {"subclass": sub_key, "role": role}
     return rec
 

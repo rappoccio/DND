@@ -553,7 +553,7 @@
                            "choices": {"metamagic_options": ["Careful", "Extended", "Empowered", "Twinned", "Quickened", "Heightened"]}},
 
     "Warlock.Fiend":       {"enum": "Fiend", "primary": "MT", "secondary": "ST",
-                            "signatures": {"spells": ["Fireball", "Scorching Ray", "Burning Hands"], "features": ["Dark One's Blessing"]}},
+                            "signatures": {"spells": ["Fireball", "Burning Hands"], "features": ["Dark One's Blessing"]}},
     "Warlock.Archfey":     {"enum": "Archfey", "primary": "CC", "secondary": "SUP",
                             "signatures": {"spells": ["Hypnotic Pattern", "Faerie Fire", "Misty Step"], "features": ["Steps of the Fey"]}},
     "Warlock.GreatOldOne": {"enum": "GreatOldOne", "primary": "CC", "secondary": "ST",
@@ -567,5 +567,97 @@
                        "signatures": {"spells": ["Hypnotic Pattern", "Hold Person", "Web"], "features": ["Portent"]}},
     "Wizard.Evoker":  {"enum": "Evoker", "primary": "MT", "secondary": "ST",
                        "signatures": {"spells": ["Fireball", "Scorching Ray", "Burning Hands"], "features": ["Sculpt Spells", "Potent Cantrip"]}}
+  },
+
+  "_scripts_doc": [
+    "scripts: each subclass's Turn script (NPC_LEARNING_PLAN.md Step 5c, C2 / C8), the macro-actions only.",
+    "Each turn the arena walks the list and takes the first step with a legal matching candidate whose",
+    "conditions hold; none -> Level 4 plays the turn. Riders, bonus actions, reactions and the Action",
+    "features (Rage, Action Surge, smites, Flurry, Wild Shape, re-bolts, Preserve Life...) are the engine's.",
+    "A step: spell (a name) and/or kind (an NpcMacroKind: Attack = melee, Kite = ranged, Hide, Blast...).",
+    "Conditions: turn1 (first round only); concentrating (true / false); min_enemies (an area catches at",
+    "least n enemies); adjacent_enemy (an enemy within 5 ft); target_hp_below (a fraction, the target's HP);",
+    "target_down (the target is at 0 HP); min_hurt_allies (allies, self included, below max HP).",
+    "upcast: max -> the candidate at the highest slot left, when the spell has one (C19).",
+    "target: self | strongest_ally | toughest | nearest. Unset: an area takes the most enemies, a heal the",
+    "lowest HP fraction, else Level 4's own target when it is a match, else the nearest."
+  ],
+  "scripts": {
+    "Barbarian.Berserker":  [{"kind": "Attack"}],
+    "Barbarian.WildHeart":  [{"kind": "Attack"}],
+    "Barbarian.WorldTree":  [{"kind": "Attack"}],
+    "Barbarian.Zealot":     [{"kind": "Attack"}],
+
+    "Bard.Dance":   [{"kind": "Attack"}],
+    "Bard.Glamour": [{"spell": "Healing Word", "target_hp_below": 0.5}, {"spell": "Command"}, {"kind": "Blast"}],
+    "Bard.Lore":    [{"spell": "Hold Person", "upcast": "max"}, {"spell": "Hypnotic Pattern"},
+                     {"spell": "Dissonant Whispers", "concentrating": true, "upcast": "max"}],
+    "Bard.Valor":   [{"kind": "Attack"}],
+
+    "Cleric.LifeDomain":     [{"spell": "Healing Word", "target_hp_below": 0.5},
+                              {"spell": "Spirit Guardians", "concentrating": false}, {"spell": "Sacred Flame"}],
+    "Cleric.LightDomain":    [{"spell": "Radiance of the Dawn", "min_enemies": 2}, {"spell": "Fireball", "min_enemies": 2},
+                              {"spell": "Spirit Guardians", "concentrating": false}],
+    "Cleric.TrickeryDomain": [{"spell": "Hold Person", "upcast": "max"}, {"spell": "Hypnotic Pattern"},
+                              {"spell": "Sacred Flame", "concentrating": true}],
+    "Cleric.WarDomain":      [{"spell": "Spirit Guardians", "concentrating": false},
+                              {"spell": "Spiritual Weapon", "concentrating": false}, {"kind": "Attack"}],
+    "Cleric.GraveDomain":    [{"spell": "Healing Word", "target_hp_below": 0.5},
+                              {"spell": "Spirit Guardians", "concentrating": false}, {"spell": "Inflict Wounds"}],
+
+    "Druid.CircleOfMoon":  [{"spell": "Moonbeam", "concentrating": false},
+                            {"spell": "Healing Word", "target_hp_below": 0.5}, {"kind": "Attack"}],
+    "Druid.CircleOfLand":  [{"spell": "Sleet Storm"}, {"spell": "Spike Growth"}, {"spell": "Entangle"},
+                            {"kind": "Blast", "concentrating": true}],
+    "Druid.CircleOfSea":   [{"spell": "Call Lightning", "concentrating": false},
+                            {"spell": "Thunderwave", "min_enemies": 2}, {"spell": "Ice Knife", "min_enemies": 2}],
+    "Druid.CircleOfStars": [{"spell": "Healing Word", "target_hp_below": 0.5}, {"spell": "Guiding Bolt"}],
+
+    "Fighter.Champion":       [{"kind": "Attack"}],
+    "Fighter.BattleMaster":   [{"kind": "Attack"}],
+    "Fighter.PsiWarrior":     [{"kind": "Attack"}],
+    "Fighter.EldritchKnight": [{"spell": "Haste", "turn1": true, "target": "self"}, {"kind": "Attack"}],
+
+    "Monk.WarriorOfTheOpenHand":    [{"kind": "Attack"}],
+    "Monk.WarriorOfMercy":          [{"kind": "Attack"}],
+    "Monk.WarriorOfShadow":         [{"kind": "Attack"}],
+    "Monk.WarriorOfFourElements":   [{"kind": "Attack"}],
+
+    "Paladin.OathOfDevotion":  [{"kind": "Attack"}],
+    "Paladin.OathOfGlory":     [{"kind": "Attack"}],
+    "Paladin.OathOfAncients":  [{"kind": "Attack"}],
+    "Paladin.OathOfVengeance": [{"kind": "Attack"}],
+
+    "Ranger.BeastMaster":  [{"kind": "Kite"}],
+    "Ranger.FeyWanderer":  [{"kind": "Kite"}],
+    "Ranger.GloomStalker": [{"kind": "Kite"}],
+    "Ranger.Hunter":       [{"kind": "Kite"}],
+
+    "Rogue.Thief":           [{"kind": "Hide"}],
+    "Rogue.ArcaneTrickster": [{"spell": "Hold Person", "upcast": "max"}, {"spell": "Sleep"}, {"kind": "Hide"}],
+    "Rogue.Assassin":        [{"kind": "Hide"}],
+    "Rogue.Soulknife":       [{"kind": "Hide"}],
+
+    "Sorcerer.Draconic":  [{"spell": "Fireball", "min_enemies": 2}, {"spell": "Scorching Ray"},
+                           {"spell": "Burning Hands", "adjacent_enemy": true}],
+    "Sorcerer.WildMagic": [{"spell": "Fireball", "min_enemies": 2}, {"spell": "Shatter"}, {"kind": "Blast"}],
+    "Sorcerer.Aberrant":  [{"spell": "Hunger of Hadar"}, {"spell": "Arms of Hadar", "min_enemies": 2},
+                           {"spell": "Dissonant Whispers", "concentrating": true, "upcast": "max"}],
+    "Sorcerer.Clockwork": [{"spell": "Haste", "turn1": true, "target": "strongest_ally"},
+                           {"spell": "Aid", "min_hurt_allies": 2}, {"kind": "Blast"}],
+
+    "Warlock.Fiend":       [{"spell": "Fireball", "min_enemies": 2}, {"spell": "Eldritch Blast"}],
+    "Warlock.Archfey":     [{"spell": "Hypnotic Pattern"}, {"spell": "Faerie Fire"},
+                            {"spell": "Eldritch Blast", "concentrating": true}],
+    "Warlock.GreatOldOne": [{"spell": "Hunger of Hadar", "min_enemies": 2}, {"spell": "Hideous Laughter", "target": "toughest"},
+                            {"spell": "Dissonant Whispers", "concentrating": true}, {"spell": "Eldritch Blast"}],
+    "Warlock.Celestial":   [{"spell": "Cure Wounds", "target_down": true}, {"spell": "Guiding Bolt"},
+                            {"spell": "Eldritch Blast"}],
+
+    "Wizard.Abjurer": [{"spell": "Blade Ward"}, {"kind": "Blast"}],
+    "Wizard.Diviner": [{"spell": "Hypnotic Pattern", "min_enemies": 2}, {"spell": "Hold Person", "upcast": "max"},
+                       {"spell": "Web"}, {"kind": "Blast", "concentrating": true}],
+    "Wizard.Evoker":  [{"spell": "Fireball", "min_enemies": 2}, {"spell": "Scorching Ray"},
+                       {"spell": "Burning Hands", "adjacent_enemy": true}]
   }
 }
