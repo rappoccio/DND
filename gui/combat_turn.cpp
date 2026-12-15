@@ -3114,11 +3114,12 @@ static bool isAoeBlastSpell(const Spell& sp) noexcept
     return isArea && sp.type == Spell::Harm && npcSpellAvgDamage(sp) > 0.0;
 }
 
-int CombatEngine::npcAreaNetEnemies(const BattleMap& bm, const Spell& sp, int agent_idx,
-                                    const Cell& aim) const noexcept
+std::vector<int> CombatEngine::npcAreaExposedAllies(const BattleMap& bm, const Spell& sp, int agent_idx,
+                                                   const Cell& aim) const
 {
+    std::vector<int> out;
+    if (sp.type != Spell::Harm || sp.selective_targeting) return out;   // allies spared by the spell itself
     const auto agents = bm.placedAgents();
-    // Same resolver executeSpell uses, so a planner counts EXACTLY the creatures the cast would hit.
     const std::vector<int> hit = resolveAoeTargets(bm, sp, agent_idx, aim.col, aim.row);
     // Spared: the caster's safe list, and the allies its Sculpt Spells would shield (5c.5).
     std::vector<int> spared = effects_.getSafeTargets(agent_idx);
@@ -3126,19 +3127,54 @@ int CombatEngine::npcAreaNetEnemies(const BattleMap& bm, const Spell& sp, int ag
         const std::vector<int> sculpted = sculptSpellsPicks(bm, agent_idx, sp, sp.level, hit, spared);
         spared.insert(spared.end(), sculpted.begin(), sculpted.end());
     }
-    int enemiesHit = 0, alliesHit = 0;
+    const bool selfExcluded = sp.excludes_caster || (sp.geometry == Spell::Sphere && sp.moves_with_caster);
     for (int t : hit) {
-        if (sp.excludes_caster && t == agent_idx) continue;               // "other than you" (Entangle)
-        if (t != agent_idx && std::find(spared.begin(), spared.end(), t) != spared.end()) continue;
-        if (npcAttackable(bm, agent_idx, t)) { ++enemiesHit; continue; }   // living enemy in play
-        if (t == agent_idx || areAllies(bm, agent_idx, t)) {              // friendly-fire candidate
-            const PlacedAgent& tp = agents[static_cast<std::size_t>(t)];
-            if (!tp.removed_from_play && !tp.on_deck && bm.getAgentStats(t).hp_cur > 0)
-                ++alliesHit;
-        }
+        if (t == agent_idx ? selfExcluded
+                           : std::find(spared.begin(), spared.end(), t) != spared.end()) continue;
+        if (t != agent_idx && !areAllies(bm, agent_idx, t)) continue;
+        const PlacedAgent& tp = agents[static_cast<std::size_t>(t)];
+        if (tp.removed_from_play || tp.on_deck || bm.getAgentStats(t).hp_cur <= 0) continue;
+        if (getAgentConditions(bm, t).dead) continue;
+        out.push_back(t);
     }
-    // selective_targeting ("creatures of your choosing") intrinsically spares allies → no friendly-fire cost.
-    return enemiesHit - (sp.selective_targeting ? 0 : alliesHit);
+    return out;
+}
+
+bool CombatEngine::npcCarefulCovers(const BattleMap& bm, int agent_idx, const Spell& sp,
+                                    const std::vector<int>& exposed) const
+{
+    if (sp.attack_type != Spell::Save) return false;                 // Careful only works on saves
+    const Agent::Stats s = bm.getAgentStats(agent_idx);
+    const auto& known = s.metamagic_options;
+    if (std::find(known.begin(), known.end(), MetamagicCareful) == known.end()) return false;
+    const Resource* pts = s.getResource("Sorcery Points");
+    if (!pts || pts->current < metamagicSpCost(MetamagicCareful)) return false;
+    // The caster is spared for free; the others take one of max(1, CHA mod) picks each.
+    const int others = static_cast<int>(std::count_if(exposed.begin(), exposed.end(),
+                                                      [agent_idx](int t) { return t != agent_idx; }));
+    return others <= std::max(1, abilityMod(s.cha));
+}
+
+int CombatEngine::npcAreaNetEnemies(const BattleMap& bm, const Spell& sp, int agent_idx,
+                                    const Cell& aim) const noexcept
+{
+    // Same resolver executeSpell uses, so a planner counts EXACTLY the creatures the cast would hit.
+    const std::vector<int> hit = resolveAoeTargets(bm, sp, agent_idx, aim.col, aim.row);
+    std::vector<int> spared = effects_.getSafeTargets(agent_idx);
+    {
+        const std::vector<int> sculpted = sculptSpellsPicks(bm, agent_idx, sp, sp.level, hit, spared);
+        spared.insert(spared.end(), sculpted.begin(), sculpted.end());
+    }
+    int enemiesHit = 0;
+    for (int t : hit) {
+        if (t == agent_idx) continue;
+        if (std::find(spared.begin(), spared.end(), t) != spared.end()) continue;
+        if (npcAttackable(bm, agent_idx, t)) ++enemiesHit;              // living enemy in play
+    }
+    // C16 (5c.6): an exposed living ally is a veto, not a penalty, unless Careful Spell covers it.
+    const std::vector<int> exposed = npcAreaExposedAllies(bm, sp, agent_idx, aim);
+    if (!exposed.empty() && !npcCarefulCovers(bm, agent_idx, sp, exposed)) return 0;
+    return enemiesHit;
 }
 
 NpcAoePlan CombatEngine::npcPlanAoeCast(const BattleMap& bm, int agent_idx) const noexcept

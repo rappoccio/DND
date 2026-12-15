@@ -465,6 +465,54 @@ int CombatEngine::createSpellSlot(BattleMap& bm, int idx, int slot_level) noexce
     return sp->current;
 }
 
+// Metamagic automation (C6, 5c.6). One option per cast, chosen by the Turn script's rule: Careful Spell
+// when the area would catch an exposed ally (the planners only aim there when Careful covers them,
+// npcAreaNetEnemies); otherwise, on a leveled spell, Extended Spell on a concentration spell and Empowered
+// Spell on one that rolls damage. An option the caster doesn't know, or can't pay for, is skipped.
+void CombatEngine::npcPickMetamagic(const BattleMap& bm, SpellAction& action) const
+{
+    const auto& agents = bm.placedAgents();
+    const int me = action.caster_idx;
+    if (me < 0 || me >= static_cast<int>(agents.size())) return;
+    if (!agents[static_cast<std::size_t>(me)].is_npc_automated) return;
+    if (action.rebolt || action.metamagic != MetamagicNone) return;   // a re-bolt is no cast; a caller's pick stands
+    const auto& spells = bm.getAgentSpells(me);
+    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return;
+    const Spell& sp = spells[static_cast<std::size_t>(action.spell_idx)];
+
+    const Agent::Stats s = bm.getAgentStats(me);
+    const auto& known = s.metamagic_options;
+    if (known.empty()) return;
+    const Resource* pts = s.getResource("Sorcery Points");
+    const auto canUse = [&](MetamagicOption o) {
+        return std::find(known.begin(), known.end(), o) != known.end() &&
+               pts && pts->current >= metamagicSpCost(o);
+    };
+
+    if (sp.geometry != Spell::Single && sp.geometry != Spell::Multiple) {
+        Cell aim;
+        aim.col = action.aoe_col;
+        aim.row = action.aoe_row;
+        const std::vector<int> exposed = npcAreaExposedAllies(bm, sp, me, aim);
+        if (!exposed.empty()) {
+            if (npcCarefulCovers(bm, me, sp, exposed)) {
+                action.metamagic = MetamagicCareful;
+                action.careful_targets.clear();
+                for (int t : exposed)
+                    if (t != me) action.careful_targets.push_back(t);   // the caster is spared for free
+            }
+            return;   // an ally inside: Careful or nothing, never a bigger blast on a friend
+        }
+    }
+    if (sp.level < 1) return;                                        // leveled spells only
+    if (sp.requires_concentration) {
+        if (sp.duration >= 2 && canUse(MetamagicExtended)) action.metamagic = MetamagicExtended;
+    } else if ((!sp.magic_damage_rolls.empty() || !sp.physical_damage_rolls.empty()) &&
+               canUse(MetamagicEmpowered)) {
+        action.metamagic = MetamagicEmpowered;
+    }
+}
+
 // Sorcerer Metamagic — Sorcery Point cost per option (2024 PHB).
 int CombatEngine::metamagicSpCost(MetamagicOption opt) noexcept
 {

@@ -935,7 +935,31 @@ damage); a pending GUI Portent (`use_portent_die`) is still consumed by the next
 Found along the way, not changed: a bolt ends the caster's turn without moving (the Preserve Life
 pattern); the cloud's centre is a simplification (RAW: any point within 120 ft above the caster).
 
-Next: 5c.6 Metamagic (C6) + the ally rule (C16).
+**5c.6 as built (2026-12-15, 333/0).** C6 + C16. Tests in `tests/test_npc_metamagic.py` (new suite, 6).
+- **C16, the ally rule:** `npcAreaExposedAllies` lists the living allies, the caster included, that a
+  Harm area would catch and nothing spares (safe list, Sculpt Spells, `selective_targeting`, "other than
+  you", an emanation's own cell). `npcAreaNetEnemies` now returns the enemies caught, or **0 (a veto)**
+  when anyone is exposed and `npcCarefulCovers` says no: Careful known, a save spell, the Sorcery Point,
+  and the exposed others within max(1, CHA mod) (the caster is free). Every area planner (AoE, control,
+  the macro candidates and forced plans) goes through it. Non-Harm areas are not vetoed. Bound
+  `npc_area_net_enemies`.
+- **C6, Metamagic:** `npcPickMetamagic`, called by `beginCast` / `resolveCast` for an automated caster
+  whose action names no option (a re-bolt is skipped). An area with an exposed ally gets Careful Spell
+  with those allies as `careful_targets`, or no option at all (never Empowered onto a friend). Otherwise,
+  on a leveled spell: Extended on concentration (duration ≥ 2 rounds), Empowered on a spell that rolls
+  damage, else nothing. Careful also applies to a cantrip area, since the planner counted on it.
+  Reactions (Shield, Counterspell) don't go through `beginCast` and take none.
+- **Generated builds:** `metamagic_options` lead with Careful, then Empowered for the blasters
+  (Draconic, Wild Magic) or Extended for the concentration casters (Aberrant, Clockwork), so the two
+  known at L2 are the two each build uses; the third of the trio comes at L10.
+- `test_ml_bc.py`'s fit test compared an epoch-1 checkpoint (kept by held-out top-1 on ~30 rows, one
+  warmup step) with an untrained model, a coin flip that this step's data shift flipped (2.4138 vs
+  2.4144). It now checks that the training loss falls over 4 epochs.
+- The determinism golden did not change.
+
+*Silent:* Careful's spare SP competes with Bastion of Law's ward (whichever comes first in the turn).
+
+Next: 5c.7 script data + executor, incl. upcast multi-target Hold Person (C2, C8).
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,

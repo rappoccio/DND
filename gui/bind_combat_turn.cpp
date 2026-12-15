@@ -777,6 +777,11 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "True unless the target has the Invisible condition and the viewer lacks\n"
              "Truesight/Blindsight in range, or magical darkness hides an enemy from a viewer\n"
              "outside it. Geometric line-of-sight is separate.")
+        .def("npc_area_net_enemies",
+             &CombatEngine::npcAreaNetEnemies,
+             py::arg("battle_map"), py::arg("spell"), py::arg("agent_idx"), py::arg("aim"),
+             "Enemies an automated area cast aimed at `aim` would catch, or 0 when it would also catch a\n"
+             "living ally nothing spares and Careful Spell can't cover (C16, NPC_LEARNING_PLAN.md 5c.6).")
         .def("can_see",
              &CombatEngine::canSee,
              py::arg("battle_map"), py::arg("viewer_idx"), py::arg("target_idx"),

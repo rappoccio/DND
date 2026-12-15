@@ -887,12 +887,14 @@ FlowStatus CombatEngine::advanceCast(BattleMap& bm)
 FlowStatus CombatEngine::beginCast(BattleMap& bm, const SpellAction& action)
 {
     rx_.casts().clear();
-    npcArmPortent(bm, action);                             // automated Diviner (5c.4)
+    SpellAction act = action;
+    npcPickMetamagic(bm, act);                             // automated Sorcerer (5c.6)
+    npcArmPortent(bm, act);                                // automated Diviner (5c.4)
     InFlightCast c{};
     c.active      = true;
     c.interactive = true;
-    c.action      = action;
-    c.reactors    = declareCastReactors(bm, action);
+    c.action      = act;
+    c.reactors    = declareCastReactors(bm, act);
     rx_.casts().push_back(std::move(c));
     return advanceCast(bm);
 }
@@ -900,12 +902,14 @@ FlowStatus CombatEngine::beginCast(BattleMap& bm, const SpellAction& action)
 SpellResult CombatEngine::resolveCast(BattleMap& bm, const SpellAction& action)
 {
     rx_.casts().clear();
-    npcArmPortent(bm, action);                             // automated Diviner (5c.4)
+    SpellAction act = action;
+    npcPickMetamagic(bm, act);                             // automated Sorcerer (5c.6)
+    npcArmPortent(bm, act);                                // automated Diviner (5c.4)
     InFlightCast c{};
     c.active      = true;
     c.interactive = false;                                 // auto driver: resolve each checkpoint inline
-    c.action      = action;
-    c.reactors    = declareCastReactors(bm, action);
+    c.action      = act;
+    c.reactors    = declareCastReactors(bm, act);
     rx_.casts().push_back(std::move(c));
     (void)advanceCast(bm);
     return last_cast_result_;                              // snapshot, set when the bottom popped

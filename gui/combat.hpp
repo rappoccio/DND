@@ -2644,6 +2644,26 @@ public:
     // its lowest Portent die on the enemy target with the best save that the die still fails (once per
     // turn; dice are rolled on first need). portentDisarm refunds an armed die no save consumed.
     void npcArmPortent(BattleMap& bm, const SpellAction& action);
+    // Metamagic automation (C6, 5c.6): an automated Sorcerer's cast with no option chosen gets one:
+    // Careful Spell when its area would catch an exposed ally; else, on a leveled spell, Extended
+    // Spell (concentration) or Empowered Spell (not concentration, rolls damage). Needs the option
+    // known and the Sorcery Point. Called by beginCast / resolveCast on their copy of the action.
+    void npcPickMetamagic(const BattleMap& bm, SpellAction& action) const;
+    // Net enemies an area spell catches when aimed at `aim`: the enemies in the resolveAoeTargets catchment,
+    // or 0 when it would also catch an exposed living ally (C16, below). Single-sources the catchment-scoring loop shared by npcPlanAoeCast (Step 6) and
+    // the area branch of npcPlanControlCast (Step 8) — resolveAoeTargets is the SAME resolver executeSpell uses.
+    // C16 (5c.6): a Harm area that would catch a living ally (the caster included) nothing spares
+    // scores 0, a veto, unless the caster's Careful Spell can cover them all (npcCarefulCovers).
+    [[nodiscard]] int npcAreaNetEnemies(const BattleMap& bm, const Spell& sp, int agent_idx,
+                                        const Cell& aim) const noexcept;
+    // The living allies, the caster included, that a Harm area aimed at `aim` would catch and that
+    // nothing spares (safe list, Sculpt Spells, selective_targeting, "other than you"). C16, 5c.6.
+    [[nodiscard]] std::vector<int> npcAreaExposedAllies(const BattleMap& bm, const Spell& sp, int agent_idx,
+                                                        const Cell& aim) const;
+    // True if the caster knows Careful Spell, has the Sorcery Point, and the spell is a save spell whose
+    // Careful set (CHA mod creatures, at least 1; the caster is free) covers all of `exposed`.
+    [[nodiscard]] bool npcCarefulCovers(const BattleMap& bm, int agent_idx, const Spell& sp,
+                                        const std::vector<int>& exposed) const;
     void portentDisarm(BattleMap& bm);
 
     // ── Abjurer Wizard Arcane Ward ────────────────────────────────────────
@@ -3173,12 +3193,6 @@ private:
     // counted with resolveAoeTargets — the SAME resolver executeSpell uses — so geometry is single-sourced.
     // Placed areas (Sphere/Square) are range+LoS gated to the aim; self-origin Cone/Line need only LoS.
     [[nodiscard]] NpcAoePlan npcPlanAoeCast(const BattleMap& bm, int agent_idx) const noexcept;
-    // Net enemies an area spell catches when aimed at `aim`: enemies in the resolveAoeTargets catchment minus
-    // friendly-fire allies (the caster + same-faction allies still in play), unless the spell spares allies
-    // (selective_targeting). Single-sources the catchment-scoring loop shared by npcPlanAoeCast (Step 6) and
-    // the area branch of npcPlanControlCast (Step 8) — resolveAoeTargets is the SAME resolver executeSpell uses.
-    [[nodiscard]] int npcAreaNetEnemies(const BattleMap& bm, const Spell& sp, int agent_idx,
-                                        const Cell& aim) const noexcept;
     // True if the agent has ANY currently-castable AoE blast spell (Sphere/Cone/Line/Square, Harm type),
     // regardless of whether an enemy is in range right now. Distinguishes "no AoE to cast → melee" from
     // "has an AoE but must first move into range" so PreferAOE never falls back to melee while it holds one.

@@ -150,13 +150,15 @@ def test_collate_maps_defer_to_the_last_column():
 
 def test_a_small_model_fits_its_data():
     """Training lowers the loss: the pipeline learns (the gate itself is a long run)."""
+    # The fixture is ~80 rows, one optimizer step an epoch, and the checkpoint is kept by held-out
+    # top-1, which 30 held-out rows rarely move: comparing that checkpoint's loss with an untrained
+    # model's was a coin flip on the data. The training loss across epochs is what training lowers.
     d = _data()
-    rows = np.arange(len(d))
-    torch.manual_seed(0)
-    before = T.evaluate(Mdl.EntityPolicy(d=32, layers=1, heads=2, ff=64), d, rows)["loss"]
-    after = T.evaluate(Mdl.load(_tiny_model())[0], d, rows)["loss"]
-    assert after < before, (before, after)
-    print(f"✅ test_a_small_model_fits_its_data passed (loss {before} → {after})")
+    hist = T.train(d, os.path.join(_TMP, "fit.pt"), epochs=4, batch=64, d=32, layers=1, heads=2,
+                   ff=64, log=lambda *_: None)["history"]
+    before, after = hist[0]["train_loss"], hist[-1]["train_loss"]
+    assert after < before, [h["train_loss"] for h in hist]
+    print(f"✅ test_a_small_model_fits_its_data passed (train loss {before} → {after})")
 
 
 def test_checkpoint_refuses_another_feature_version():
