@@ -76,6 +76,27 @@ bool footprintFree(const BattleMap& bm, int self, Cell cell, int size)
     return true;
 }
 
+// Can `idx` act at all (not Incapacitated or worse)?
+bool canActR(const BattleMap& bm, int idx)
+{
+    const Agent::Conditions c = bm.getAgentConditions(idx);
+    return !(c.incapacitated || c.paralyzed || c.stunned || c.petrified || c.unconscious || c.dead);
+}
+
+// On the board and not dead: a downed (0 HP) creature counts, for heals.
+bool onBoardR(const BattleMap& bm, int i)
+{
+    const auto& agents = bm.placedAgents();
+    if (i < 0 || i >= static_cast<int>(agents.size())) return false;
+    const PlacedAgent& p = agents[static_cast<std::size_t>(i)];
+    return !p.removed_from_play && !p.on_deck && !bm.getAgentConditions(i).dead;
+}
+
+int chaModR(const Agent::Stats& s)
+{
+    return s.cha >= 10 ? (s.cha - 10) / 2 : -((11 - s.cha) / 2);
+}
+
 }   // namespace
 
 // ── Action Surge (C13: the engine owns it now; the GUI button calls this) ────
@@ -92,6 +113,47 @@ bool CombatEngine::useActionSurge(BattleMap& bm, int idx) noexcept
     bm.setAgentConditions(idx, c);
     log_("{}: Action Surge! One more Action this turn.", agentName(bm, idx));
     return true;
+}
+
+// ── Haste's extra action (5c.3: the engine owns it; the GUI button calls this) ─
+bool CombatEngine::useHasteAction(BattleMap& bm, int idx) noexcept
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (idx < 0 || idx >= n) return false;
+    Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.haste_action_available) return false;
+    s.haste_action_available = false;
+    bm.setAgentStats(idx, s);
+    Agent::Conditions c = bm.getAgentConditions(idx);
+    c.action_used = false;
+    bm.setAgentConditions(idx, c);
+    log_("{}: Haste action (one weapon attack, Dash, Disengage, Hide or Utilize)", agentName(bm, idx));
+    return true;
+}
+
+// ── War Priest (C13: the engine owns the rule; the GUI button asks canWarPriest) ─
+bool CombatEngine::canWarPriest(const BattleMap& bm, int idx) const noexcept
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (idx < 0 || idx >= n) return false;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    return s.hasClass(CharacterClass::Cleric) && s.cleric_subclass == WarDomain &&
+           s.classLevel(CharacterClass::Cleric) >= 3 && resourceLeftR(s, "War Priest") > 0 &&
+           hasBonusAction(bm, idx);
+}
+
+AttackResult CombatEngine::useWarPriest(BattleMap& bm, int idx, int target_idx, int weapon_idx)
+{
+    if (!canWarPriest(bm, idx)) return AttackResult{};
+    Attack a(idx, target_idx, weapon_idx);
+    a.attack_slot = "bonus";
+    log_("{}: War Priest — a bonus weapon attack against {}", agentName(bm, idx), agentName(bm, target_idx));
+    AttackResult r = executeAction(bm, a);
+    if (r.valid) {
+        (void)spendBonusAction(bm, idx);
+        (void)spendResource(bm, idx, "War Priest", 1);
+    }
+    return r;
 }
 
 // ── Before a swing: Reckless Attack (C3) ─────────────────────────────────────
@@ -156,6 +218,10 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         const ManeuverResult mr = applyManeuverEffect(bm, idx, t, pick);
         if (mr.valid && turnState) npc_.turn().maneuver_used = true;
     }
+
+    // 5c.3: a held Bardic Inspiration die on a miss it can still turn.
+    if (!r.hit && !r.fumble && targetUp && npcSpendBardicDieOnMiss(bm, action, r))
+        last_attack_result_ = r;
 
     // C3: Brutal Strike's damage and effect on the declared roll's hit, effects at random among those known
     // (L9 Forceful / Hamstring, L13 adds Staggering / Sundering, L17 two different ones).
@@ -450,6 +516,208 @@ void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bo
         c.quivering_palm_available  = false;
         c.elemental_attunement_move_available = false;
         bm.setAgentConditions(idx, c);
+    }
+}
+
+// ── 5c.3: the turn's start and end ───────────────────────────────────────────
+
+bool CombatEngine::npcSpendBardicDieOnMiss(BattleMap& bm, const Attack& action, AttackResult& r)
+{
+    const int idx = action.attacker_idx;
+    Agent::Stats s = bm.getAgentStats(idx);
+    const int die = s.bardic_inspiration_die;
+    if (die <= 0 || r.hit || r.fumble || r.target_ac - r.total_roll > die) return false;
+    const int v = roll(die);
+    s.bardic_inspiration_die = 0;
+    bm.setAgentStats(idx, s);
+    r.total_roll += v;
+    log_("{} spends Bardic Inspiration d{}: +{} -> {} vs AC {}", agentName(bm, idx), die, v, r.total_roll,
+         r.target_ac);
+    if (r.total_roll >= r.target_ac) landMissedAttack(bm, action, r, "Bardic Inspiration");
+    return true;
+}
+
+// Archfey Warlock, Steps of the Fey (Turn script: "Misty Step away when an enemy is adjacent"): with
+// the Bonus Action, to the cell within 30 ft it can see that lies farthest from the nearest enemy
+// (ties: the shorter step), at least 10 ft from every enemy. Rider (script silent): Refreshing Step
+// below level 6, Dreadful Step from 6 (the adjacent enemies are left at the departure square).
+void CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
+{
+    if (!aliveInPlay(bm, idx) || !canActR(bm, idx)) return;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Warlock) || s.warlock_subclass != ArchfeyPath ||
+        s.classLevel(CharacterClass::Warlock) < 3 || resourceLeftR(s, "Steps of the Fey") <= 0 ||
+        !hasBonusAction(bm, idx)) return;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int ms = me.agent->getSize();
+    std::vector<int> enemies;
+    bool adjacent = false;
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, idx, j)) continue;
+        enemies.push_back(j);
+        const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+        if (footprintDistance(me.origin, ms, e.origin, e.agent->getSize()) <= 1) adjacent = true;
+    }
+    if (!adjacent) return;
+
+    constexpr int kRangeCells = 30 / 5;
+    bool found = false;
+    Cell best{};
+    int bestNear = 1, bestSteps = 0;   // at least 2 cells (10 ft) from every enemy
+    for (int dc = -kRangeCells; dc <= kRangeCells; ++dc)
+    for (int dr = -kRangeCells; dr <= kRangeCells; ++dr) {
+        if (dc == 0 && dr == 0) continue;
+        const Cell c{me.origin.col + dc, me.origin.row + dr};
+        if (!isValidTeleportDestination(bm, c.col, c.row) || !footprintFree(bm, idx, c, ms)) continue;
+        if (!bm.hasLineOfSight(me.origin, ms, c, ms)) continue;
+        int near = std::numeric_limits<int>::max();
+        for (int j : enemies) {
+            const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
+            near = std::min(near, footprintDistance(c, ms, e.origin, e.agent->getSize()));
+        }
+        const int steps = std::max(std::abs(dc), std::abs(dr));
+        if (near > bestNear || (near == bestNear && found && steps < bestSteps)) {
+            if (near <= 1) continue;
+            best = c; bestNear = near; bestSteps = steps; found = true;
+        }
+    }
+    if (!found) return;
+    const int effect = s.classLevel(CharacterClass::Warlock) >= 6 ? 4 : 1;
+    if (stepsOfTheFey(bm, idx, best.col, best.row, effect))
+        recordNpcAnnounce(idx, -1, std::format("{} steps away through the Feywild!", agentName(bm, idx)));
+}
+
+// The Bonus Action a completed turn left unspent, in a fixed order; each takes it only when it has a
+// use for it (Turn scripts; where a script is silent, see the plan's 5c.3 as-built notes).
+void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
+{
+    if (!aliveInPlay(bm, idx) || !canActR(bm, idx) || !hasBonusAction(bm, idx)) return;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int ms = me.agent->getSize();
+    const auto cells = [&](int j) {
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        return footprintDistance(me.origin, ms, p.origin, p.agent->getSize());
+    };
+    const auto sees = [&](int j) {
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        return bm.hasLineOfSight(me.origin, ms, p.origin, p.agent->getSize());
+    };
+    // The weakest attackable enemy within reach_ft (or thrown_ft > 0, for a thrown weapon) it can see.
+    const auto weakestInReach = [&](int reach_ft, int thrown_ft) {
+        int pick = -1;
+        for (int j = 0; j < n; ++j) {
+            if (!npcAttackable(bm, idx, j) || !sees(j) || darknessConceals(bm, idx, me.origin, j)) continue;
+            const int d = cells(j);
+            if (d < 1 || (d * 5 > reach_ft && d * 5 > thrown_ft)) continue;
+            if (pick < 0 || bm.getAgentStats(j).hp_cur < bm.getAgentStats(pick).hp_cur) pick = j;
+        }
+        return pick;
+    };
+
+    // Celestial Warlock, Healing Light ("on an ally below half HP"): the most-wounded creature on its
+    // side within 60 ft (itself included; a downed one counts), as many dice as one use allows.
+    if (s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == CelestialPath &&
+        s.classLevel(CharacterClass::Warlock) >= 3 && resourceLeftR(s, "Healing Light") > 0) {
+        int heal = -1;
+        float worst = 0.5f;
+        for (int j = 0; j < n; ++j) {
+            if (j != idx && !areAllies(bm, idx, j)) continue;
+            if (!onBoardR(bm, j)) continue;
+            if (j != idx && (cells(j) * 5 > 60 || !sees(j))) continue;
+            const Agent::Stats js = bm.getAgentStats(j);
+            if (js.hp_max <= 0 || js.cant_heal) continue;
+            const float frac = static_cast<float>(js.hp_cur) / static_cast<float>(js.hp_max);
+            if (frac < worst) { worst = frac; heal = j; }
+        }
+        if (heal >= 0) {
+            const int before = resourceLeftR(s, "Healing Light");
+            (void)useHealingLight(bm, idx, heal, std::max(1, chaModR(s)));
+            if (resourceLeftR(bm.getAgentStats(idx), "Healing Light") < before) {
+                (void)spendBonusAction(bm, idx);
+                recordNpcAnnounce(idx, heal, std::format("{} sends Healing Light to {}!", agentName(bm, idx),
+                                                         agentName(bm, heal)));
+                return;
+            }
+        }
+    }
+
+    // War Domain, War Priest ("Melee Attacks → War Priest bonus-action attack"): its best melee weapon,
+    // at the weakest enemy in reach.
+    if (canWarPriest(bm, idx)) {
+        const int w = npcSelectWeapon(bm, idx);
+        const auto ws = bm.getAgentWeapons(idx);
+        if (w >= 0 && w < static_cast<int>(ws.size()) && ws[static_cast<std::size_t>(w)].type == WeaponType::Melee) {
+            const int t = weakestInReach(std::max(5, ws[static_cast<std::size_t>(w)].reach_ft), 0);
+            if (t >= 0) {
+                renderAttack(idx, t);
+                recordNpcAnnounce(idx, t, std::format("{} strikes {} again (War Priest)!", agentName(bm, idx),
+                                                      agentName(bm, t)));
+                if (useWarPriest(bm, idx, t, w).valid) return;
+            }
+        }
+    }
+
+    // Soulknife, the second Psychic Blade (a Bonus Action attack): when the turn left the Bonus Action
+    // unspent (no Cunning Action Hide or Disengage), at the weakest enemy in reach or within 60 ft.
+    if (s.hasClass(CharacterClass::Rogue) && s.rogue_subclass == SoulknifePath &&
+        s.classLevel(CharacterClass::Rogue) >= 3 && !bm.getAgentConditions(idx).offhand_attack_used) {
+        const auto ws = bm.getAgentWeapons(idx);
+        int w = -1;
+        for (int i = 0; i < static_cast<int>(ws.size()) && w < 0; ++i)
+            if (ws[static_cast<std::size_t>(i)].psychic_blade && ws[static_cast<std::size_t>(i)].off_hand) w = i;
+        if (w >= 0) {
+            const Weapon& blade = ws[static_cast<std::size_t>(w)];
+            const int t = weakestInReach(std::max(5, blade.reach_ft), blade.thrown ? blade.normal_range_ft : 0);
+            if (t >= 0) {
+                Attack a(idx, t, w);
+                a.attack_slot = "bonus";
+                log_("{}: the second Psychic Blade against {}", agentName(bm, idx), agentName(bm, t));
+                renderAttack(idx, t);
+                recordNpcAnnounce(idx, t, std::format("{} throws a second Psychic Blade at {}!",
+                                                      agentName(bm, idx), agentName(bm, t)));
+                const AttackResult r = executeAction(bm, a);
+                if (r.valid) {
+                    (void)spendBonusAction(bm, idx);
+                    Agent::Conditions c = bm.getAgentConditions(idx);
+                    c.offhand_attack_used = true;
+                    bm.setAgentConditions(idx, c);
+                    return;
+                }
+            }
+        }
+    }
+
+    // Bardic Inspiration ("to an ally as a bonus action"; Dance, Valor, Lore, and a Bard with no
+    // College; Glamour keeps its uses for Mantle of Inspiration): an ally within 60 ft it can see,
+    // holding no die. Script silent on who: an ally next to an enemy first, then the nearest.
+    if (s.hasClass(CharacterClass::Bard) && s.bard_subclass != GlamourPath &&
+        resourceLeftR(s, "Bardic Inspiration") > 0) {
+        int pick = -1, pickScore = std::numeric_limits<int>::max();
+        for (int j = 0; j < n; ++j) {
+            if (j == idx || !areAllies(bm, idx, j) || !aliveInPlay(bm, j)) continue;
+            if (cells(j) * 5 > 60 || !sees(j)) continue;
+            if (bm.getAgentStats(j).bardic_inspiration_die > 0) continue;
+            bool engaged = false;
+            const PlacedAgent& pj = agents[static_cast<std::size_t>(j)];
+            for (int k = 0; k < n && !engaged; ++k) {
+                if (!npcAttackable(bm, idx, k)) continue;
+                const PlacedAgent& pk = agents[static_cast<std::size_t>(k)];
+                engaged = footprintDistance(pj.origin, pj.agent->getSize(), pk.origin, pk.agent->getSize()) <= 1;
+            }
+            const int score = (engaged ? 0 : 1000) + cells(j);
+            if (score < pickScore) { pickScore = score; pick = j; }
+        }
+        if (pick >= 0 && spendResource(bm, idx, "Bardic Inspiration", 1)) {
+            (void)grantBardicDie(bm, pick, s.bardic_inspiration_die_size);
+            (void)spendBonusAction(bm, idx);
+            recordNpcAnnounce(idx, pick, std::format("{} inspires {}!", agentName(bm, idx), agentName(bm, pick)));
+            return;
+        }
     }
 }
 

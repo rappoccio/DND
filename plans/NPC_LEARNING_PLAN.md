@@ -810,6 +810,37 @@ Found along the way: Hamstring Blow and the Slow mastery reduce only the engine'
 not the agent's own (`initMovement`), so automated creatures ignore them; the GUI's Martial Arts
 bonus strike also offers Open Hand Technique (RAW: Flurry strikes only).
 
+**5c.3, first half, as built (2026-12-15, 332/0).** In `gui/combat_npc_riders.cpp`; tests in
+`tests/test_npc_riders.py` (+10). Two new hooks in `runNpcTurn`: `npcTurnStartFeatures` on a fresh
+turn **before** `npcDecide` (so the decision sees where the creature landed; not for a configured
+No-op), and `npcSpareBonusAction` when the turn completes with its Bonus Action unspent (before the
+Primal Companion command).
+- **Haste's extra action:** `CombatEngine::useHasteAction`, bound as `use_haste_action`; the GUI's
+  Haste Action button now calls it. In the weapon executor, when the Attack action runs out: one more
+  weapon attack, before Action Surge (the EK order). Any hasted automated creature takes it.
+- **War Priest (C13):** `canWarPriest` / `useWarPriest` (bound `can_war_priest` / `use_war_priest`):
+  one bonus weapon attack, spending the Bonus Action and a use only on a valid attack. Automation: the
+  best melee weapon at the weakest enemy in reach. The GUI's own War Priest button flow is unchanged
+  (its gate tracks the GUI's `bonus_used`, which the engine's Bonus Action flag doesn't mirror).
+- **Healing Light:** the most-wounded creature on its side within 60 ft and in sight (itself
+  included; a downed one counts) below half HP, with as many dice as one use allows (CHA mod, min 1).
+- **Bardic Inspiration:** Dance, Valor, Lore and a Bard with no College; Glamour keeps its uses for
+  Mantle of Inspiration. *Silent:* an ally within 60 ft in sight holding no die, one beside an enemy
+  first, then the nearest. **The holder spends it:** the engine had no automated spender, so an
+  automated holder now rolls its die on a missed attack roll the die can still turn (`npcAfterSwing`,
+  after Precision Attack); a miss lifted to the AC becomes a hit (`landMissedAttack`, now shared with
+  Precision Attack). Saves don't use it.
+- **Psychic Blades (Soulknife):** the second blade (the off-hand d4 blade) as a Bonus Action attack,
+  at the weakest enemy in reach or within 60 ft, only when the turn left the Bonus Action unspent (so
+  Cunning Action Hide / Disengage, which the script puts first, still come first).
+- **Steps of the Fey:** with an enemy adjacent, Misty Step to the cell within 30 ft it can see that
+  lies farthest from the nearest enemy (at least 10 ft away; ties: the shorter step). *Silent:*
+  Refreshing Step below level 6, Dreadful Step from 6.
+- The determinism golden did not change.
+
+Second half (next): Preserve Life, Invoke Duplicity (creation is GUI-only, like War Priest was),
+Mantle of Inspiration, Mantle of Majesty, Bastion of Law, Moon Wild Shape, War Magic.
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

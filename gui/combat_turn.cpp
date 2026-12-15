@@ -1970,6 +1970,11 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
         hasMacro = npc_.lastDecision().has_macro;
         macro    = npc_.lastDecision().macro;
     } else {
+        // Step 5c.3: Steps of the Fey away from an adjacent enemy, before the turn is decided, so the
+        // decision sees where the creature landed. A bystander (configured No-op) takes no step.
+        if (freshTurn && bm.placedAgents()[static_cast<std::size_t>(agent_idx)].npc_automation_strategy !=
+                             NpcAutomationStrategy::NoOp)
+            npcTurnStartFeatures(bm, agent_idx);
         npc_.lastDecision() = npcDecide(bm, agent_idx);   // the trace / Playback HUD read it back
         if (const std::exception_ptr err = takeNpcPolicyError()) {   // the policy threw: surface it
             ctx_.npc_recording_ = false;
@@ -2007,6 +2012,10 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
         npc_.turn().has_macro         = hasMacro;
         npc_.turn().macro             = macro;
     }
+    // Step 5c.3: a Bonus Action the turn left unspent goes to Healing Light, War Priest, the Soulknife's
+    // second blade or Bardic Inspiration, when the creature has one of them and a use for it.
+    if (fs == FlowStatus::Completed && strategy != NpcAutomationStrategy::NoOp)
+        npcSpareBonusAction(bm, agent_idx);
     // Beast Master (D9): a Bonus Action the turn left unspent commands the Primal Companion (Hunter's
     // Mark, the only real competitor, was cast by the turn itself if it wanted it).
     if (fs == FlowStatus::Completed && canCommandCompanion(bm, agent_idx))
@@ -2771,6 +2780,12 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
             if (st.elemental_burst_cast) break;   // Step 5c.2: the Action went to Elemental Burst
             if (tradeLastAttack()) continue;
             if (st.attacks_remaining <= 0) {
+                // Step 5c.3: Haste's extra action is one more weapon attack, before any Action Surge
+                // (the Eldritch Knight's turn 1: Attacks → Haste's attack → Action Surge → Attacks).
+                if (st.pending_segments.empty() && st.swings > 0 && useHasteAction(bm, agent_idx)) {
+                    st.attacks_remaining = 1;
+                    continue;
+                }
                 // Step 5c C5: a Fighter's once-a-combat Action Surge buys a second Attack action, after
                 // an Attack action that swung. The target re-acquires below if this one dropped.
                 if (st.pending_segments.empty() && st.swings > 0 && npcTryActionSurge(bm, agent_idx)) {

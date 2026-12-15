@@ -417,12 +417,24 @@ void CombatEngine::applyPrecisionAttackEffect(BattleMap& bm, const Attack& actio
     bm.setAgentConditions(atk, ac);
 
     if (result.hit || result.fumble || result.total_roll < result.target_ac) return;
+    landMissedAttack(bm, action, result, "Precision Attack");
+}
 
-    // Miss becomes a hit — roll and apply weapon damage (mirrors applyGuidedStrike)
+// A miss that a post-roll bonus has lifted to the target's AC becomes a hit: roll and apply the
+// weapon's damage (mirrors applyGuidedStrike). Shared by Precision Attack and an automated holder's
+// Bardic Inspiration die (Step 5c.3). `label` names the source in the log.
+void CombatEngine::landMissedAttack(BattleMap& bm, const Attack& action, AttackResult& result,
+                                    const char* label) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const int atk = action.attacker_idx, tgt = action.target_idx;
+    if (atk < 0 || atk >= static_cast<int>(agents.size()) ||
+        tgt < 0 || tgt >= static_cast<int>(agents.size())) return;
     result.hit = true;
     Agent::Stats atk_g = bm.getAgentStats(atk);
     Agent::Stats tgt_g = bm.getAgentStats(tgt);
     auto weapons = bm.getAgentWeapons(atk);
+    if (weapons.empty()) return;
     const int wi_g = std::clamp(action.weapon_idx, 0, static_cast<int>(weapons.size()) - 1);
     const Weapon& w = weapons[static_cast<std::size_t>(wi_g)];
     rollDamage(w, atk_g, tgt_g, result);
@@ -434,7 +446,7 @@ void CombatEngine::applyPrecisionAttackEffect(BattleMap& bm, const Attack& actio
     result.hp_after  = tgt_g.hp_cur;
     result.target_down = (tgt_g.hp_cur <= 0);
     bm.setAgentStats(tgt, tgt_g);
-    log_("Precision Attack turns a miss into a hit: {} damage to {}", dmg, agentName(bm, tgt));
+    log_("{} turns a miss into a hit: {} damage to {}", label, dmg, agentName(bm, tgt));
     if (dmg > 0) {
         checkConcentrationOnDamage(bm, tgt, dmg);
         processDamageTaken(bm, tgt, dmg);

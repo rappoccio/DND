@@ -18,6 +18,7 @@ import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.
 
 import rpg_battle_map as rpg
 from test_npc_buffs import Board
+from test_helpers import create_ranged_weapon
 
 
 C = rpg.CharacterClass
@@ -335,6 +336,125 @@ def test_elements_monk_holds_the_burst_for_one_enemy():
     print("✅ test_elements_monk_holds_the_burst_for_one_enemy passed")
 
 
+# ── 5c.3: Haste's extra action, the spare Bonus Action, Steps of the Fey ─────
+
+def test_hasted_creature_takes_one_more_attack():
+    b, me, foe = _duel(1, C.Fighter, hasted=True)
+    hp0 = b.stats(foe).hp_cur
+    lines = _logged_turn(b, me)
+    assert any("Haste action" in ln for ln in lines), "Haste's extra action is an attack"
+    assert not b.stats(me).haste_action_available
+    assert b.stats(foe).hp_cur < hp0
+    print("✅ test_hasted_creature_takes_one_more_attack passed")
+
+
+def test_use_haste_action_binding():
+    b, me, foe = _duel(1, C.Fighter)
+    assert not b.eng.use_haste_action(b.bm, me), "no Haste, no extra action"
+    b.edit(me, haste_action_available=True)
+    c = b.eng.get_agent_conditions(b.bm, me); c.action_used = True; b.eng.set_agent_conditions(b.bm, me, c)
+    assert b.eng.use_haste_action(b.bm, me)
+    assert not b.eng.get_agent_conditions(b.bm, me).action_used and not b.stats(me).haste_action_available
+    print("✅ test_use_haste_action_binding passed")
+
+
+def test_war_cleric_takes_the_war_priest_attack():
+    b, me, foe = _duel(3, C.Cleric, cleric_subclass=rpg.ClericSubclass.WarDomain, wis=16)
+    uses0 = _res(b, me, "War Priest")
+    assert uses0 > 0 and b.eng.can_war_priest(b.bm, me)
+    lines = _logged_turn(b, me)
+    assert any("War Priest" in ln for ln in lines)
+    assert _res(b, me, "War Priest") == uses0 - 1
+    assert not b.eng.has_bonus_action(b.bm, me)
+    print("✅ test_war_cleric_takes_the_war_priest_attack passed")
+
+
+def test_celestial_warlock_sends_healing_light():
+    b, me, foe = _duel(3, C.Warlock, ally_hp=5, warlock_subclass=rpg.WarlockSubclass.Celestial, cha=16)
+    dice0 = _res(b, me, "Healing Light")
+    b.turn(me)
+    assert b.stats(b.ally).hp_cur > 5, "the ally below half HP is healed"
+    assert _res(b, me, "Healing Light") == dice0 - 3, "CHA +3: three dice"
+    assert not b.eng.has_bonus_action(b.bm, me)
+    print("✅ test_celestial_warlock_sends_healing_light passed")
+
+
+def test_no_healing_light_without_a_wounded_ally():
+    b, me, foe = _duel(3, C.Warlock, ally_hp=40, warlock_subclass=rpg.WarlockSubclass.Celestial, cha=16)
+    dice0 = _res(b, me, "Healing Light")
+    b.turn(me)
+    assert _res(b, me, "Healing Light") == dice0
+    print("✅ test_no_healing_light_without_a_wounded_ally passed")
+
+
+def test_bard_inspires_an_ally():
+    b, me, foe = _duel(3, C.Bard, ally_hp=40, bard_subclass=rpg.BardCollege.Valor, cha=16)
+    uses0 = _res(b, me, "Bardic Inspiration")
+    b.turn(me)
+    assert b.stats(b.ally).bardic_inspiration_die > 0, "the ally holds a Bardic Inspiration die"
+    assert _res(b, me, "Bardic Inspiration") == uses0 - 1
+    b.turn(me)
+    assert _res(b, me, "Bardic Inspiration") == uses0 - 1, "never a second die to a holder"
+    print("✅ test_bard_inspires_an_ally passed")
+
+
+def test_holder_spends_its_die_on_a_miss():
+    b, me, foe = _duel(1, C.Cleric, target_ac=18)
+    b.eng.grant_bardic_die(b.bm, me, 12)
+    spent = []
+    for _ in range(20):
+        spent += [ln for ln in _logged_turn(b, me) if "spends Bardic Inspiration" in ln]
+        if b.stats(me).bardic_inspiration_die == 0:
+            break
+    assert spent and b.stats(me).bardic_inspiration_die == 0, "a miss the d12 can turn spends it"
+    print("✅ test_holder_spends_its_die_on_a_miss passed")
+
+
+def _psychic_blade(die, off_hand):
+    w = rpg.Weapon()
+    w.name = "PsychicBlade"; w.type = rpg.WeaponType.Melee; w.proficient = True
+    w.finesse = True; w.thrown = True; w.returns_after_throw = True; w.psychic_blade = True
+    w.off_hand = off_hand; w.reach_ft = 5
+    w.normal_range_ft = 60; w.long_range_ft = 120; w.range_short_feet = 60; w.range_long_feet = 120
+    d = rpg.MagicDamageRoll(); d.type = rpg.MagicDamage.Psychic; d.num_dice = 1; d.die_size = die; d.bonus = 0
+    w.magic_damage_types = [d]
+    return w
+
+
+def test_soulknife_throws_the_second_blade():
+    b, me, foe = _duel(3, C.Rogue, rogue_subclass=rpg.RogueSubclass.Soulknife, dex=18)
+    b.eng.set_agent_weapons(b.bm, me, [_psychic_blade(6, False), _psychic_blade(4, True), rpg.Weapon()])
+    lines = _logged_turn(b, me)
+    assert any("second Psychic Blade" in ln for ln in lines)
+    assert b.eng.get_agent_conditions(b.bm, me).offhand_attack_used
+    assert not b.eng.has_bonus_action(b.bm, me)
+    print("✅ test_soulknife_throws_the_second_blade passed")
+
+
+def test_archfey_steps_away_from_an_adjacent_enemy():
+    b, me, foe = _duel(3, C.Warlock, warlock_subclass=rpg.WarlockSubclass.Archfey, cha=16)
+    bow = create_ranged_weapon(); bow.proficient = True
+    bow.type = rpg.WeaponType.Ranged; bow.normal_range_ft = 80; bow.long_range_ft = 320
+    b.eng.set_agent_weapons(b.bm, me, [bow, rpg.Weapon(), rpg.Weapon()])   # it shoots from where it lands
+    b.automate(me, rpg.NpcAutomationStrategy.PreferRange)
+    uses0 = _res(b, me, "Steps of the Fey")
+    lines = _logged_turn(b, me)
+    assert any("Steps of the Fey" in ln for ln in lines)
+    assert _res(b, me, "Steps of the Fey") == uses0 - 1
+    (mc, mr), (fc, fr) = b.origin(me), b.origin(foe)
+    assert max(abs(mc - fc), abs(mr - fr)) >= 2, "no longer adjacent"
+    print("✅ test_archfey_steps_away_from_an_adjacent_enemy passed")
+
+
+def test_archfey_stays_put_with_no_enemy_adjacent():
+    b, me, foe = _duel(3, C.Warlock, foe_col=12, warlock_subclass=rpg.WarlockSubclass.Archfey, cha=16)
+    b.automate(me, rpg.NpcAutomationStrategy.PreferRange)
+    uses0 = _res(b, me, "Steps of the Fey")
+    b.turn(me)
+    assert _res(b, me, "Steps of the Fey") == uses0
+    print("✅ test_archfey_stays_put_with_no_enemy_adjacent passed")
+
+
 if __name__ == "__main__":
     test_barbarian_declares_reckless_attack()
     test_brutal_strike_on_a_reckless_hit()
@@ -355,4 +475,14 @@ if __name__ == "__main__":
     test_shadow_monk_steps_beside_its_target()
     test_elements_monk_bursts_two_enemies()
     test_elements_monk_holds_the_burst_for_one_enemy()
+    test_hasted_creature_takes_one_more_attack()
+    test_use_haste_action_binding()
+    test_war_cleric_takes_the_war_priest_attack()
+    test_celestial_warlock_sends_healing_light()
+    test_no_healing_light_without_a_wounded_ally()
+    test_bard_inspires_an_ally()
+    test_holder_spends_its_die_on_a_miss()
+    test_soulknife_throws_the_second_blade()
+    test_archfey_steps_away_from_an_adjacent_enemy()
+    test_archfey_stays_put_with_no_enemy_adjacent()
     print("\nAll NPC rider tests passed!")

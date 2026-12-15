@@ -30,6 +30,16 @@ void bindCombatCleric(py::class_<CombatEngine>& engine) {
              "Cleric Light Domain — Corona of Light (L17+): Magic action that, for 1 minute (10 rounds),\n"
              "gives enemies within 60 ft Disadvantage on saves vs this caster's Fire/Radiant spells.\n"
              "Returns True if activated, False if not eligible (wrong class/domain/level).")
+        .def("can_war_priest",
+             &CombatEngine::canWarPriest,
+             py::arg("battle_map"), py::arg("idx"),
+             "War Domain War Priest (L3+): True if the cleric has a War Priest use and its Bonus Action\n"
+             "free, so it may make one weapon attack as a Bonus Action.")
+        .def("use_war_priest",
+             &CombatEngine::useWarPriest,
+             py::arg("battle_map"), py::arg("idx"), py::arg("target_idx"), py::arg("weapon_idx"),
+             "War Domain War Priest: make one weapon attack as a Bonus Action. Spends the Bonus Action\n"
+             "and a War Priest use only when the attack is valid. Returns the AttackResult.")
         .def("use_turn_undead",
              &CombatEngine::useTurnUndead,
              py::arg("battle_map"), py::arg("caster_idx"),

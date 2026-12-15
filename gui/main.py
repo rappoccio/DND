@@ -9234,13 +9234,12 @@ class App:
         if action_id == "haste_action":
             idx = self._current_agent_idx()
             if 0 <= idx < len(self.bm.placed_agents):
-                stats = self.combat.get_agent_stats(self.bm, idx)
-                stats.haste_action_available = False  # spend the extra action for this turn
-                self.combat.set_agent_stats(self.bm, idx, stats)
-                self.action_used = False  # grant the extra action
-                self._combat_log_add(
-                    f"{self.bm.placed_agents[idx].name}: Haste action granted (Attack ×1 / Dash / "
-                    "Disengage / Hide / Utilize only).")
+                # The engine spends the turn's Haste action (Step 5c.3; automation uses the same call).
+                if self.combat.use_haste_action(self.bm, idx):
+                    self.action_used = False  # grant the extra action
+                    self._combat_log_add(
+                        f"{self.bm.placed_agents[idx].name}: Haste action granted (Attack ×1 / Dash / "
+                        "Disengage / Hide / Utilize only).")
         if action_id == "place_terrain":
             self._reset_zoom()   # dialog blits map at (0,0); fit scale first
             self.terrain_placement_dialog.open(self.map_surf, self.bm, self)

@@ -73,6 +73,11 @@ void bindCombatFighter(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("idx"), py::arg("target_idx"),
              "Psi Warrior Telekinetic Movement: spend the once-per-rest use to push a creature up to\n"
              "30 ft straight away from the Psi Warrior. Returns feet moved, or -1 if unavailable.")
+        .def("use_haste_action",
+             &CombatEngine::useHasteAction,
+             py::arg("battle_map"), py::arg("idx"),
+             "Haste's extra action: spend this turn's haste_action_available and regain the Action\n"
+             "(one weapon attack, Dash, Disengage, Hide or Utilize). False if there is none this turn.")
         .def("use_action_surge",
              &CombatEngine::useActionSurge,
              py::arg("battle_map"), py::arg("idx"),

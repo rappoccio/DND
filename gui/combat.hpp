@@ -1350,6 +1350,15 @@ public:
     // Action can be taken this turn, and mark action_surge_used_this_combat. False if not a Fighter or
     // no use is left.
     bool useActionSurge(BattleMap& bm, int idx) noexcept;
+    // Haste's extra action (Step 5c.3, ported from the GUI's Haste Action button): spend the turn's
+    // haste_action_available and regain the Action, limited RAW to one weapon attack, Dash, Disengage,
+    // Hide or Utilize (the caller keeps to that). False if the creature has no Haste action this turn.
+    bool useHasteAction(BattleMap& bm, int idx) noexcept;
+    // War Domain War Priest (Step 5c C13, ported from the GUI): a War Cleric L3+ with a War Priest use
+    // and its Bonus Action free may make one weapon attack as a Bonus Action. useWarPriest makes it
+    // (slot "bonus"), spending the Bonus Action, and the use only when the attack is valid.
+    [[nodiscard]] bool canWarPriest(const BattleMap& bm, int idx) const noexcept;
+    AttackResult useWarPriest(BattleMap& bm, int idx, int target_idx, int weapon_idx);
 
     // Tick the given agent's terrain at the start of their turn. Decrements durations,
     // removes expired effects, and clears concentration if a concentration terrain expired.
@@ -2052,6 +2061,9 @@ public:
     // Battle Master Precision Attack (on-miss): spend 1 Superiority Die, add 1d8/d10 to the
     // attack roll, and recompute the hit (may convert a miss to a hit with full damage).
     // Clears maneuver_precision_available. Mutates result in place (mirrors applyGuidedStrike).
+    // A miss lifted to the target's AC by a post-roll bonus becomes a hit: roll and apply the weapon's
+    // damage. Shared by Precision Attack and an automated Bardic Inspiration die (5c.3).
+    void landMissedAttack(BattleMap& bm, const Attack& action, AttackResult& result, const char* label) noexcept;
     void applyPrecisionAttackEffect(BattleMap& bm, const Attack& action, AttackResult& result) noexcept;
 
     // ══ Monk (combat_monk.cpp) ═══════════════════════════════════════════════════════════════════
@@ -2998,6 +3010,15 @@ private:
     bool npcTryElementalBurst(BattleMap& bm, int idx);
     bool npcTryShadowStep(BattleMap& bm, int idx, int target_idx, int weapon_idx);
     void npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bool attacked);
+    // 5c.3: the turn's start and end. npcTurnStartFeatures runs on a fresh automated turn before the
+    // decision (Steps of the Fey away from an adjacent enemy). npcSpareBonusAction runs when the turn
+    // completes with its Bonus Action unspent: Healing Light, War Priest, the Soulknife's bonus blade,
+    // Bardic Inspiration, in that order.
+    void npcTurnStartFeatures(BattleMap& bm, int idx);
+    void npcSpareBonusAction(BattleMap& bm, int idx);
+    // An automated holder's Bardic Inspiration die on a missed attack roll the die could still turn
+    // (5c.3): roll it; if the total reaches the AC the miss becomes a hit. True if the die was spent.
+    bool npcSpendBardicDieOnMiss(BattleMap& bm, const Attack& action, AttackResult& r);
     [[nodiscard]] bool npcMonkCanStrike(const BattleMap& bm, int idx, int t) const;
     // Seed the actor's own movement budget for a fresh automated turn, unless runNpcTurn already did so
     // this turn ahead of the buff phase (A5). Every executor's fresh-turn seeding goes through this.
