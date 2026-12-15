@@ -855,6 +855,8 @@ Fighter: Extra Attack (2/3/4), `crit_threshold` (Champion 19/18), Second Wind (1
 <details>
 <summary><b>Psi Warrior — Protective Field GUI prompt (IMPLEMENTED 2026-06-04, GUI-only, no build)</b></summary>
 
+**Superseded 2026-12-15 (NPC_LEARNING_PLAN 5c.4):** Protective Field is now an engine OnHit window (self or an ally within 30 ft), applied before the damage lands; the GUI post-hit prompt below was removed.
+
 The GUI now offers Protective Field to a hit Psi Warrior (`_can_protective_field` gate + a `has_protective_field` branch → `_offer_protective_field` → `apply_protective_field`). It's a DEFENDER on-hit reaction added to the `has_rider` gate (correct callback continuation, no double-advance). v1 limits: an attacker on-hit rider shadows it (mutually-exclusive `elif`); can't rescue a target dropped to 0 (modeled as a post-hit heal-back, gated on `not target_down`).
 
 </details>

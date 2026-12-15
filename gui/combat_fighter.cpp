@@ -16,6 +16,7 @@
 #include "rules.hpp"
 
 #include <algorithm>
+#include <format>
 #include <cmath>
 #include <string>
 #include <tuple>
@@ -538,6 +539,89 @@ int CombatEngine::applyProtectiveField(BattleMap& bm, int defender_idx, int dama
     log_("{} uses Protective Field: prevents {} damage (rolled reduction {})",
          agentName(bm, defender_idx), healed, reduction);
     return healed;
+}
+
+bool CombatEngine::canProtectiveField(const BattleMap& bm, int reactor_idx, int protected_idx) const
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (reactor_idx < 0 || reactor_idx >= n || protected_idx < 0 || protected_idx >= n) return false;
+    if (bm.isAgentOnDeck(reactor_idx)) return false;      // On Deck reserves take no reactions until deployed
+    const PlacedAgent& rp = agents[static_cast<std::size_t>(reactor_idx)];
+    if (rp.removed_from_play) return false;
+    const Agent::Stats s = bm.getAgentStats(reactor_idx);
+    if (s.hp_cur <= 0 || s.lacksClass(CharacterClass::Fighter) || s.fighter_subclass != PsiWarriorPath ||
+        s.classLevel(CharacterClass::Fighter) < 3) return false;
+    const Resource* ped = s.getResource("Psionic Energy");
+    if (!ped || ped->current <= 0) return false;
+    if (!canTakeReaction(bm.getAgentConditions(reactor_idx))) return false;
+    if (reactor_idx == protected_idx) return true;
+    // "another creature you can see within 30 feet of you" — allies only (never offered for an enemy).
+    if (!areAllies(bm, reactor_idx, protected_idx)) return false;
+    const PlacedAgent& pp = agents[static_cast<std::size_t>(protected_idx)];
+    if (pp.removed_from_play || pp.on_deck || bm.getAgentStats(protected_idx).hp_cur <= 0) return false;
+    if (rules::untouchableApart(bm, reactor_idx, protected_idx)) return false;
+    if (!canSee(bm, reactor_idx, protected_idx)) return false;
+    return footprintDistance(rp.origin, rp.agent->getSize(), pp.origin, pp.agent->getSize()) <= 6;
+}
+
+bool CombatEngine::applyProtectiveFieldToHit(BattleMap& bm, int reactor_idx, int protected_idx, AttackResult& r)
+{
+    if (!r.hit || r.total_damage <= 0) return false;
+    if (!canProtectiveField(bm, reactor_idx, protected_idx)) return false;
+    const Agent::Stats s = bm.getAgentStats(reactor_idx);
+    const int die = roll(s.psionic_die_size);
+    const int cut = std::max(1, die + dndMod(s.intel));   // "minimum reduction of 1"
+    spendResource(bm, reactor_idx, "Psionic Energy", 1);
+    Agent::Conditions c = bm.getAgentConditions(reactor_idx);
+    c.reaction_used = true;
+    bm.setAgentConditions(reactor_idx, c);
+    const int before = r.total_damage;
+    r.total_damage = std::max(0, before - cut);
+    r.damage_breakdown.push_back({"protective field", r.total_damage - before});   // negative: reduction
+    log_("{}: Protective Field — reduces the damage to {} by {} (d{} {} + INT) ({} -> {})",
+         agentName(bm, reactor_idx), agentName(bm, protected_idx), cut, s.psionic_die_size, die,
+         before, r.total_damage);
+    recordNpcAnnounce(reactor_idx, protected_idx,
+                      std::format("{} uses Protective Field!", agentName(bm, reactor_idx)));
+    return true;
+}
+
+std::vector<int> CombatEngine::protectiveFieldReactors(const BattleMap& bm, const Attack& action,
+                                                       const AttackResult& r) const
+{
+    std::vector<int> out;
+    if (!r.hit || r.total_damage <= 0) return out;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    for (int i = 0; i < n; ++i)
+        if (i != action.attacker_idx && canProtectiveField(bm, i, action.target_idx)) out.push_back(i);
+    return out;
+}
+
+bool CombatEngine::maybeProtectiveFieldInline(BattleMap& bm, const Attack& action, AttackResult& r)
+{
+    // Auto/RL only: the GUI (no decider) gets the suspendable window in advanceAttack.
+    if (!decider_) return false;
+    bool any = false;
+    for (int psi : protectiveFieldReactors(bm, action, r)) {
+        if (!r.hit || r.total_damage <= 0) break;
+        if (!canProtectiveField(bm, psi, action.target_idx)) continue;
+        ReactionCtx ctx;
+        ctx.window      = ReactionWindow::OnHit;
+        ctx.reactor_idx = psi;
+        ctx.source_idx  = action.attacker_idx;
+        ctx.damage      = r.total_damage;
+        ctx.options.push_back(ReactionOption{ReactionOption::Feature, -1,
+            std::format("Protective Field (reduce the damage to {} by 1 Psionic die + INT)",
+                        agentName(bm, action.target_idx)), "ProtectiveField"});
+        ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
+        const ReactionResponse resp = decider_->chooseReaction(ctx);
+        if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) continue;
+        const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
+        if (opt.kind != ReactionOption::Feature || opt.feature != "ProtectiveField") continue;
+        any |= applyProtectiveFieldToHit(bm, psi, action.target_idx, r);
+    }
+    return any;
 }
 
 int CombatEngine::applyTelekineticMovement(BattleMap& bm, int idx, int target_idx) noexcept

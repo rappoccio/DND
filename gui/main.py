@@ -4441,32 +4441,6 @@ class App:
         return any(w.psychic_blade for w in self.combat.get_agent_weapons(self.bm, atk_idx))
 
 
-    def _can_protective_field(self, target_idx, result):
-        """Eligibility gate for the Psi Warrior Protective Field reaction (mirrors the checks in
-        applyProtectiveField). Reactor = the hit target: Fighter L3+ Psi Warrior, reaction free, not
-        incapacitated, ≥1 Psionic Energy die, and a hit that actually dealt damage. We also require the
-        target to NOT be down — the engine models Protective Field as a post-hit heal-back and rejects a
-        now-incapacitated defender, so v1 can't yet save a creature from a drop to 0 (see
-        known_limitations.md). apply_protective_field re-validates everything in C++."""
-        agents = self.bm.placed_agents
-        if not (0 <= target_idx < len(agents)):
-            return False
-        if self.bm.is_agent_on_deck(target_idx):   # On Deck reserves take no reactions until deployed
-            return False
-        if not (result.hit and result.total_damage > 0) or result.target_down:
-            return False
-        s = self.combat.get_agent_stats(self.bm, target_idx)
-        if (s.character_class != rpg.CharacterClass.Fighter or
-                s.fighter_subclass != rpg.FighterSubclass.PsiWarrior or
-                s.char_level < 3):
-            return False
-        c = self.combat.get_agent_conditions(self.bm, target_idx)
-        if c.reaction_used or c.incapacitated:
-            return False
-        ped = s.get_resource("Psionic Energy")
-        return ped is not None and ped.current > 0
-
-
     def _find_interceptor(self, action, target_idx, result):
         """Return the first agent eligible to use the Interception fighting style against this hit, or
         -1. All the rules (Interception feat, reaction free, Shield/weapon, within 5 ft of the still-
@@ -6186,7 +6160,8 @@ class App:
                          "StormsThunder": "Storm's Thunder", "HellishRebuke": "Hellish Rebuke",
                          "AbsorbElements": "Absorb Elements",
                          "GloriousDefense": "Glorious Defense",
-                         "SentinelAtDeathsDoor": "Sentinel at Death's Door"}
+                         "SentinelAtDeathsDoor": "Sentinel at Death's Door",
+                         "ProtectiveField": "Protective Field"}
                 choices = " / ".join(names.get(f, f) for f in feats) or "Shield"
                 title = (
                     f"{agents[ctx.reactor_idx].name} may react ({choices}) vs "

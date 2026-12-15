@@ -1926,6 +1926,15 @@ public:
     // to reduce incoming damage by (die roll + INT mod), capped at damage_taken. Modeled as a post-hit
     // heal-back of the prevented amount. Returns the damage prevented, or -1 if it could not be used.
     int applyProtectiveField(BattleMap& bm, int defender_idx, int damage_taken) noexcept;
+    // Protective Field as a reaction window (5c.4, 2024 RAW): "when you or another creature you can see
+    // within 30 feet of you takes damage", reduce it by one Psionic Energy die + INT mod (min 1). Offered
+    // to the Psi Warrior for itself or an ally, BEFORE the hit's damage lands (so it can keep a creature
+    // up). Allies only: the engine never offers to shield an enemy.
+    [[nodiscard]] bool canProtectiveField(const BattleMap& bm, int reactor_idx, int protected_idx) const;
+    bool applyProtectiveFieldToHit(BattleMap& bm, int reactor_idx, int protected_idx, AttackResult& r);
+    [[nodiscard]] std::vector<int> protectiveFieldReactors(const BattleMap& bm, const Attack& action,
+                                                           const AttackResult& r) const;
+    bool maybeProtectiveFieldInline(BattleMap& bm, const Attack& action, AttackResult& r);
 
     // Psi Warrior Telekinetic Movement: spend the once-per-rest "Telekinetic Movement" use to push a
     // creature up to 30 ft straight away from the Psi Warrior. Returns feet moved, or -1 if unavailable.
@@ -2596,6 +2605,11 @@ public:
     // Regenerate portent dice pool for a Diviner after long rest.
     // Rolls count d20s and populates agent's portent_dice deque.
     void regeneratePortentDice(BattleMap& bm, int agent_idx) noexcept;
+    // Portent automation (5c.4): an automated Diviner casting a save spell that imposes a condition arms
+    // its lowest Portent die on the enemy target with the best save that the die still fails (once per
+    // turn; dice are rolled on first need). portentDisarm refunds an armed die no save consumed.
+    void npcArmPortent(BattleMap& bm, const SpellAction& action);
+    void portentDisarm(BattleMap& bm);
 
     // ── Abjurer Wizard Arcane Ward ────────────────────────────────────────
     // Expend a spell slot as a bonus action to charge Arcane Ward (L3+).
@@ -2845,6 +2859,13 @@ private:
     int consumePendingAdvantageFor(int idx) noexcept { return ctx_.consumePendingAdvantageFor(idx); }
 
     CombatDecider* decider_{nullptr};  // nullptr = built-in defaults (RL/headless)
+    // Portent armed by automation (NPC_LEARNING_PLAN 5c.4): the Diviner `owner` replaces `target`'s
+    // next d20 Test (its save against the Diviner's spell) with `value`. Consumed by d20TestFor;
+    // refunded when the cast ends without that save being rolled. Never set across a turn boundary.
+    int portent_armed_target_{-1};
+    int portent_armed_value_{0};
+    int portent_armed_owner_{-1};
+    std::unordered_map<int, int> portent_turn_used_;   // Diviner -> ctx_.turnCounter_ of its last Portent
     // Beguiling Twist offers for human-controlled reactors, (reactor, saver), drained by the GUI.
     std::vector<std::pair<int,int>> beguiling_twist_offers_;
 

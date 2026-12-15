@@ -3294,6 +3294,8 @@ AttackResult CombatEngine::executeAction(BattleMap& bm, const Attack& action)
     // Auto/RL Grave Domain Sentinel at Death's Door: a Grave cleric may halve a hit on itself or a
     // Bloodied ally (canceling a crit first). Same pre-damage window as Uncanny Dodge.
     maybeSentinelAtDeathsDoorInline(bm, action, s.w, s.r);
+    // Auto/RL Psi Warrior Protective Field: reduce the hit on itself or an ally within 30 ft (5c.4).
+    maybeProtectiveFieldInline(bm, action, s.r);
     AttackResult r = applyAttackResult(bm, s);
     // Auto/RL Grave Domain Path to the Grave: a hit on a cursed creature (by the cleric or an ally it
     // can see) ends the curse for +cleric-level Radiant/Necrotic damage. Always taken in auto mode;

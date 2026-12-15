@@ -866,6 +866,11 @@ struct InFlightAttack {
     std::size_t      sentinel_cursor{0};       // next cleric to offer
     bool             sentinel_window_built{false};
     bool             sentinel_parked{false};   // the parked decision belongs to this window
+    // ── Protective Field window (Psi Warriors may reduce the hit; after Sentinel at Death's Door) ──
+    std::vector<int> pf_reactors;              // eligible Psi Warriors (the target itself included)
+    std::size_t      pf_cursor{0};
+    bool             pf_window_built{false};
+    bool             pf_parked{false};         // the parked decision belongs to this window
     // Pre-roll snapshots applyAttackResult needs (taken before this attack's own effects mutate state):
     bool can_use_brutal_strike{false};
     bool tgt_incapacitated_at_attack{false};

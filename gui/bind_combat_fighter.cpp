@@ -68,6 +68,11 @@ void bindCombatFighter(py::class_<CombatEngine>& engine) {
              "Psi Warrior Protective Field (reaction): spend one Psionic Energy die + the defender's\n"
              "reaction to prevent (die roll + INT mod) damage, capped at damage_taken (modeled as a\n"
              "heal-back). Returns the damage prevented, or -1 if it could not be used.")
+        .def("can_protective_field",
+             &CombatEngine::canProtectiveField,
+             py::arg("battle_map"), py::arg("reactor_idx"), py::arg("protected_idx"),
+             "Psi Warrior Protective Field window gate (2024): the reactor can shield itself or an ally\n"
+             "it sees within 30 ft (reaction free, a Psionic Energy die left). Never an enemy.")
         .def("apply_telekinetic_movement",
              &CombatEngine::applyTelekineticMovement,
              py::arg("battle_map"), py::arg("idx"), py::arg("target_idx"),

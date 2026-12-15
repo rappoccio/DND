@@ -18,6 +18,11 @@ spending the die), the Soulknife's second blade, Steps of the Fey; then Moon Wil
 the form), Invoke Duplicity (engine-made, intangible, fades with its cleric) and moving it to flank,
 Mantle of Inspiration once a combat, Mantle of Majesty's free Command, Preserve Life for two hurt
 allies, Bastion of Law on an engaged ally, and War Magic's cantrip in place of an attack.
+
+5c.4 (C14): Protective Field is an engine reaction window, offered before the damage lands to a Psi
+Warrior for itself or an ally it sees within 30 ft (never an enemy); an automated Diviner spends its
+lowest Portent die on the enemy whose save against its control spell the die makes fail, once a
+turn, and keeps a die no save used. (Beguiling Twist was already automated: test_ranger_subclasses.)
 """
 
 import gui_driver   # noqa: F401 — sets the dummy SDL drivers and gui/ on sys.path first
@@ -627,6 +632,127 @@ def test_eldritch_knight_swaps_an_attack_for_a_cantrip():
     print("✅ test_eldritch_knight_swaps_an_attack_for_a_cantrip passed")
 
 
+# ── 5c.4: Protective Field, Portent ─────────────────────────────────────────
+
+def _psi_board(psi_col):
+    """An automated Ogre beside a Squire (both easy to hit), and a level-3 Psi Warrior on the
+    Squire's side at column `psi_col` (the Squire stands at 5)."""
+    b = Board()
+    ally = b.add("Squire", 5, 5, faction=1, hp=60)
+    psi = b.add("Psi", psi_col, 5, faction=1, hp=60)
+    foe = b.add("Ogre", 6, 5, faction=2, hp=500)
+    s = b.stats(psi)
+    s.character_class = C.Fighter
+    s.char_level = 3
+    s.fighter_subclass = rpg.FighterSubclass.PsiWarrior
+    s.intel = 16
+    s.initialize_class_resources(C.Fighter, 3)
+    b.eng.set_agent_stats(b.bm, psi, s)
+    b.edit(ally, base_ac=1)
+    b.edit(foe, str=18)
+    b.arm_melee(foe)
+    b.automate(foe)
+    return b, ally, psi, foe
+
+
+def _turn_taking(b, idx, feature):
+    """Run idx's turn, taking every offered `feature` reaction; returns the windows that offered it."""
+    seen = []
+    b.eng.begin_turn(b.bm, idx)
+    status = b.eng.run_npc_turn(b.bm, idx)
+    while status == rpg.FlowStatus.AwaitingDecision:
+        ctx = b.eng.pending_decision().ctx
+        resp = rpg.ReactionResponse(); resp.option = -1
+        for i, o in enumerate(ctx.options):
+            if o.feature == feature:
+                resp.option = i
+                seen.append((ctx.reactor_idx, ctx.damage))
+        b.eng.submit_decision(b.bm, resp)
+        status = b.eng.run_npc_turn(b.bm, idx)
+    return seen
+
+
+def test_psi_warrior_shields_an_ally_with_protective_field():
+    b, ally, psi, foe = _psi_board(psi_col=2)          # 15 ft from the Squire, out of the Ogre's reach
+    pe0, hp0 = _res(b, psi, "Psionic Energy"), b.stats(ally).hp_cur
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    seen = _turn_taking(b, foe, "ProtectiveField")
+    lines = log.flush()
+    assert seen and seen[0][0] == psi and seen[0][1] > 0, seen
+    assert _res(b, psi, "Psionic Energy") == pe0 - 1
+    assert b.eng.get_agent_conditions(b.bm, psi).reaction_used
+    cut = [ln for ln in lines if "Protective Field" in ln and "Squire" in ln]
+    assert cut, [ln for ln in lines if "Protective" in ln]
+    assert b.stats(ally).hp_cur > hp0 - seen[0][1], "the cut comes off before the damage lands"
+    print("✅ test_psi_warrior_shields_an_ally_with_protective_field passed")
+
+
+def test_psi_warrior_shields_itself():
+    b, ally, psi, foe = _psi_board(psi_col=7)          # beside the Ogre, on its other side
+    b.edit(ally, hp_cur=0)                              # only the Psi Warrior is left to hit
+    c = b.eng.get_agent_conditions(b.bm, ally); c.dead = True
+    b.eng.set_agent_conditions(b.bm, ally, c)
+    b.edit(psi, base_ac=1)
+    pe0 = _res(b, psi, "Psionic Energy")
+    seen = _turn_taking(b, foe, "ProtectiveField")
+    assert seen and seen[0][0] == psi, seen
+    assert _res(b, psi, "Psionic Energy") == pe0 - 1
+    print("✅ test_psi_warrior_shields_itself passed")
+
+
+def test_no_protective_field_beyond_30_ft():
+    b, ally, psi, foe = _psi_board(psi_col=12)          # 35 ft from the Squire
+    assert not b.eng.can_protective_field(b.bm, psi, ally)
+    assert b.eng.can_protective_field(b.bm, psi, psi)
+    assert not b.eng.can_protective_field(b.bm, psi, foe), "never for an enemy"
+    assert not _turn_taking(b, foe, "ProtectiveField")
+    print("✅ test_no_protective_field_beyond_30_ft passed")
+
+
+def _diviner(dice, foe_wis=10):
+    b, me, foe = _duel(3, C.Wizard, wizard_subclass=rpg.WizardSubclass.Diviner, intel=18)
+    _caster(b, me, 3, ["Hold Person", "Fire Bolt"])
+    b.edit(foe, wis=foe_wis)
+    b.edit(me, portent_dice=list(dice))
+    return b, me, foe
+
+
+def _cast(b, me, foe, spell_idx=0):
+    a = rpg.SpellAction()
+    a.caster_idx, a.spell_idx, a.target_indices = me, spell_idx, [foe]
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    b.eng.resolve_cast(b.bm, a)
+    return log.flush()
+
+
+def test_diviner_portents_the_save_against_its_control_spell():
+    b, me, foe = _diviner([2, 19])
+    b.eng.begin_turn(b.bm, me)
+    pd0 = _res(b, me, "Portent Dice")
+    lines = _cast(b, me, foe)
+    assert any("uses Portent" in ln for ln in lines), lines
+    assert any("foretold 2" in ln for ln in lines), [ln for ln in lines if "Portent" in ln]
+    assert list(b.stats(me).portent_dice) == [19], "the low die is spent, the high one kept"
+    assert _res(b, me, "Portent Dice") == pd0 - 1
+    # Once a turn: a second control cast this turn rolls normally.
+    lines = _cast(b, me, foe)
+    assert not any("uses Portent" in ln for ln in lines)
+    print("✅ test_diviner_portents_the_save_against_its_control_spell passed")
+
+
+def test_diviner_keeps_portent_it_cannot_use():
+    b, me, foe = _diviner([15], foe_wis=10)            # 15 + 0 meets the DC: the die can't make it fail
+    b.eng.begin_turn(b.bm, me)
+    pd0 = _res(b, me, "Portent Dice")
+    assert not any("uses Portent" in ln for ln in _cast(b, me, foe))
+    b, me, foe = _diviner([1])
+    b.eng.begin_turn(b.bm, me)
+    assert not any("uses Portent" in ln for ln in _cast(b, me, foe, spell_idx=1)), "not on an attack cantrip"
+    assert list(b.stats(me).portent_dice) == [1]
+    assert _res(b, me, "Portent Dice") == pd0
+    print("✅ test_diviner_keeps_portent_it_cannot_use passed")
+
+
 if __name__ == "__main__":
     test_barbarian_declares_reckless_attack()
     test_brutal_strike_on_a_reckless_hit()
@@ -666,4 +792,9 @@ if __name__ == "__main__":
     test_no_preserve_life_for_one_hurt_ally()
     test_clockwork_sorcerer_wards_an_engaged_ally()
     test_eldritch_knight_swaps_an_attack_for_a_cantrip()
+    test_psi_warrior_shields_an_ally_with_protective_field()
+    test_psi_warrior_shields_itself()
+    test_no_protective_field_beyond_30_ft()
+    test_diviner_portents_the_save_against_its_control_spell()
+    test_diviner_keeps_portent_it_cannot_use()
     print("\nAll NPC rider tests passed!")

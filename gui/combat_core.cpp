@@ -84,6 +84,13 @@ int CombatEngine::d20TestFor(const BattleMap& bm, int idx, bool adv, bool dis)
 {
     const int n = static_cast<int>(bm.placedAgents().size());
     if (idx < 0 || idx >= n) return d20Test(false, adv, dis);
+    if (idx == portent_armed_target_) {                    // a Diviner's armed Portent (5c.4)
+        const int v = portent_armed_value_;
+        portent_armed_target_ = -1;
+        portent_armed_owner_  = -1;
+        log_("Portent: {}'s d20 is the foretold {}", agentName(bm, idx), v);
+        return v;
+    }
     return d20Test(bm.getAgentStats(idx).hasLuck(), adv, dis, agentName(bm, idx));
 }
 

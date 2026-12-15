@@ -123,6 +123,90 @@ void CombatEngine::regeneratePortentDice(BattleMap& bm, int agent_idx) noexcept
          }());
 }
 
+// Portent automation (NPC_LEARNING_PLAN 5c.4). The Diviner's script: "Portent forces a low roll on an
+// enemy's save against its control spell". 2024 RAW: replace a D20 Test of a creature you can see,
+// chosen before the roll, once per turn. Called at the start of every cast; a no-op unless the caster
+// is an automated Diviner casting a save spell that imposes a condition on a failed save.
+void CombatEngine::npcArmPortent(BattleMap& bm, const SpellAction& action)
+{
+    portentDisarm(bm);                                     // never carry an arming into a new cast
+    const auto& agents = bm.placedAgents();
+    const int n  = static_cast<int>(agents.size());
+    const int me = action.caster_idx;
+    if (me < 0 || me >= n) return;
+    const PlacedAgent& cp = agents[static_cast<std::size_t>(me)];
+    if (!cp.is_npc_automated) return;
+    {
+        const Agent::Stats st = bm.getAgentStats(me);
+        if (st.lacksClass(Wizard) || st.wizard_subclass != DivinierPath ||
+            st.classLevel(CharacterClass::Wizard) < 3) return;
+        const Resource* res = st.getResource("Portent Dice");
+        if (!res || res->current <= 0) return;
+        const auto it = portent_turn_used_.find(me);
+        if (it != portent_turn_used_.end() && it->second == ctx_.turnCounter_) return;   // once per turn
+    }
+    const auto& spells = bm.getAgentSpells(me);
+    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return;
+    const Spell& sp = spells[static_cast<std::size_t>(action.spell_idx)];
+    if (sp.attack_type != Spell::Save) return;
+    bool control = false;
+    for (const auto& c : sp.conditions)
+        if (c.requires_save && !c.applies_on_save_success) { control = true; break; }
+    if (!control) return;
+
+    std::vector<int> targets;
+    if (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple)
+        targets = action.target_indices;
+    else if (!(sp.geometry == Spell::Sphere && sp.moves_with_caster))
+        targets = resolveAoeTargets(bm, sp, me, action.aoe_col, action.aoe_row, action.aoe_col2, action.aoe_row2);
+    if (targets.empty()) return;
+
+    // The dice are rolled on first need (nothing rolls them at combat start; a long rest refills them).
+    if (bm.getAgentStats(me).portent_dice.empty()) regeneratePortentDice(bm, me);
+    Agent::Stats st = bm.getAgentStats(me);
+    if (st.portent_dice.empty()) return;
+    const auto lo = std::min_element(st.portent_dice.begin(), st.portent_dice.end());
+    const int  v  = *lo;
+    const int  dc = rules::spellSaveDcFor(cp, sp);
+
+    // The enemy most likely to pass otherwise (the best save) among those the die makes fail.
+    int best = -1, best_mod = 0;
+    for (int t : targets) {
+        if (t < 0 || t >= n || !npcAttackable(bm, me, t) || !canSee(bm, me, t)) continue;
+        const int mod = saveModFor(bm, t, sp.save_ability);
+        if (v + mod >= dc) continue;
+        if (best < 0 || mod > best_mod) { best = t; best_mod = mod; }
+    }
+    if (best < 0) return;
+
+    st.portent_dice.erase(lo);
+    if (Resource* res = st.getResource("Portent Dice")) res->current = std::max(0, res->current - 1);
+    bm.setAgentStats(me, st);
+    portent_armed_target_ = best;
+    portent_armed_value_  = v;
+    portent_armed_owner_  = me;
+    portent_turn_used_[me] = ctx_.turnCounter_;
+    log_("{} uses Portent: {}'s save against {} will roll {}", agentName(bm, me), agentName(bm, best),
+         sp.name, v);
+    recordNpcAnnounce(me, best, agentName(bm, me) + " uses Portent!");
+}
+
+void CombatEngine::portentDisarm(BattleMap& bm)
+{
+    if (portent_armed_target_ < 0) return;
+    const int owner = portent_armed_owner_;
+    if (owner >= 0 && owner < static_cast<int>(bm.placedAgents().size())) {
+        Agent::Stats st = bm.getAgentStats(owner);
+        st.portent_dice.push_back(portent_armed_value_);
+        if (Resource* res = st.getResource("Portent Dice")) res->current = std::min(res->max, res->current + 1);
+        bm.setAgentStats(owner, st);
+        portent_turn_used_.erase(owner);
+        log_("{}'s Portent die ({}) goes unused", agentName(bm, owner), portent_armed_value_);
+    }
+    portent_armed_target_ = -1;
+    portent_armed_owner_  = -1;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 //  Moved from combat_spells.cpp (COMBAT_CLASS_SPLIT_PLAN.md R6c)
 // ─────────────────────────────────────────────────────────────────────────────

@@ -718,7 +718,6 @@ def finish_attack(app):
     has_heroic_reroll = False
     has_riposte = False
     has_retaliation = False
-    has_protective_field = False
     has_interception = False
     has_sentinel_guard = False
     has_soul_of_vengeance = False
@@ -814,12 +813,8 @@ def finish_attack(app):
             has_topple = True
         elif result.hit and atk_cond and atk_cond.cleave_available:
             has_cleave = True
-        # Protective Field is a DEFENDER on-hit reaction (the flag-less mechanic re-validates in
-        # C++). Offered LAST among on-hit options (v1): an attacker on-hit rider above shadows the
-        # defender's Protective Field this swing (see known_limitations.md). Mirrors riposte's
-        # on-miss shadowing.
-        elif app._can_protective_field(target_idx, result):
-            has_protective_field = True
+        # Protective Field is offered by the engine's own OnHit window, before the damage lands
+        # (NPC_LEARNING_PLAN 5c.4), so there is no post-hit prompt for it here.
         # Interception is a BYSTANDER on-hit damage-reduction reaction: an ally within 5 ft of the
         # target spends its reaction to reduce the damage by 1d10 + PB (post-hit heal-back). Offered
         # among the on-hit reductions; the full eligibility scan lives in C++ (can_intercept).
@@ -964,8 +959,6 @@ def finish_attack(app):
             riders.offer_homing_strike(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_riposte:
             reactions.offer_riposte(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
-        elif has_protective_field:
-            reactions.offer_protective_field(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_interception:
             reactions.offer_interception(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_retaliation:
@@ -1006,7 +999,7 @@ def finish_attack(app):
 
         # Only run this re-prompt logic if NO rider was offered. If a rider was offered,
         # the rider callback will handle re-prompting via _continue_attack_sequence_after_rider().
-        has_rider = has_cunning_strike or has_stunning_strike or has_open_hand_rider or has_quivering_palm or has_hand_of_harm or has_brutal_strike or has_divine_strike or has_psionic_strike or has_psychic_blades or has_guided_strike or has_peerless_aim or has_restore_balance_miss or has_push or has_topple or has_cleave or has_reckless_reroll or has_heroic_reroll or has_curving_shot or has_protective_field or has_interception or has_retaliation or has_dreadful_strike or has_giant_ancestry or has_shield_bash or has_charge_attack
+        has_rider = has_cunning_strike or has_stunning_strike or has_open_hand_rider or has_quivering_palm or has_hand_of_harm or has_brutal_strike or has_divine_strike or has_psionic_strike or has_psychic_blades or has_guided_strike or has_peerless_aim or has_restore_balance_miss or has_push or has_topple or has_cleave or has_reckless_reroll or has_heroic_reroll or has_curving_shot or has_interception or has_retaliation or has_dreadful_strike or has_giant_ancestry or has_shield_bash or has_charge_attack
         if not has_rider:
             # Check if more attacks are queued (action or bonus)
             if has_more_attacks:

@@ -341,6 +341,14 @@ CombatEngine::submitDecision(BattleMap& bm, const ReactionResponse& resp)
                 (void)applySentinelAtDeathsDoor(bm, ctx.reactor_idx, rx_.attack().action,
                                                 rx_.attack().w, rx_.attack().r);
             ++rx_.attack().sentinel_cursor;
+        } else if (rx_.attack().pf_parked) {
+            // Protective Field (multi-reactor cursor after Sentinel at Death's Door).
+            rx_.attack().pf_parked = false;
+            if (resp.option >= 0 && resp.option < static_cast<int>(ctx.options.size()) &&
+                ctx.options[static_cast<std::size_t>(resp.option)].feature == "ProtectiveField")
+                (void)applyProtectiveFieldToHit(bm, ctx.reactor_idx, rx_.attack().action.target_idx,
+                                                rx_.attack().r);
+            ++rx_.attack().pf_cursor;
         } else {
             applyAttackReaction(bm, ctx, resp);
         }
@@ -501,6 +509,29 @@ FlowStatus CombatEngine::advanceAttack(BattleMap& bm)
                                              "Sentinel at Death's Door (halve the damage)", "SentinelAtDeathsDoor"});
         ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
         s.sentinel_parked = true;
+        rx_.park(ctx);   // suspend; GUI resumes via submitDecision
+        return FlowStatus::AwaitingDecision;
+    }
+    // Protective Field window (Psi Warriors, 5c.4): each eligible Psi Warrior in turn — the target
+    // itself or one within 30 ft that sees it — may reduce the hit before it lands.
+    if (s.interactive && !s.pf_window_built) {
+        s.pf_reactors     = protectiveFieldReactors(bm, s.action, s.r);
+        s.pf_window_built = true;
+    }
+    while (s.interactive && s.pf_cursor < s.pf_reactors.size()) {
+        if (!s.r.hit || s.r.total_damage <= 0) break;
+        const int psi = s.pf_reactors[s.pf_cursor];
+        if (!canProtectiveField(bm, psi, s.action.target_idx)) { ++s.pf_cursor; continue; }
+        ReactionCtx ctx;
+        ctx.window      = ReactionWindow::OnHit;
+        ctx.reactor_idx = psi;
+        ctx.source_idx  = s.action.attacker_idx;
+        ctx.damage      = s.r.total_damage;
+        ctx.options.push_back(ReactionOption{ReactionOption::Feature, -1,
+            "Protective Field (reduce the damage to " + agentName(bm, s.action.target_idx) +
+            " by 1 Psionic die + INT)", "ProtectiveField"});
+        ctx.options.push_back(ReactionOption{ReactionOption::Skip, -1, "Skip", ""});
+        s.pf_parked = true;
         rx_.park(ctx);   // suspend; GUI resumes via submitDecision
         return FlowStatus::AwaitingDecision;
     }
@@ -806,7 +837,7 @@ void CombatEngine::finalizeAndPop(BattleMap& bm)
     const SpellResult r = c.result;
     const bool cnt = c.countered;
     rx_.casts().pop_back();
-    if (bottom) { last_cast_result_ = r; last_cast_countered_ = cnt; }
+    if (bottom) { last_cast_result_ = r; last_cast_countered_ = cnt; portentDisarm(bm); }
 }
 
 FlowStatus CombatEngine::advanceCast(BattleMap& bm)
@@ -824,6 +855,7 @@ FlowStatus CombatEngine::advanceCast(BattleMap& bm)
 FlowStatus CombatEngine::beginCast(BattleMap& bm, const SpellAction& action)
 {
     rx_.casts().clear();
+    npcArmPortent(bm, action);                             // automated Diviner (5c.4)
     InFlightCast c{};
     c.active      = true;
     c.interactive = true;
@@ -836,6 +868,7 @@ FlowStatus CombatEngine::beginCast(BattleMap& bm, const SpellAction& action)
 SpellResult CombatEngine::resolveCast(BattleMap& bm, const SpellAction& action)
 {
     rx_.casts().clear();
+    npcArmPortent(bm, action);                             // automated Diviner (5c.4)
     InFlightCast c{};
     c.active      = true;
     c.interactive = false;                                 // auto driver: resolve each checkpoint inline

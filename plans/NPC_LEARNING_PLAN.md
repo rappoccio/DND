@@ -884,7 +884,31 @@ feature's name as `macro_text` (trace / Playback HUD).
 Found along the way, not changed: the Duplicity illusion can still be caught in area spells and
 targeted by a GUI player (only automated attackers skip it).
 
-Next: 5c.4 reaction windows (Protective Field, Beguiling Twist, Portent).
+**5c.4 as built (2026-12-15, 332/0).** Tests in `tests/test_npc_riders.py` (+5).
+- **Protective Field** (engine, 2024 RAW): a new OnHit window in the attack flow, after Sentinel at
+  Death's Door and before the damage lands (`canProtectiveField` / `applyProtectiveFieldToHit`,
+  `protectiveFieldReactors`; the suspendable cursor in `advanceAttack` and `maybeProtectiveFieldInline`
+  for a decider). The Psi Warrior may shield itself or an ally it sees within 30 ft; never an enemy.
+  Cut = one Psionic Energy die + INT mod, at least 1, taken off the hit before it lands, so it can
+  now keep a creature up (the old heal-back couldn't). The GUI's post-hit prompt is gone (the engine
+  window replaces it; `apply_protective_field`, the old heal-back, stays bound). Automation: the arena
+  takes it whenever offered (Level 4's rule). Bound `can_protective_field`.
+- **Beguiling Twist:** already automated before 5c (the audit missed it). `charmFearSaveSucceeded`
+  applies it inline for an automated Fey Wanderer (Frightened, on its chosen enemy) and queues it for
+  a human; covered by `test_ranger_subclasses.py`. No change.
+- **Portent:** at the start of every cast (`beginCast` / `resolveCast`), an automated Diviner casting a
+  save spell that imposes a condition on a failed save arms its lowest Portent die
+  (`npcArmPortent`) on the enemy target it can see with the best save that the die still makes fail
+  (Single/Multiple targets, or the area's catchment). Once a turn (`portent_turn_used_`). `d20TestFor`
+  consumes it on that creature's next d20 Test; if the cast ends without one (countered, auto-fail),
+  the die goes back (`portentDisarm`). The dice are rolled on first need, since nothing rolls them at
+  combat start. *Silent:* no Portent on its own or allies' rolls, nor on enemies' attack rolls.
+- The determinism golden did not change.
+
+Found along the way, not changed: Protective Field covers weapon attacks only (not spell or other
+damage); a pending GUI Portent (`use_portent_die`) is still consumed by the next die of any size.
+
+Next: 5c.5 new engine features (C15): Sculpt Spells, Projected Ward, Call Lightning as RAW.
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
