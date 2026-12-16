@@ -100,6 +100,66 @@ up in [memory/known_limitations.md](memory/known_limitations.md) under
 Unlike the Python suites it needs no `gui/` working directory — it reads no data
 files.
 
+## Analyzing recorded batches
+
+Arena runs write their encounter records as Parquet tables under
+`experiments/<batch>/`. The scripts in `analysis/` read them; like everything
+else, they run in the container.
+
+### Recording a batch: `gui/arena.py run --record`
+
+The headless arena plays generated PC parties against XP-budgeted mobs with no
+GUI, and `--record` saves every fight. It reads its data JSONs from `gui/`, so run
+it from there. This is the command that recorded `bc_l4macro_6k_b7c`:
+
+```bash
+docker run --rm -v "$HOME":/home/user rpg_map \
+  -c "cd /home/user/Claude/DND/gui && python3 arena.py run --episodes 6000 --jobs 16 \
+      --seed 1 --split any --npc-policy l4-macro --round-cap 20 --record mybatch"
+```
+
+| Argument | Meaning |
+|---|---|
+| `--record BATCH` | a bare name is written to `experiments/BATCH/`; a path is used as is. An existing batch is refused, so pick a new name each time |
+| `--episodes N` | number of fights |
+| `--jobs N` | worker processes (results are the same for any `--jobs`) |
+| `--seed S` | base seed: fight *k* uses scenario *k* and combat seed *k*, so the same seed reproduces the batch |
+| `--split train\|heldout\|any` | which scenarios to draw from (`any` for both) |
+| `--npc-policy P` | how NPCs choose actions: `level1`–`level4`, `l4-macro`, `random-macro`, `bc` / `ppo` (with `--model x.pt`) |
+| `--pc-mode Heuristic\|SelfPlay` | how PCs choose actions (`SelfPlay` needs `--pc-model`) |
+| `--round-cap N` | a fight still going after N rounds is a draw (default 20) |
+| `--arm NAME[=POLICY[:MODEL]]` | repeatable: plays every scenario once per arm, for paired comparisons |
+
+The batch's `manifest.json` records the exact command, the git commit, and hashes
+of the `.so` and data files, so you can always tell how it was made. A 6000-fight
+batch takes about a minute on 16 jobs. To read one fight in full, use
+`python3 tools/print_encounter.py BATCH -e INDEX` (or `--list` to list them).
+
+### Spot-check random fights: `audit_sample.py`
+
+Prints a Markdown table of randomly sampled encounters, as a sanity check. Each row
+gives the PC makeup (subclass, class and level), the NPCs, the rounds the fight
+lasted, the winner (PCs, NPCs, or Draw when the round cap was hit) and every spell
+cast, with PC and NPC casts listed separately. NPC features that work like spells,
+such as breath weapons, auras and gazes, are counted as spells and get readable
+names (`BreathColdConeMedium` → `Breath Weapon (Cold Cone)`).
+
+```bash
+docker run --rm -v "$HOME":/home/user rpg_map \
+  -c "cd /home/user/Claude/DND && python3 analysis/audit_sample.py"
+```
+
+| Argument | Meaning |
+|---|---|
+| `batch` | a batch name under `experiments/`, or a path to a batch directory (default `bc_l4macro_6k_b7c`) |
+| `-n N` | how many encounters to sample (default 20) |
+| `--seed S` | sampling seed (default fixed, so the same command gives the same sample) |
+| `--ids I …` | print these encounter indices instead of a random sample |
+
+For example, `python3 analysis/audit_sample.py mybatch -n 10 --seed 7` or
+`python3 analysis/audit_sample.py --ids 210 382`. The table is Markdown, so
+redirecting the output to a `.md` file renders it as a table.
+
 ## Features
 
 - Full 2024 class/subclass features across every class, plus feats, weapon

@@ -1397,6 +1397,54 @@ Record-only: no die changes, golden unchanged.
   1055 / 4702 / 243 before). Step 6 is retrained and re-gated on it (same `train.py` / `gate.py`
   commands with `bc_l4macro_6k_b7c`), and Step 7 starts from those weights. Order: human-readable
   analysis of the records first (E19's separate plan), then this retrain, then Step 7.
+  **Amended 2026-12-16:** Step 6b now comes first. It changes what the scripts do, so the
+  retrain uses the batch re-recorded after 6b, not `bc_l4macro_6k_b7c`.
+
+### Step 6b — Adjustment of scripted actions before Reinforcement learning (added 2026-12-16; draft, not frozen)
+Why: an audit of 20 random fights from `bc_l4macro_6k_b7c` showed that the scripted behaviour,
+which Step 6 imitates and Step 7 starts from, isn't yet sensible enough to learn from. Fix the
+scripts first, then re-record, retrain Step 6 and go on to Step 7.
+
+- **6b.0 Audit tool (done 2026-12-16).** `analysis/audit_sample.py [batch] [-n 20] [--seed S]
+  [--ids …]` prints a Markdown table of sampled encounters: PC makeup (subclass, class and level),
+  NPCs, rounds, winner and every spell cast, PC and NPC listed separately. Spell-like NPC features
+  cast through the spell system (breath weapons, auras, gazes) count as spells and get readable
+  names (`BreathColdConeMedium` → `Breath Weapon (Cold Cone)`). The default seed is fixed, so
+  the same command gives the same sample. Use it to check each 6b step.
+  What the first sample showed:
+  - **PCs cast only low-level spells.** Level 13–20 parties mostly cast Hex, Mind Sliver, Blade
+    Ward, Spirit Guardians and Fireball. Nothing above about level 3 was cast, even with
+    6th–9th-level slots available. This isn't unexpected (the PC scripts were a first attempt),
+    but it has to change.
+  - **The NPC groupings make no sense.** Mobs are random mixes within an XP budget (Elk +
+    Panther + Phaerimn + Magma Mephit; Beholder + Purple Worm + Marilith).
+  - **Many high-CR monsters have no spell-like features.** 408 of 618 monsters have no
+    `spell_indices`, including 34 at CR ≥ 10: Ancient White Dragon, Ancient Deep Dragon,
+    Beholder, Death Tyrant, Marilith, Purple Worm, Kraken, Vampire, Aboleth, Erinyes and 13
+    dragons in all. Those monsters never breathe, use eye rays or cast anything: they only make
+    weapon attacks.
+  - "Second Wind" is recorded in the `spell` column. That's harmless, but the column isn't
+    spells only.
+- **6b.1 PC automatic spellcasting.** Make the level-4 PC scripts use the whole spell list and
+  the higher slots: pick the best available spell at the best slot level for the situation
+  (AoE when enemies are clustered, control on the strongest enemy, upcast heals and damage, and
+  high-level spells such as Wall of Force, Disintegrate, Heal, Mass Cure Wounds and Meteor Swarm
+  at the levels that have them). *Measure:* a histogram of cast slot levels against PC level
+  from `segments.slot_level`, before and after, plus a re-run of `audit_sample.py`.
+- **6b.2 NPC groupings.** Replace the random mix with roughly sensible encounter groups: a
+  leader plus minions that belong together (e.g. undead, devils, dragon + kobolds/cultists,
+  giants, beasts of one terrain, humanoid warband), still within the difficulty XP budget.
+  The NPCs should then act like a group: casters behind, melee in front, leader buffs.
+  *Measure:* `audit_sample.py` rows read as plausible encounters; NPC win rate per group.
+- **6b.3 Missing monster features (data).** Give the CR ≥ 10 monsters listed above their
+  breath weapons, eye rays and spellcasting through `spell_indices` / `npc_spell_groups`, the
+  same way the existing `Breath*` entries work. *Scope for the user to decide:* all 34, or
+  only the ones 6b.2's groups use.
+- **6b.4 Re-record and hand off.** Re-record the 6000-episode batch with the same command and
+  seed, re-run the audit, then retrain and re-gate Step 6 on it and go on to Step 7.
+- **Open for the user (before freezing 6b):** how ambitious the PC spell selection should be
+  (a scored pick per spell, or a per-class priority list); how groups are defined (hand-written
+  templates or tags in `DND2024_MonsterStats.json`); 6b.3's scope.
 
 ### Step 7 — Reinforcement learning (PPO)
 - Start from the Step 6 weights. Reward: +1 win / −1 loss / 0 draw, plus a small
