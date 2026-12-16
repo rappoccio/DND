@@ -615,7 +615,7 @@ def run_tests():
     # …and keep the autosave ring (NN7) from writing slots beside the repo's maps on every
     # turn start of every suite's fight. test_autosave.py turns it on for its own Apps.
     # …and send the GUI's encounter records (Step 5d.3, gui_record.py) to a scratch folder
-    # rather than experiments/gui/ or a campaign's run, one batch per fight of every suite.
+    # rather than experiments/from_gui/ or a campaign's run, one batch per fight of every suite.
     import tempfile
     record_root = tempfile.TemporaryDirectory(prefix="rpg_records_")
     child_env = os.environ | {"RPG_QUIET": "1", "RPG_AUTOSAVE": "0",

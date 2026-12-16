@@ -1229,7 +1229,7 @@ Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+),
   it, as in the arena), `finish` in `end_combat` (reason `end`, or `discarded` for Reset).
 - **Where (E14):** a campaign dungeon writes `runs/<run>/records/<batch>/` (the run's own
   folder, beside `saves/`, not inside it); a board outside a campaign writes
-  `experiments/gui/<batch>/`. `<batch>` = `<YYYYmmdd-HHMMSS.mmm>_<dungeon>_<map>` (`board` when
+  `experiments/from_gui/<batch>/`. `<batch>` = `<YYYYmmdd-HHMMSS.mmm>_<dungeon>_<map>` (`board` when
   there is no dungeon) and `encounter_id` = `<batch>:0`, the arena's form. One-encounter
   batch: the same tables, manifest (provenance + outcome + completeness) and reader.
 - **Restores:** loading a save into a running fight (`load_combat_state`), or any map reload

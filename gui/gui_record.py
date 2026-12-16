@@ -8,7 +8,7 @@ end, and writes a **one-encounter batch** (E14), the arena's layout in miniature
 
 ``<batch>`` is ``<YYYYmmdd-HHMMSS.mmm>_<dungeon>_<map>`` and the ``encounter_id`` is ``<batch>:0``,
 so a later tool can gather live encounters across runs (``encounter_store.open_batches``).
-A board outside a campaign dungeon writes under ``experiments/gui/`` instead.
+A board outside a campaign dungeon writes under ``experiments/from_gui/`` instead.
 
 Human turns are recorded by the same recorder with ``driver`` human and no decision row
 (E15); automated turns add their decision row, as the arena does. The fight's
@@ -48,7 +48,7 @@ def _where(app) -> tuple[str, str | None, str | None]:
     else:
         import encounter_store
         dungeon, run = None, None
-        root = os.path.join(encounter_store.EXPERIMENTS, "gui")
+        root = os.path.join(encounter_store.EXPERIMENTS, "from_gui")
     return (ROOT_OVERRIDE or root), dungeon, run
 
 
