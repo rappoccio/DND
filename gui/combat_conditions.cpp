@@ -1538,10 +1538,8 @@ void CombatEngine::removeAgentCondition(BattleMap& bm, int condition_id) noexcep
     // stable, because onConditionEnded may apply damage that drops the caster and cascades
     // into dropConcentration → removeAgentCondition. No-op unless kickback_dice > 0.
     ActiveAgentCondition ended;
-    if (conditions_.take(condition_id, ended)) {
-        ctx_.rec_->effect("condition_off", ended.caster_idx, ended.agent_idx, ended.condition_name);   // Step 5d
-        onConditionEnded(bm, ended);
-    }
+    if (conditions_.take(condition_id, ended))
+        onConditionEnded(bm, ended);   // records condition_off
 }
 
 const std::vector<ActiveAgentCondition>& CombatEngine::activeAgentConditions() const noexcept
@@ -1703,6 +1701,10 @@ int CombatEngine::resolveDelayedEffect(BattleMap& bm, const ActiveAgentCondition
 void CombatEngine::onConditionEnded(BattleMap& bm, const ActiveAgentCondition& cond) noexcept
 {
     const auto& agents = bm.placedAgents();
+
+    // Every end path (save, duration expiry, caster-tick expiry, concentration drop, cures) comes
+    // through here, so the recorder's condition_off is written here and nowhere else (Step 5d).
+    ctx_.rec_->effect("condition_off", cond.caster_idx, cond.agent_idx, cond.condition_name);
 
     // ── Base-flag teardown (THE single chokepoint) ──────────────────────────────
     // Reverse the condition's base-flag effect (paralyzed/charmed/invisible/gaseous/…) so speed,

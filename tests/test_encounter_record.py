@@ -189,7 +189,40 @@ def test_one_attack_is_recorded():
     print("✅ test_one_attack_is_recorded passed")
 
 
+# ── Conditions that expire are recorded ending ───────────────────────────────
+def test_expired_condition_records_off():
+    """A condition that runs out (the per-caster tick, the round tick) records condition_off,
+    not only one removed by a save: before, Command's 1-turn Incapacitated never ended on the
+    record. Exactly one row per ending: a save removal isn't recorded twice."""
+    bm, eng, _logger, ag = _build_scene()
+    eng.record_start(bm)
+    eng.record_round(0)
+    aria, skarn = ag["Aria"], ag["Skarn"]
+
+    def cond(name, caster):
+        c = rpg.ActiveAgentCondition()
+        c.agent_idx, c.caster_idx, c.condition_name = skarn, caster, name
+        c.turns_remaining, c.save_repeat_turns, c.next_save_turn = 1, -1, -1
+        return eng.add_agent_condition(bm, c)
+
+    cond("Incapacitated", aria)
+    cond("Frightened", -1)
+    cid = cond("Blinded", aria)
+    eng.begin_turn(bm, aria)
+    eng.remove_agent_condition(bm, cid)                 # removal path
+    eng.tick_agent_conditions_for_caster(bm, aria)      # Incapacitated: caster-tick expiry
+    eng.end_turn(bm, aria)
+    eng.tick_agent_conditions(bm)                       # Frightened: round-tick expiry
+    eng.record_stop(bm)
+    E = eng.encounter_record()["effects"]
+    off = sorted(n for k, n, t in zip(E["kind"], E["name"], E["target"])
+                 if k == "condition_off" and t == skarn)
+    assert off == ["Blinded", "Frightened", "Incapacitated"], off
+    print("✅ test_expired_condition_records_off passed")
+
+
 if __name__ == "__main__":
+    test_expired_condition_records_off()
     test_off_records_nothing()
     test_one_attack_is_recorded()
     test_recording_changes_no_roll()

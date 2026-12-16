@@ -4772,6 +4772,20 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
     const auto& agents = bm.placedAgents();
     if (cond.agent_idx < 0 || cond.agent_idx >= static_cast<int>(agents.size())) return;
     const std::string& n = cond.condition_name;
+    // Incapacitated is one flag shared by every condition that implies it. When one of them ends,
+    // another may still hold the creature (Command's 1-turn Incapacitated expiring under Hold
+    // Person's Paralyzed): the flag, and the zero Speed, stay until the last one ends.
+    auto still_incapacitated = [&](const Agent::Conditions& ac) {
+        if (ac.paralyzed || ac.stunned || ac.unconscious || ac.petrified) return true;
+        for (const auto& o : conditions_.all()) {
+            if (o.agent_idx != cond.agent_idx || o.condition_id == cond.condition_id) continue;
+            const std::string& on = o.condition_name;
+            if (on == "Paralyzed" || on == "Stunned" || on == "Incapacitated" ||
+                on == "Unconscious" || on == "Banished" || on == "HasteLethargy" ||
+                on == "Petrified") return true;
+        }
+        return false;
+    };
     // Bless (Phase 1) — buff flag lives on Stats, not Conditions. Clear it on every end path
     // (concentration drop, duration expiry, Dispel Magic, death) so the +1d4 never lingers.
     if (n == "Blessed") {
@@ -4796,7 +4810,7 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
     if (n == "Banished") {
         Agent::Conditions ac = bm.getAgentConditions(cond.agent_idx);
         ac.untouchable   = cond.banish_prev_untouchable;
-        ac.incapacitated = false;
+        ac.incapacitated = still_incapacitated(ac);
         bm.setAgentConditions(cond.agent_idx, ac);
         constexpr uint32_t kHomeTypes = CT_Aberration | CT_Celestial | CT_Elemental |
                                         CT_Fey | CT_Fiend;
@@ -4809,7 +4823,7 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
                  "sent to a plane associated with its creature type", agentName(bm, cond.agent_idx));
             return;
         }
-        restoreMovementAfterIncapacitation(bm, cond.agent_idx);
+        if (!ac.incapacitated) restoreMovementAfterIncapacitation(bm, cond.agent_idx);
         returnFromBanishment(bm, cond.agent_idx);
         return;
     }
@@ -4950,7 +4964,7 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
         st.haste_speed_bonus = 0;
         bm.setAgentStats(cond.agent_idx, st);
         Agent::Conditions ac = bm.getAgentConditions(cond.agent_idx);
-        ac.incapacitated = false;
+        ac.incapacitated = still_incapacitated(ac);
         bm.setAgentConditions(cond.agent_idx, ac);
         return;
     }
@@ -4990,6 +5004,11 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
             st.transform_spell == (n == "AnimalShapes" ? std::string("Animal Shapes") : n))
             deactivateWildShape(bm, cond.agent_idx);
         return;
+    }
+    if ((n == "Paralyzed" || n == "Incapacitated" || n == "Stunned" || n == "Unconscious") &&
+        !ac.dead && still_incapacitated(ac)) {
+        ac.incapacitated = true;    // another condition still holds it
+        restore_movement = false;
     }
     bm.setAgentConditions(cond.agent_idx, ac);
     // Give back the Speed applyIncapacitated zeroed (Paralyzed/Stunned/Incapacitated only). Done after

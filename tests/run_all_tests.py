@@ -267,6 +267,7 @@ test_scripts = [
     "test_petrified.py",
     "test_condition_saves.py",
     "test_hold_person_endturn.py",
+    "test_hold_person_held.py",
     "test_incapacitated_movement_restore.py",
     "test_grapple.py",
     "test_death_saves.py",
