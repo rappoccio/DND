@@ -1252,6 +1252,35 @@ Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+),
   runner sets `RPG_RECORD_ROOT` to a scratch folder so suites' fights don't write batches.
   Determinism golden unchanged.
 
+**5d.4 as built (2026-12-15, 337/0, uncommitted):**
+- `tools/print_encounter.py BATCH [-e INDEX|ID] [--list] [--verbose] [--json]`: a bare batch
+  name is looked up under `experiments/`, else a path (a GUI fight's `runs/<run>/records/<batch>`).
+  Text: a header (id, map, arm, seed, winner), the roster, the initiative order, then `── Round n`
+  and one line per turn, `Actor: Segment; Segment; …`. Empty start / end of turn segments are
+  skipped. A Move shows its first→last cell (mode if not walk; feet under `--verbose`).
+  Reactions sit in brackets inside the segment that triggered them, as `Reaction by X: …`.
+- The E16 shorthand as written: attack `Greataxe on Zombie [d20(14)+7 = 21 vs AC 8 → hit;
+  1d12(6)+3+2 = 11 slashing]`; `adv(14*,7)` / `dis(14,7*)`; `d20(4→17 Portent by X)`; saves
+  `Zombie DEX save (Spell) d20(9)+1 = 10 vs DC 14 → fail`; `crit 4d6(…)+3 = 18`; resistance
+  `2d6(3,5)+3 = 11 → 5 (resist) fire`; `--verbose` names modifiers, `+5[STR 3, prof 2]
+  +1d4(3)[Bless]`, and appends the NPC's decision `«L5 Blaster/TreeTop: Blast: … »`.
+- *Silent:* HP changes print after the roll that claimed them, as `(Zombie 22→11)`; ones no
+  roll claims print in their segment. A segment's spell name is not repeated on its rolls;
+  a weapon's name stays on each attack. Damage the named modifiers do not account for prints as
+  an unnamed `+N`. Results: `crit` for a critical hit, `(nat 1)` on a natural 1.
+- `--json`: `{encounter, creatures, before_turns, rounds: [{round, turns: [{…, actor_name,
+  decision, segments: [{…, rolls: [{…, modifiers, replacements, hp, rolls}], hp, effects,
+  reactions}]}]}]}`, where `before_turns` holds the initiative rolls.
+- **Test** `tests/test_print_encounter.py`: a 3-encounter arena batch prints one line per turn
+  under one header per round, each line starting with its actor; every HP change appears; the
+  JSON holds every roll, damage row and effect exactly once. Hand-built rows check each E16 form.
+- **What the printer shows of the record (not changed; E20+ candidates):** (1) a crit's damage
+  sometimes comes as two damage rolls with the same label, the second with `target` −1, and a
+  rider such as Divine Fury is a top-level roll rather than a child of the attack, so the HP change
+  prints after the rider; (2) some long-tail saves have no DC or result (the 5d.1 partial list);
+  (3) healing rolls carry no modifiers, so `Healing Word 2d4(4,4) = 8 healing` is followed by
+  `+13 HP`.
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

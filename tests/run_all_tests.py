@@ -306,6 +306,8 @@ test_scripts = [
     "test_encounter_store.py",
     # Step 5d.3: GUI fights recorded into the run (gui/gui_record.py).
     "test_gui_record.py",
+    # Step 5d.4: the encounter printer (tools/print_encounter.py, E16).
+    "test_print_encounter.py",
     # Step 3b: generated parties (gui/party_gen.py, gui/pc_templates.json).
     "test_party_gen.py",
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.
