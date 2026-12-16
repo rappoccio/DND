@@ -607,6 +607,7 @@ bool CombatEngine::applyProtectiveFieldToHit(BattleMap& bm, int reactor_idx, int
     const int before = r.total_damage;
     r.total_damage = std::max(0, before - cut);
     r.damage_breakdown.push_back({"protective field", r.total_damage - before});   // negative: reduction
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Protective Field", r.total_damage - before);   // E20
     log_("{}: Protective Field — reduces the damage to {} by {} (d{} {} + INT) ({} -> {})",
          agentName(bm, reactor_idx), agentName(bm, protected_idx), cut, s.psionic_die_size, die,
          before, r.total_damage);

@@ -248,6 +248,8 @@ class Text:
             text += " healing"
         elif types:
             text += " " + "/".join(dict.fromkeys(types))
+        if r["result"] in ("void", "kept", "not kept"):   # E20: an undone hit, a Savage Attacker reroll
+            text += f" ({r['result']})"
         return text
 
     def _hp_text(self, rows: list[dict]) -> str:

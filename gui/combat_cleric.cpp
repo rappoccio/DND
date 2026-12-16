@@ -457,6 +457,7 @@ int CombatEngine::pullOfDeathDamage(BattleMap& bm, int cleric_idx, const Agent::
     const int raw = roll(die);
     const float mult = target.magic_damage_multipliers[static_cast<std::size_t>(Necrotic)];
     const int dmg = static_cast<int>(static_cast<float>(raw) * mult);
+    rec_roll.total(dmg);                        // E20: after the target's Necrotic multiplier
     cc.pull_of_death_turn = ctx_.turnCounter_;
     bm.setAgentConditions(cleric_idx, cc);
     log_("Pull of Death: +1d{} [{}] Necrotic{} = {}", die, raw,

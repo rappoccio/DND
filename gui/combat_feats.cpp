@@ -704,6 +704,7 @@ bool CombatEngine::applyStonesEndurance(BattleMap& bm, int reactor_idx, AttackRe
     const int before = r.total_damage;
     r.total_damage = std::max(0, before - cut);
     r.damage_breakdown.push_back({"stone's endurance", r.total_damage - before});
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Stone's Endurance", r.total_damage - before);   // E20
     log_("{}: Stone's Endurance — reduces the damage by {} (1d12 {} + CON) ({} -> {}, {} left)",
          agentName(bm, reactor_idx), cut, d, before, r.total_damage, s.giantAncestryRemaining());
     return true;
@@ -898,6 +899,7 @@ bool CombatEngine::applyAbsorbElements(BattleMap& bm, int reactor_idx, AttackRes
         dealt        -= cut;
         r.total_damage = std::max(0, r.total_damage - cut);
         r.damage_breakdown.push_back({"absorb elements", r.total_damage - before});   // negative
+        ctx_.rec_->addToRoll(r.rec_damage_roll, "Absorb Elements", r.total_damage - before);   // E20
     }
     log_("{} casts Absorb Elements at level {}: Resistance to {} ({} -> {}); +{}d6 {} on its next melee hit",
          agentName(bm, reactor_idx), level, elementName(type), before, r.total_damage, level,
@@ -1020,6 +1022,7 @@ int CombatEngine::surpriseAttackDamage(BattleMap& bm, int attacker_idx, int targ
     if (bm.getAgentConditions(target_idx).has_taken_turn_this_combat) return -1;
     const int a = roll(6), b = roll(6);
     const int dmg = std::max(0, static_cast<int>(static_cast<float>(a + b) * mult));
+    rec_roll.total(dmg);                        // E20: after the target's multiplier
     log_("{}: Surprise Attack +2d6 [{}, {}]{} = {} ({} hasn't acted yet)", agentName(bm, attacker_idx),
          a, b, mult != 1.0f ? std::format(" x{:g}", mult) : std::string{}, dmg, agentName(bm, target_idx));
     return dmg;

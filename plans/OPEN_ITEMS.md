@@ -199,3 +199,14 @@ since both touch the RNG stream and so the determinism golden.
 - **[code] Death saves add the CON modifier.** `rollDeathSave` (`gui/combat_turn.cpp`) and the
   death save in `beginTurn` add CON, but a Death Saving Throw takes no ability modifier
   (SRD 5.2). Found in NPC learning Step 5d.1, 2026-12-15.
+- **[code] The automatic crit loses a hit's riders.** A melee hit on a Paralyzed or Unconscious
+  target re-rolls the whole damage as a crit (`applyAttackResult`, `gui/combat_attack.cpp`,
+  `rollDamage(... r ...)` after "Re-roll damage with crit flag set") and resets HP to before the
+  attack, so Rage, Great Weapon Master, Savage Attacker, Divine Fury, Frenzy, Hunter's Mark and
+  the other riders folded in before it are dropped (their dice were rolled). Found in NPC
+  learning E20, 2026-12-15.
+- **[code] Graze after an undone hit keeps the undone damage in `r.total_damage`.** When a
+  reaction turns a hit into a miss (Cutting Words, Shield) and the weapon has Graze, the Graze
+  amount is added to the voided hit's `total_damage`. HP loss is right (only the Graze amount),
+  but the concentration save DC and `processDamageTaken` see the larger total. Found in NPC
+  learning E20, 2026-12-15.

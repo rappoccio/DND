@@ -71,6 +71,10 @@ struct AttackResult {
     // indexed by MagicDamage_t. Read by on-hit riders that key off a specific type — e.g. the
     // vampiric "reduceHPMax" rider drains the HP maximum by the Necrotic damage dealt.
     std::array<int, NumMagicDamage_t> magic_damage_dealt{};
+    // Encounter record (Step 5d, E20): the attack roll and the weapon damage roll of this hit;
+    // -1 when not recording. Not serialized (a restored fight starts a fresh record).
+    int  rec_attack_roll = -1;
+    int  rec_damage_roll = -1;
 
     // ── Target outcome ────────────────────────────────────────────────────
     int  hp_before    = 0;

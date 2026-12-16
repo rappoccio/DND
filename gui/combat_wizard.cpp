@@ -303,6 +303,7 @@ bool CombatEngine::applyProjectedWardToHit(BattleMap& bm, int reactor_idx, int p
     const int before = r.total_damage;
     r.total_damage = absorbProjectedWard(bm, reactor_idx, protected_idx, before);
     r.damage_breakdown.push_back({"projected ward", r.total_damage - before});   // negative: absorbed
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Projected Ward", r.total_damage - before);   // E20
     return true;
 }
 

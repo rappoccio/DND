@@ -155,10 +155,13 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
                  py::dict d;
                  d["dice"] = r.dice(); d["orphans"] = r.orphans(); d["unsegmented"] = r.unsegmented();
                  d["orphan_sites"] = py::cast(r.orphanSites());
+                 d["unrecorded_damage"] = r.unrecorded();
+                 d["unrecorded_sites"] = py::cast(r.unrecordedSites());
                  return d;
              },
              "E12: dice rolled while recording, those with no roll record attached (orphans, by\n"
-             "call site), and resolutions made in a turn with no segment open.")
+             "call site), resolutions made in a turn with no segment open, and weapon hits whose damage\n"
+             "the record does not account for (E20: unrecorded_damage, by attack label).")
         // 5d.3: the GUI's Python-side features (Second Wind, Tireless, Planar Binding) roll through
         // `roll` / `save_mod_for`; these let them open their own segment and roll record.
         .def("record_turn", [](const CombatEngine& e) { return e.recorder().currentTurn(); },

@@ -449,7 +449,10 @@ void CombatEngine::rollDamage(const Weapon& w,
         std::vector<int> type_dice;
         for (int i = 0; i < num_dice; ++i) {
             int d = roll(die_size);
-            if (gwf && d < 3) d = 3;   // Great Weapon Fighting: 1 or 2 → 3
+            if (gwf && d < 3) {        // Great Weapon Fighting: 1 or 2 → 3
+                ctx_.rec_->modifier("Great Weapon Fighting", 3 - d);   // E20 (the die's face stays as rolled)
+                d = 3;
+            }
             result.dice_results.push_back(d);
             type_dice.push_back(d);
             type_damage += d;
@@ -892,9 +895,11 @@ AttackResult CombatEngine::resolveAttack(const Weapon& w,
                                attacker.getConditions().exhaustion_level,
                                target.getStats().blade_warded);
     r.hp_before = target.getStats().hp_cur;
+    if (ctx_.rec_->on()) r.rec_attack_roll = ctx_.rec_->lastAttackRoll();   // E20
 
     if (r.hit) {
         rollDamage(w, attacker.getStats(), target.getStats(), r, suppress_positive_mod, bm, target_idx);
+        if (ctx_.rec_->on()) r.rec_damage_roll = ctx_.rec_->lastClosedRoll();   // E20: the hit's weapon roll
 
         // Combat Inspiration damage mode (Valor Bard L3+): consume pending die bonus to this damage roll
         int inspiration_bonus = consumePendingDamageBonus();
@@ -965,6 +970,7 @@ bool CombatEngine::applyUncannyDodge(BattleMap& bm, int reactor_idx, AttackResul
     cond.reaction_used = true;
     bm.setAgentConditions(reactor_idx, cond);
     r.damage_breakdown.push_back({"uncanny dodge", r.total_damage - before});  // negative: reduction
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Uncanny Dodge", r.total_damage - before);   // E20
     log_("Uncanny Dodge: {} halves the attack ({} -> {})",
          agentName(bm, reactor_idx), before, r.total_damage);
     return true;
@@ -1019,6 +1025,8 @@ bool CombatEngine::applySentinelAtDeathsDoor(BattleMap& bm, int cleric_idx, cons
              agentName(bm, action.attacker_idx));
         rollDamage(w, bm.getAgentStats(action.attacker_idx), bm.getAgentStats(action.target_idx), r,
                    action.no_ability_damage, &bm, action.target_idx);
+        r.rec_damage_roll = ctx_.rec_->replaceDamageRoll(r.rec_damage_roll, ctx_.rec_->lastClosedRoll());   // E20
+        ctx_.rec_->addToRoll(r.rec_damage_roll, "carried over", extra_sum);
         r.total_damage += extra_sum;
         for (auto& kv : extras) r.damage_breakdown.push_back(std::move(kv));
     }
@@ -1026,6 +1034,7 @@ bool CombatEngine::applySentinelAtDeathsDoor(BattleMap& bm, int cleric_idx, cons
     const int before = r.total_damage;
     r.total_damage   = before / 2;
     r.damage_breakdown.push_back({"sentinel at death's door", r.total_damage - before});  // negative
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Sentinel at Death's Door", r.total_damage - before);   // E20
     log_("Sentinel at Death's Door: {} halves the damage to {} ({} -> {})", agentName(bm, cleric_idx),
          agentName(bm, action.target_idx), before, r.total_damage);
     return true;
@@ -1111,6 +1120,7 @@ bool CombatEngine::applyBeguilingDefenses(BattleMap& bm, int reactor_idx, const 
     cond.reaction_used = true;
     bm.setAgentConditions(reactor_idx, cond);
     r.damage_breakdown.push_back({"beguiling defenses", r.total_damage - before});  // negative: reduction
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Beguiling Defenses", r.total_damage - before);   // E20
     log_("Beguiling Defenses: {} halves the attack ({} -> {})",
          agentName(bm, reactor_idx), before, r.total_damage);
 
@@ -1179,6 +1189,7 @@ bool CombatEngine::applySuperiorHunterDefense(BattleMap& bm, int reactor_idx, At
         cond.shd_resist_magic_mask |= (1 << static_cast<int>(t));
     bm.setAgentConditions(reactor_idx, cond);
     r.damage_breakdown.push_back({"superior hunter's defense", r.total_damage - before});  // negative
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Superior Hunter's Defense", r.total_damage - before);   // E20
     log_("Superior Hunter's Defense: {} resists the damage ({} -> {}) for the rest of the turn",
          agentName(bm, reactor_idx), before, r.total_damage);
     return true;
@@ -1261,6 +1272,7 @@ bool CombatEngine::applyParry(BattleMap& bm, int reactor_idx, AttackResult& r)
     bm.setAgentConditions(reactor_idx, cond);
     spendResource(bm, reactor_idx, "Superiority Dice", 1);
     r.damage_breakdown.push_back({"parry", r.total_damage - before});  // negative: reduction
+    ctx_.rec_->addToRoll(r.rec_damage_roll, "Parry", r.total_damage - before);   // E20
     log_("Parry: {} reduces the attack by {} ({} -> {})",
          agentName(bm, reactor_idx), before - r.total_damage, before, r.total_damage);
     return true;
@@ -1397,6 +1409,7 @@ bool CombatEngine::applyDeflectAttacks(BattleMap& bm, int reactor_idx, AttackRes
     const char* label = s.classLevel(CharacterClass::Monk) >= 13 ? "Deflect Energy" : "Deflect Attacks";
     r.damage_breakdown.push_back({s.classLevel(CharacterClass::Monk) >= 13 ? "deflect energy" : "deflect attacks",
                                   r.total_damage - before});  // negative: reduction
+    ctx_.rec_->addToRoll(r.rec_damage_roll, label, r.total_damage - before);   // E20
     log_("{}: {} reduces the attack by {} ({} -> {})", label,
          agentName(bm, reactor_idx), before - r.total_damage, before, r.total_damage);
     return true;
@@ -2081,6 +2094,7 @@ void CombatEngine::forceAutoHit(BattleMap& bm, InFlightAttack& s)
         if (!s.r.hit) {
             Agent::Stats tgt_stats = bm.getAgentStats(s.action.target_idx);
             rollDamage(w, atk_stats, tgt_stats, s.r, s.action.no_ability_damage, &bm, s.action.target_idx);
+            if (ctx_.rec_->on()) s.r.rec_damage_roll = ctx_.rec_->lastClosedRoll();   // E20
         }
         s.r.hit = true; s.r.fumble = false;
         log_("{} fails its {} save (DC {}, rolled {}) vs {}'s {} — bitten",
@@ -2097,6 +2111,7 @@ void CombatEngine::forceAutoHit(BattleMap& bm, InFlightAttack& s)
         Agent::Stats atk_stats = bm.getAgentStats(s.action.attacker_idx);
         Agent::Stats tgt_stats = bm.getAgentStats(s.action.target_idx);
         rollDamage(w, atk_stats, tgt_stats, s.r, s.action.no_ability_damage, &bm, s.action.target_idx);
+        if (ctx_.rec_->on()) s.r.rec_damage_roll = ctx_.rec_->lastClosedRoll();   // E20
     }
     s.r.hit    = true;
     s.r.fumble = false;
@@ -2124,6 +2139,7 @@ void CombatEngine::maybeUnerringStrike(BattleMap& bm, InFlightAttack& s)
         Agent::Stats atk_stats = bm.getAgentStats(s.action.attacker_idx);
         Agent::Stats tgt_stats = bm.getAgentStats(s.action.target_idx);
         rollDamage(s.w, atk_stats, tgt_stats, s.r, s.action.no_ability_damage, &bm, s.action.target_idx);
+        if (ctx_.rec_->on()) s.r.rec_damage_roll = ctx_.rec_->lastClosedRoll();   // E20
     }
     s.r.hit    = true;
     s.r.fumble = false;
@@ -2148,6 +2164,7 @@ void CombatEngine::maybePeerlessAim(BattleMap& bm, InFlightAttack& s)
         Agent::Stats atk_stats = bm.getAgentStats(s.action.attacker_idx);
         Agent::Stats tgt_stats = bm.getAgentStats(s.action.target_idx);
         rollDamage(s.w, atk_stats, tgt_stats, s.r, s.action.no_ability_damage, &bm, s.action.target_idx);
+        if (ctx_.rec_->on()) s.r.rec_damage_roll = ctx_.rec_->lastClosedRoll();   // E20
     }
     s.r.hit    = true;
     s.r.fumble = false;
@@ -3525,6 +3542,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     mv_.clearLastWalk(action.attacker_idx);
     Weapon w = s.w;
     AttackResult r = s.r;
+    // E20: rider damage rolls below belong to this hit's attack roll; flat pieces go on its weapon roll.
+    RecHitScope rec_hit(*ctx_.rec_, r.rec_attack_roll, r.rec_damage_roll, action.target_idx);
     bool adv = s.adv, dis = s.dis;
     bool can_use_brutal_strike = s.can_use_brutal_strike;
     const bool tgt_incapacitated_at_attack = s.tgt_incapacitated_at_attack;
@@ -4155,7 +4174,13 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         AttackResult alt;
         alt.critical = r.critical;   // preserve crit (doubles the dice in rollDamage)
         rollDamage(w, atk_stats, tgt_stats, alt, action.no_ability_damage);
-        if (alt.total_damage > orig_weapon) {
+        const bool savage_kept = alt.total_damage > orig_weapon;
+        if (RecRoll* rr = ctx_.rec_->roll(ctx_.rec_->lastClosedRoll()); rr && rr->kind == "damage") {
+            rr->label = "Savage Attacker";              // E20: the reroll, kept or not
+            rr->result = savage_kept ? "kept" : "not kept";
+        }
+        if (savage_kept) {
+            ctx_.rec_->hitFlat("Savage Attacker", alt.total_damage - orig_weapon);
             r.total_damage += (alt.total_damage - orig_weapon);
             for (auto& kv : r.damage_breakdown)
                 if (kv.first == "weapon") { kv.second = alt.total_damage; break; }
@@ -4203,6 +4228,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             if (extra > 0) {
                 r.total_damage += extra;
                 r.damage_breakdown.push_back({"Overwhelming Strike", extra});
+                ctx_.rec_->hitFlat("Overwhelming Strike", extra);
                 log_("{}: Overwhelming Strike adds +{} damage (natural 20)",
                      agentName(bm, action.attacker_idx), extra);
             }
@@ -4215,6 +4241,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             int pb = atk_stats.prof_bonus;
             r.total_damage += pb;
             r.damage_breakdown.push_back({"GWM", pb});
+            ctx_.rec_->hitFlat("Great Weapon Master", pb);
             log_("{}: Great Weapon Master adds +{} damage (Heavy weapon)",
                  agentName(bm, action.attacker_idx), pb);
         }
@@ -4236,6 +4263,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             if (!another_weapon) {
                 r.total_damage += 2;
                 r.damage_breakdown.push_back({"Dueling", 2});
+                ctx_.rec_->hitFlat("Dueling", 2);
                 log_("{}: Dueling adds +2 damage", agentName(bm, action.attacker_idx));
             }
         }
@@ -4244,6 +4272,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         if (r.hit && atk_stats.hasFeat("Thrown Weapon Fighting") && w.thrown) {
             r.total_damage += 2;
             r.damage_breakdown.push_back({"Thrown Weapon Fighting", 2});
+            ctx_.rec_->hitFlat("Thrown Weapon Fighting", 2);
             log_("{}: Thrown Weapon Fighting adds +2 damage",
                  agentName(bm, action.attacker_idx));
         }
@@ -4260,6 +4289,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 int oldv = *it, newv = roll(die);
                 float mult = effectivePhysicalDamageMult(atk_stats, tgt_stats, Piercing);
                 int delta = static_cast<int>(static_cast<float>(newv - oldv) * mult);
+                rec_pz.total(delta);                        // E20: the reroll counts as its change
+                rec_pz.modifier("replaced die", -oldv);
                 *it = newv;
                 r.total_damage = std::max(0, r.total_damage + delta);
                 bump_weapon_breakdown(delta);
@@ -4300,6 +4331,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             int pb = tgt_stats.prof_bonus;
             int reduced = std::min(pb, r.total_damage);
             r.total_damage -= reduced;
+            ctx_.rec_->hitFlat("Heavy Armor Master", -reduced);
             log_("{}: Heavy Armor Master reduces damage by {} (B/P/S in Heavy armor)",
                  agentName(bm, action.target_idx), reduced);
         }
@@ -4400,6 +4432,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         // Roll 1d6 + floor(level/2)
         RecRollScope rec_df(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Divine Fury");   // Step 5d
         int divine_fury_bonus = roll(6) + (atk_stats.classLevel(CharacterClass::Barbarian) / 2);
+        rec_df.modifier("half Barbarian level", atk_stats.classLevel(CharacterClass::Barbarian) / 2);
+        rec_df.total(divine_fury_bonus);           // E20
 
         r.total_damage += divine_fury_bonus;
         r.damage_breakdown.push_back({"divine fury", divine_fury_bonus});
@@ -4464,6 +4498,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             raw += roll(atk_stats.hunters_mark_die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int hm_damage = static_cast<int>(static_cast<float>(raw) * mult);
+        rec_hm.total(hm_damage);                   // E20: after the target's multiplier
 
         r.total_damage += hm_damage;
         r.damage_breakdown.push_back({"hunter's mark", hm_damage});
@@ -4506,6 +4541,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                     sraw += roll(atk_stats.hunters_mark_die_size);
                 const float smult = vs.magic_damage_multipliers[static_cast<std::size_t>(type)];
                 const int sp_dmg = static_cast<int>(static_cast<float>(sraw) * smult);
+                rec_hs.total(sp_dmg);              // E20
                 int soverflow = std::max(0, sp_dmg - vs.temp_hp);
                 vs.temp_hp = std::max(0, vs.temp_hp - sp_dmg);
                 vs.hp_cur  = std::clamp(vs.hp_cur - soverflow, 0, vs.hp_max);
@@ -4535,6 +4571,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         for (int i = 0; i < n; ++i) raw += roll(die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int wr_damage = static_cast<int>(static_cast<float>(raw) * mult);
+        rec_wr.total(wr_damage);                   // E20
         r.total_damage += wr_damage;
         r.damage_breakdown.push_back({label, wr_damage});
         r.magic_damage_types.push_back(static_cast<MagicDamage_t>(type));
@@ -4589,6 +4626,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                     raw += roll(os.hunters_mark_die_size);
                 const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
                 const int bf_damage = static_cast<int>(static_cast<float>(raw) * mult);
+                rec_hc.total(bf_damage);           // E20
 
                 r.total_damage += bf_damage;
                 r.damage_breakdown.push_back({"bestial fury", bf_damage});
@@ -4660,6 +4698,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             updated_atk_cond.celestial_revelation_dmg_used = true;
             r.total_damage += cr;
             r.damage_breakdown.push_back({"Celestial Revelation", cr});
+            ctx_.rec_->hitFlat("Celestial Revelation", cr);
             r.magic_damage_types.push_back(crt);
             r.magic_damage_dealt[static_cast<std::size_t>(crt)] += cr;
             int overflow = std::max(0, cr - tgt_stats.temp_hp);
@@ -4778,6 +4817,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         const int raw = roll(atk_stats.fey_dreadful_strikes_die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int ds = static_cast<int>(static_cast<float>(raw) * mult);
+        rec_ds.total(ds);                          // E20
 
         r.total_damage += ds;
         r.damage_breakdown.push_back({"dreadful strikes", ds});
@@ -4856,6 +4896,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             tgt_stats.temp_hp = temp_hp_before;
             tgt_stats.bastion_ward = ward_before;
             rollDamage(w, atk_stats, tgt_stats, r, action.no_ability_damage);
+            ctx_.rec_->replaceHitDamage(ctx_.rec_->lastClosedRoll());   // E20: the crit's damage replaces all of it
             int dmg = applyBastionWard(bm, action.target_idx, tgt_stats, r.total_damage);
             int overflow = std::max(0, dmg - tgt_stats.temp_hp);
             tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - dmg);
@@ -5007,6 +5048,13 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                     r.total_damage += graze;
                     r.damage_breakdown.push_back({"graze", graze});
                     graze_damage = graze;
+                    if (ctx_.rec_->on()) {      // E20: a miss's weapon roll (if any) is void; Graze is its own roll
+                        ctx_.rec_->replaceHitDamage(-1);
+                        RecRollScope rec_gz(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Graze");
+                        rec_gz.modifier("ability", graze);
+                        rec_gz.total(graze);
+                        ctx_.rec_->setHitDamageRoll(rec_gz.id());
+                    }
                     log_("Graze: {} takes {} damage despite the miss",
                          agentName(bm, action.target_idx), graze);
                 }
@@ -5039,6 +5087,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         if (dirty) bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
+    // E20: everything this hit dealt is on the record (a difference is booked as "unrecorded").
+    ctx_.rec_->reconcileHit(r.hit || graze_damage > 0, r.hit ? r.total_damage : graze_damage, w.name);
     bm.setAgentStats(action.target_idx, tgt_stats);  // apply HP change
 
     if (r.total_damage > 0 && (r.hit || graze_damage > 0)) {

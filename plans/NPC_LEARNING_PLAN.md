@@ -1306,6 +1306,42 @@ Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+),
   fight unchanged and rows sit on the NPC's turns; another `FEATURE_VERSION` is refused. Golden
   unchanged. **Step 5d is complete.**
 
+**E20 — A weapon hit's damage is whole on the record (amendment, agreed 2026-12-15).** Found
+checking a print-out: a Greataxe hit printed 13 while the Succubus lost 16. The engine's damage
+was right; the record left out flat pieces folded into the hit (Great Weapon Master +PB, Divine
+Fury's +½ Barbarian level, …), printed Savage Attacker's reroll as a second unlabelled weapon roll,
+and gave the whole HP change to whichever rider rolled last, outside the attack's brackets. E20:
+every piece of a hit's damage is a named modifier on its weapon damage roll or a rider roll under
+its attack roll, and a test requires the record to account for every hit (as E12 does for dice).
+Record-only: no die changes, golden unchanged.
+
+**E20 as built (2026-12-15, 337/0):**
+- `EncounterRecorder`: `RecHitScope` around `applyAttackResult` (the hit's attack roll, weapon
+  damage roll, target); damage rolls opened inside it become children of the attack and default
+  to its target. `hitFlat(name, v)` adds a flat piece to the weapon roll; `replaceHitDamage` voids
+  what a full re-roll replaces; `reconcileHit` at the hit's one HP application books any
+  difference as an `unrecorded` modifier and counts it (`record_completeness()` gains
+  `unrecorded_damage` / `unrecorded_sites`). `AttackResult` carries `rec_attack_roll` /
+  `rec_damage_roll` (not serialized).
+- Named now: Savage Attacker (the reroll is labelled, `result` kept / not kept; a kept one's gain
+  goes on the weapon roll), Great Weapon Master, Great Weapon Fighting (per die), Dueling, Thrown
+  Weapon Fighting, Overwhelming Strike, Celestial Revelation, Heavy Armor Master, Piercer's reroll
+  (its change), Divine Fury's flat part, and the reaction reductions (Uncanny Dodge, Parry,
+  Deflect Attacks/Energy, Sentinel at Death's Door, Beguiling Defenses, Superior Hunter's Defense,
+  Protective Field, Projected Ward, Stone's Endurance, Absorb Elements). Rider rolls that scale by
+  the target's multiplier (Hunter's Mark incl. splash and Bestial Fury, weapon riders, Dreadful
+  Strikes, Pull of Death, Surprise Attack) record the scaled total.
+- A hit a reaction turns into a miss marks its weapon roll `void`; Graze is a roll of its own.
+  Sentinel's and the auto-crit's re-rolls replace the weapon roll (old one `void`); a promoted
+  miss (Unerring Strike, Peerless Aim, auto-hit, a failed bite save) points at its new roll.
+- Printer: a damage roll's `(void)`, `(kept)`, `(not kept)`; riders now print inside the attack's
+  brackets, the HP change after the last of them.
+- Probe: 0 unrecorded hits over 1,600 arena encounters on three seeds (was ~2,000 per 400).
+  `tests/test_encounter_record.py` asserts none over its 60-encounter spread.
+- Found (not changed; `plans/OPEN_ITEMS.md` §5): the automatic crit on a Paralyzed/Unconscious
+  target drops the riders already folded in; Graze after an undone hit leaves the undone damage
+  in `r.total_damage` (concentration DC, damage-taken triggers).
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

@@ -108,17 +108,22 @@ def test_every_die_is_recorded():
     dice = rolls = 0
     sites = collections.Counter()
     unsegmented = 0
+    unrecorded = collections.Counter()
     for s in range(SEED0, SEED0 + N_SPREAD):
         _, eng = _episode(s, record=True)
         comp = eng.record_completeness()
         dice += comp["dice"]
         sites.update(comp["orphan_sites"])
+        unrecorded.update(comp["unrecorded_sites"])
         unsegmented += comp["unsegmented"]
         rolls += _check_record(eng, f"seed {s}")
     assert dice > 5000, dice   # the spread really rolls (a broken feed would pass vacuously)
     assert not sites, "dice rolled off the record:\n" + "\n".join(
         f"{v:5d}  {k}" for k, v in sites.most_common())
     assert unsegmented == 0, unsegmented
+    # E20: every weapon hit's damage is accounted for by its rolls and named pieces.
+    assert not unrecorded, "hit damage off the record (by attack):\n" + "\n".join(
+        f"{v:5d}  {k}" for k, v in unrecorded.most_common())
     print(f"✅ test_every_die_is_recorded passed ({N_SPREAD} encounters, {dice} dice, {rolls} rolls)")
 
 

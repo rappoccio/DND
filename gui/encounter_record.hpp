@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <array>
 #include <map>
 #include <source_location>
 #include <string>
@@ -261,6 +262,12 @@ public:
         r.turn = cur_turn_;
         r.segment = seg_stack_.empty() ? kSegmentLater : seg_stack_.back();   // resolved when it closes
         r.parent = roll_stack_.empty() ? -1 : roll_stack_.back();
+        // E20: a damage roll made while a weapon hit is being finalized (a rider: Divine Fury,
+        // Hunter's Mark, …) belongs to that hit's attack roll.
+        if (hit_attack_ >= 0 && kind == "damage") {
+            if (r.parent < 0) r.parent = hit_attack_;
+            if (target < 0) target = hit_target_;
+        }
         r.kind = std::string(kind);
         r.label = std::string(label);
         r.roller = roller;
@@ -313,6 +320,77 @@ public:
         r->totaled = true;
         modifiers_.push_back(RecModifier{roll_id, std::string(name), value});
     }
+    // ── A weapon hit's damage (E20) ───────────────────────────────────────
+    // A hit's damage lands as one HP change, made of its weapon damage roll, flat pieces folded
+    // in after it (GWM, Dueling, Savage Attacker's better reroll, …) and rider rolls (children of
+    // the attack). beginHit names the hit's attack and weapon damage rolls; hitFlat adds a flat
+    // piece to the weapon roll by name; reconcileHit compares the record with the hit's real
+    // damage and books any difference as "unrecorded" (counted, by name of the hit's label, so a
+    // test can require none).
+    void beginHit(int attack_roll, int damage_roll, int target) noexcept {
+        if (!on_) return;
+        hit_attack_ = attack_roll;
+        hit_damage_ = damage_roll;
+        hit_target_ = target;
+    }
+    void endHit() noexcept { hit_attack_ = hit_damage_ = hit_target_ = -1; }
+    [[nodiscard]] std::array<int, 3> hitState() const noexcept { return {hit_attack_, hit_damage_, hit_target_}; }
+    [[nodiscard]] int hitDamageRoll() const noexcept { return hit_damage_; }
+    void setHitDamageRoll(int id) noexcept { if (on_ && hit_attack_ >= 0) hit_damage_ = id; }
+    void hitFlat(std::string_view name, int value) { addToRoll(hit_damage_, name, value); }
+    // The hit's damage was rolled again from scratch (the automatic crit on a Paralyzed or
+    // Unconscious target): what was rolled for it so far is void; `new_roll` is its damage now.
+    void replaceHitDamage(int new_roll) {
+        if (!on_ || hit_attack_ < 0) return;
+        for (RecRoll& r : rolls_)
+            if (r.roll != new_roll && (r.roll == hit_damage_ ||
+                (r.parent == hit_attack_ && r.kind == "damage" && r.target == hit_target_ &&
+                 r.result.empty())))
+                r.result = "void";
+        hit_damage_ = new_roll;
+    }
+    // A damage roll outside a hit scope replaced by a fresh one (Sentinel at Death's Door):
+    // the old one is void; returns the new one.
+    int replaceDamageRoll(int old_roll, int new_roll) {
+        if (RecRoll* r = roll(old_roll)) r->result = "void";
+        return on_ ? new_roll : -1;
+    }
+    // What the record says the hit dealt: the weapon roll plus the riders rolled on its target.
+    [[nodiscard]] int hitRecorded() const {
+        if (!on_ || hit_attack_ < 0) return 0;
+        int sum = 0;
+        if (hit_damage_ >= 0 && hit_damage_ < static_cast<int>(rolls_.size()))
+            sum += rolls_[static_cast<std::size_t>(hit_damage_)].total;
+        for (const RecRoll& r : rolls_)
+            if (r.roll != hit_damage_ && r.parent == hit_attack_ && r.kind == "damage" &&
+                r.target == hit_target_ && r.result != "not kept" && r.result != "kept" &&
+                r.result != "void")
+                sum += r.total;
+        return sum;
+    }
+    void reconcileHit(bool landed, int actual, std::string_view where) {
+        if (!on_ || hit_attack_ < 0) return;
+        // A hit a reaction turned into a miss (Shield, Bend Luck, …): its damage roll stands on the
+        // record but dealt nothing.
+        if (!landed && hit_damage_ >= 0 && hit_damage_ < static_cast<int>(rolls_.size()) &&
+            rolls_[static_cast<std::size_t>(hit_damage_)].label != "Graze") {
+            rolls_[static_cast<std::size_t>(hit_damage_)].result = "void";
+            hit_damage_ = -1;
+        }
+        const int diff = actual - hitRecorded();
+        if (diff == 0) return;
+        if (hit_damage_ < 0) {        // damage with no weapon roll (a graze): one roll of its own
+            hit_damage_ = openRoll("damage", -1, hit_target_, where);
+            rolls_[static_cast<std::size_t>(hit_damage_)].parent = hit_attack_;
+            closeRoll(hit_damage_);
+        }
+        addToRoll(hit_damage_, "unrecorded", diff);
+        ++unrecorded_;
+        ++unrecorded_sites_[std::string(where)];
+    }
+    [[nodiscard]] long unrecorded() const noexcept { return unrecorded_; }
+    [[nodiscard]] const std::map<std::string, long>& unrecordedSites() const noexcept { return unrecorded_sites_; }
+
     [[nodiscard]] RecRoll* roll(int id) noexcept {
         return (on_ && id >= 0 && id < static_cast<int>(rolls_.size()))
                    ? &rolls_[static_cast<std::size_t>(id)] : nullptr;
@@ -545,6 +623,11 @@ private:
     long orphans_{0};
     long unsegmented_{0};
     std::map<std::string, long> orphan_sites_;
+    int hit_attack_{-1};                           // E20: the weapon hit being finalized
+    int hit_damage_{-1};
+    int hit_target_{-1};
+    long unrecorded_{0};
+    std::map<std::string, long> unrecorded_sites_;
 };
 
 // RAII roll scope: opens a typed roll on construction (a no-op while recording is off), closes it
@@ -561,6 +644,8 @@ public:
 
     [[nodiscard]] RecRoll* get() noexcept { return rec_.roll(id_); }
     [[nodiscard]] int id() const noexcept { return id_; }
+    // A roll whose total the caller sets (a rider's dice plus a flat part, a reroll's delta).
+    void total(int value) { if (RecRoll* r = get()) { r->total = value; r->totaled = true; } }
 
     // Fill a finished d20 test.
     void d20(int total, int target_number, std::string_view result, bool crit = false, bool nat1 = false) {
@@ -579,6 +664,23 @@ public:
 private:
     EncounterRecorder& rec_;
     int id_;
+};
+
+// RAII weapon hit (E20): rider damage rolls inside it belong to the hit's attack roll.
+class RecHitScope {
+public:
+    RecHitScope(EncounterRecorder& rec, int attack_roll, int damage_roll, int target)
+        : rec_(rec), on_(rec.on() && attack_roll >= 0) {
+        if (on_) { prev_ = rec_.hitState(); rec_.beginHit(attack_roll, damage_roll, target); }
+    }
+    ~RecHitScope() { if (on_) rec_.beginHit(prev_[0], prev_[1], prev_[2]); }   // a nested hit restores the outer one
+    RecHitScope(const RecHitScope&) = delete;
+    RecHitScope& operator=(const RecHitScope&) = delete;
+
+private:
+    EncounterRecorder& rec_;
+    bool on_;
+    std::array<int, 3> prev_{-1, -1, -1};
 };
 
 // RAII act: rolls opened inside it with no roller/target of their own take these.
