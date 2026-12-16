@@ -1281,6 +1281,31 @@ Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+),
   (3) healing rolls carry no modifiers, so `Healing Word 2d4(4,4) = 8 healing` is followed by
   `+13 HP`.
 
+**5d.5 as built (2026-12-15, 337/0, uncommitted):**
+- **Writer:** a recorded arm on `l4-macro` runs `arena.l4_label_policy`: `l4_macro_policy` that also
+  keeps each decision as a `features` row (`featurize`'s arrays flattened, `label` = Level 4's
+  candidate or -1 Defer, `want_kind`, `actor`, `archetype`). The engine is asked exactly what
+  `l4-macro` asks it, so the fight is unchanged (tested). A decision with no legal candidate is not
+  kept, as before. Rows are keyed by (encounter_id, turn, **call**): a turn that parks and resumes
+  could ask twice (0 of 5,338 decisions in a 300-episode check; the column stays).
+- **Schema:** `RECORD_VERSION` 3, the `features` table (`encounter_store.SCHEMAS`), written for
+  every encounter (empty for other arms and GUI fights). Candidates and the label live there, not
+  on `decisions`; Parquet column projection reads `label` / `legal` without the tensors.
+- **Reader:** `ml/dataset.py` is now `Decisions(batches)` (one or more batch dirs or bare names),
+  the old `Shards` interface (same arrays + `encounter_id`, `turn`, `call`, `want_kind`,
+  `summary()`), heldout from `encounters.split`; refuses a batch whose manifest `FEATURE_VERSION`
+  isn't the current one. `dataset.record()` / the CLI run `arena.py run --split any --npc-policy
+  l4-macro --record …`, the same scenarios and seeds the npz loop used. The npz loop is gone.
+  `train.py --data` and `gate.py --data` take batches (repeatable). `print_encounter` skips
+  `features`.
+- **Not moved (E20 candidate):** the gate's paired win rate and PPO's held-out eval still compare
+  arena outcomes in memory, not a recorded two-arm batch; E18 is met for the agreement check only.
+- 300 episodes: 5,338 decisions, Defer 7.2% (AoE Blaster 174, Attack Melee 88, Kite Ranged 84, …).
+- **Test** `tests/test_ml_bc.py` moved over: labels legal or Defer, splits per encounter; the
+  batch reads back the decisions the same episodes make unrecorded; recording labels leaves the
+  fight unchanged and rows sit on the NPC's turns; another `FEATURE_VERSION` is refused. Golden
+  unchanged. **Step 5d is complete.**
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

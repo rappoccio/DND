@@ -67,6 +67,8 @@ def load(ds, eid: str) -> dict:
     """Every table's rows for one encounter, ``encounter_id`` dropped."""
     out = {}
     for t in es.TABLES:
+        if t == "features":             # model tensors: nothing to print
+            continue
         rows = _rows(ds, t, eid)
         if t != "encounters":
             for r in rows:

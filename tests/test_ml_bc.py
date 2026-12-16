@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Behaviour cloning of Level 4 (NPC_LEARNING_PLAN.md Step 6, gui/ml/).
 
-The dataset writer records Level 4's labels with arrays that point at the right creatures;
-shards read back what was written; the model masks illegal candidates and doesn't care how
-a batch is padded; a small model can fit its data; Defer hands the turn to the fallback
-chain; and a checkpoint runs as the arena's ``bc`` policy, reproducibly.
+A recorded l4-macro batch (5d.5, E18) carries Level 4's labels with arrays that point at the
+right creatures; the reader gives back what was decided; recording the labels leaves the fight
+unchanged; the model masks illegal candidates and doesn't care how a batch is padded; a small
+model can fit its data; Defer hands the turn to the fallback chain; and a checkpoint runs as the
+arena's ``bc`` policy, reproducibly.
 """
 
 import os
@@ -29,20 +30,25 @@ _DATA = os.path.join(_TMP, "data")
 _CKPT = os.path.join(_TMP, "tiny.pt")
 
 
-def _record(k0=0, k1=3) -> D.Recorder:
-    """The dataset writer's recorder over episodes k0..k1-1, in memory."""
-    rec = D.Recorder()
+def _capture(k0=0, k1=3) -> list[dict]:
+    """Episodes k0..k1-1 (the recorder's scenarios and seeds) run unrecorded, with every
+    decision featurized and labelled in memory: what the batch must hold."""
+    out = []
     for k in range(k0, k1):
         sc = arena.scenario_for_split(1, k, "any")
-        rec.heldout, rec.episode = sc.split == "heldout", k
-        arena.run_episode(sc, 7919 + k, "l4-macro", policy_factory=rec.factory)
-    return rec
+        rows = []
+
+        def factory(eng, bm, seed, rows=rows):
+            return arena.l4_label_policy(eng, bm, rows)
+        arena.run_episode(sc, 7919 + k, "l4-macro", policy_factory=factory)
+        out += [dict(r, heldout=sc.split == "heldout", episode=k) for r in rows]
+    return out
 
 
-def _data() -> D.Shards:
+def _data() -> D.Decisions:
     if not os.path.isdir(_DATA):
-        list(D.write(_DATA, 4, per_shard=2))
-    return D.Shards(_DATA)
+        D.record(_DATA, 4, quiet=True)
+    return D.Decisions(_DATA)
 
 
 def _tiny_model() -> str:
@@ -85,35 +91,75 @@ def test_featurize_points_at_the_right_creatures():
     print("✅ test_featurize_points_at_the_right_creatures passed")
 
 
-def test_recorder_labels_are_level4s_choice():
-    """A stored label is a legal candidate (or Defer); deferred decisions are counted; a
-    sample's split is its scenario's."""
-    rec = _record(0, 3)
-    assert rec.samples
-    deferred = 0
-    for s in rec.samples:
-        if s["label"] == D.DEFER:
-            deferred += 1
-        else:
-            assert s["legal"][s["label"]]
-        assert s["legal"].any()
-    assert deferred == rec.unlabeled
-    splits = {arena.scenario_for_split(1, k, "any").split == "heldout" for k in range(3)}
-    assert {s["heldout"] for s in rec.samples} <= splits
-    print("✅ test_recorder_labels_are_level4s_choice passed")
-
-
-def test_shards_read_back_what_was_written():
+def test_labels_are_level4s_choice():
+    """A stored label is a legal candidate (or Defer, when Level 4's choice is not legal); every
+    stored decision has a legal candidate; a sample's split is its scenario's."""
     d = _data()
-    rec = _record(0, 4)                       # the same episodes, recorded again in memory
-    assert len(d) == len(rec.samples)
-    for i in (0, len(d) // 2, len(d) - 1):
-        a, b = d.sample(i), rec.samples[i]
+    assert len(d)
+    for i in range(len(d)):
+        s = d.sample(i)
+        assert s["legal"].any()
+        if s["label"] != D.DEFER:
+            assert 0 <= s["label"] < len(s["cand"]) and s["legal"][s["label"]]
+    splits = {k: arena.scenario_for_split(1, k, "any").split == "heldout" for k in range(4)}
+    assert all(d.heldout[i] == splits[int(d.episode[i])] for i in range(len(d)))
+    info = d.summary()
+    assert info["deferred"] == int((d.label == D.DEFER).sum())
+    assert sum(info["deferred_by"].values()) == info["deferred"]
+    print(f"✅ test_labels_are_level4s_choice passed ({len(d)} decisions, "
+          f"{info['deferred']} deferred)")
+
+
+def test_batch_reads_back_what_was_decided():
+    """The reader's decisions are, in order, the ones the same episodes make unrecorded."""
+    d = _data()
+    want = _capture(0, 4)
+    assert len(d) == len(want)
+    for i in range(len(d)):
+        a, b = d.sample(i), want[i]
         for key in ("tokens", "map", "cand", "cand_target", "legal"):
-            assert np.array_equal(a[key], b[key]), key
-        assert a["label"] == b["label"] and a["arch"] == b["arch"]
-    assert int(d.heldout.sum()) == sum(s["heldout"] for s in rec.samples)
-    print("✅ test_shards_read_back_what_was_written passed")
+            assert np.array_equal(a[key], b[key]), (i, key)
+        assert a["label"] == b["label"] and a["arch"] == b["archetype"]
+        assert d.heldout[i] == b["heldout"] and d.episode[i] == b["episode"]
+        assert d.agent[i] == b["actor"]          # (turn ordinals: the recorded test below)
+    print("✅ test_batch_reads_back_what_was_decided passed")
+
+
+def test_recording_labels_leaves_the_fight_unchanged():
+    """A recorded l4-macro episode (labels kept) is the same fight as an unrecorded one, and its
+    features rows sit on turns the NPCs took."""
+    sc = arena.scenario_for_split(1, 1, "any")
+    keep = ("winner", "reason", "rounds", "turns", "standing", "hp_frac")
+    a = arena.run_episode(sc, 7920, "l4-macro")
+    b = arena.run_episode(sc, 7920, "l4-macro", record=True)
+    assert {k: a[k] for k in keep} == {k: b[k] for k in keep}
+    rec = arena.arena().last_record
+    assert rec["features"], "no decisions kept"
+    turns = {t: actor for t, actor in zip(rec["record"]["turns"]["turn"],
+                                          rec["record"]["turns"]["actor"])}
+    for r in rec["features"]:
+        assert turns.get(r["turn"]) == r["actor"], r["turn"]
+    assert not rec["completeness"]["orphans"]
+    print("✅ test_recording_labels_leaves_the_fight_unchanged passed")
+
+
+def test_reader_refuses_another_feature_version():
+    import json
+    import encounter_store as es
+    _data()
+    bad = os.path.join(_TMP, "bad_batch")
+    shutil.copytree(_DATA, bad)
+    m = es.read_manifest(bad)
+    m["feature_version"] = F.FEATURE_VERSION + 1
+    with open(os.path.join(bad, "manifest.json"), "w") as f:
+        json.dump(m, f)
+    try:
+        D.Decisions(bad)
+    except ValueError as e:
+        assert "feature version" in str(e)
+    else:
+        raise AssertionError("a batch from another feature version was read")
+    print("✅ test_reader_refuses_another_feature_version passed")
 
 
 # ── Model ────────────────────────────────────────────────────────────────────
@@ -220,8 +266,10 @@ def test_bc_policy_runs_and_is_reproducible():
 if __name__ == "__main__":
     try:
         test_featurize_points_at_the_right_creatures()
-        test_recorder_labels_are_level4s_choice()
-        test_shards_read_back_what_was_written()
+        test_labels_are_level4s_choice()
+        test_batch_reads_back_what_was_decided()
+        test_recording_labels_leaves_the_fight_unchanged()
+        test_reader_refuses_another_feature_version()
         test_model_masks_illegal_and_ignores_padding()
         test_collate_maps_defer_to_the_last_column()
         test_a_small_model_fits_its_data()

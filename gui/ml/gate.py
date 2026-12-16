@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Step 6's gate (NPC_LEARNING_PLAN.md): the behaviour-cloned policy reproduces Level 4.
 
-  1. **Agreement**: top-1 agreement with Level 4's label on the dataset's held-out
-     decisions, ≥ 90%.
+  1. **Agreement**: top-1 agreement with Level 4's label on the held-out decisions of a
+     recorded l4-macro batch (``dataset.Decisions``), ≥ 90%.
   2. **Win rate**: on held-out scenarios with paired seeds (same scenario and seed, only the
      NPC policy swapped), the ``bc`` NPCs' win rate is within ±3 points of ``level4``'s.
 
 CLI (in the container):
-    python3 gui/ml/gate.py --model ml_runs/bc.pt --data ml_runs/bc_data --episodes 2000 --jobs 16
+    python3 gui/ml/gate.py --model ml_runs/bc.pt --data bc_data --episodes 2000 --jobs 16
 """
 
 from __future__ import annotations
@@ -31,11 +31,11 @@ AGREEMENT_GATE = 0.90
 WINRATE_GATE = 0.03
 
 
-def agreement(model: str, data: str) -> dict:
+def agreement(model: str, data) -> dict:
     from ml import model as Mdl
-    from ml.dataset import Shards
+    from ml.dataset import Decisions
     from ml.train import evaluate
-    d = Shards(data)
+    d = Decisions(data)
     return evaluate(Mdl.load(model)[0], d, np.flatnonzero(d.heldout))
 
 
@@ -68,7 +68,8 @@ def paired_winrate(model: str, episodes: int, *, base_seed: int, jobs: int,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Step 6 gate: agreement + paired win rate vs Level 4.")
     ap.add_argument("--model", required=True)
-    ap.add_argument("--data", default=None, help="dataset dir for the agreement check")
+    ap.add_argument("--data", default=None, action="append",
+                    help="recorded l4-macro batch for the agreement check (repeatable)")
     ap.add_argument("--episodes", type=int, default=2000)
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--seed", type=int, default=101,
@@ -79,7 +80,7 @@ def main(argv=None) -> int:
     model = os.path.abspath(a.model)
     report: dict = {"model": model}
     if a.data:
-        agr = agreement(model, os.path.abspath(a.data))
+        agr = agreement(model, a.data)
         report["agreement"] = agr
         report["agreement_pass"] = bool(agr["top1"] is not None and agr["top1"] >= AGREEMENT_GATE)
     if a.episodes > 0:

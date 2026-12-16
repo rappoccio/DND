@@ -14,10 +14,13 @@ read back as one pyarrow dataset per table. Every row carries ``encounter_id`` =
   turns, segments, rolls, modifiers, replacements, damage, effects
                the C++ recorder's tables (5d.1), keyed by (encounter_id, turn / segment / roll)
   decisions    one row per automated turn: level, archetype, rung, strategy, the macro taken
+  features     one row per policy call of a recorded ``l4-macro`` arm (5d.5, E6/E18): the
+               model's input (``ml.features``, flattened), the candidates' legality and targets,
+               and Level 4's label (the candidate index; -1 = Defer). Keyed by (encounter_id,
+               turn, call): a turn that parks and resumes asks the policy again.
 
-``features`` (E8) and the decision's candidates and Level 4 label (E6) come with 5d.5, where BC
-moves onto this record. Schemas are fixed here, so every part file of every batch agrees; a
-change to any of them bumps ``RECORD_VERSION`` (E11).
+Schemas are fixed here, so every part file of every batch agrees; a change to any of them bumps
+``RECORD_VERSION`` (E11). ``features`` rows also follow ``FEATURE_VERSION``.
 """
 
 from __future__ import annotations
@@ -34,7 +37,8 @@ import pyarrow as pa
 import pyarrow.dataset as pads
 import pyarrow.parquet as pq
 
-RECORD_VERSION = 2         # 2 (5d.3): encounters gains source, dungeon, run, resumed
+RECORD_VERSION = 3         # 2 (5d.3): encounters gains source, dungeon, run, resumed
+                           # 3 (5d.5): the features table
 _GUI_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_GUI_DIR)
 EXPERIMENTS = os.path.join(_REPO, "experiments")
@@ -90,6 +94,12 @@ SCHEMAS: dict[str, pa.Schema] = {
         ("archetype", STR), ("rung", STR), ("strategy", STR), ("macro_kind", STR),
         ("macro_target", I32), ("macro_cell", CELL), ("macro_spell", I32),
         ("macro_feature", I32), ("macro_text", STR), ("buffs", pa.list_(STR))]),
+    "features": pa.schema([
+        ("encounter_id", STR), ("turn", I32), ("call", I32), ("actor", I32),
+        ("archetype", I32), ("label", I32), ("want_kind", STR),
+        ("n_tokens", I32), ("tokens", pa.list_(F32)), ("map", pa.list_(F32)),
+        ("n_cand", I32), ("cand", pa.list_(F32)), ("cand_target", pa.list_(I32)),
+        ("legal", pa.list_(BOOL))]),
 }
 TABLES = tuple(SCHEMAS)
 ENGINE_TABLES = ("turns", "segments", "rolls", "modifiers", "replacements", "damage", "effects")
@@ -117,8 +127,36 @@ def _table(name: str, cols: dict, encounter_id: str) -> pa.Table:
     return pa.Table.from_pydict(data, schema=schema)
 
 
+def _list_col(arrays, value_type) -> pa.Array:
+    """Numpy arrays (one per row) as one Arrow list column, without a trip through Python lists."""
+    import numpy as np
+    lens = [int(np.size(a)) for a in arrays]
+    offsets = np.concatenate([[0], np.cumsum(lens)]).astype(np.int32)
+    flat = (np.concatenate([np.ravel(a) for a in arrays]) if arrays
+            else np.zeros(0))
+    return pa.ListArray.from_arrays(pa.array(offsets, I32),
+                                    pa.array(flat.astype(value_type.to_pandas_dtype()),
+                                             value_type))
+
+
+_FEATURE_LISTS = {"tokens": F32, "map": F32, "cand": F32, "cand_target": I32, "legal": BOOL}
+
+
+def _features_table(encounter_id: str, rows: list[dict]) -> pa.Table:
+    schema = SCHEMAS["features"]
+    cols = []
+    for f in schema:
+        if f.name == "encounter_id":
+            cols.append(pa.array([encounter_id] * len(rows), STR))
+        elif f.name in _FEATURE_LISTS:
+            cols.append(_list_col([r[f.name] for r in rows], _FEATURE_LISTS[f.name]))
+        else:
+            cols.append(pa.array([r[f.name] for r in rows], f.type))
+    return pa.Table.from_arrays(cols, schema=schema)
+
+
 def _assemble(encounter_id: str, enc: dict, record: dict, creatures: list[dict],
-              decisions: list[dict]) -> dict[str, pa.Table]:
+              decisions: list[dict], features: list[dict] | None = None) -> dict[str, pa.Table]:
     """``enc`` names some of the encounters row's columns; the rest are null."""
     row = {f.name: [enc.get(f.name)] for f in SCHEMAS["encounters"] if f.name != "encounter_id"}
     out = {"encounters": _table("encounters", row, encounter_id)}
@@ -130,14 +168,17 @@ def _assemble(encounter_id: str, enc: dict, record: dict, creatures: list[dict],
     rows = {f.name: [r.get(f.name) for r in decisions] for f in SCHEMAS["decisions"]
             if f.name != "encounter_id"}
     out["decisions"] = _table("decisions", rows, encounter_id)
+    out["features"] = _features_table(encounter_id, features or [])
     return out
 
 
 def encounter_tables(*, encounter_id: str, batch: str, index: int, episode: int, arm: str,
                      model: str | None, scenario, outcome: dict, record: dict,
-                     creatures: list[dict], decisions: list[dict]) -> dict[str, pa.Table]:
+                     creatures: list[dict], decisions: list[dict],
+                     features: list[dict] | None = None) -> dict[str, pa.Table]:
     """One arena encounter as ``{table: pyarrow.Table}`` under the fixed schemas. ``record`` is
-    the engine's ``encounter_record()``; ``creatures`` / ``decisions`` are the arena's rows."""
+    the engine's ``encounter_record()``; ``creatures`` / ``decisions`` / ``features`` are the
+    arena's rows (``features`` only from an ``l4-macro`` arm)."""
     m = scenario.meta
     gen = m.get("generated_party") or {}
     st, hp = outcome.get("standing", {}), outcome.get("hp_frac", {})
@@ -157,7 +198,7 @@ def encounter_tables(*, encounter_id: str, batch: str, index: int, episode: int,
            "standing_npc": st.get("npc"), "hp_frac_pc": hp.get("pc"),
            "hp_frac_npc": hp.get("npc"), "load_s": outcome.get("load_s"),
            "fight_s": outcome.get("fight_s")}
-    return _assemble(encounter_id, enc, record, creatures, decisions)
+    return _assemble(encounter_id, enc, record, creatures, decisions, features)
 
 
 def gui_encounter_tables(*, encounter_id: str, batch: str, outcome: dict, record: dict,

@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
-"""Behaviour-cloning data (NPC_LEARNING_PLAN.md Step 6): arena episodes with the NPCs on
-Level 4's own choices, every decision recorded with its label.
+"""Behaviour-cloning data (NPC_LEARNING_PLAN.md Step 6), read from encounter records (5d.5, E18).
 
-The NPCs run the ``l4-macro`` policy (Level 4's choice, ``npc_heuristic_macro_action``,
-through the macro-action path). Each time the engine asks it, the decision is featurized
-(``features.featurize``) and stored with the label: the index of Level 4's choice among
-the candidates. A decision whose Level 4 choice matches no legal candidate (Level 4 picks a
-turn it can't carry out, e.g. Simple with no enemy it can target) gets the label ``DEFER``
-(-1): ``l4-macro`` returns nothing and the engine runs the Step 4 chain from rung 3, and the
-model learns to do the same. These are counted as ``unlabeled``. A decision with no legal
-candidate at all isn't stored.
+The data is an ordinary recorded arena batch (Step 5d) with the NPCs on ``l4-macro``: Level 4's
+own choice, run through the macro-action path. A recorded ``l4-macro`` arm keeps one
+``features`` row per policy call (``arena.l4_label_policy``): the featurized decision
+(``features.featurize``) and its label, the index of Level 4's choice among the candidates. A
+choice no legal candidate matches (e.g. Simple with no enemy it can target) is labelled
+``DEFER`` (-1): the engine then runs the Step 4 chain from rung 3, and the model learns to do
+the same. A decision with no legal candidate at all is not kept.
 
-Scenarios come from both splits; each sample carries its scenario's split, so training
-never sees a held-out scenario. One shard per job, ``shard_<first episode>.npz``:
+Scenarios come from both splits (``--split any``); a sample's split is its encounter's, so
+training never sees a held-out scenario. One writer (the arena's recorder), one reader
+(``Decisions``), used by ``train.py`` and ``gate.py``.
 
-    tokens (ΣN, TOKEN_DIM)  tok_off (S+1)   map (S, MAP_DIM)   arch (S)
-    cand (ΣM, CAND_DIM)     cand_target (ΣM)  legal (ΣM)  cand_off (S+1)
-    label (S)  heldout (S)  episode (S)  agent (S)
-    meta    JSON: feature version, episode outcomes, unlabeled count
-
-CLI (in the container):
-    python3 gui/ml/dataset.py --episodes 4000 --jobs 16 --out ml_runs/bc_data
+CLI (in the container) — record, then train on the batch:
+    python3 gui/ml/dataset.py --episodes 4000 --jobs 16 --out bc_data      # experiments/bc_data
+    python3 gui/arena.py run --split any --npc-policy l4-macro --record bc_data ...   # the same
 """
 
 from __future__ import annotations
@@ -37,134 +32,83 @@ _GUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _GUI not in sys.path:
     sys.path.insert(0, _GUI)
 
-import arena                       # noqa: E402
+import encounter_store as es       # noqa: E402
 from ml import features as F       # noqa: E402
 
-EPISODES_PER_SHARD = 50
 DEFER = -1                         # label: hand the turn to the engine's fallback chain
+_COLUMNS = ("encounter_id", "turn", "call", "actor", "archetype", "label", "want_kind",
+            "n_tokens", "tokens", "map", "n_cand", "cand", "cand_target", "legal")
 
 
-class Recorder:
-    """Collects one shard's decisions."""
-
-    def __init__(self):
-        self.samples: list[dict] = []
-        self.unlabeled = 0
-        self.unlabeled_by: dict[str, int] = {}     # "<kind> <archetype>" of each miss
-        self.heldout = False
-        self.episode = -1
-
-    def factory(self, eng, bm, seed):
-        def rank(idx, archetype, actions):
-            if not any(a.legal for a in actions):
-                return []            # nothing to choose: the engine falls back whatever we say
-            want = eng.npc_heuristic_macro_action(bm, idx)
-            hit = next((i for i, a in enumerate(actions)
-                        if a.legal and arena.same_macro(a, want)), DEFER)
-            if hit == DEFER:
-                self.unlabeled += 1
-                key = f"{F.KIND_NAMES[int(want.kind)]} {F.ARCH_NAMES[int(archetype)]}"
-                self.unlabeled_by[key] = self.unlabeled_by.get(key, 0) + 1
-            s = F.featurize(eng, bm, idx, archetype, actions)
-            s.update(label=hit, heldout=self.heldout, episode=self.episode, agent=int(idx))
-            self.samples.append(s)
-            return [] if hit == DEFER else [hit]
-        return rank
-
-    def arrays(self) -> dict:
-        S = self.samples
-
-        def off(key):
-            return np.concatenate([[0], np.cumsum([len(s[key]) for s in S])]).astype(np.int64)
-
-        def cat(key, dim, dtype):
-            return (np.concatenate([s[key] for s in S]).astype(dtype) if S
-                    else np.zeros((0,) + dim, dtype=dtype))
-        return {"tokens": cat("tokens", (F.TOKEN_DIM,), np.float32), "tok_off": off("tokens"),
-                "map": np.array([s["map"] for s in S], dtype=np.float32).reshape(-1, F.MAP_DIM),
-                "arch": np.array([s["arch"] for s in S], dtype=np.int64),
-                "cand": cat("cand", (F.CAND_DIM,), np.float32), "cand_off": off("cand"),
-                "cand_target": cat("cand_target", (), np.int64),
-                "legal": cat("legal", (), bool),
-                "label": np.array([s["label"] for s in S], dtype=np.int64),
-                "heldout": np.array([s["heldout"] for s in S], dtype=bool),
-                "episode": np.array([s["episode"] for s in S], dtype=np.int64),
-                "agent": np.array([s["agent"] for s in S], dtype=np.int64)}
+def record(out: str, episodes: int, *, base_seed: int = 1, jobs: int = 1,
+           round_cap: int | None = None, quiet: bool = False) -> str:
+    """Record ``episodes`` l4-macro arena encounters (both splits) as a batch; its directory.
+    ``out``: a bare name goes under ``experiments/``, a path is used as is."""
+    import contextlib
+    import io
+    import arena
+    argv = ["run", "--episodes", str(episodes), "--jobs", str(jobs), "--seed", str(base_seed),
+            "--split", "any", "--npc-policy", "l4-macro", "--record", out,
+            "--round-cap", str(round_cap if round_cap is not None else arena.ROUND_CAP)]
+    sink = io.StringIO() if quiet else None
+    with contextlib.redirect_stdout(sink) if quiet else contextlib.nullcontext():
+        arena.main(argv)
+    return es.batch_dir_for(out)
 
 
-def record_shard(job: dict) -> dict:
-    """Episodes ``k0 … k1-1`` of a run → one shard in ``job['out']``."""
-    rec = Recorder()
-    outcomes = []
-    for k in range(job["k0"], job["k1"]):
-        sc = arena.scenario_for_split(job["base_seed"], k, "any")
-        seed = job["base_seed"] * 7919 + k
-        rec.heldout, rec.episode = sc.split == "heldout", k
-        out = arena.run_episode(sc, seed, "l4-macro", "Heuristic", round_cap=job["round_cap"],
-                                policy_factory=rec.factory)
-        outcomes.append({"episode": k, "split": sc.split, "winner": out["winner"],
-                         "reason": out["reason"], "rounds": out["rounds"]})
-    path = os.path.join(job["out"], f"shard_{job['k0']:06d}.npz")
-    meta = {"feature_version": F.FEATURE_VERSION, "base_seed": job["base_seed"],
-            "k0": job["k0"], "k1": job["k1"], "unlabeled": rec.unlabeled,
-            "unlabeled_by": rec.unlabeled_by,
-            "samples": len(rec.samples), "outcomes": outcomes}
-    np.savez_compressed(path, meta=np.array(json.dumps(meta)), **rec.arrays())
-    return {"path": path, "samples": len(rec.samples), "unlabeled": rec.unlabeled,
-            "unlabeled_by": rec.unlabeled_by}
+def _flat(col, dtype) -> np.ndarray:
+    """A list column's values, flattened, as numpy."""
+    arr = col.combine_chunks() if hasattr(col, "combine_chunks") else col
+    return arr.flatten().to_numpy(zero_copy_only=False).astype(dtype, copy=False)
 
 
-def _worker_init():
-    arena.arena()
+class Decisions:
+    """Every ``features`` row of one or more batches, concatenated in encounter / turn / call
+    order; ``sample(i)`` gives one decision back as ``features.featurize`` produced it."""
 
+    def __init__(self, batches):
+        dirs = [batches] if isinstance(batches, str) else list(batches)
+        dirs = [es.batch_dir_for(d) for d in dirs]
+        for d in dirs:
+            v = es.read_manifest(d).get("feature_version")
+            if v != F.FEATURE_VERSION:
+                raise ValueError(f"batch {d}: feature version {v} != {F.FEATURE_VERSION}; "
+                                 "re-record the dataset")
+        ds = es.open_batches(dirs, features=True)
+        enc = ds["encounters"].to_table(columns=["encounter_id", "batch", "index", "split",
+                                                 "episode"]).to_pylist()
+        order = {e["encounter_id"]: (e["batch"], e["index"]) for e in enc}
+        split = {e["encounter_id"]: e["split"] for e in enc}
+        episode = {e["encounter_id"]: e["episode"] for e in enc}
+        t = ds["features"].to_table(columns=list(_COLUMNS))
+        keys = [(order[e], int(tu), int(c)) for e, tu, c in
+                zip(t["encounter_id"].to_pylist(), t["turn"].to_pylist(), t["call"].to_pylist())]
+        idx = sorted(range(len(keys)), key=keys.__getitem__)
+        t = t.take(idx)
+        if t.num_rows == 0:
+            raise ValueError(f"no features rows in {dirs}: record an l4-macro arm")
+        eids = t["encounter_id"].to_pylist()
 
-def write(out: str, episodes: int, *, base_seed: int = 1, jobs: int = 1,
-          round_cap: int = arena.ROUND_CAP, per_shard: int = EPISODES_PER_SHARD):
-    """Record ``episodes`` episodes into ``out``; yields each shard's summary as it lands."""
-    os.makedirs(out, exist_ok=True)
-    work = [{"base_seed": base_seed, "k0": k, "k1": min(episodes, k + per_shard),
-             "round_cap": round_cap, "out": out} for k in range(0, episodes, per_shard)]
-    if jobs <= 1:
-        for j in work:
-            yield record_shard(j)
-        return
-    import multiprocessing as mp
-    with mp.get_context("spawn").Pool(jobs, initializer=_worker_init) as pool:
-        yield from pool.imap_unordered(record_shard, work)
+        def col(name, dtype):
+            return t[name].to_numpy().astype(dtype)
 
-
-# ── Reading ─────────────────────────────────────────────────────────────────
-
-class Shards:
-    """Every shard in a directory, concatenated; ``sample(i)`` gives one decision back."""
-
-    def __init__(self, path: str):
-        files = sorted(f for f in os.listdir(path) if f.startswith("shard_") and f.endswith(".npz"))
-        if not files:
-            raise FileNotFoundError(f"no shard_*.npz in {path}")
-        parts = [np.load(os.path.join(path, f)) for f in files]
-        self.meta = [json.loads(str(p["meta"])) for p in parts]
-        for m in self.meta:
-            if m["feature_version"] != F.FEATURE_VERSION:
-                raise ValueError(f"shard feature version {m['feature_version']} != "
-                                 f"{F.FEATURE_VERSION}; re-record the dataset")
-
-        def joined(key):
-            return np.concatenate([p[key] for p in parts])
-
-        def offsets(key):
-            out, base = [np.zeros(1, dtype=np.int64)], 0
-            for p in parts:
-                o = p[key]
-                out.append(o[1:] + base)
-                base += int(o[-1])
-            return np.concatenate(out)
-        self.tokens, self.tok_off = joined("tokens"), offsets("tok_off")
-        self.cand, self.cand_off = joined("cand"), offsets("cand_off")
-        self.cand_target, self.legal = joined("cand_target"), joined("legal")
-        self.map, self.arch, self.label = joined("map"), joined("arch"), joined("label")
-        self.heldout, self.episode = joined("heldout"), joined("episode")
-        self.agent = joined("agent")
+        def off(counts):
+            return np.concatenate([[0], np.cumsum(counts)]).astype(np.int64)
+        self.encounter_id = np.array(eids, dtype=object)
+        self.turn, self.call = col("turn", np.int64), col("call", np.int64)
+        self.agent = col("actor", np.int64)
+        self.arch, self.label = col("archetype", np.int64), col("label", np.int64)
+        self.want_kind = np.array(t["want_kind"].to_pylist(), dtype=object)
+        self.tokens = _flat(t["tokens"], np.float32).reshape(-1, F.TOKEN_DIM)
+        self.tok_off = off(col("n_tokens", np.int64))
+        self.map = _flat(t["map"], np.float32).reshape(-1, F.MAP_DIM)
+        self.cand = _flat(t["cand"], np.float32).reshape(-1, F.CAND_DIM)
+        self.cand_off = off(col("n_cand", np.int64))
+        self.cand_target = _flat(t["cand_target"], np.int64)
+        self.legal = _flat(t["legal"], bool)
+        self.heldout = np.array([split[e] == "heldout" for e in eids], dtype=bool)
+        self.episode = np.array([episode[e] if episode[e] is not None else -1 for e in eids],
+                                dtype=np.int64)
 
     def __len__(self) -> int:
         return len(self.label)
@@ -183,31 +127,32 @@ class Shards:
         row = self.cand[self.cand_off[i] + self.label[i]]
         return int(np.argmax(row[:F.KIND_COUNT]))
 
+    def summary(self) -> dict:
+        """Sample and Defer counts; Defers by Level 4's wanted kind and archetype."""
+        by: dict[str, int] = {}
+        for k, a in zip(self.want_kind[self.label == DEFER], self.arch[self.label == DEFER]):
+            key = f"{k} {F.ARCH_NAMES[int(a)]}"
+            by[key] = by.get(key, 0) + 1
+        n, miss = len(self), int((self.label == DEFER).sum())
+        return {"samples": n, "heldout": int(self.heldout.sum()), "deferred": miss,
+                "defer_share": round(miss / max(1, n), 4),
+                "deferred_by": dict(sorted(by.items(), key=lambda kv: -kv[1]))}
+
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Record Level 4 behaviour-cloning shards.")
-    ap.add_argument("--out", required=True)
+    ap = argparse.ArgumentParser(description="Record a Level 4 behaviour-cloning batch.")
+    ap.add_argument("--out", required=True, help="batch: a bare name goes under experiments/")
     ap.add_argument("--episodes", type=int, default=1000)
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--round-cap", type=int, default=arena.ROUND_CAP)
-    ap.add_argument("--per-shard", type=int, default=EPISODES_PER_SHARD)
+    ap.add_argument("--round-cap", type=int, default=None)
     a = ap.parse_args(argv)
-    out = os.path.abspath(a.out)
+    out = a.out if os.sep not in a.out else os.path.abspath(a.out)
     t0 = time.perf_counter()
-    n = miss = 0
-    by: dict[str, int] = {}
-    for r in write(out, a.episodes, base_seed=a.seed, jobs=a.jobs, round_cap=a.round_cap,
-                   per_shard=a.per_shard):
-        n += r["samples"]
-        miss += r["unlabeled"]
-        for k, v in r["unlabeled_by"].items():
-            by[k] = by.get(k, 0) + v
-        print(f"{os.path.basename(r['path'])}: {r['samples']} samples, "
-              f"{r['unlabeled']} unlabeled  (total {n})", flush=True)
-    print(json.dumps({"samples": n, "deferred": miss, "defer_share": round(miss / max(1, n), 4),
-                      "unlabeled_by": dict(sorted(by.items(), key=lambda kv: -kv[1])),
-                      "wall_s": round(time.perf_counter() - t0, 1), "out": out}, indent=2))
+    path = record(out, a.episodes, base_seed=a.seed, jobs=a.jobs, round_cap=a.round_cap)
+    info = Decisions(path).summary()
+    info.update(wall_s=round(time.perf_counter() - t0, 1), out=path)
+    print(json.dumps(info, indent=2))
     return 0
 
 

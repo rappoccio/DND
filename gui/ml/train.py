@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Behaviour cloning of Level 4 (NPC_LEARNING_PLAN.md Step 6).
 
-Trains ``model.EntityPolicy`` on ``dataset.py`` shards with cross-entropy over each
+Trains ``model.EntityPolicy`` on a recorded batch's decisions (``dataset.Decisions``) with cross-entropy over each
 decision's legal candidates. Samples from held-out scenarios are never trained on; after
 every epoch the held-out top-1 agreement (the gate's first number) is measured, and the
 best epoch's weights are kept.
 
 CLI (in the container):
-    python3 gui/ml/train.py --data ml_runs/bc_data --out ml_runs/bc.pt --epochs 12
+    python3 gui/ml/train.py --data bc_data --out ml_runs/bc.pt --epochs 12   # experiments/bc_data
 """
 
 from __future__ import annotations
@@ -28,16 +28,16 @@ if _GUI not in sys.path:
 
 from ml import features as F               # noqa: E402
 from ml import model as Mdl                # noqa: E402
-from ml.dataset import Shards              # noqa: E402
+from ml.dataset import Decisions           # noqa: E402
 
 
-def batches(data: Shards, rows: np.ndarray, size: int):
+def batches(data: Decisions, rows: np.ndarray, size: int):
     for i in range(0, len(rows), size):
         yield Mdl.collate([data.sample(int(j)) for j in rows[i:i + size]])
 
 
 @torch.no_grad()
-def evaluate(net, data: Shards, rows: np.ndarray, size: int = 512) -> dict:
+def evaluate(net, data: Decisions, rows: np.ndarray, size: int = 512) -> dict:
     """Top-1 agreement with the label over ``rows``, overall and by label kind / archetype."""
     net.eval()
     hits = np.zeros(len(rows), dtype=bool)
@@ -57,7 +57,7 @@ def evaluate(net, data: Shards, rows: np.ndarray, size: int = 512) -> dict:
             "by_kind": by(kinds, F.LABEL_NAMES), "by_archetype": by(archs, F.ARCH_NAMES)}
 
 
-def train(data: Shards, out: str, *, epochs: int = 12, batch: int = 256, lr: float = 3e-4,
+def train(data: Decisions, out: str, *, epochs: int = 12, batch: int = 256, lr: float = 3e-4,
           seed: int = 0, d: int = 128, layers: int = 4, heads: int = 4, ff: int = 256,
           log=print) -> dict:
     torch.manual_seed(seed)
@@ -103,8 +103,9 @@ def train(data: Shards, out: str, *, epochs: int = 12, batch: int = 256, lr: flo
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Behaviour-clone Level 4 from dataset shards.")
-    ap.add_argument("--data", required=True)
+    ap = argparse.ArgumentParser(description="Behaviour-clone Level 4 from a recorded batch.")
+    ap.add_argument("--data", required=True, action="append",
+                    help="a recorded l4-macro batch (repeatable; a bare name is under experiments/)")
     ap.add_argument("--out", required=True, help="checkpoint path (.pt)")
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--batch", type=int, default=256)
@@ -118,7 +119,7 @@ def main(argv=None) -> int:
         torch.set_num_threads(a.threads)
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    best = train(Shards(os.path.abspath(a.data)), out, epochs=a.epochs, batch=a.batch, lr=a.lr,
+    best = train(Decisions(a.data), out, epochs=a.epochs, batch=a.batch, lr=a.lr,
                  seed=a.seed, d=a.d, layers=a.layers)
     print(json.dumps({k: v for k, v in best.items() if k != "history"}, indent=2))
     return 0

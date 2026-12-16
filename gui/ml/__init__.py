@@ -2,7 +2,7 @@
 its training loops (behaviour cloning, PPO), and the policy that runs a checkpoint in the arena.
 
     features.py   one decision → arrays (entity tokens, map token, archetype, candidates)
-    dataset.py    arena episodes under Level 4's own labels → npz shards
+    dataset.py    Level 4's labelled decisions, read from a recorded l4-macro batch
     model.py      the entity transformer that scores candidate macro-actions
     train.py      behaviour cloning on the shards; held-out top-1 agreement
     policy.py     a checkpoint as an arena / engine policy (set_npc_policy)

@@ -473,8 +473,15 @@ class Arena:
         t0 = time.perf_counter()
         bm, eng = self.load_board(scenario.map, scenario.terrain, seed)
         npc_rank = None
+        features = None
+        fight = None
         if policy_factory is not None:
             npc_rank = policy_factory(eng, bm, seed)
+        elif record and npc_policy == "l4-macro":
+            # E6 / E18: a recorded l4-macro arm also keeps each decision's features and label.
+            features = []
+            npc_rank = l4_label_policy(eng, bm, features,
+                                       turn_of=lambda: fight.turns - 1 if fight else -1)
         elif npc_policy in MACRO_POLICIES:
             npc_rank = MACRO_POLICIES[npc_policy](eng, bm, seed)
         pc_rank = pc_policy_factory(eng, bm, seed) if pc_policy_factory is not None else None
@@ -487,7 +494,6 @@ class Arena:
                        if int(a.get("faction", 0)) == PC_FACTION and a.get("pc_script")}
         pc_policy_name = ("level4" if pc_rank is None else
                           os.path.basename(pc_model) if pc_model else "policy")
-        fight = None
         if scripts:
             pc_rank = script_policy(eng, bm, scripts, round_of=lambda: fight.round_num if fight else 0)
             pc_policy_name = "level4+script"
@@ -532,7 +538,7 @@ class Arena:
             self.last_record = {"record": eng.encounter_record(),
                                 "completeness": eng.record_completeness(),
                                 "creatures": _creature_rows(eng, bm, agents, scenario.meta),
-                                "decisions": fight.decisions}
+                                "decisions": fight.decisions, "features": features}
         outcome.update({"scenario_hash": scenario.hash, "split": scenario.split,
                         "seed": int(seed), "npc_policy": npc_policy, "pc_mode": pc_mode,
                         "pc_policy": pc_policy_name,
@@ -573,6 +579,33 @@ def random_macro_policy(eng, bm, seed: int):
         legal = [i for i, a in enumerate(actions) if a.legal]
         rng.shuffle(legal)
         return legal
+    return rank
+
+
+def l4_label_policy(eng, bm, rows: list, turn_of=lambda: -1):
+    """``l4_macro_policy``, keeping each decision as a ``features`` row (Step 5d.5, E6 / E18):
+    ``ml.features.featurize``'s arrays plus Level 4's label, the index of its choice among the
+    candidates. A choice no legal candidate matches (e.g. Simple with no enemy it can target)
+    is labelled Defer (-1), and the turn goes to the Step 4 chain as under ``l4-macro``. A
+    decision with no legal candidate is not kept. The engine is asked exactly what
+    ``l4_macro_policy`` asks it (featurizing only reads), so the fight is the same."""
+    from ml import features as F               # numpy only; torch stays unloaded
+
+    def rank(idx, archetype, actions):
+        want = eng.npc_heuristic_macro_action(bm, idx)
+        pick = [i for i, a in enumerate(actions) if same_macro(a, want)][:1]
+        if any(a.legal for a in actions):
+            label = next((i for i in pick if actions[i].legal), -1)
+            s = F.featurize(eng, bm, idx, archetype, actions)
+            turn = int(turn_of())
+            call = sum(1 for r in reversed(rows) if r["turn"] == turn) if rows else 0
+            rows.append({"turn": turn, "call": call, "actor": int(idx),
+                         "archetype": int(s["arch"]), "label": label,
+                         "want_kind": F.KIND_NAMES[int(want.kind)],
+                         "n_tokens": len(s["tokens"]), "tokens": s["tokens"], "map": s["map"],
+                         "n_cand": len(s["cand"]), "cand": s["cand"],
+                         "cand_target": s["cand_target"], "legal": s["legal"]})
+        return pick
     return rank
 
 
@@ -1100,7 +1133,7 @@ def _episode_job(job: dict) -> dict:
             encounter_id=out["encounter_id"], batch=job["record"], index=index,
             episode=job["k"], arm=job.get("arm") or job["npc_policy"], model=job.get("model"),
             scenario=sc, outcome=out, record=rec["record"], creatures=rec["creatures"],
-            decisions=rec["decisions"])
+            decisions=rec["decisions"], features=rec["features"])
     out["wall_s"] = round(time.perf_counter() - t0, 4)
     out["scenario"] = sc.meta
     return out
