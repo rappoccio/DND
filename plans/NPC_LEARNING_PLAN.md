@@ -34,7 +34,10 @@ combat, stored as Parquet, from which statistics are computed and Step 6's targe
 agreed in a grilling session 2026-12-15; **FROZEN 2026-12-15** after the user's review. Order
 now **5d → Step 6 training/gate → Step 7**. Analysis (a matplotlib reader GUI) is a separate plan.
 **Step 5d complete 2026-12-15** (37ac05c, E20 682efcc). **Step 6 trained and gated 2026-12-15:
-PASS** (top-1 94.2%, win rate −1.5 pts vs Level 4); next is Step 7 PPO training.
+PASS** (top-1 94.2%, win rate −1.5 pts vs Level 4); **Re-recorded 2026-12-16 at b7c17d6** (Sleep per SRD 5.2, Prone recorded, real Monk unarmed
+strikes): `experiments/bc_l4macro_6k_b7c/`. **Decided (user, 2026-12-16): Step 6 is retrained and
+re-gated on that batch before Step 7**, and PPO starts from the retrained weights, not from
+`bc_l4macro_6k.pt`. Before that, the separate human-readable analysis work (E19) comes first.
 
 ---
 
@@ -1386,7 +1389,14 @@ Record-only: no die changes, golden unchanged.
     Heal) are where it disagrees.
   - Artifacts (gitignored): `experiments/bc_l4macro_6k/` (batch), `experiments/bc_l4macro_6k.pt`,
     `experiments/bc_l4macro_6k.gate.json`. Wall time for the gate: 9.8 min.
-  - Next: Step 7 PPO from these weights.
+  - ~~Next: Step 7 PPO from these weights.~~ Superseded 2026-12-16, see the next entry.
+- **Retrain on the b7c17d6 batch (decided 2026-12-16, user; not yet run).** The batch above
+  predates b7c17d6 (Sleep in two stages, Prone recorded, engine-built Unarmed Strike), so its
+  labels no longer match the engine. Re-recorded with the same command and seed as
+  `experiments/bc_l4macro_6k_b7c/` (6000 episodes; NPC wins 955 / PC 4834 / draws 211, vs
+  1055 / 4702 / 243 before). Step 6 is retrained and re-gated on it (same `train.py` / `gate.py`
+  commands with `bc_l4macro_6k_b7c`), and Step 7 starts from those weights. Order: human-readable
+  analysis of the records first (E19's separate plan), then this retrain, then Step 7.
 
 ### Step 7 — Reinforcement learning (PPO)
 - Start from the Step 6 weights. Reward: +1 win / −1 loss / 0 draw, plus a small
