@@ -309,6 +309,8 @@ test_scripts = [
     "test_gui_record.py",
     # Step 5d.4: the encounter printer (tools/print_encounter.py, E16).
     "test_print_encounter.py",
+    # PC_STATS_VIEWER_PLAN.md V1: the per-PC stat catalogue and bins (analysis/metrics.py).
+    "test_analysis_metrics.py",
     # Step 3b: generated parties (gui/party_gen.py, gui/pc_templates.json).
     "test_party_gen.py",
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.
