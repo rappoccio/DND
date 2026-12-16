@@ -183,3 +183,19 @@ Initiative tracker · New Dungeon · Spell scrolls · More species · College of
 lair · Enspelled items.
 
 Not archived: App refactor (A9 still a [decide] item in section 1).
+
+---
+
+## 5. Outstanding bugs
+
+Found along the way and not fixed. A fix to either is an NPC learning plan amendment (E20+),
+since both touch the RNG stream and so the determinism golden.
+
+- **[code] Portent planner rolls from the game RNG.** The automated Diviner's planner
+  (`npcArmPortent`, `gui/combat_wizard.cpp`) estimates targets' saves through `saveModFor`,
+  which rolls a Bless/Bane d4 from the game RNG during planning. The plan's estimate consumes
+  real dice; the encounter recorder logs it as an `other` roll, "Portent estimate". Found in
+  NPC learning Step 5d.1, 2026-12-15.
+- **[code] Death saves add the CON modifier.** `rollDeathSave` (`gui/combat_turn.cpp`) and the
+  death save in `beginTurn` add CON, but a Death Saving Throw takes no ability modifier
+  (SRD 5.2). Found in NPC learning Step 5d.1, 2026-12-15.

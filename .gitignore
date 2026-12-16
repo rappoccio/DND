@@ -32,3 +32,6 @@ sim_trace.jsonl
 
 # NPC_LEARNING_PLAN.md Step 6+: datasets, checkpoints and reports from gui/ml (regenerable).
 ml_runs/
+
+# NPC_LEARNING_PLAN.md Step 5d: encounter-record batches (Parquet + manifest, regenerable).
+experiments/

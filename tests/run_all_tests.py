@@ -302,6 +302,8 @@ test_scripts = [
     "test_arena.py",
     # Step 5d.1: the encounter record's C++ recorder (every die on the record, E12/E13).
     "test_encounter_record.py",
+    # Step 5d.2: the Parquet batch writer, manifest and reader (gui/encounter_store.py).
+    "test_encounter_store.py",
     # Step 3b: generated parties (gui/party_gen.py, gui/pc_templates.json).
     "test_party_gen.py",
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.

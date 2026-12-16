@@ -325,6 +325,7 @@ class Arena:
         rpg.set_battlemap_verbose(False)          # no per-board / per-turn console chatter
         self._mobs: MobPool | None = None
         self._parties: dict[str, list] = {}
+        self.last_record: dict | None = None
 
     def close(self):
         shutil.rmtree(self._tmp, ignore_errors=True)
@@ -417,6 +418,9 @@ class Arena:
         _unique_names(party + mob_agents)
         spent = sum(xp.cr_to_xp(self.mobs.bestiary.mobs[a["base_name"]]["meta"]["cr"])
                     for a in mob_agents)
+        roles = {n: r for _, n, r in self.mobs.entries}
+        mob_cr = [str(self.mobs.bestiary.mobs[a["base_name"]]["meta"]["cr"]) for a in mob_agents]
+        mob_role = [roles.get(a["base_name"]) for a in mob_agents]
         for a in mob_agents:
             a.pop("base_name", None)
         for a in party:
@@ -424,7 +428,9 @@ class Arena:
         meta = {"scenario_seed": int(scenario_seed), "party_source": source,
                 "party": party_makeup(party),
                 "party_level": level, "difficulty": difficulty, "xp_budget": budget,
-                "xp_spent": spent, "mob_mix": mix, "mobs": [a["name"] for a in mob_agents]}
+                "xp_spent": spent, "mob_mix": mix, "mobs": [a["name"] for a in mob_agents],
+                # 5d.2: the creatures table's CR and role (meta is not in the scenario hash)
+                "mob_cr": mob_cr, "mob_role": mob_role}
         if generated:
             meta["generated_party"] = generated
         return Scenario(map=map_path, terrain=terrain, agents=party + mob_agents, meta=meta)
@@ -434,14 +440,18 @@ class Arena:
                     pc_mode: str = "Heuristic", *, trace_path: str | None = None,
                     round_cap: int = ROUND_CAP, model: str | None = None,
                     policy_factory=None, pc_model: str | None = None,
-                    pc_policy_factory=None) -> dict:
+                    pc_policy_factory=None, record: bool = False) -> dict:
         """``model``: the checkpoint a ``bc`` / ``ppo`` policy runs. ``policy_factory``: a
         factory (engine, battle map, seed) -> rank installed in place of ``npc_policy``'s own;
         the name still sets the NPCs' level and is what the outcome records.
 
         ``SelfPlay`` needs a PC policy: ``pc_model`` (a checkpoint, run greedily) or
         ``pc_policy_factory``. The PCs then run at Level 5 and the engine's one policy slot
-        holds a dispatcher that hands each decision to its own side's rank."""
+        holds a dispatcher that hands each decision to its own side's rank.
+
+        ``record``: the engine records the fight (Step 5d); ``self.last_record`` then holds
+        ``{"record", "creatures", "decisions"}`` for ``encounter_store.encounter_tables``.
+        Recording draws nothing from the RNG, so the fight is the same either way (E13)."""
         if npc_policy not in NPC_POLICIES:
             raise ValueError(f"unknown npc_policy {npc_policy!r} ({sorted(NPC_POLICIES)})")
         if pc_mode not in PC_MODES:
@@ -498,6 +508,10 @@ class Arena:
         self.load_agents(agents)
         t_loaded = time.perf_counter()
         fight = _Fight(self.app, eng, bm, round_cap)
+        self.last_record = None
+        if record:
+            eng.record_start(bm)
+            fight.recording = True
         trace = None
         if trace_path:
             trace = sim_trace.TraceWriter(
@@ -510,6 +524,12 @@ class Arena:
                        "manual_grid": self.app._manual_grid})
             fight.trace = trace
         outcome = fight.run()
+        if record:
+            eng.record_stop(bm)
+            self.last_record = {"record": eng.encounter_record(),
+                                "completeness": eng.record_completeness(),
+                                "creatures": _creature_rows(eng, bm, agents, scenario.meta),
+                                "decisions": fight.decisions}
         outcome.update({"scenario_hash": scenario.hash, "split": scenario.split,
                         "seed": int(seed), "npc_policy": npc_policy, "pc_mode": pc_mode,
                         "pc_policy": pc_policy_name,
@@ -767,6 +787,8 @@ class _Fight:
         self.turns = 0
         self.reactions = 0
         self._nagents = len(bm.placed_agents)
+        self.recording = False             # Step 5d: the engine records; keep rounds + decisions
+        self.decisions: list[dict] = []
 
     # logging: the engine's logger, drained into the trace (no console, no files)
     def _flush(self):
@@ -870,6 +892,8 @@ class _Fight:
             if idx < len(bm.placed_agents) and bm.placed_agents[idx].conditions.hidden:
                 eng.check_hidden_agent_detection(bm, idx, True)
             events = eng.take_npc_visual_events()
+            if self.recording:
+                self._note_decision(idx, eng.last_npc_decision())
             if self.trace is not None:
                 self.trace.set_decision(eng.last_npc_decision())
                 if events:
@@ -880,6 +904,17 @@ class _Fight:
             if not self._resolve_parks(status):
                 return False
         return False
+
+    def _note_decision(self, idx: int, d) -> None:
+        """The turn's decision row (a resume reports its launch's again: the last one wins).
+        ``turn`` is the turn's ordinal in the fight, which is the recorder's turn index."""
+        row = _decision_row(self.turns - 1, idx, d)
+        if row is None:
+            return
+        if self.decisions and self.decisions[-1]["turn"] == row["turn"]:
+            self.decisions[-1] = row
+        else:
+            self.decisions.append(row)
 
     def _advance(self) -> bool:
         """``_advance_turn``: the next living combatant, the round tick, the previous turn's
@@ -902,6 +937,8 @@ class _Fight:
             eng.drop_concentration(bm, idx)
         if self.turn_idx < prev_turn:
             self.round_num += 1
+            if self.recording:
+                eng.record_round(self.round_num)
             bm.tick_dm_terrain_effects()
         eng.end_turn(bm, prev_idx)
         self._flush()
@@ -938,6 +975,8 @@ class _Fight:
     def run(self) -> dict:
         bm, eng = self.bm, self.eng
         self._trace_n = self._nagents
+        if self.recording:
+            eng.record_round(0)
         self.order = list(eng.roll_initiative(bm))
         if self.order:
             self._spawn_companions()
@@ -978,6 +1017,53 @@ class _Fight:
                 "hp_frac": {SIDES[f]: self._hp_frac(f) for f in SIDES}}
 
 
+# ── Encounter-record rows (Step 5d.2) ───────────────────────────────────────
+
+def _decision_row(turn: int, idx: int, d) -> dict | None:
+    """An ``rpg.NpcDecision`` as a ``decisions`` row; None when the turn decided nothing."""
+    if d is None or d.agent_idx < 0:
+        return None
+    row = {"turn": turn, "actor": idx, "level": int(d.level), "archetype": d.archetype.name,
+           "rung": d.rung.name, "strategy": d.strategy.name, "macro_kind": None,
+           "macro_target": None, "macro_cell": None, "macro_spell": None,
+           "macro_feature": None, "macro_text": None,
+           "buffs": [str(b.name) for b in (getattr(d, "buffs", []) or [])]}
+    if getattr(d, "has_macro", False):
+        m = d.macro
+        row.update(macro_kind=m.kind.name, macro_target=int(m.target_agent),
+                   macro_cell=(int(m.target_cell.col), int(m.target_cell.row)),
+                   macro_spell=int(m.spell_idx), macro_feature=int(getattr(m, "feature", -1)),
+                   macro_text=str(d.macro_text))
+    return row
+
+
+def _creature_rows(eng, bm, agents: list, meta: dict) -> list[dict]:
+    """The encounter's roster, one row per placed creature (summons included, ``spawned``)."""
+    mob_cr = dict(zip(meta.get("mobs", []), meta.get("mob_cr", [])))
+    mob_role = dict(zip(meta.get("mobs", []), meta.get("mob_role", [])))
+    rows = []
+    for i, pt in enumerate(bm.placed_agents):
+        a = agents[i] if i < len(agents) else None
+        pc = a is not None and int(a.get("faction", 0)) == PC_FACTION and not _is_npc(a)
+        build = (a or {}).get("pc_build") or {}
+        try:
+            archetype = eng.npc_classify_archetype(bm, i).name
+        except Exception:
+            archetype = None
+        rows.append({
+            "agent": i, "name": pt.name, "side": SIDES.get(pt.faction, str(pt.faction)),
+            "spawned": a is None, "summon": pt.summon_spell or None,
+            "class_text": sim_trace.class_text(a) if pc else None,
+            "level": sim_trace.char_level(a) if pc else None,
+            "subclass": build.get("subclass"),
+            "species": ((a or {}).get("stats") or {}).get("species") if pc else None,
+            "cr": mob_cr.get(pt.name), "archetype": archetype,
+            "role": build.get("role") or mob_role.get(pt.name),
+            "start": (int(a["col"]), int(a["row"])) if a is not None else None,
+            "max_hp": int(pt.stats.hp_max), "ac": int(pt.stats.base_ac)})
+    return rows
+
+
 # ── Module-level entry points ───────────────────────────────────────────────
 
 _ARENA: Arena | None = None
@@ -1014,8 +1100,12 @@ def scenario_for_split(base_seed: int, k: int, split: str | None, **kw) -> Scena
     raise RuntimeError(f"no {split} scenario found for episode {k}")
 
 
+_WORKER_ID = 0                         # this process's part number in a recorded batch
+
+
 def _episode_job(job: dict) -> dict:
-    """One batch episode: scenario k, combat seed k, a trace when sampled."""
+    """One batch episode: scenario k, combat seed k, a trace when sampled. With ``record``
+    (a batch name), the encounter's Arrow tables ride back under ``_tables``."""
     sc = scenario_for_split(job["base_seed"], job["k"], job["split"],
                             maps=job.get("maps"), parties=job.get("parties"))
     seed = job["base_seed"] * 7919 + job["k"]
@@ -1025,14 +1115,32 @@ def _episode_job(job: dict) -> dict:
     t0 = time.perf_counter()
     out = run_episode(sc, seed, job["npc_policy"], job["pc_mode"], trace_path=trace_path,
                       round_cap=job["round_cap"], model=job.get("model"),
-                      pc_model=job.get("pc_model"))
+                      pc_model=job.get("pc_model"), record=bool(job.get("record")))
     out["episode"] = job["k"]
+    if job.get("arm"):
+        out["arm"] = job["arm"]
+    if job.get("record"):
+        import encounter_store
+        rec = arena().last_record
+        index = job["index"]
+        out["encounter_id"] = f"{job['record']}:{index}"
+        out["_worker"] = _WORKER_ID
+        out["_tables"] = encounter_store.encounter_tables(
+            encounter_id=out["encounter_id"], batch=job["record"], index=index,
+            episode=job["k"], arm=job.get("arm") or job["npc_policy"], model=job.get("model"),
+            scenario=sc, outcome=out, record=rec["record"], creatures=rec["creatures"],
+            decisions=rec["decisions"])
     out["wall_s"] = round(time.perf_counter() - t0, 4)
     out["scenario"] = sc.meta
     return out
 
 
-def _worker_init():
+def _worker_init(counter=None):
+    global _WORKER_ID
+    if counter is not None:
+        with counter.get_lock():
+            _WORKER_ID = counter.value
+            counter.value += 1
     arena()
 
 
@@ -1043,7 +1151,9 @@ def run_batch(jobs: list[dict], n_procs: int):
             yield _episode_job(j)
         return
     import multiprocessing as mp
-    with mp.get_context("spawn").Pool(n_procs, initializer=_worker_init) as pool:
+    ctx = mp.get_context("spawn")
+    counter = ctx.Value("i", 0)
+    with ctx.Pool(n_procs, initializer=_worker_init, initargs=(counter,)) as pool:
         yield from pool.imap(_episode_job, jobs)
 
 
@@ -1088,6 +1198,12 @@ def main(argv=None) -> int:
         p.add_argument("--trace-all", action="store_true", help="trace every episode")
         p.add_argument("--model", default=None, help="checkpoint for --npc-policy bc / ppo")
         p.add_argument("--pc-model", default=None, help="PC checkpoint for --pc-mode SelfPlay")
+        p.add_argument("--record", default=None, metavar="BATCH",
+                       help="record every encounter to a Parquet batch (Step 5d): a bare name "
+                            "goes under experiments/, a path is used as is")
+        p.add_argument("--arm", action="append", default=None, metavar="NAME[=POLICY[:MODEL]]",
+                       help="an arm (repeatable): every arm plays the same scenarios and seeds; "
+                            "POLICY defaults to NAME, MODEL to --model")
     a = ap.parse_args(argv)
     # Paths are the caller's, relative to where they ran; the Arena then works from gui/.
     a.out = os.path.abspath(a.out) if a.out else None
@@ -1105,11 +1221,23 @@ def main(argv=None) -> int:
             maps.append((_rel(m), _rel(terr) if os.path.exists(terr) else None))
     if a.trace_dir:
         os.makedirs(a.trace_dir, exist_ok=True)
+    arms = parse_arms(a.arm, a.npc_policy, a.model)
+    batch = batch_dir = writer = None
+    if a.record:
+        import encounter_store
+        batch_dir = encounter_store.batch_dir_for(a.record)
+        batch = os.path.basename(batch_dir.rstrip(os.sep))
+        if os.path.exists(os.path.join(batch_dir, "manifest.json")):
+            ap.error(f"batch {batch_dir} already exists")
+        writer = encounter_store.BatchWriter(batch_dir)
+    # Arms share scenario k and combat seed k (E1): one job per (episode, arm).
     jobs = [{"base_seed": a.seed, "k": k, "split": a.split, "maps": maps,
-             "parties": a.party, "npc_policy": a.npc_policy, "pc_mode": a.pc_mode,
+             "parties": a.party, "npc_policy": pol, "pc_mode": a.pc_mode,
              "round_cap": a.round_cap, "trace_dir": a.trace_dir, "trace_all": a.trace_all,
-             "model": a.model, "pc_model": a.pc_model}
-            for k in range(a.episodes)]
+             "model": model, "pc_model": a.pc_model,
+             "arm": name if a.arm else None, "record": batch,
+             "index": k * len(arms) + j}
+            for k in range(a.episodes) for j, (name, pol, model) in enumerate(arms)]
     out_f = None
     if a.out:
         os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
@@ -1118,11 +1246,14 @@ def main(argv=None) -> int:
     outs = []
     try:
         for o in run_batch(jobs, a.jobs):
+            if writer is not None:
+                writer.add(o.pop("_worker"), o.pop("_tables"))
             outs.append(o)
             if out_f:
                 out_f.write(json.dumps(o) + "\n")
                 out_f.flush()
-            print(f"ep {o['episode']:4d}  {o['split']:7s}  winner={str(o['winner']):4s} "
+            arm = f"{o['arm']:>8s} " if o.get("arm") else ""
+            print(f"ep {o['episode']:4d}  {arm}{o['split']:7s}  winner={str(o['winner']):4s} "
                   f"{o['reason']:9s} rounds={o['rounds']:2d} turns={o['turns']:3d} "
                   f"{o['wall_s']:.2f}s  {o['scenario']['difficulty']:8s} "
                   f"L{o['scenario']['party_level']} "
@@ -1132,8 +1263,36 @@ def main(argv=None) -> int:
     finally:
         if out_f:
             out_f.close()
-    print(json.dumps(_summary(outs, time.perf_counter() - t0, a.jobs), indent=2))
+        if writer is not None:
+            writer.close()
+    wall = time.perf_counter() - t0
+    summary = _summary(outs, wall, a.jobs)
+    if writer is not None:
+        encounter_store.write_manifest(
+            batch_dir, batch=batch, argv=sys.argv if argv is None else ["arena.py", *argv],
+            config={k: v for k, v in vars(a).items() if k not in ("arm",)},
+            arms={name: {"npc_policy": pol, "model": model} for name, pol, model in arms},
+            encounters=writer.encounters, wall_s=wall, extra={"summary": summary})
+        summary["batch"] = batch_dir
+    print(json.dumps(summary, indent=2))
     return 0
+
+
+def parse_arms(specs, npc_policy: str, model: str | None) -> list[tuple]:
+    """``--arm`` specs as (name, npc_policy, model); none given: one arm, the --npc-policy."""
+    if not specs:
+        return [(npc_policy, npc_policy, model)]
+    arms, seen = [], set()
+    for spec in specs:
+        name, _, rest = spec.partition("=")
+        pol, _, arm_model = (rest or name).partition(":")
+        if pol not in NPC_POLICIES:
+            raise SystemExit(f"--arm {spec}: unknown policy {pol!r} ({sorted(NPC_POLICIES)})")
+        if name in seen:
+            raise SystemExit(f"--arm {spec}: arm {name!r} given twice")
+        seen.add(name)
+        arms.append((name, pol, os.path.abspath(arm_model) if arm_model else model))
+    return arms
 
 
 if __name__ == "__main__":

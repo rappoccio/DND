@@ -1186,6 +1186,38 @@ Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+),
   (`npcArmPortent`) estimates saves through `saveModFor`, which rolls a target's Bless/Bane d4 from
   the game RNG during planning (recorded as `other` "Portent estimate"); (2) death saves add the CON
   modifier (`rollDeathSave` and `beginTurn`), but a Death Saving Throw has no ability modifier.
+  Both are listed in `plans/OPEN_ITEMS.md` §5, Outstanding bugs.
+
+**5d.2 as built (2026-12-15, 335/0, uncommitted):**
+- `gui/encounter_store.py`: fixed pyarrow schemas for every table (`RECORD_VERSION = 1`);
+  `encounter_tables()` turns one encounter into Arrow tables; `BatchWriter` writes
+  `<batch>/<table>/part-NNN.parquet` (zstd, a row group every 64 encounters); `write_manifest`
+  (E10: git SHA + dirty flag, the `.so` hash, the hash of every `gui/*.json`, `FEATURE_VERSION`,
+  `RECORD_VERSION`, argv, config, arms, run summary); `open_batches()` reads one or more batches
+  as pyarrow datasets, refuses mixed `RECORD_VERSION`s (and `FEATURE_VERSION`s with
+  `features=True`), and warns when SHA, `.so` or data hashes differ or a tree was dirty (E11).
+- **Tables written:** `encounters`, `creatures`, `turns`, `segments`, `rolls`, `modifiers`,
+  `replacements`, `damage`, `effects`, `decisions`. `decisions` holds one row per automated
+  turn (level, archetype, rung, strategy, the macro taken, buffs), from `last_npc_decision`.
+  **Not yet written:** `features`, and the decision's legal candidates + Level 4 label (E6).
+  Both go to 5d.5, where BC moves onto the record and `features.py` produces them.
+- **Arena:** `run_episode(..., record=True)` starts the recorder after the agents load, sets the
+  round (`record_round`) at the start and on each round tick, and leaves `{record, completeness,
+  creatures, decisions}` on `Arena.last_record`. CLI: `--record BATCH` (a bare name goes under
+  `experiments/`, now gitignored; it refuses a batch that already exists) and `--arm
+  NAME[=POLICY[:MODEL]]` (repeatable). Every arm plays scenario k with combat seed k (E1), and
+  `encounter_id` = `<batch>:<k·arms + arm>`. Workers build the Arrow tables, and the parent
+  writes one part per worker. Scenario meta gains `mob_cr` / `mob_role` (not part of the
+  scenario hash, so splits are unchanged).
+- **Test** `tests/test_encounter_store.py`: a recorded episode is the same fight, with zero
+  orphans; the recorder's turns equal the arena's turn ordinals (decision rows line up); a
+  two-arm batch on 1 and on 2 workers gives identical records, paired arms, and every roll and
+  turn on disk; the manifest carries its provenance; mixed record versions are refused and a
+  different SHA warns. Determinism golden unchanged.
+- **Throughput (E13)**, 3000 episodes × 16 jobs, two runs each: off 393k / 389k
+  encounters/hour, on 362k / 364k (**≈ 8% slower**). One core, 300 episodes: fight loop ≈ 10%
+  slower, end to end ≈ 1–2% (board loading is ~80% of an episode). Disk ≈ **4 KB per
+  encounter** (12 MB for 3000), so ~1.5 GB for an hour at 16 jobs.
 
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
