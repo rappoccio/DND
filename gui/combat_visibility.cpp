@@ -275,9 +275,12 @@ HideResult VisibilityService::checkHide(BattleMap& bm, int agent_idx, bool in_co
     result.valid = true;
 
     // Roll Stealth check
+    RecRollScope rec_st(*ctx_.rec_, "check", agent_idx, -1, "Stealth");   // the encounter record (Step 5d)
     result.stealth_d20 = rules::roll(ctx_, 20);
     int stealth_mod = hider_stats.stealthBonus();
     result.stealth_total = result.stealth_d20 + stealth_mod;
+    rec_st.modifier("Stealth", stealth_mod);
+    rec_st.d20(result.stealth_total, 0, "");
 
     ctx_.log("{} attempts to hide (Stealth check): d20={} + {} = {}",
              hider_pa.agent->name(), result.stealth_d20, stealth_mod, result.stealth_total);
@@ -306,9 +309,12 @@ HideResult VisibilityService::checkHide(BattleMap& bm, int agent_idx, bool in_co
 
         if (in_combat) {
             // Active Perception roll
+            RecRollScope rec_pc(*ctx_.rec_, "check", static_cast<int>(i), agent_idx, "Perception");   // Step 5d
             int perc_d20 = rules::roll(ctx_, 20);
             int perc_mod = (observer_stats.wis - 10) / 2 + (observer_stats.hasPerceptionProf() ? observer_stats.prof_bonus : 0);
             observer_perception = perc_d20 + perc_mod;
+            rec_pc.modifier("Perception", perc_mod);
+            rec_pc.d20(observer_perception, result.stealth_total, observer_perception >= result.stealth_total ? "success" : "fail");
             contest_log += std::format(
                 "\n  {}: Perception check d20={} + {} = {}",
                 observer_pa.agent->name(), perc_d20, perc_mod, observer_perception
@@ -393,9 +399,12 @@ std::string VisibilityService::checkHiddenAgentDetection(BattleMap& bm, int agen
 
         if (in_combat) {
             // Active Perception roll
+            RecRollScope rec_pc(*ctx_.rec_, "check", static_cast<int>(i), agent_idx, "Perception");   // Step 5d
             perc_d20 = rules::roll(ctx_, 20);
             perc_mod = (observer_stats.wis - 10) / 2 + (observer_stats.hasPerceptionProf() ? observer_stats.prof_bonus : 0);
             observer_perception = perc_d20 + perc_mod;
+            rec_pc.modifier("Perception", perc_mod);
+            rec_pc.d20(observer_perception, 0, "");
         } else {
             // Passive Perception
             is_passive = true;

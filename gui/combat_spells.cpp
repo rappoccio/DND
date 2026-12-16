@@ -18,6 +18,7 @@
 //                            clearSpellConditionEffect
 //
 #include "combat.hpp"
+#include <optional>
 #include "battle_map.hpp"
 #include "combat_internal.hpp"
 #include "rules.hpp"
@@ -107,10 +108,66 @@ float CombatEngine::effectivePhysicalDamageMult(const Agent::Stats& attacker, co
     return m;
 }
 
+// The encounter record (Step 5d): a cast is its caster's Action, Bonus Action or Reaction by the
+// spell's casting time. A Reaction cast outside an open Reaction segment (one the GUI or an NPC fires
+// directly) nests under what is open; the next top-level segment closes it.
+std::unique_ptr<RecSegmentScope> CombatEngine::recCastSegment(const SpellAction& a, const Spell& sp)
+{
+    EncounterRecorder& rec = *ctx_.rec_;
+    if (!rec.on()) return nullptr;
+    std::unique_ptr<RecSegmentScope> opened;
+    int id;
+    if (sp.casting_time == Spell::Reaction) {
+        const RecSegment* cur = rec.segment(rec.currentSegment());
+        if (cur && cur->kind == "Reaction" && cur->actor == a.caster_idx) {
+            id = cur->segment;
+        } else {
+            opened = std::make_unique<RecSegmentScope>(rec, "Reaction", a.caster_idx, "Cast");
+            id = opened->id();
+        }
+    } else {
+        id = rec.beginSegment(sp.casting_time == Spell::BonusAction ? "Bonus Action" : "Action",
+                              a.caster_idx, "Cast");
+    }
+    if (RecSegment* sg = rec.segment(id)) {
+        if (sg->spell.empty()) {
+            sg->spell = sp.name;
+            sg->slot_level = std::max(a.slot_level, sp.level);
+        }
+        for (int t : a.target_indices) rec.addSegmentTarget(t);
+    }
+    return opened;
+}
+
+// The damage type's name in the encounter record (Step 5d); combat_attack.cpp's own namer is file-local.
+static const char* recMagicName(MagicDamage_t t) noexcept
+{
+    switch (t) {
+        case Acid:      return "Acid";
+        case Cold:      return "Cold";
+        case Fire:      return "Fire";
+        case Force:     return "Force";
+        case Lightning: return "Lightning";
+        case Necrotic:  return "Necrotic";
+        case Poison:    return "Poison";
+        case Psychic:   return "Psychic";
+        case Radiant:   return "Radiant";
+        case Thunder:   return "Thunder";
+        default:        return "Magic";
+    }
+}
+
 int CombatEngine::rollDamageDice(int num_dice, int die_size, std::vector<int>& out_dice,
                                  bool boost1to2, int* empower_budget) noexcept
 {
     if (num_dice <= 0 || die_size <= 0) return 0;
+    // The encounter record (Step 5d): inside an act (a spell, a feature) with no damage roll open,
+    // these dice are that act's damage roll.
+    std::optional<RecRollScope> rec_dmg;
+    if (ctx_.rec_->inAct()) {
+        const RecRoll* cur = ctx_.rec_->currentRoll();
+        if (!cur || cur->kind != "damage") rec_dmg.emplace(*ctx_.rec_, "damage", -1, -1);
+    }
     std::vector<int> rolled;
     rolled.reserve(static_cast<std::size_t>(num_dice));
     for (int i = 0; i < num_dice; ++i) {
@@ -142,6 +199,7 @@ int CombatEngine::rollDamageDice(int num_dice, int die_size, std::vector<int>& o
 
     int sum = 0;
     for (int d : rolled) { out_dice.push_back(d); sum += d; }
+    if (RecRoll* rr = ctx_.rec_->currentRoll(); rr && rr->kind == "damage") { rr->total += sum; rr->totaled = true; }   // Step 5d
     return sum;
 }
 
@@ -150,7 +208,15 @@ int CombatEngine::rollSpellTypeDamage(const Agent::Stats& caster, MagicDamage_t 
                                       bool from_spell, int* empower_budget) noexcept
 {
     const bool boost = from_spell && caster.hasElementalAdeptType(type);  // treat a 1 as a 2
-    return rollDamageDice(num_dice, die_size, out_dice, boost, empower_budget);
+    std::optional<RecRollScope> rec_dmg;   // the encounter record (Step 5d), as in rollDamageDice
+    if (ctx_.rec_->inAct()) {
+        const RecRoll* cur = ctx_.rec_->currentRoll();
+        if (!cur || cur->kind != "damage") rec_dmg.emplace(*ctx_.rec_, "damage", -1, -1);
+    }
+    const int sum = rollDamageDice(num_dice, die_size, out_dice, boost, empower_budget);
+    if (RecRoll* rr = ctx_.rec_->currentRoll(); rr && rr->kind == "damage")
+        rr->addDamageType(recMagicName(type), sum, 1.0f);   // before the target's multiplier
+    return sum;
 }
 
 int CombatEngine::sorcerousBurstBonusDice(const Agent::Stats& caster, MagicDamage_t type,
@@ -198,12 +264,16 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     const Spell& sp = spells[static_cast<std::size_t>(action.spell_idx)];
 
     // Apply advantage/disadvantage from caster conditions
+    ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this roll's sources start here
     bool caster_adv = caster_pa.agent->hasAdvantage();
     bool caster_dis = caster_pa.agent->hasDisadvantage();
+    if (caster_adv) ctx_.rec_->advSource(+1, "condition");
+    if (caster_dis) ctx_.rec_->advSource(-1, "condition");
 
     // Blinded: caster's attacks have disadvantage
     if (caster_pa.agent->getConditions().blinded) {
         caster_dis = true;
+        ctx_.rec_->advSource(-1, "caster is blinded");
         log_("Disadvantage: caster is blinded");
     }
 
@@ -214,6 +284,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
                 if (bm.hasLineOfSight(caster_pa.origin, caster_pa.agent->getSize(),
                                       bm.placedAgents()[ac.caster_idx].origin, 1)) {
                     caster_dis = true;
+                    ctx_.rec_->advSource(-1, "caster is frightened and fear source is in LOS");
                     log_("Disadvantage: caster is frightened and fear source is in LOS");
                 }
                 break;
@@ -224,15 +295,18 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     // Grave Domain Path to the Grave: a cursed caster has Disadvantage on attack rolls.
     if (caster_pa.agent->getConditions().grave_cursed_by >= 0) {
         caster_dis = true;
+        ctx_.rec_->advSource(-1, "caster is cursed");
         log_("Disadvantage: caster is cursed (Path to the Grave)");
     }
     if (caster_pa.agent->getConditions().howled_by >= 0) {   // Lupin Howl (D8)
         caster_dis = true;
+        ctx_.rec_->advSource(-1, "caster is Howled");
         log_("Disadvantage: caster is Howled");
     }
     // Vicious Mockery: a spell attack roll is an attack roll too — Disadvantage, and it is used up.
     if (caster_pa.agent->getConditions().mocked) {
         caster_dis = true;
+        ctx_.rec_->advSource(-1, "caster was Mocked");
         Agent::Conditions mc = bm.getAgentConditions(action.caster_idx);
         mc.mocked = false;
         bm.setAgentConditions(action.caster_idx, mc);
@@ -243,6 +317,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     if (caster_pa.agent->getConditions().grappled) {
         if (tgt_idx != caster_pa.agent->getConditions().grappler_idx) {
             caster_dis = true;
+            ctx_.rec_->advSource(-1, "caster is grappled");
             log_("Disadvantage: caster is grappled");
         }
     }
@@ -254,6 +329,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
             log_("Spell Sniper: no Disadvantage casting a spell in melee");
         else {
             caster_dis = true;
+            ctx_.rec_->advSource(-1, "threatened");
             log_("Disadvantage: threatened (within an enemy's melee reach)");
         }
     }
@@ -265,12 +341,14 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     // Sorcerer Innate Sorcery: advantage on the caster's spell attack rolls while active.
     if (caster_stats.innate_sorcery_turns > 0) {
         caster_adv = true;
+        ctx_.rec_->advSource(+1, "Innate Sorcery");
         log_("Advantage: Innate Sorcery");
     }
 
     // Caster is invisible: spell attacks have advantage (Invisibility ends after casting).
     if (caster_pa.agent->getConditions().invisible) {
         caster_adv = true;
+        ctx_.rec_->advSource(+1, "caster is invisible");
         log_("Advantage: caster is invisible");
     }
 
@@ -278,6 +356,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     bool target_blinded = agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().blinded;
     if (target_blinded) {
         caster_adv = true;
+        ctx_.rec_->advSource(+1, "target is blinded");
         log_("Advantage: target is blinded");
     }
 
@@ -285,6 +364,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     bool target_stunned = agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().stunned;
     if (target_stunned) {
         caster_adv = true;
+        ctx_.rec_->advSource(+1, "target is stunned");
         log_("Advantage: target is stunned");
     }
 
@@ -292,12 +372,14 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     if (agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().outlined &&
         canPerceiveTarget(bm, action.caster_idx, tgt_idx)) {
         caster_adv = true;
+        ctx_.rec_->advSource(+1, "target is outlined");
         log_("Advantage: target is outlined (Faerie Fire)");
     }
 
     // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
     if (agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().stunning_strike_exposed) {
         caster_adv = true;
+        ctx_.rec_->advSource(+1, "target shook off a Stunning Strike");
         Agent::Conditions tc = bm.getAgentConditions(tgt_idx);
         tc.stunning_strike_exposed = false;
         bm.setAgentConditions(tgt_idx, tc);
@@ -307,30 +389,36 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
     if (rules::holyAuraOver(bm, tgt_idx)) {
         caster_dis = true;
+        ctx_.rec_->advSource(-1, "target is inside a Holy Aura");
         log_("Disadvantage: target is inside a Holy Aura");
     }
 
     foldHeldAdvantage(bm, action.caster_idx, caster_adv, caster_dis);   // Tides of Chaos, Lucky
 
+    RecRollScope rec_roll(*ctx_.rec_, "attack", action.caster_idx, tgt_idx, sp.name);   // Step 5d
     int d20_val = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);   // adv+dis cancel; Luck
     int mod     = rules::spellAttackModFor(caster_pa, sp);   // an item's spell_attack (ENSPELLED D1)
+    rec_roll.modifier("spell attack", mod);
     // Bless — a blessed caster adds 1d4 to spell attack rolls (folded into the mod so the
     // Seeking-reroll total below carries it too).
     if (caster_stats.blessed) {
         int bless_d4 = roll(4);
         mod += bless_d4;
+        rec_roll.modifier("Bless", bless_d4);
         log_("Bless: +{} to spell attack", bless_d4);
     }
     // Bane — subtract 1d4 from spell attack rolls (folded into the mod like Bless; stacks with it).
     if (caster_stats.baned) {
         int bane_d4 = roll(4);
         mod -= bane_d4;
+        rec_roll.modifier("Bane", -bane_d4);
         log_("Bane: -{} to spell attack", bane_d4);
     }
     // Blade Ward — the target's ward subtracts a fresh 1d4 from the attack roll against it.
     if (agents[static_cast<std::size_t>(tgt_idx)].agent->getStats().blade_warded) {
         int ward_d4 = roll(4);
         mod -= ward_d4;
+        rec_roll.modifier("Blade Ward", -ward_d4);
         log_("Blade Ward: -{} to spell attack against {}", ward_d4, agentName(bm, tgt_idx));
     }
     int total   = d20_val + mod;
@@ -344,6 +432,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     // Metamagic — Seeking Spell: reroll a missed spell attack once, keep the new roll.
     if (applied_metamagic == MetamagicSeeking && !th.hit) {
         int reroll = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);
+        ctx_.rec_->replaced(d20_val, reroll, "Seeking Spell", action.caster_idx);
         log_("Metamagic Seeking: reroll {} (was {})", reroll, d20_val);
         d20_val       = reroll;
         total         = d20_val + mod;
@@ -352,6 +441,8 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         th.critical   = (d20_val >= caster_stats.crit_threshold);
         th.hit        = th.critical || (d20_val != 1 && total >= th.target_ac);
     }
+    if (RecRoll* rr = rec_roll.get()) rr->kept = th.d20;
+    rec_roll.d20(th.total_roll, th.target_ac, th.hit ? "hit" : "miss", th.critical, th.d20 == 1);
     return th;
 }
 
@@ -382,19 +473,24 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     ss.ability    = sp.save_ability;
     ss.dc         = rules::spellSaveDcFor(caster_pa, sp);   // an item's spell_dc (ENSPELLED D1)
 
+    ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this save's sources start here
     bool target_adv = target_pa.agent->hasAdvantage();
     bool target_dis = target_pa.agent->hasDisadvantage();
+    if (target_adv) ctx_.rec_->advSource(+1, "condition");
+    if (target_dis) ctx_.rec_->advSource(-1, "condition");
 
     // Metamagic — Heightened Spell: one target has disadvantage on its save.
     if (applied_metamagic == MetamagicHeightened &&
         !action.target_indices.empty() && tgt_idx == action.target_indices.front()) {
         target_dis = true;
+        ctx_.rec_->advSource(-1, "Metamagic Heightened");
         log_("Metamagic Heightened: {} has disadvantage on the save", agentName(bm, tgt_idx));
     }
 
     // Vistani Curse of Weakness: Disadvantage on saving throws tied to the cursed ability.
     if (curseSaveDisadvantage(bm, tgt_idx, sp.save_ability)) {
         target_dis = true;
+        ctx_.rec_->advSource(-1, "Curse of Weakness");
         log_("Curse of Weakness: {} has Disadvantage on the save", agentName(bm, tgt_idx));
     }
 
@@ -402,6 +498,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     // next save vs a spell the EK casts. One-shot: consume the tag.
     if (target_cond.eldritch_strike_by == action.caster_idx) {
         target_dis = true;
+        ctx_.rec_->advSource(-1, "Eldritch Strike");
         log_("Eldritch Strike: {} has disadvantage on the save", agentName(bm, tgt_idx));
         Agent::Conditions clear_es = bm.getAgentConditions(tgt_idx);
         clear_es.eldritch_strike_by = -1;
@@ -415,6 +512,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         const Agent::Conditions& cc = caster_pa.agent->getConditions();
         if (cc.hidden || cc.invisible) {
             target_dis = true;
+            ctx_.rec_->advSource(-1, "Magical Ambush");
             log_("Magical Ambush: {} has Disadvantage on the save", agentName(bm, tgt_idx));
         }
     }
@@ -430,6 +528,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
             footprintDistance(caster_pa.origin, caster_pa.agent->getSize(),
                               target_pa.origin, target_pa.agent->getSize()) * 5 <= 60) {
             target_dis = true;
+            ctx_.rec_->advSource(-1, "Corona of Light");
             log_("Corona of Light: {} has Disadvantage on the save", agentName(bm, tgt_idx));
         }
     }
@@ -443,6 +542,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         if (footprintDistance(caster_pa.origin, caster_pa.agent->getSize(),
                               target_pa.origin, target_pa.agent->getSize()) * 5 <= radius_ft) {
             target_dis = true;
+            ctx_.rec_->advSource(-1, "Elder Champion");
             log_("Elder Champion (Diminish Defiance): {} has Disadvantage on the save", agentName(bm, tgt_idx));
         }
     }
@@ -463,6 +563,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     if (sp.save_ability == SaveDex && !target_cond.incapacitated &&
         tgt_stats.hasClass(CharacterClass::Barbarian) && tgt_stats.classLevel(CharacterClass::Barbarian) >= 2) {
         target_adv = true;
+        ctx_.rec_->advSource(+1, "Danger Sense");
         log_("Danger Sense: target has Advantage on DEX save");
     }
 
@@ -470,6 +571,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     for (const auto& c : sp.conditions)
         if (conditionSaveAdvantage(bm, tgt_idx, c.condition_name)) {
             target_adv = true;
+            ctx_.rec_->advSource(+1, "Beguiling Twist");
             log_("Beguiling Twist: {} has Advantage on the save vs charm/fear", agentName(bm, tgt_idx));
             break;
         }
@@ -480,6 +582,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         for (const auto& c : sp.conditions)
             if (c.condition_name == "Charmed" || c.condition_name == "Frightened") {
                 target_adv = true;
+                ctx_.rec_->advSource(+1, "Psychic Defenses");
                 log_("Psychic Defenses: {} has Advantage on the save vs charm/fear", agentName(bm, tgt_idx));
                 break;
             }
@@ -488,6 +591,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     // Zealot Zealous Presence (L10): target with zealous_blessing gets Advantage on saving throws
     if (target_cond.zealous_blessing) {
         target_adv = true;
+        ctx_.rec_->advSource(+1, "Zealous Presence");
         log_("Zealous Presence: {} has Advantage on the save", agentName(bm, tgt_idx));
     }
 
@@ -495,12 +599,14 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     // aura has Advantage on saving throws. Continuous — re-checked on every save.
     if (hasAdvantageAura(bm, tgt_idx)) {
         target_adv = true;
+        ctx_.rec_->advSource(+1, "is inside an advantage aura");
         log_("Advantage on the save: {} is inside an advantage aura", agentName(bm, tgt_idx));
     }
 
     // Ability-scoped save Advantage (Phase 0.3): e.g. Haste grants Advantage on DEX saves.
     if (saveAdvantageFor(bm, tgt_idx, sp.save_ability)) {
         target_adv = true;
+        ctx_.rec_->advSource(+1, "scoped save advantage");
         log_("Advantage on the save: {} (scoped save advantage)", agentName(bm, tgt_idx));
     }
 
@@ -510,13 +616,17 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     // grants Advantage here across the board.
     if (tgt_stats.magic_resistance) {
         target_adv = true;
+        ctx_.rec_->advSource(+1, "Magic Resistance");
         log_("Magic Resistance: {} has Advantage on the save vs magic", agentName(bm, tgt_idx));
     }
     if (!auto_fail) foldHeldAdvantage(bm, tgt_idx, target_adv, target_dis);   // Tides, Lucky
 
+    RecRollScope rec_roll(*ctx_.rec_, "save", tgt_idx, action.caster_idx, sp.name);   // Step 5d
+    rec_roll.ability(rules::saveAbbrev(sp.save_ability));
     int save_d20;
     if (auto_fail) {
         save_d20 = 1;  // Automatic fail
+        ctx_.rec_->replaced(0, 1, "automatic failure");
         if (command_majesty_autofail) {
             log_("Mantle of Majesty: {} is Charmed by {} and automatically fails its save vs Command",
                  agentName(bm, tgt_idx), agentName(bm, action.caster_idx));
@@ -530,7 +640,11 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     }
     // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10). Gated on !auto_fail
     // so a forced automatic failure (save_d20 == 1) is never floored.
-    if (!auto_fail) save_d20 = tgt_stats.applyTranceFloor(save_d20);
+    if (!auto_fail) {
+        const int floored = tgt_stats.applyTranceFloor(save_d20);
+        if (floored != save_d20) ctx_.rec_->replaced(save_d20, floored, "Trance of Order");
+        save_d20 = floored;
+    }
     ss.d20       = save_d20;
     ss.save_mod  = saveModFor(bm, tgt_idx, sp.save_ability);
     ss.bonus     = 0;
@@ -538,6 +652,8 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     ss.total     = save_d20 + ss.save_mod;
     ss.total     = applyIndomitableMight(bm, tgt_idx, sp.save_ability, ss.total);
     ss.saved     = auto_fail ? false : (ss.total >= ss.dc);
+    if (RecRoll* rr = rec_roll.get()) rr->kept = save_d20;
+    rec_roll.d20(ss.total, ss.dc, ss.saved ? "success" : "fail", false, save_d20 == 1);
     // NPC turn playback: flash the save outcome above the target. No HP sync from this event —
     // a failed save's damage applies later in the cast pipeline; the bar catches up at playback end.
     recordNpcOutcome(bm, tgt_idx, ss.saved ? "Saved" : "Failed", /*good=*/ss.saved, /*sync_hp=*/false);
@@ -621,6 +737,8 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // damage type, Quickened changes the casting time). The agent's stored spell
     // is untouched, and persistent effects copy this (already-modified) sp below.
     Spell sp = spells[static_cast<std::size_t>(action.spell_idx)];
+    RecActScope rec_act(*ctx_.rec_, action.caster_idx, -1, sp.name);   // the encounter record (Step 5d)
+    const auto rec_cast = recCastSegment(action, sp);
 
     // Enspelled items (ENSPELLED_ITEMS_PLAN.md E2): the item pays, so it must be carried, active and
     // holding the use or charges. Refused before any effect or cost, like the gates below. The item
@@ -1397,6 +1515,8 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     std::vector<int> shared_magic_base;  // base damage per magic_damage_rolls entry (pre-mult/halving)
     std::vector<int> shared_phys_base;   // base damage per physical_damage_rolls entry
     if (shared_damage_roll) {
+        // The encounter record (Step 5d): the area's one damage roll, for every target it reaches.
+        RecRollScope rec_shared(*ctx_.rec_, "damage", action.caster_idx, -1, sp.name);
         int empower_budget = mmApplied(MetamagicEmpowered) ? std::max(1, cha_mod) : 0;
         for (const auto& roll_info : sp.magic_damage_rolls) {
             int type_damage = rollSpellTypeDamage(caster_stats, roll_info.type, roll_info.num_dice,
@@ -1429,6 +1549,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     for (std::size_t ti = 0; ti < targets.size(); ++ti) {
         int tgt_idx = targets[ti];
         if (tgt_idx < 0 || tgt_idx >= static_cast<int>(agents.size())) continue;
+        RecActScope rec_tact(*ctx_.rec_, action.caster_idx, tgt_idx);   // Step 5d: this target
 
         // Two-way seal (Forcecage Box, or Untouchable): nothing crosses between the two sides — a
         // spell or its area has no effect on a target on the other side. Covers both directions and
@@ -1512,6 +1633,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 const int tier = rules::cantripTier(caster_stats);
                 int thunder = 0;
                 if (tr.hit && tier > 0 && tgt_stats.hp_cur > 0) {
+                    RecRollScope rec_bb(*ctx_.rec_, "damage", action.caster_idx, tgt_idx, "Booming Blade");   // Step 5d
                     const int ndice = tr.critical ? tier * 2 : tier;
                     int rolled = 0;
                     for (int i = 0; i < ndice; ++i) {
@@ -1600,9 +1722,12 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             !areAllies(bm, action.caster_idx, tgt_idx)) {
             Agent::Conditions wcond = bm.getAgentConditions(tgt_idx);
             if (wcond.sanctuary_active) {
+                RecRollScope rec_sv(*ctx_.rec_, "save", action.caster_idx, tgt_idx, "Sanctuary");   // Step 5d
+                rec_sv.ability("WIS");
                 int d20   = roll(20);
                 int wmod  = saveModFor(bm, action.caster_idx, SaveWis);
                 int total = d20 + wmod;
+                rec_sv.d20(total, wcond.sanctuary_dc, total >= wcond.sanctuary_dc ? "success" : "fail", false, d20 == 1);
                 if (total < wcond.sanctuary_dc) {
                     tr.hp_after    = tgt_stats.hp_cur;
                     tr.log_message = agentName(bm, action.caster_idx) + " fails the Sanctuary WIS save ("
@@ -1661,6 +1786,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     // Healing spell: roll healing_type dice + add spellcasting ability modifier
                     int n_dice = sp.healing_type.num_dice;
                     int die_size = sp.healing_type.die_size;
+                    RecRollScope rec_heal(*ctx_.rec_, "healing", action.caster_idx, tgt_idx, sp.name);   // Step 5d
                     for (int i = 0; i < n_dice; ++i) {
                         int d = (life_supreme_heal || graveCircleOfMortality(caster_stats, tgt_stats)) ? die_size : roll(die_size);
                         dice.push_back(d);
@@ -1894,6 +2020,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 // Healing spell: roll healing_type dice + add spellcasting ability modifier
                 int n_dice = sp.healing_type.num_dice;
                 int die_size = sp.healing_type.die_size;
+                RecRollScope rec_heal(*ctx_.rec_, "healing", action.caster_idx, tgt_idx, sp.name);   // Step 5d
                 for (int i = 0; i < n_dice; ++i) {
                     int d = (life_supreme_heal || graveCircleOfMortality(caster_stats, tgt_stats)) ? die_size : roll(die_size);
                     dice.push_back(d);
@@ -2025,6 +2152,8 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 tr.hp_before = tgt_stats.hp_cur;
 
                 // Roll attack using spellcasting ability mod, not normal attack bonus
+                std::optional<RecRollScope> rec_ts;   // the encounter record (Step 5d): the attack roll
+                rec_ts.emplace(*ctx_.rec_, "attack", action.caster_idx, tgt_idx, "True Strike");
                 int d20_val = roll(20);
                 int mod = rules::spellAttackModFor(caster_pa, sp);   // item bonuses (RAVENLOFT M1)
                 if (tgt_stats.blade_warded) {   // Blade Ward: -1d4 to attacks against the target
@@ -2041,6 +2170,10 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 tr.target_ac = target_ac;
                 tr.critical = is_critical;
                 tr.hit = is_critical || (d20_val != 1 && total_roll >= target_ac);
+                rec_ts->modifier("spell attack", mod);
+                rec_ts->d20(total_roll, target_ac, tr.hit ? "hit" : "miss", is_critical, d20_val == 1);
+                rec_ts.reset();
+                RecRollScope rec_tsd(*ctx_.rec_, "damage", action.caster_idx, tgt_idx, "True Strike");
 
                 if (tr.hit) {
                     // Get the caster's primary weapon for damage rolling
@@ -2243,6 +2376,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 // Healing spell: roll healing_type dice + add spellcasting ability modifier
                 int n_dice = sp.healing_type.num_dice;
                 int die_size = sp.healing_type.die_size;
+                RecRollScope rec_heal(*ctx_.rec_, "healing", action.caster_idx, tgt_idx, sp.name);   // Step 5d
                 for (int i = 0; i < n_dice; ++i) {
                     int d = (life_supreme_heal || graveCircleOfMortality(caster_stats, tgt_stats)) ? die_size : roll(die_size);
                     dice.push_back(d);
@@ -2562,14 +2696,22 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                         const bool cond_adv = (fey_twist || aberrant_defense) ||
                                               saveAdvantageFor(bm, tgt_idx, spell_cond.save_ability);
                         const bool cond_dis = curseSaveDisadvantage(bm, tgt_idx, spell_cond.save_ability);
+                        RecRollScope rec_cv(*ctx_.rec_, "save", tgt_idx, action.caster_idx,
+                                            spell_cond.condition_name);   // the encounter record (Step 5d)
+                        rec_cv.ability(rules::saveAbbrev(spell_cond.save_ability));
                         int save_d20 = d20TestFor(bm, tgt_idx, cond_adv, cond_dis);
                         // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10).
-                        save_d20 = tgt_stats.applyTranceFloor(save_d20);
+                        if (const int floored = tgt_stats.applyTranceFloor(save_d20); floored != save_d20) {
+                            ctx_.rec_->replaced(save_d20, floored, "Trance of Order");
+                            save_d20 = floored;
+                        }
+                        if (RecRoll* rr = rec_cv.get()) rr->kept = save_d20;
                         int cond_save_mod = saveModFor(bm, tgt_idx, spell_cond.save_ability);
                         int cond_save_total = save_d20 + cond_save_mod;
                         cond_save_total = applyIndomitableMight(bm, tgt_idx, spell_cond.save_ability, cond_save_total);
 
                         bool save_succeeded = (cond_save_total >= save_dc);
+                        rec_cv.d20(cond_save_total, save_dc, save_succeeded ? "success" : "fail", false, save_d20 == 1);
                         target_failed_save = !save_succeeded;
                         condition_applies = target_failed_save;
                         if (save_succeeded && (spell_cond.condition_name == "Charmed" ||
@@ -2898,6 +3040,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         } else {
             const int n_dice = (prior + 1) * overchannel_level;   // 2d12/level, +1d12/level each reuse
             int self_dmg = 0;
+            RecRollScope rec_oc(*ctx_.rec_, "damage", action.caster_idx, action.caster_idx, "Overchannel");   // Step 5d
             for (int i = 0; i < n_dice; ++i) self_dmg += roll(12);
             Agent::Stats cs = bm.getAgentStats(action.caster_idx);
             const int overflow = std::max(0, self_dmg - cs.temp_hp);
@@ -3220,7 +3363,11 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                         int dex_mod = (stats.dex - 10) / 2;
                         if (stats.dex < 10 && (stats.dex - 10) % 2 != 0) --dex_mod;  // floor for odd negative scores
                         if (stats.save_prof_dex) dex_mod += stats.prof_bonus;        // DEX save proficiency
+                        RecRollScope rec_slip(*ctx_.rec_, "save", i, action.caster_idx, "Slipping terrain");   // Step 5d
+                        rec_slip.ability("DEX");
                         int d20 = roll(20);
+                        rec_slip.modifier("DEX save", dex_mod);
+                        rec_slip.d20(d20 + dex_mod, sp.slip_save_dc, d20 + dex_mod < sp.slip_save_dc ? "fail" : "success", false, d20 == 1);
                         if (d20 + dex_mod < sp.slip_save_dc && !conditionImmune(bm, i, "Prone")) {
                             Agent::Conditions cond_i = bm.getAgentConditions(i);
                             cond_i.prone = true;
@@ -3765,6 +3912,7 @@ void CombatEngine::applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effe
 
     Agent::Stats target_stats = bm.getAgentStats(target_idx);
     const Spell& sp = effect.spell;
+    RecActScope rec_act(*ctx_.rec_, effect.caster_idx, target_idx, sp.name);   // Step 5d
 
     // Save-for-half: a damaging zone with a Save attack type lets the target make a
     // saving throw each time the effect is applied (half damage on success).
@@ -3798,12 +3946,19 @@ void CombatEngine::applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effe
         // Vistani Curse of Weakness: Disadvantage on saves tied to the cursed ability.
         if (curseSaveDisadvantage(bm, target_idx, sp.save_ability)) dis = true;
 
+        RecRollScope rec_save(*ctx_.rec_, "save", target_idx, effect.caster_idx, sp.name);   // Step 5d
+        rec_save.ability(rules::saveAbbrev(sp.save_ability));
         int save_d20;
         if (auto_fail)       save_d20 = 1;
         else                 save_d20 = d20TestFor(bm, target_idx, adv, dis);
         // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10), but never an
         // automatic failure.
-        if (!auto_fail) save_d20 = target_stats.applyTranceFloor(save_d20);
+        if (!auto_fail) {
+            const int floored = target_stats.applyTranceFloor(save_d20);
+            if (floored != save_d20) ctx_.rec_->replaced(save_d20, floored, "Trance of Order");
+            save_d20 = floored;
+        }
+        if (auto_fail) ctx_.rec_->replaced(0, 1, "automatic failure");
 
         int dc = 0;
         if (effect.caster_idx >= 0 && static_cast<std::size_t>(effect.caster_idx) < agents.size()) {
@@ -3814,9 +3969,13 @@ void CombatEngine::applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effe
                      : rules::spellSaveDcFromAbility(epa.agent->getStats(), sp.save_ability)
                            + epa.agent->getStats().spell_dc_bonus;
         }
-        saved = !auto_fail && (save_d20 + saveModFor(bm, target_idx, sp.save_ability) >= dc);
+        const int smod = auto_fail ? 0 : saveModFor(bm, target_idx, sp.save_ability);
+        saved = !auto_fail && (save_d20 + smod >= dc);
+        if (RecRoll* rr = rec_save.get()) rr->kept = save_d20;
+        rec_save.d20(save_d20 + smod, dc, saved ? "success" : "fail", false, save_d20 == 1);
         if (saved && charm_fear) charmFearSaveSucceeded(bm, target_idx);   // Beguiling Twist's trigger
     }
+    RecRollScope rec_zdmg(*ctx_.rec_, "damage", effect.caster_idx, target_idx, sp.name);   // Step 5d
 
     // Calculate total by rolling all damage types and applying multipliers (then halving on a save).
     // The caster's Elemental Adept / Poisoner can ignore the target's Resistance on a damaging zone.
@@ -3989,6 +4148,7 @@ void CombatEngine::tickEffects(BattleMap& bm)
         if (fx.target_idx < 0 || fx.target_idx >= static_cast<int>(agents.size())) continue;
         Agent::Stats s = bm.getAgentStats(fx.target_idx);
 
+        RecRollScope rec_roll(*ctx_.rec_, fx.spell.type == Spell::Heal ? "healing" : "damage", fx.caster_idx, fx.target_idx, fx.spell.name);   // Step 5d
         std::vector<int> dice;
         int total = 0;
 
@@ -4076,10 +4236,17 @@ ConcentrationSaveResult CombatEngine::concentrationSave(
     }
     bool has_dis = cond.has_disadvantage;
     foldHeldAdvantage(bm, agent_idx, has_adv, has_dis);   // Tides of Chaos, Lucky
+    RecRollScope rec_roll(*ctx_.rec_, "concentration", agent_idx, -1, r.spell_name);   // Step 5d
+    rec_roll.ability("CON");
+    if (has_adv) ctx_.rec_->advSource(+1, "Advantage");
+    if (has_dis) ctx_.rec_->advSource(-1, "Disadvantage");
     int save_d20 = d20TestFor(bm, agent_idx, has_adv, has_dis);   // adv+dis cancel; Luck
     // Clockwork L14 Trance of Order: floor the sorcerer's own d20 (9-or-lower → 10) on this
     // concentration save (a D20 Test). No auto-fail path here.
-    save_d20 = bm.getAgentStats(agent_idx).applyTranceFloor(save_d20);
+    if (const int floored = bm.getAgentStats(agent_idx).applyTranceFloor(save_d20); floored != save_d20) {
+        ctx_.rec_->replaced(save_d20, floored, "Trance of Order");
+        save_d20 = floored;
+    }
     r.save_d20   = save_d20;
 
     Agent::Stats s = bm.getAgentStats(agent_idx);
@@ -4088,6 +4255,11 @@ ConcentrationSaveResult CombatEngine::concentrationSave(
     con_mod += s.save_prof_con ? s.prof_bonus : 0;
     r.con_mod = con_mod;
     r.passed  = (r.save_d20 + con_mod >= r.save_dc);
+    if (rec_roll.get()) {
+        rec_roll.modifier("CON save", con_mod);
+        if (RecRoll* rr = rec_roll.get()) rr->kept = save_d20;
+        rec_roll.d20(save_d20 + con_mod, r.save_dc, r.passed ? "success" : "fail", false, save_d20 == 1);
+    }
 
     if (!r.passed) {
         r.concentration_lost = true;
@@ -4133,8 +4305,15 @@ bool CombatEngine::checkConcentrationOnDamage(BattleMap& bm, int target_idx, int
     if (damager_idx >= 0 && static_cast<std::size_t>(damager_idx) < agents.size() &&
         bm.getAgentStats(damager_idx).hasFeat("Mage Slayer"))
         dis = true;
+    // The encounter record (Step 5d): the Concentration save, caused by the damager.
+    RecRollScope rec_roll(*ctx_.rec_, "concentration", target_idx, damager_idx, cond.concentrating_on);
+    rec_roll.ability("CON");
+    if (adv) ctx_.rec_->advSource(+1, cstats.hasFeat("War Caster") ? "War Caster" : "Eldritch Mind");
+    if (dis) ctx_.rec_->advSource(-1, "Mage Slayer");
     int save_roll = d20TestFor(bm, target_idx, adv, dis);   // adv+dis cancel; Luck
     int save_total = save_roll + con_mod;
+    rec_roll.modifier("CON save", con_mod);
+    rec_roll.d20(save_total, dc, save_total >= dc ? "success" : "fail", false, save_roll == 1);
 
     if (save_total >= dc) {
         log_("Concentration save: {} rolled {} + {} = {} vs DC {} — HELD",
@@ -4162,6 +4341,7 @@ DropConcentrationResult CombatEngine::dropConcentration(BattleMap& bm, int agent
     DropConcentrationResult result;
     result.dropped    = true;
     result.spell_name = cond.concentrating_on;
+    ctx_.rec_->effect("concentration_end", agent_idx, agent_idx, result.spell_name);   // Step 5d
 
     // 1. Remove this caster's concentration terrain only (leave non-concentration
     //    timed terrain, e.g. Grease, which is not a concentration spell in 5e).
@@ -4387,6 +4567,7 @@ CombatEngine::dispelCandidatesAtCell(BattleMap& bm, int caster_idx, int col, int
 bool CombatEngine::applyDispelCandidate(BattleMap& bm, int caster_idx,
                                         const DispelCandidate& c, int slot_level) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "check", caster_idx, -1, "Dispel Magic");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (caster_idx < 0 || caster_idx >= static_cast<int>(agents.size())) return false;
 
@@ -5033,6 +5214,7 @@ void CombatEngine::reevaluateSave(SpellSave& ss) const noexcept
 
 bool CombatEngine::applyCountercharmToSave(BattleMap& bm, int reactor, SpellSave& ss)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, ss.target_idx, "Countercharm");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -5053,6 +5235,7 @@ bool CombatEngine::applyCountercharmToSave(BattleMap& bm, int reactor, SpellSave
 
 bool CombatEngine::applyIndomitableToSave(BattleMap& bm, int reactor, SpellSave& ss)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, ss.target_idx, "Indomitable");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -5075,6 +5258,7 @@ bool CombatEngine::applyIndomitableToSave(BattleMap& bm, int reactor, SpellSave&
 
 bool CombatEngine::applyLivingLegendRerollToSave(BattleMap& bm, int reactor, SpellSave& ss)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, ss.target_idx, "Living Legend");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     const Agent::Stats s = bm.getAgentStats(reactor);
@@ -5095,6 +5279,7 @@ bool CombatEngine::applyLivingLegendRerollToSave(BattleMap& bm, int reactor, Spe
 
 bool CombatEngine::applyDarkOnesOwnLuckToSave(BattleMap& bm, int reactor, SpellSave& ss)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, ss.target_idx, "Dark One's Own Luck");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -5257,6 +5442,7 @@ std::vector<ReactionOption> CombatEngine::saveFailOptions(const BattleMap& bm, i
 
 void CombatEngine::applySaveFailReaction(BattleMap& bm, const ReactionCtx& ctx, const ReactionResponse& resp)
 {
+    const auto rec_seg = recReactionSegment(ctx, resp);   // the encounter record (Step 5d)
     if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) return;
     const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
     if (opt.kind != ReactionOption::Feature) return;              // Skip → no reaction
@@ -5475,6 +5661,7 @@ bool CombatEngine::maybeDefenderShieldInlineSpell(BattleMap& bm, const SpellActi
 
 void CombatEngine::applyCastReaction(BattleMap& bm, const ReactionCtx& ctx, const ReactionResponse& resp)
 {
+    const auto rec_seg = recReactionSegment(ctx, resp);   // the encounter record (Step 5d)
     if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) return;  // skip/invalid
     const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
     if (opt.kind != ReactionOption::Feature) return;
@@ -5491,7 +5678,10 @@ void CombatEngine::applyCastReaction(BattleMap& bm, const ReactionCtx& ctx, cons
 
         const Agent::Stats at_stats = bm.getAgentStats(ctx.reactor_idx);
         const int dc    = rules::spellSaveDc(at_stats);
+        RecRollScope rec_sv(*ctx_.rec_, "save", ctx.source_idx, ctx.reactor_idx, opt.feature);   // Step 5d
+        rec_sv.ability("INT");
         const int total = roll(20) + saveModFor(bm, ctx.source_idx, SaveInt);
+        rec_sv.d20(total, dc, total >= dc ? "success" : "fail");
         // Resolve the spell name from the in-flight cast (ctx.spell_idx on the caster's list).
         std::string castName;
         const auto& spells = bm.getAgentSpells(ctx.source_idx);

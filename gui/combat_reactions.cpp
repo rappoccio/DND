@@ -65,6 +65,7 @@ std::vector<ReactionOption> CombatEngine::turnStartOptions(const BattleMap& bm, 
 
 void CombatEngine::applyTurnStartReaction(BattleMap& bm, const ReactionCtx& ctx, const ReactionResponse& resp)
 {
+    const auto rec_seg = recReactionSegment(ctx, resp);   // the encounter record (Step 5d)
     if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) return;  // Skip / invalid
     const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
     if (opt.kind != ReactionOption::Feature) return;                                     // Skip
@@ -124,6 +125,7 @@ FlowStatus CombatEngine::beginTurnFlow(BattleMap& bm, int agent_idx, bool intera
 void
 CombatEngine::applyReactionResponse(BattleMap& bm, const ReactionCtx& ctx, const ReactionResponse& resp)
 {
+    const auto rec_seg = recReactionSegment(ctx, resp);   // the encounter record (Step 5d)
     if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) return;  // skip/invalid
     const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
     if (opt.kind == ReactionOption::Skip) return;
@@ -289,6 +291,7 @@ CombatEngine::beginMove(BattleMap& bm, int idx, Cell dest, MovementType type)
     rx_.move().dest        = dest;
     rx_.move().type        = type;
     rx_.move().provokes    = detectProvokes(bm, idx, rx_.move().origin, dest, type);
+    ctx_.rec_->beginSegment("Move", idx);   // the encounter record (Step 5d): its opportunity attacks nest here
     return advanceMove(bm);
 }
 
@@ -420,14 +423,30 @@ CombatEngine::resolveMove(BattleMap& bm, int idx, Cell dest, MovementType type)
 // (determineAdvantage) and the roll (resolveAttack) into the in-flight state, then hands off to
 // advanceAttack which opens the Shield window or finalizes. The auto/RL path stays on executeAction
 // (inline Shield). Result is read via lastAttackResult(); submitDecision resumes a parked attack.
+std::unique_ptr<RecSegmentScope> CombatEngine::recReactionSegment(const ReactionCtx& ctx,
+                                                                  const ReactionResponse& resp)
+{
+    if (!ctx_.rec_->on() || resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size()))
+        return nullptr;
+    const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
+    if (opt.kind == ReactionOption::Skip) return nullptr;
+    auto seg = std::make_unique<RecSegmentScope>(*ctx_.rec_, "Reaction", ctx.reactor_idx,
+                                                 opt.feature.empty() ? opt.label : opt.feature);
+    const int target = resp.target_idx >= 0 ? resp.target_idx : ctx.source_idx;
+    if (RecSegment* sg = seg->get(); sg && target >= 0) sg->targets.push_back(target);
+    return seg;
+}
+
 FlowStatus CombatEngine::beginAttack(BattleMap& bm, const Attack& action)
 {
+    recAttackSegment(bm, action);   // the encounter record (Step 5d)
     rx_.attack()             = InFlightAttack{};
     rx_.attack().active      = true;
     rx_.attack().interactive = true;
     rx_.attack().action      = action;
     InFlightAttack& s = rx_.attack();
     if (!determineAdvantage(bm, s)) {            // illegal/blocked attack (s.r stays valid == false)
+        ctx_.rec_->clearPendingSources();
         last_attack_result_ = s.r;
         s.active = false;
         return FlowStatus::Completed;
@@ -642,7 +661,11 @@ void CombatEngine::resolveCounterspellEffect(BattleMap& bm, InFlightCast& c)
         const int dc = rules::holderSpellSaveDc(bm.placedAgents()[static_cast<std::size_t>(reactor)]);
         const Agent::Stats cs = bm.getAgentStats(target);
         const int save_mod = abilityMod(cs.con) + (cs.save_prof_con ? cs.prof_bonus : 0);
+        RecRollScope rec_cs(*ctx_.rec_, "save", target, reactor, "Counterspell");   // Step 5d
+        rec_cs.ability("CON");
         const int d20 = roll(20), total = d20 + save_mod;
+        rec_cs.modifier("CON save", save_mod);
+        rec_cs.d20(total, dc, total >= dc ? "success" : "fail", false, d20 == 1);
         log_("{} must make a DC {} CON save vs Counterspell (rolled {}{}{} = {})",
              agentName(bm, target), dc, d20, save_mod >= 0 ? "+" : "", save_mod, total);
         saved = total >= dc;
@@ -766,8 +789,12 @@ CombatEngine::CastStep CombatEngine::stepTopCast(BattleMap& bm)
                 ss.ability    = SaveCon;
                 ss.dc         = rules::holderSpellSaveDc(agents[static_cast<std::size_t>(reactor)]);
                 ss.save_mod   = abilityMod(cs.con) + (cs.save_prof_con ? cs.prof_bonus : 0);
+                RecRollScope rec_cs(*ctx_.rec_, "save", target, reactor, "Counterspell");   // Step 5d
+                rec_cs.ability("CON");
                 ss.d20        = roll(20);
                 reevaluateSave(ss);
+                rec_cs.modifier("CON save", ss.save_mod);
+                rec_cs.d20(ss.total, ss.dc, ss.saved ? "success" : "fail", false, ss.d20 == 1);
                 log_("{} must make a DC {} CON save vs Counterspell (rolled {}{}{} = {})",
                      agentName(bm, target), ss.dc, ss.d20, ss.save_mod >= 0 ? "+" : "",
                      ss.save_mod, ss.total);
@@ -895,6 +922,13 @@ FlowStatus CombatEngine::beginCast(BattleMap& bm, const SpellAction& action)
     c.interactive = true;
     c.action      = act;
     c.reactors    = declareCastReactors(bm, act);
+    // The encounter record (Step 5d): the cast's segment opens before its pre-rolled attack and saves.
+    if (ctx_.rec_->on()) {
+        const auto& spells = bm.getAgentSpells(act.caster_idx);
+        if (act.spell_idx >= 0 && act.spell_idx < static_cast<int>(spells.size()) &&
+            spells[static_cast<std::size_t>(act.spell_idx)].casting_time != Spell::Reaction)
+            (void)recCastSegment(act, spells[static_cast<std::size_t>(act.spell_idx)]);
+    }
     rx_.casts().push_back(std::move(c));
     return advanceCast(bm);
 }

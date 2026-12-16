@@ -32,6 +32,7 @@ namespace rpg {
 void CombatEngine::applyDivineStrikeEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                            bool radiant, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Divine Strike");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return;
@@ -89,6 +90,7 @@ bool CombatEngine::canUseDivineIntervention(const BattleMap& bm, int agent_idx) 
 
 bool CombatEngine::useDivineIntervention(BattleMap& bm, int agent_idx, bool chose_wish) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", agent_idx, -1, "Divine Intervention");   // Step 5d
     if (!canUseDivineIntervention(bm, agent_idx)) return false;
     Agent::Stats st = bm.getAgentStats(agent_idx);
     Resource* di = st.getResource("Divine Intervention");
@@ -331,6 +333,7 @@ bool CombatEngine::activateCoronaOfLight(BattleMap& bm, int idx) noexcept
 
 TurnUndeadResult CombatEngine::useTurnUndead(BattleMap& bm, int caster_idx)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", caster_idx, -1, "Turn Undead");   // Step 5d
     TurnUndeadResult result;
     auto agents = bm.placedAgents();
     if (caster_idx < 0 || caster_idx >= static_cast<int>(agents.size())) return result;
@@ -441,6 +444,7 @@ bool CombatEngine::graveCircleOfMortality(const Agent::Stats& caster,
 int CombatEngine::pullOfDeathDamage(BattleMap& bm, int cleric_idx, const Agent::Stats& target,
                                     int target_hp_before) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", cleric_idx, -1, "Pull of Death");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (cleric_idx < 0 || cleric_idx >= static_cast<int>(agents.size())) return 0;
     const Agent::Stats cs = bm.getAgentStats(cleric_idx);

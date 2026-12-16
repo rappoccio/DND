@@ -908,6 +908,7 @@ bool CombatEngine::endWindWalk(BattleMap& bm, int idx) noexcept
 
 void CombatEngine::startTimeStop(BattleMap& bm, int caster) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", caster, -1, "Time Stop");   // Step 5d
     const int n = static_cast<int>(bm.placedAgents().size());
     if (caster < 0 || caster >= n) return;
     Agent::Conditions cc = bm.getAgentConditions(caster);
@@ -1253,6 +1254,7 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
     if (conditionImmune(bm, cond.agent_idx, cond.condition_name)) return -1;
 
     cond.condition_id = conditions_.nextId();
+    ctx_.rec_->effect("condition_on", cond.caster_idx, cond.agent_idx, cond.condition_name);   // Step 5d
 
     // Apply the condition to the agent
     if (cond.agent_idx >= 0) {
@@ -1536,8 +1538,10 @@ void CombatEngine::removeAgentCondition(BattleMap& bm, int condition_id) noexcep
     // stable, because onConditionEnded may apply damage that drops the caster and cascades
     // into dropConcentration → removeAgentCondition. No-op unless kickback_dice > 0.
     ActiveAgentCondition ended;
-    if (conditions_.take(condition_id, ended))
+    if (conditions_.take(condition_id, ended)) {
+        ctx_.rec_->effect("condition_off", ended.caster_idx, ended.agent_idx, ended.condition_name);   // Step 5d
         onConditionEnded(bm, ended);
+    }
 }
 
 const std::vector<ActiveAgentCondition>& CombatEngine::activeAgentConditions() const noexcept
@@ -1637,6 +1641,7 @@ namespace {
 
 int CombatEngine::resolveDelayedEffect(BattleMap& bm, const ActiveAgentCondition& cond) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", cond.caster_idx, cond.agent_idx, cond.condition_name);   // Step 5d
     const auto& agents = bm.placedAgents();
     const int t = cond.agent_idx;
     if (t < 0 || t >= static_cast<int>(agents.size())) return 0;

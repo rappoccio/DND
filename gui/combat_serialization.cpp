@@ -291,9 +291,11 @@ bool CombatEngine::restore(const nlohmann::json& j)
     if (auto it = j.find("context"); it != j.end()) {
         MessageLogger* keep_logger = ctx_.logger_;
         auto           keep_hook   = ctx_.render_attack_hook_;
+        std::shared_ptr<EncounterRecorder> keep_rec = ctx_.rec_;   // the encounter record (5d) is host-drained, not save state
         ctx_ = CombatContext::from_json(*it);
         ctx_.logger_             = keep_logger;
         ctx_.render_attack_hook_ = std::move(keep_hook);
+        ctx_.rec_                = std::move(keep_rec);
     }
     if (auto it = j.find("movement");   it != j.end()) mv_.from_json(*it);
     if (auto it = j.find("conditions"); it != j.end()) conditions_.from_json(*it);

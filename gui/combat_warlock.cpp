@@ -31,6 +31,7 @@ namespace rpg {
 int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                            int slot_level, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Eldritch Smite");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return -1;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return -1;
@@ -212,6 +213,7 @@ void CombatEngine::applyStepsOfFeyRider(BattleMap& bm, int idx, const Cell& from
 
     if (effect == 1) {
         // Refreshing Step: 1d10 Temporary HP to the warlock.
+        RecRollScope rec_rs(*ctx_.rec_, "healing", idx, idx, "Refreshing Step");   // Step 5d (temp HP)
         const int thp = roll(10);
         Agent::Stats gs = bm.getAgentStats(idx);
         grantTempHp(gs, thp);
@@ -229,9 +231,11 @@ void CombatEngine::applyStepsOfFeyRider(BattleMap& bm, int idx, const Cell& from
             Agent::Stats ts = bm.getAgentStats(tgt);
             if (ts.hp_cur <= 0) continue;
 
+            RecRollScope rec_sf(*ctx_.rec_, "save", tgt, idx, "Steps of the Fey");   // Step 5d
             const int save_mod = saveModFor(bm, tgt, SaveWis);
             const int save_d20 = roll(20);
             const bool failed = save_d20 + save_mod < save_dc;
+            rec_sf.d20(save_d20 + save_mod, save_dc, failed ? "fail" : "success", false, save_d20 == 1);
             log_("{} makes a WIS save vs Steps of the Fey (DC {}): {} + {} = {} ({})",
                  agentName(bm, tgt), save_dc, save_d20, save_mod, save_d20 + save_mod,
                  failed ? "FAILED" : "PASSED");
@@ -250,6 +254,7 @@ void CombatEngine::applyStepsOfFeyRider(BattleMap& bm, int idx, const Cell& from
                      agentName(bm, tgt), agentName(bm, idx));
             } else {
                 // Dreadful Step: 2d10 Psychic.
+                RecRollScope rec_dst(*ctx_.rec_, "damage", idx, tgt, "Dreadful Step");   // Step 5d
                 int dmg = roll(10) + roll(10);
                 dmg = std::max(0, static_cast<int>(std::lround(
                           static_cast<double>(dmg) * ts.get_magic_damage_multiplier(7 /* Psychic */))));
@@ -301,6 +306,7 @@ bool CombatEngine::bewitchingMistyStep(BattleMap& bm, int idx, int target_col, i
 
 bool CombatEngine::activateClairvoyantCombatant(BattleMap& bm, int warlock_idx, int target_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "save", target_idx, warlock_idx, "Clairvoyant Combatant");   // Step 5d
     auto agents = bm.placedAgents();
     if (warlock_idx < 0 || warlock_idx >= static_cast<int>(agents.size())) return false;
     if (target_idx < 0 || target_idx >= static_cast<int>(agents.size())) return false;
@@ -362,6 +368,8 @@ bool CombatEngine::activateClairvoyantCombatant(BattleMap& bm, int warlock_idx, 
     const int save_d20 = roll(20);
     const int save_total = save_d20 + save_mod;
     const bool failed = save_total < save_dc;
+    rec_roll.ability("WIS");
+    rec_roll.d20(save_total, save_dc, failed ? "fail" : "success", false, save_d20 == 1);
 
     log_("{} makes a WIS save vs Clairvoyant Combatant (DC {}): {} + {} = {} ({})",
          agentName(bm, target_idx), save_dc, save_d20, save_mod, save_total,
@@ -384,6 +392,7 @@ bool CombatEngine::activateClairvoyantCombatant(BattleMap& bm, int warlock_idx, 
 
 bool CombatEngine::triggerSearingVengeance(BattleMap& bm, int idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", idx, -1, "Searing Vengeance");   // Step 5d
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return false;
 
@@ -489,6 +498,7 @@ bool CombatEngine::useMagicalCunning(BattleMap& bm, int agent_idx)
 
 int CombatEngine::useHealingLight(BattleMap& bm, int healer_idx, int target_idx, int num_dice)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", healer_idx, target_idx, "Healing Light");   // Step 5d
     auto agents = bm.placedAgents();
     if (healer_idx < 0 || healer_idx >= static_cast<int>(agents.size())) return 0;
     if (target_idx < 0 || target_idx >= static_cast<int>(agents.size())) return 0;

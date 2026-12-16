@@ -31,6 +31,7 @@ namespace rpg {
 int CombatEngine::bardMantleOfInspiration(BattleMap& bm, int bard_idx,
                                           const std::vector<int>& targets) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", bard_idx, -1, "Mantle of Inspiration");   // Step 5d (temp HP)
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (bard_idx < 0 || bard_idx >= n) return 0;
@@ -86,6 +87,7 @@ bool CombatEngine::grantBardicDie(BattleMap& bm, int agent_idx, int d) noexcept
 
 int CombatEngine::useBardicDie(BattleMap& bm, int agent_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", agent_idx, -1, "Bardic Inspiration");   // Step 5d
     auto agents = bm.placedAgents();
     if (agent_idx < 0 || agent_idx >= static_cast<int>(agents.size())) return 0;
 
@@ -108,6 +110,7 @@ int CombatEngine::useBardicDie(BattleMap& bm, int agent_idx) noexcept
 
 int CombatEngine::useBardicDieForDamage(BattleMap& bm, int agent_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", agent_idx, -1, "Combat Inspiration");   // Step 5d
     auto agents = bm.placedAgents();
     if (agent_idx < 0 || agent_idx >= static_cast<int>(agents.size())) return 0;
 
@@ -274,6 +277,7 @@ int CombatEngine::bardRestoreUnbreakableMajestyFromSlot(BattleMap& bm, int bard_
 bool CombatEngine::bardBeguilingMagic(BattleMap& bm, int bard_idx, int target_idx,
                                       bool use_frightened) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "save", target_idx, bard_idx, "Beguiling Magic");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (bard_idx < 0 || bard_idx >= n || target_idx < 0 || target_idx >= n || target_idx == bard_idx)
@@ -310,6 +314,8 @@ bool CombatEngine::bardBeguilingMagic(BattleMap& bm, int bard_idx, int target_id
     const int   save_mod  = saveModFor(bm, target_idx, SaveWis);
     const int   save_roll = (conditionSaveAdvantage(bm, target_idx, cond_name) ? rollAdvantage(20)
                                                                                 : roll(20)) + save_mod;
+    rec_roll.ability("WIS");
+    rec_roll.d20(save_roll, dc, save_roll >= dc ? "success" : "fail");
 
     if (save_roll >= dc) {
         log_("{} resists Beguiling Magic (WIS save {} vs DC {})", agentName(bm, target_idx), save_roll, dc);
@@ -385,6 +391,8 @@ void CombatEngine::applySuperiorInspiration(BattleMap& bm) noexcept
 
 int CombatEngine::bardCuttingWords(BattleMap& bm, int bard_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", bard_idx, -1, "Cutting Words");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     auto agents = bm.placedAgents();
     if (bard_idx < 0 || bard_idx >= static_cast<int>(agents.size())) return 0;
 
@@ -425,6 +433,7 @@ int CombatEngine::psychicBladesDice(int bard_level) noexcept
 int CombatEngine::applyPsychicBlades(BattleMap& bm, int attacker_idx, int target_idx,
                                      AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Psychic Blades");   // Step 5d
     const int n = static_cast<int>(bm.placedAgents().size());
     if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return -1;
     Agent::Conditions atk_cond = bm.getAgentConditions(attacker_idx);

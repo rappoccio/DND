@@ -15,6 +15,7 @@
 #include "battle_map.hpp"
 #include "combat_internal.hpp"
 #include "rules.hpp"
+#include <optional>
 
 #include <nlohmann/json.hpp>
 
@@ -41,6 +42,7 @@ static int martialArtsDieSize(int level) noexcept
 void CombatEngine::applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                          AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Hand of Harm");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return;
@@ -107,6 +109,7 @@ void CombatEngine::applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int ta
 
 HandOfHealingResult CombatEngine::handOfHealing(BattleMap& bm, int monk_idx, int target_idx, bool free) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", monk_idx, target_idx, "Hand of Healing");   // Step 5d
     HandOfHealingResult res;
     auto agents = bm.placedAgents();
     if (monk_idx   < 0 || monk_idx   >= static_cast<int>(agents.size())) return res;
@@ -220,7 +223,12 @@ StunningStrikeResult CombatEngine::applyStunningStrike(BattleMap& bm, int attack
     // SRD 5.2: a Focus save DC is 8 + WIS modifier + Proficiency Bonus.
     const int dc = rules::spellSaveDcFromAbility(as, SaveWis);
     res.save_dc   = dc;
-    res.save_roll = roll(20, saveModFor(bm, target_idx, SaveCon));
+    {   // the encounter record (Step 5d): the save, in its own roll
+        RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Stunning Strike");
+        rec_sv.ability(rules::saveAbbrev(SaveCon));
+        res.save_roll = roll(20, saveModFor(bm, target_idx, SaveCon));
+        if (RecRoll* rr = rec_sv.get()) { rr->total = res.save_roll; rr->totaled = true; }
+    }
 
     ActiveAgentCondition cond;
     cond.agent_idx       = target_idx;
@@ -271,7 +279,12 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
     if (option == OpenHandTopple) {
         // Topple: DEX save or Prone.
         res.knockdown_save_dc   = dc;
-        res.knockdown_save_roll = roll(20, saveModFor(bm, target_idx, SaveDex));
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Open Hand Rider");
+            rec_sv.ability(rules::saveAbbrev(SaveDex));
+            res.knockdown_save_roll = roll(20, saveModFor(bm, target_idx, SaveDex));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = res.knockdown_save_roll; rr->totaled = true; }
+        }
         if (res.knockdown_save_roll < dc) {
             ActiveAgentCondition cond;
             cond.agent_idx = target_idx;
@@ -289,7 +302,12 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
     } else if (option == OpenHandPush) {
         // Push: STR save or pushed up to 15 ft away.
         res.push_save_dc   = dc;
-        res.push_save_roll = roll(20, saveModFor(bm, target_idx, SaveStr));
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Open Hand Rider");
+            rec_sv.ability(rules::saveAbbrev(SaveStr));
+            res.push_save_roll = roll(20, saveModFor(bm, target_idx, SaveStr));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = res.push_save_roll; rr->totaled = true; }
+        }
         if (res.push_save_roll < dc) {
             const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
             res.push_distance = bm.forceMoveAgent(target_idx, origin, 15) * 5;
@@ -623,14 +641,20 @@ bool CombatEngine::elementalBurst(BattleMap& bm, int idx, int target_col, int ta
         if (ts.hp_max == 0 && ts.hp_cur == 0) continue;      // not a real combatant
 
         int rolled = 0;
+        std::optional<RecRollScope> rec_eb;   // the encounter record (Step 5d): damage, then the save
+        rec_eb.emplace(*ctx_.rec_, "damage", idx, t, "Elemental Burst");
         for (int i = 0; i < num; ++i) rolled += roll(8);
         float multiplier = effectiveMagicDamageMult(cs, ts, mt, true);
         int dmg = static_cast<int>(static_cast<float>(rolled) * multiplier);
+        rec_eb.reset();
 
+        RecRollScope rec_sv(*ctx_.rec_, "save", t, idx, "Elemental Burst");
+        rec_sv.ability("DEX");
         int save_d20  = roll(20);
         int save_mod  = saveModFor(bm, t, SaveDex);
         int save_tot  = applyIndomitableMight(bm, t, SaveDex, save_d20 + save_mod);
         bool saved    = (save_tot >= dc);
+        rec_sv.d20(save_tot, dc, saved ? "success" : "fail", false, save_d20 == 1);
 
         // Half on a success; Rogue Evasion / Shield Master Interpose Shield (D4).
         if (saved) dmg /= 2;

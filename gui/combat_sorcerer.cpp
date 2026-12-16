@@ -168,6 +168,7 @@ bool CombatEngine::activateTranceOfOrder(BattleMap& bm, int idx) noexcept
 
 int CombatEngine::activateBastionOfLaw(BattleMap& bm, int caster_idx, int target_idx, int sp) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", caster_idx, target_idx, "Bastion of Law");   // Step 5d (ward dice)
     auto agents = bm.placedAgents();
     if (caster_idx < 0 || caster_idx >= static_cast<int>(agents.size())) return -1;
     if (target_idx < 0 || target_idx >= static_cast<int>(agents.size())) return -1;
@@ -394,7 +395,13 @@ int CombatEngine::warpingImplosion(BattleMap& bm, int caster_idx, int dest_col, 
         if (footprintDistance(origin, csize, tpa.origin, tpa.agent->getSize()) * 5 > 30) continue;
 
         const int base = roll(10) + roll(10) + roll(10);  // 3d10 Force
-        const int save = roll(20, saveModFor(bm, tgt_idx, SaveDex));
+        int save = 0;
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", tgt_idx, -1, "Warping Implosion");
+            rec_sv.ability(rules::saveAbbrev(SaveDex));
+            save = roll(20, saveModFor(bm, tgt_idx, SaveDex));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = save; rr->totaled = true; }
+        }
         const bool made = save >= dc;
         const int dmg = made ? base / 2 : base;
         log_("Warping Implosion: {} DEX save {} vs DC {} → {} ({} Force)", agentName(bm, tgt_idx),
@@ -533,6 +540,7 @@ int CombatEngine::metamagicSpCost(MetamagicOption opt) noexcept
 
 int CombatEngine::sorcererBendLuck(BattleMap& bm, int idx, bool boost) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Bend Luck");   // Step 5d
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return 0;
 
@@ -561,6 +569,7 @@ int CombatEngine::sorcererBendLuck(BattleMap& bm, int idx, bool boost) noexcept
 
 WildMagicSurgeResult CombatEngine::rollWildMagicSurge(BattleMap& bm, int idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Wild Magic Surge");   // Step 5d
     WildMagicSurgeResult res;
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return res;
@@ -775,6 +784,7 @@ WildMagicSurgeResult CombatEngine::maybeWildMagicSurge(BattleMap& bm, int idx) n
 
 WildMagicSurgeOffer CombatEngine::offerWildMagicSurge(BattleMap& bm, int idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Wild Magic Surge");   // Step 5d
     WildMagicSurgeOffer offer;                   // surged == false → no surge
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return offer;

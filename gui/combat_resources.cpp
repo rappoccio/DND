@@ -110,6 +110,7 @@ int CombatEngine::healAgent(BattleMap& bm, int idx, int amount) noexcept
 
 UseItemResult CombatEngine::useItem(BattleMap& bm, int user_idx, int item_slot, int target_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", user_idx, target_idx, "item");   // Step 5d
     UseItemResult res;
     const auto& agents = bm.placedAgents();
     if (user_idx   < 0 || user_idx   >= static_cast<int>(agents.size())) return res;
@@ -211,6 +212,7 @@ UseItemResult CombatEngine::useItem(BattleMap& bm, int user_idx, int item_slot, 
 void CombatEngine::resolveThrownItem(BattleMap& bm, int user_idx, int target_idx,
                                      const Item& item, UseItemResult& res) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", user_idx, target_idx, item.name);   // Step 5d
     const auto& agents = bm.placedAgents();
     const Agent::Stats user_stats   = bm.getAgentStats(user_idx);
     const Agent::Stats target_stats = bm.getAgentStats(target_idx);

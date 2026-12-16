@@ -49,49 +49,60 @@ void CombatEngine::reseed(uint32_t seed)
     ctx_.rng_.seed(seed);
 }
 
-int CombatEngine::roll(int sides, int modifier)
+int CombatEngine::roll(int sides, int modifier, std::source_location where)
 {
-    return rules::roll(ctx_, sides, modifier);
+    return rules::roll(ctx_, sides, modifier, where);
 }
 
-int CombatEngine::rollAdvantage(int sides, int modifier)
+int CombatEngine::rollAdvantage(int sides, int modifier, std::source_location where)
 {
-    return rules::rollAdvantage(ctx_, sides, modifier);
+    return rules::rollAdvantage(ctx_, sides, modifier, where);
 }
 
-int CombatEngine::rollDisadvantage(int sides, int modifier)
+int CombatEngine::rollDisadvantage(int sides, int modifier, std::source_location where)
 {
-    return rules::rollDisadvantage(ctx_, sides, modifier);
+    return rules::rollDisadvantage(ctx_, sides, modifier, where);
 }
 
-int CombatEngine::d20Test(bool lucky, bool adv, bool dis, std::string_view who)
+int CombatEngine::d20Test(bool lucky, bool adv, bool dis, std::string_view who, std::source_location where)
 {
     auto die = [&] {
-        int d = roll(20);
+        int d = roll(20, 0, where);
         if (lucky && d == 1) {
-            d = roll(20);
+            d = roll(20, 0, where);
             log_("{}Luck: a natural 1 is rerolled → {}", who.empty() ? "" : std::string(who) + " — ",
                  d);
+            ctx_.rec_->replaced(1, d, "Halfling Luck");
         }
         return d;
     };
-    if (adv == dis) return die();
+    if (adv == dis) {
+        const int d = die();
+        if (RecRoll* r = ctx_.rec_->currentRoll()) { r->kept = d; if (adv) r->adv = 0; }
+        return d;
+    }
     const int a = die(), b = die();
-    return adv ? std::max(a, b) : std::min(a, b);
+    const int kept = adv ? std::max(a, b) : std::min(a, b);
+    if (RecRoll* r = ctx_.rec_->currentRoll()) { r->kept = kept; r->adv = adv ? 1 : -1; }
+    return kept;
 }
 
-int CombatEngine::d20TestFor(const BattleMap& bm, int idx, bool adv, bool dis)
+int CombatEngine::d20TestFor(const BattleMap& bm, int idx, bool adv, bool dis, std::source_location where)
 {
     const int n = static_cast<int>(bm.placedAgents().size());
-    if (idx < 0 || idx >= n) return d20Test(false, adv, dis);
+    if (idx < 0 || idx >= n) return d20Test(false, adv, dis, {}, where);
     if (idx == portent_armed_target_) {                    // a Diviner's armed Portent (5c.4)
         const int v = portent_armed_value_;
+        if (ctx_.rec_->on()) {
+            ctx_.rec_->replaced(0, v, "Portent", portent_armed_owner_);
+            if (RecRoll* r = ctx_.rec_->currentRoll()) r->kept = v;
+        }
         portent_armed_target_ = -1;
         portent_armed_owner_  = -1;
         log_("Portent: {}'s d20 is the foretold {}", agentName(bm, idx), v);
         return v;
     }
-    return d20Test(bm.getAgentStats(idx).hasLuck(), adv, dis, agentName(bm, idx));
+    return d20Test(bm.getAgentStats(idx).hasLuck(), adv, dis, agentName(bm, idx), where);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -147,9 +158,9 @@ bool CombatEngine::hasAdvantageAura(const BattleMap& bm, int agent_idx) const no
 // Not const: a blessed creature adds a fresh 1d4 to each save (roll() mutates ctx_.rng_). Every
 // call site is a live save resolution in a non-const method, so dropping const is clean —
 // preferable to a mutable rng_ that would hide a die roll inside a const method.
-int CombatEngine::saveModFor(const BattleMap& bm, int agent_idx, SaveAbility_t ab) noexcept
+int CombatEngine::saveModFor(const BattleMap& bm, int agent_idx, SaveAbility_t ab, std::source_location where) noexcept
 {
-    return rules::saveModFor(bm, ctx_, agent_idx, ab);
+    return rules::saveModFor(bm, ctx_, agent_idx, ab, where);
 }
 
 int CombatEngine::applyIndomitableMight(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int total) const noexcept
@@ -160,6 +171,7 @@ int CombatEngine::applyIndomitableMight(const BattleMap& bm, int saver_idx, Save
 
     // Indomitable Might (Barbarian L18): STR saving throw total can't be lower than STR score
     if (ab == SaveStr && s.hasClass(CharacterClass::Barbarian) && s.classLevel(CharacterClass::Barbarian) >= 18) {
+        if (s.str > total) ctx_.rec_->modifier("Indomitable Might", s.str - total);   // the encounter record (Step 5d)
         return std::max(total, s.str);
     }
     return total;

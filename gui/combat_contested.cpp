@@ -32,6 +32,7 @@
 #include "combat.hpp"
 #include "battle_map.hpp"
 #include "combat_internal.hpp"
+#include "rules.hpp"
 
 #include <algorithm>
 #include <string>
@@ -299,10 +300,17 @@ bool CombatEngine::rollFixedDcSave(BattleMap& bm, int saver_idx, SaveAbility_t a
     const bool adv = saveAdvantageFor(bm, saver_idx, ab)
                   || conditionSaveAdvantage(bm, saver_idx, condition_name);
     const bool dis = curseSaveDisadvantage(bm, saver_idx, ab);
+    // The encounter record (Step 5d): the save. Whoever is acting (the act) is its cause.
+    RecRollScope rec_save(*ctx_.rec_, "save", saver_idx, -1, source);
+    rec_save.ability(rules::saveAbbrev(ab));
+    if (RecRoll* rr = rec_save.get(); rr && rr->target == saver_idx) rr->target = ctx_.rec_->actActor();
+    if (adv) ctx_.rec_->advSource(+1, "save advantage");
+    if (dis) ctx_.rec_->advSource(-1, "Curse of Weakness");
     int d20 = d20TestFor(bm, saver_idx, adv, dis);   // adv+dis cancel; Halfling Luck
     int total = d20 + saveModFor(bm, saver_idx, ab);
     total = applyIndomitableMight(bm, saver_idx, ab, total);
     bool saved = total >= dc;
+    rec_save.d20(total, dc, saved ? "success" : "fail", false, d20 == 1);
     log_("{}: {} makes a {} save — {} vs DC {} → {}", source, agentName(bm, saver_idx),
          ab_name, total, dc, saved ? "SUCCEEDS" : "FAILS");
     if (!saved) {
@@ -312,6 +320,8 @@ bool CombatEngine::rollFixedDcSave(BattleMap& bm, int saver_idx, SaveAbility_t a
             bm.setAgentStats(saver_idx, s);
             log_("{} uses Legendary Resistance: the save succeeds", agentName(bm, saver_idx));
             saved = true;
+            if (RecRoll* rr = rec_save.get()) rr->result = "success";
+            ctx_.rec_->replaced(d20, d20, "Legendary Resistance", saver_idx);
         }
     }
     return saved;
@@ -349,12 +359,15 @@ ChestTrapResult CombatEngine::triggerChestTrap(BattleMap& bm, int agent_idx, int
     bool adv = tgt.hasAdvantage();
     bool dis = tgt.hasDisadvantage();
     if (trap.save_ability == SaveDex && tc.restrained) dis = true;
+    RecRollScope rec_sv(*ctx_.rec_, "save", agent_idx, -1, "Chest trap");   // Step 5d
+    rec_sv.ability(rules::saveAbbrev(trap.save_ability));
     int d20;
     if (auto_fail)       d20 = 1;
     else                 d20 = d20TestFor(bm, agent_idx, adv, dis);
     const int mod = saveModFor(bm, agent_idx, trap.save_ability);
     res.save_roll = d20 + mod;
     res.saved     = !auto_fail && res.save_roll >= res.save_dc;
+    rec_sv.d20(res.save_roll, res.save_dc, res.saved ? "success" : "fail", false, d20 == 1);
 
     int raw = trap.bonus;
     for (int i = 0; i < trap.num_dice; ++i) raw += roll(std::max(1, trap.die_size));

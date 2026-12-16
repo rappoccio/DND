@@ -15,6 +15,7 @@
 #include "armor.hpp"
 #include "cell.hpp"
 #include "item.hpp"
+#include "encounter_record.hpp"
 
 #include <cstdint>
 #include <filesystem>
@@ -644,6 +645,11 @@ public:
     [[nodiscard]] Agent::Conditions getAgentConditions(int idx) const noexcept;
     void setAgentConditions(int idx, const Agent::Conditions& c) noexcept;
 
+    // Encounter record (NPC_LEARNING_PLAN.md Step 5d): while set and recording, every HP / temp-HP
+    // change made through setAgentStats and every death made through setAgentConditions is reported
+    // to it. Null (the default) costs one branch per write. Shared, so the engine may go first.
+    void setRecordObserver(std::shared_ptr<EncounterRecorder> rec) noexcept { rec_observer_ = std::move(rec); }
+
     // Apply the Dash action: sets the dashing condition and adds the agent's
     // base speeds to its remaining movement budgets for this turn.
     void applyDash(int idx) noexcept;
@@ -1128,6 +1134,7 @@ public:
     } params;
 
 private:
+    std::shared_ptr<EncounterRecorder> rec_observer_;   // Step 5d; see setRecordObserver
     // detectGridLines and classifyWalls take cv::Mat — they live entirely
     // in battle_map.cpp as static free functions to keep OpenCV out of this header.
     void floodFillPassable();

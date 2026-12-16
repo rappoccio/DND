@@ -87,6 +87,7 @@ bool CombatEngine::usePortentDie(BattleMap& bm, int agent_idx, int die_index, in
 
 void CombatEngine::regeneratePortentDice(BattleMap& bm, int agent_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", agent_idx, -1, "Portent");   // Step 5d (the foretold d20s)
     auto agents = bm.placedAgents();
     if (agent_idx < 0 || agent_idx >= static_cast<int>(agents.size())) return;
 
@@ -174,6 +175,8 @@ void CombatEngine::npcArmPortent(BattleMap& bm, const SpellAction& action)
     int best = -1, best_mod = 0;
     for (int t : targets) {
         if (t < 0 || t >= n || !npcAttackable(bm, me, t) || !canSee(bm, me, t)) continue;
+        // The encounter record (Step 5d): this estimate rolls a target's Bless/Bane d4 for real.
+        RecRollScope rec_est(*ctx_.rec_, "other", me, t, "Portent estimate");
         const int mod = saveModFor(bm, t, sp.save_ability);
         if (v + mod >= dc) continue;
         if (best < 0 || mod > best_mod) { best = t; best_mod = mod; }

@@ -95,6 +95,7 @@ int CombatEngine::applyArcaneCharge(BattleMap& bm, int idx, int target_col, int 
 void CombatEngine::applyPsionicStrikeEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                             AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Psionic Strike");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return;
@@ -166,7 +167,13 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
 
     if (maneuver_type == 0) {
         // Trip: STR save or Prone for 1 turn
-        int save_total = roll(20, saveModFor(bm, target_idx, SaveStr));
+        int save_total = 0;
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Maneuver");
+            rec_sv.ability(rules::saveAbbrev(SaveStr));
+            save_total = roll(20, saveModFor(bm, target_idx, SaveStr));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = save_total; rr->totaled = true; }
+        }
         save_total = applyIndomitableMight(bm, target_idx, SaveStr, save_total);
         res.save_roll = save_total;
         if (res.save_roll < dc && conditionImmune(bm, target_idx, "Prone")) {
@@ -190,9 +197,12 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
         }
     } else if (maneuver_type == 1) {
         // Menacing: WIS save or Frightened for 1 turn
+        RecRollScope rec_mn(*ctx_.rec_, "save", target_idx, attacker_idx, "Menacing Attack");   // Step 5d
+        rec_mn.ability("WIS");
         res.save_roll = (conditionSaveAdvantage(bm, target_idx, "Frightened") ? rollAdvantage(20)
                                                                                : roll(20)) +
                         saveModFor(bm, target_idx, SaveWis);
+        rec_mn.d20(res.save_roll, dc, res.save_roll >= dc ? "success" : "fail");
         if (res.save_roll < dc && hasAuraOfCourage(bm, target_idx)) {
             // Aura of Courage: the target can't be Frightened — the maneuver lands no condition.
             log_("{} can't be Frightened (Aura of Courage) — Menacing Attack has no effect",
@@ -227,7 +237,12 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
     } else if (maneuver_type == 3) {
         // Goading Attack: WIS save or the target has Disadvantage attacking anyone other than
         // you until the end of your next turn (goaded_by, expired in beginTurn).
-        res.save_roll = roll(20, saveModFor(bm, target_idx, SaveWis));
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Maneuver");
+            rec_sv.ability(rules::saveAbbrev(SaveWis));
+            res.save_roll = roll(20, saveModFor(bm, target_idx, SaveWis));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = res.save_roll; rr->totaled = true; }
+        }
         if (res.save_roll < dc) {
             Agent::Conditions tc = bm.getAgentConditions(target_idx);
             tc.goaded_by = attacker_idx;
@@ -251,7 +266,13 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
     } else if (maneuver_type == 5) {
         // Disarming Attack: STR save or the target drops its weapon — its weapon attacks resolve as
         // improvised Unarmed Strikes until the start of your next turn (disarmed/disarmed_by).
-        int save_total = roll(20, saveModFor(bm, target_idx, SaveStr));
+        int save_total = 0;
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Maneuver");
+            rec_sv.ability(rules::saveAbbrev(SaveStr));
+            save_total = roll(20, saveModFor(bm, target_idx, SaveStr));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = save_total; rr->totaled = true; }
+        }
         save_total = applyIndomitableMight(bm, target_idx, SaveStr, save_total);
         res.save_roll = save_total;
         if (res.save_roll < dc) {
@@ -274,6 +295,7 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
 ManeuverResult CombatEngine::applySweepingAttack(BattleMap& bm, const Attack& action,
                                                  const AttackResult& result, int secondary_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", action.attacker_idx, secondary_idx, "Sweeping Attack");   // Step 5d
     ManeuverResult res;
     res.maneuver_type = 6;
     const auto& agents = bm.placedAgents();
@@ -340,6 +362,7 @@ ManeuverResult CombatEngine::applySweepingAttack(BattleMap& bm, const Attack& ac
 
 int CombatEngine::applyRally(BattleMap& bm, int fighter_idx, int target_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", fighter_idx, target_idx, "Rally");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (fighter_idx < 0 || fighter_idx >= n || target_idx < 0 || target_idx >= n) return 0;
@@ -394,6 +417,8 @@ bool CombatEngine::prepareQuickToss(BattleMap& bm, int fighter_idx) noexcept
 
 void CombatEngine::applyPrecisionAttackEffect(BattleMap& bm, const Attack& action, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", action.attacker_idx, action.target_idx, "Precision Attack");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const auto& agents = bm.placedAgents();
     const int atk = action.attacker_idx, tgt = action.target_idx;
     if (atk < 0 || atk >= static_cast<int>(agents.size()) ||
@@ -457,6 +482,7 @@ void CombatEngine::landMissedAttack(BattleMap& bm, const Attack& action, AttackR
 AttackResult CombatEngine::applyRiposte(BattleMap& bm, int defender_idx,
                                         int attacker_idx, int weapon_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", defender_idx, attacker_idx, "Riposte");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (defender_idx < 0 || defender_idx >= n || attacker_idx < 0 || attacker_idx >= n)
@@ -510,6 +536,7 @@ AttackResult CombatEngine::applyRiposte(BattleMap& bm, int defender_idx,
 
 int CombatEngine::applyProtectiveField(BattleMap& bm, int defender_idx, int damage_taken) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", defender_idx, -1, "Protective Field");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (defender_idx < 0 || defender_idx >= static_cast<int>(agents.size())) return -1;
     if (damage_taken <= 0) return -1;
@@ -567,6 +594,7 @@ bool CombatEngine::canProtectiveField(const BattleMap& bm, int reactor_idx, int 
 
 bool CombatEngine::applyProtectiveFieldToHit(BattleMap& bm, int reactor_idx, int protected_idx, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor_idx, protected_idx, "Protective Field");   // Step 5d (damage reduction die)
     if (!r.hit || r.total_damage <= 0) return false;
     if (!canProtectiveField(bm, reactor_idx, protected_idx)) return false;
     const Agent::Stats s = bm.getAgentStats(reactor_idx);
@@ -760,7 +788,12 @@ ArcaneShotResult CombatEngine::applyArcaneShot(BattleMap& bm, int archer_idx, in
     if (opt == ArcaneShotBeguiling && conditionSaveAdvantage(bm, target_idx, "Charmed"))
         res.save_roll = rollAdvantage(20, saveModFor(bm, target_idx, ab));
     else
-        res.save_roll = roll(20, saveModFor(bm, target_idx, ab));
+        {   // the encounter record (Step 5d): the save, in its own roll
+            RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Arcane Shot");
+            rec_sv.ability(rules::saveAbbrev(ab));
+            res.save_roll = roll(20, saveModFor(bm, target_idx, ab));
+            if (RecRoll* rr = rec_sv.get()) { rr->total = res.save_roll; rr->totaled = true; }
+        }
     if (ab == SaveStr) res.save_roll = applyIndomitableMight(bm, target_idx, ab, res.save_roll);
 
     if (res.save_roll >= dc) {
@@ -877,6 +910,7 @@ ArcaneShotSaveResult CombatEngine::finishArcaneSaveShot(BattleMap& bm, int arche
                                                         ArcaneShotOption opt, const std::vector<int>& targets,
                                                         ArcaneShotSaveResult res) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", archer_idx, -1, "Arcane Shot");   // Step 5d
     // Commit: one use, once per turn.
     spendResource(bm, archer_idx, "Arcane Shot", 1);
     Agent::Conditions ac = bm.getAgentConditions(archer_idx);

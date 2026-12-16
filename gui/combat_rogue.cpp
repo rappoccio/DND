@@ -32,6 +32,7 @@ void CombatEngine::applyCunningStrikeEffect(BattleMap& bm, int attacker_idx, int
                                             const std::vector<int>& effects, AttackResult& result,
                                             int round_num) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", attacker_idx, target_idx, "Cunning Strike");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return;
@@ -149,6 +150,7 @@ void CombatEngine::applyCunningStrikeEffect(BattleMap& bm, int attacker_idx, int
 void CombatEngine::applyCunningStrikeRiders(BattleMap& bm, int attacker_idx, int target_idx,
                                             const std::vector<int>& effects, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", attacker_idx, target_idx, "Cunning Strike");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return;
@@ -259,6 +261,7 @@ void CombatEngine::applyCunningStrikeRiders(BattleMap& bm, int attacker_idx, int
 bool CombatEngine::applyHomingStrike(BattleMap& bm, int attacker_idx, int target_idx,
                                      int weapon_idx, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", attacker_idx, target_idx, "Homing Strike");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return false;
@@ -329,6 +332,7 @@ bool CombatEngine::canRendMind(const BattleMap& bm, int attacker_idx) const noex
 // Cost: a "Rend Mind" use, or 3 Psionic Energy Dice if the use is spent. Returns true iff Stunned.
 bool CombatEngine::applyRendMind(BattleMap& bm, int attacker_idx, int target_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "save", target_idx, attacker_idx, "Rend Mind");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return false;
@@ -347,6 +351,9 @@ bool CombatEngine::applyRendMind(BattleMap& bm, int attacker_idx, int target_idx
     const bool auto_fail = tc0.paralyzed || tc0.stunned;
     const int d20   = auto_fail ? 1 : roll(20);
     const int total = applyIndomitableMight(bm, target_idx, SaveWis, d20 + saveModFor(bm, target_idx, SaveWis));
+    if (auto_fail) ctx_.rec_->replaced(0, 1, "automatic failure");
+    rec_roll.ability("WIS");
+    rec_roll.d20(total, dc, (!auto_fail && total >= dc) ? "success" : "fail", false, d20 == 1);
     if (!auto_fail && total >= dc) {
         log_("Rend Mind: {} resists (WIS {} vs DC {})", agentName(bm, target_idx), total, dc);
         return false;
@@ -404,6 +411,7 @@ bool CombatEngine::activatePsychicVeil(BattleMap& bm, int idx) noexcept
 // die is spent only on a successful (in-range, legal) teleport.
 bool CombatEngine::psychicTeleportation(BattleMap& bm, int idx, int target_col, int target_row) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Psychic Teleportation");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(idx);

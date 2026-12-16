@@ -38,6 +38,7 @@
 #include <cctype>
 #include <format>
 #include <random>
+#include <source_location>
 #include <string>
 #include <utility>
 
@@ -47,7 +48,8 @@ namespace rpg::rules {
 //  Dice & RNG
 // ─────────────────────────────────────────────────────────────────────────────
 
-inline int roll(CombatContext& ctx, int sides, int modifier = 0)
+inline int roll(CombatContext& ctx, int sides, int modifier = 0,
+                const std::source_location where = std::source_location::current())
 {
     assert(sides >= 2 && "Die must have at least 2 sides");
     // One-shot advantage/disadvantage applies only to d20 Tests (damage dice ignore it).
@@ -57,18 +59,41 @@ inline int roll(CombatContext& ctx, int sides, int modifier = 0)
     if (ctx.pending_portent_die_ >= 0) {
         int result = ctx.pending_portent_die_;
         ctx.pending_portent_die_ = -1;
+        if (ctx.rec_->on()) {
+            ctx.rec_->replaced(0, result, "Portent");
+            if (RecRoll* r = ctx.rec_->currentRoll(); r && sides == 20) r->kept = result;
+        }
         return result + modifier + ctx.consumePendingRollBonus();
     }
 
     std::uniform_int_distribution<int> d{1, sides};
     int die;
-    if (adv > 0)      die = std::max(d(ctx.rng_), d(ctx.rng_));   // advantage
-    else if (adv < 0) die = std::min(d(ctx.rng_), d(ctx.rng_));   // disadvantage
-    else              die = d(ctx.rng_);
-    return die + modifier + ctx.consumePendingRollBonus();
+    if (adv != 0) {
+        const int a = d(ctx.rng_), b = d(ctx.rng_);
+        die = adv > 0 ? std::max(a, b) : std::min(a, b);   // pending advantage / disadvantage
+        if (ctx.rec_->on()) {
+            ctx.rec_->die(sides, a, where);
+            ctx.rec_->die(sides, b, where);
+            if (RecRoll* r = ctx.rec_->currentRoll()) {
+                (adv > 0 ? r->adv_sources : r->dis_sources).emplace_back("held");
+                r->adv = adv > 0 ? 1 : -1;
+                r->kept = die;
+            }
+        }
+    } else {
+        die = d(ctx.rng_);
+        if (ctx.rec_->on()) {
+            ctx.rec_->die(sides, die, where);
+            if (RecRoll* r = ctx.rec_->currentRoll(); r && sides == 20) r->kept = die;
+        }
+    }
+    const int bonus = ctx.consumePendingRollBonus();
+    if (bonus != 0 && ctx.rec_->on()) ctx.rec_->modifier("Bardic Inspiration", bonus);
+    return die + modifier + bonus;
 }
 
-inline int rollAdvantage(CombatContext& ctx, int sides, int modifier = 0)
+inline int rollAdvantage(CombatContext& ctx, int sides, int modifier = 0,
+                             const std::source_location where = std::source_location::current())
 {
     // Check if portent die is pending (need to apply after advantage logic).
     int pending_portent = ctx.pending_portent_die_;
@@ -82,8 +107,17 @@ inline int rollAdvantage(CombatContext& ctx, int sides, int modifier = 0)
     // re-trigger it. A pending disadvantage cancels this explicit advantage (roll straight).
     const int pa = (sides == 20) ? ctx.consumePendingAdvantage() : 0;
 
-    int result = (pa < 0) ? roll(ctx, sides) : std::max(roll(ctx, sides), roll(ctx, sides));
+    int result = (pa < 0) ? roll(ctx, sides, 0, where)
+                           : std::max(roll(ctx, sides, 0, where), roll(ctx, sides, 0, where));
 
+    if (ctx.rec_->on()) {
+        if (pending_portent >= 0) ctx.rec_->replaced(result, pending_portent, "Portent");
+        if (roll_bonus != 0) ctx.rec_->modifier("Bardic Inspiration", roll_bonus);
+        if (RecRoll* r = ctx.rec_->currentRoll(); r && sides == 20) {
+            r->adv  = (pa < 0) ? 0 : +1;
+            r->kept = pending_portent >= 0 ? pending_portent : result;
+        }
+    }
     // Apply portent die if one was pending (after advantage selection).
     if (pending_portent >= 0) {
         if (ctx.logger_)
@@ -95,7 +129,8 @@ inline int rollAdvantage(CombatContext& ctx, int sides, int modifier = 0)
     return result + modifier + roll_bonus;
 }
 
-inline int rollDisadvantage(CombatContext& ctx, int sides, int modifier = 0)
+inline int rollDisadvantage(CombatContext& ctx, int sides, int modifier = 0,
+                                const std::source_location where = std::source_location::current())
 {
     // Check if portent die is pending (need to apply after disadvantage logic).
     int pending_portent = ctx.pending_portent_die_;
@@ -109,8 +144,17 @@ inline int rollDisadvantage(CombatContext& ctx, int sides, int modifier = 0)
     // cancels this explicit disadvantage (roll straight).
     const int pa = (sides == 20) ? ctx.consumePendingAdvantage() : 0;
 
-    int result = (pa > 0) ? roll(ctx, sides) : std::min(roll(ctx, sides), roll(ctx, sides));
+    int result = (pa > 0) ? roll(ctx, sides, 0, where)
+                           : std::min(roll(ctx, sides, 0, where), roll(ctx, sides, 0, where));
 
+    if (ctx.rec_->on()) {
+        if (pending_portent >= 0) ctx.rec_->replaced(result, pending_portent, "Portent");
+        if (roll_bonus != 0) ctx.rec_->modifier("Bardic Inspiration", roll_bonus);
+        if (RecRoll* r = ctx.rec_->currentRoll(); r && sides == 20) {
+            r->adv  = (pa > 0) ? 0 : -1;
+            r->kept = pending_portent >= 0 ? pending_portent : result;
+        }
+    }
     // Apply portent die if one was pending (after disadvantage selection).
     if (pending_portent >= 0) {
         if (ctx.logger_)
@@ -835,7 +879,21 @@ inline MagicDamageRoll weaponRiderAura(const BattleMap& bm, int agent_idx) noexc
 // Canonical saving-throw modifier for agent_idx vs ability `ab`: ability modifier + proficiency
 // (if proficient) + aura bonuses. Not const-safe by nature: rolls Bless's 1d4 (mutates ctx.rng_)
 // when the saver is blessed.
-inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, SaveAbility_t ab) noexcept
+// "STR" … "CHA": a save's ability as the encounter record names it (Step 5d).
+inline const char* saveAbbrev(SaveAbility_t ab) noexcept
+{
+    switch (ab) {
+        case SaveStr: return "STR";
+        case SaveDex: return "DEX";
+        case SaveCon: return "CON";
+        case SaveInt: return "INT";
+        case SaveWis: return "WIS";
+        default:      return "CHA";
+    }
+}
+
+inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, SaveAbility_t ab,
+                      const std::source_location where = std::source_location::current()) noexcept
 {
     const auto& agents = bm.placedAgents();
     if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size()) return 0;
@@ -852,22 +910,32 @@ inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, Sa
     int m = dndMod(score) + (prof ? s.prof_bonus : 0);
     // Bless — add 1d4 to the saving throw (rolled fresh per save).
     if (s.blessed) {
-        int bless_d4 = roll(ctx, 4);
+        int bless_d4 = roll(ctx, 4, 0, where);
         m += bless_d4;
+        ctx.rec_->modifier("Bless", bless_d4);
         if (ctx.logger_)
             ctx.logger_->log(std::format("Bless: +{} to {} save", bless_d4,
                                           agents[static_cast<std::size_t>(agent_idx)].agent->name()));
     }
     // Bane — subtract 1d4 from the saving throw (rolled fresh per save). Stacks with Bless.
     if (s.baned) {
-        int bane_d4 = roll(ctx, 4);
+        int bane_d4 = roll(ctx, 4, 0, where);
         m -= bane_d4;
+        ctx.rec_->modifier("Bane", -bane_d4);
         if (ctx.logger_)
             ctx.logger_->log(std::format("Bane: -{} to {} save", bane_d4,
                                           agents[static_cast<std::size_t>(agent_idx)].agent->name()));
     }
-    return m + auraSaveBonus(bm, agent_idx) +
-           carriedItemBonuses(agents[static_cast<std::size_t>(agent_idx)]).saves;   // M1
+    const int aura  = auraSaveBonus(bm, agent_idx);
+    const int items = carriedItemBonuses(agents[static_cast<std::size_t>(agent_idx)]).saves;   // M1
+    if (ctx.rec_->on() && ctx.rec_->currentRoll()) {   // the encounter record's named pieces (E4)
+        ctx.rec_->modifier("ability", dndMod(score));
+        ctx.rec_->modifier("proficiency", prof ? s.prof_bonus : 0);
+        ctx.rec_->modifier("aura", aura);
+        ctx.rec_->modifier("items", items);
+        if (RecRoll* r = ctx.rec_->currentRoll(); r && r->ability.empty()) r->ability = saveAbbrev(ab);
+    }
+    return m + aura + items;
 }
 
 // Ability-scoped save Advantage (Phase 0.3) — the symmetric counterpart to

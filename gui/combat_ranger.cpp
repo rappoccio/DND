@@ -33,6 +33,7 @@ namespace rpg {
 // it from the rider prompt; an automated Ranger through autoDreadfulStrike, from runWeaponTurn.
 bool CombatEngine::applyDreadfulStrikeEffect(BattleMap& bm, int attacker_idx, AttackResult& result)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, -1, "Dreadful Strike");   // Step 5d
     const int n = static_cast<int>(bm.placedAgents().size());
     if (attacker_idx < 0 || attacker_idx >= n) return false;
     Agent::Conditions atk_cond = bm.getAgentConditions(attacker_idx);
@@ -108,8 +109,11 @@ int CombatEngine::applyMassFear(BattleMap& bm, int ranger_idx, int target_idx)
         if (pt.agent->getConditions().dead || pt.agent->getStats().hp_cur <= 0) continue;
         if (j != target_idx &&
             footprintDistance(tg.origin, tg.agent->getSize(), pt.origin, pt.agent->getSize()) > 2) continue;
+        RecRollScope rec_mf(*ctx_.rec_, "save", j, ranger_idx, "Mass Fear");   // Step 5d
+        rec_mf.ability("WIS");
         const int save = (conditionSaveAdvantage(bm, j, "Frightened") ? rollAdvantage(20) : roll(20)) +
                          saveModFor(bm, j, SaveWis);
+        rec_mf.d20(save, dc, save >= dc ? "success" : "fail");
         if (save >= dc) {
             log_("{} resists Mass Fear (WIS save {} vs DC {})", agentName(bm, j), save, dc);
             charmFearSaveSucceeded(bm, j);   // Beguiling Twist's trigger
@@ -183,6 +187,7 @@ bool CombatEngine::canBeguilingTwist(const BattleMap& bm, int reactor, int saver
 
 bool CombatEngine::applyBeguilingTwist(BattleMap& bm, int reactor, int saver, int target, bool frightened)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "save", target, reactor, "Beguiling Twist");   // Step 5d
     if (!canBeguilingTwist(bm, reactor, saver)) return false;
     const std::vector<int> legal = beguilingTwistTargets(bm, reactor, saver);
     if (std::find(legal.begin(), legal.end(), target) == legal.end()) return false;
@@ -198,6 +203,8 @@ bool CombatEngine::applyBeguilingTwist(BattleMap& bm, int reactor, int saver, in
     const bool adv = conditionSaveAdvantage(bm, target, cond_name);
     const int  d20 = adv ? rollAdvantage(20) : roll(20);
     const int  save = d20 + saveModFor(bm, target, SaveWis);
+    rec_roll.ability("WIS");
+    rec_roll.d20(save, dc, save >= dc ? "success" : "fail", false, d20 == 1);
     if (save >= dc) {
         log_("{} resists Beguiling Twist (WIS save {} vs DC {})", agentName(bm, target), save, dc);
         charmFearSaveSucceeded(bm, target);   // that success is itself a trigger (another Ranger's Reaction)

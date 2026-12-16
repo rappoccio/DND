@@ -1023,6 +1023,13 @@ Agent::Stats BattleMap::getAgentStats(int idx) const noexcept
 void BattleMap::setAgentStats(int idx, Agent::Stats s) noexcept
 {
     if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return;
+    if (rec_observer_ && rec_observer_->on()) {   // the encounter record (Step 5d)
+        const Agent::Stats& old = placedAgents_[idx].agent->getStats();
+        const int hb = old.hp_cur, tb = old.temp_hp;
+        placedAgents_[idx].agent->setStats(s);
+        if (hb != s.hp_cur || tb != s.temp_hp) rec_observer_->hpChange(idx, hb, s.hp_cur, tb, s.temp_hp);
+        return;
+    }
     placedAgents_[idx].agent->setStats(s);
 }
 
@@ -1035,6 +1042,8 @@ Agent::Conditions BattleMap::getAgentConditions(int idx) const noexcept
 void BattleMap::setAgentConditions(int idx, const Agent::Conditions& c) noexcept
 {
     if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return;
+    if (rec_observer_ && rec_observer_->on() && c.dead && !placedAgents_[idx].agent->getConditions().dead)
+        rec_observer_->effect("death", -1, idx);   // the encounter record (Step 5d)
     placedAgents_[idx].agent->setConditions(c);
 }
 

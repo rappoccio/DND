@@ -179,6 +179,7 @@ ToppleResult CombatEngine::applyTopple(BattleMap& bm, int attacker_idx, int targ
 
 int CombatEngine::applyInterception(BattleMap& bm, int interceptor_idx, int target_idx, int damage_taken) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", interceptor_idx, target_idx, "Interception");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (interceptor_idx < 0 || interceptor_idx >= n || target_idx < 0 || target_idx >= n) return -1;
@@ -206,6 +207,7 @@ int CombatEngine::applyInterception(BattleMap& bm, int interceptor_idx, int targ
 
 ShoveResult CombatEngine::applyTelekineticShove(BattleMap& bm, int caster_idx, int target_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "save", target_idx, caster_idx, "Telekinetic Shove");   // Step 5d
     ShoveResult result;
     auto agents = bm.placedAgents();
     if (caster_idx < 0 || caster_idx >= static_cast<int>(agents.size()) ||
@@ -241,6 +243,9 @@ ShoveResult CombatEngine::applyTelekineticShove(BattleMap& bm, int caster_idx, i
     int str_mod = mod(ts.str);
     int save_d20 = roll(20);
     int save_total = save_d20 + str_mod + (ts.save_prof_str ? ts.prof_bonus : 0);
+    rec_roll.ability("STR");
+    rec_roll.modifier("STR save", save_total - save_d20);
+    rec_roll.d20(save_total, dc, save_total >= dc ? "success" : "fail", false, save_d20 == 1);
 
     result.valid = true;
     result.attacker_roll = dc;
@@ -475,6 +480,7 @@ bool CombatEngine::toggleLargeForm(BattleMap& bm, int idx)
 
 bool CombatEngine::applyGiantAncestryOnHit(BattleMap& bm, int attacker_idx, AttackResult& result)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, -1, "Giant Ancestry");   // Step 5d
     const int n = static_cast<int>(bm.placedAgents().size());
     if (attacker_idx < 0 || attacker_idx >= n) return false;
     Agent::Conditions ac = bm.getAgentConditions(attacker_idx);
@@ -588,6 +594,7 @@ bool CombatEngine::isChargeOn(const BattleMap& bm, int attacker_idx, int target_
 
 ChargeAttackResult CombatEngine::applyChargeAttack(BattleMap& bm, int attacker_idx, bool push)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, -1, "Charge Attack");   // Step 5d
     ChargeAttackResult res;
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
@@ -685,6 +692,7 @@ bool CombatEngine::canStonesEndurance(const BattleMap& bm, int reactor_idx) cons
 
 bool CombatEngine::applyStonesEndurance(BattleMap& bm, int reactor_idx, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor_idx, -1, "Stone's Endurance");   // Step 5d (damage reduction)
     if (!canStonesEndurance(bm, reactor_idx) || !r.hit || r.total_damage <= 0) return false;
     (void)spendGiantAncestry(bm, reactor_idx);
     Agent::Conditions c = bm.getAgentConditions(reactor_idx);
@@ -719,6 +727,7 @@ bool CombatEngine::canStormsThunder(const BattleMap& bm, int reactor_idx, int at
 
 bool CombatEngine::applyStormsThunder(BattleMap& bm, int reactor_idx, int attacker_idx)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", reactor_idx, attacker_idx, "Storm's Thunder");   // Step 5d
     if (!canStormsThunder(bm, reactor_idx, attacker_idx)) return false;
     (void)spendGiantAncestry(bm, reactor_idx);
     Agent::Conditions c = bm.getAgentConditions(reactor_idx);
@@ -778,6 +787,7 @@ bool CombatEngine::canHellishRebuke(const BattleMap& bm, int reactor_idx, int at
 
 bool CombatEngine::applyHellishRebuke(BattleMap& bm, int reactor_idx, int attacker_idx)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", reactor_idx, attacker_idx, "Hellish Rebuke");   // Step 5d
     if (!canHellishRebuke(bm, reactor_idx, attacker_idx)) return false;
     Agent::Stats s = bm.getAgentStats(reactor_idx);
     int level = 1;
@@ -971,6 +981,7 @@ int CombatEngine::luckAvailable(const BattleMap& bm, int idx) const noexcept
 
 int CombatEngine::applyBoonOfFate(BattleMap& bm, int idx, bool boost) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Boon of Fate");   // Step 5d
     // Boon of Fate — Improve Fate (SRD 5.2 p.88). Roll 2d4 and apply ± to the NEXT D20 Test
     // (attack roll or saving throw) via the shared pending_roll_bonus_ primitive; 1/short-or-long
     // rest (also refreshed at initiative). Mirrors Bend Luck (2d4 instead of 1d4, feat-gated).
@@ -1001,6 +1012,7 @@ int CombatEngine::applyBoonOfFate(BattleMap& bm, int idx, bool boost) noexcept
 
 int CombatEngine::surpriseAttackDamage(BattleMap& bm, int attacker_idx, int target_idx, float mult)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Surprise Attack");   // Step 5d
     const int n = static_cast<int>(bm.placedAgents().size());
     if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return -1;
     if (!bm.getAgentStats(attacker_idx).hasSurpriseAttack()) return -1;
@@ -1015,6 +1027,7 @@ int CombatEngine::surpriseAttackDamage(BattleMap& bm, int attacker_idx, int targ
 
 void CombatEngine::beginCheck(int idx) noexcept
 {
+    ctx_.rec_->beginCheck(idx);   // the encounter record (Step 5d): the check's roll
     if (ctx_.past_life_idx_ == idx && ctx_.last_check_.idx == idx) {   // armed: replay
         ctx_.check_replaying_  = true;
         ctx_.check_replay_pos_ = 0;
@@ -1060,6 +1073,7 @@ int CombatEngine::checkBonus(BattleMap& bm, int idx) noexcept
 
 void CombatEngine::endCheck(bool success) noexcept
 {
+    ctx_.rec_->endCheck(success);
     if (ctx_.check_replaying_) {
         ctx_.last_check_.replayed = true;
         ctx_.check_replaying_ = false;
@@ -1078,6 +1092,7 @@ bool CombatEngine::canPastLife(const BattleMap& bm, int idx) const noexcept
 
 int CombatEngine::armPastLife(BattleMap& bm, int idx)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Knowledge from a Past Life");   // Step 5d
     if (!canPastLife(bm, idx)) return 0;
     Agent::Stats st = bm.getAgentStats(idx);
     ++st.past_life_used;
@@ -1190,6 +1205,7 @@ bool CombatEngine::canHealingHands(const BattleMap& bm, int idx) const noexcept
 
 int CombatEngine::useHealingHands(BattleMap& bm, int healer_idx, int target_idx)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", healer_idx, target_idx, "Healing Hands");   // Step 5d
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
     if (!canHealingHands(bm, healer_idx) || target_idx < 0 || target_idx >= n) return -1;

@@ -38,6 +38,7 @@
 #include "battle_map.hpp"
 #include "combat_internal.hpp"
 #include "rules.hpp"
+#include <optional>
 
 #include <nlohmann/json.hpp>
 
@@ -239,7 +240,10 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         if (tc.goaded_by != idx)        opts.push_back(3);   // Goading
         if (tc.distracted_by != idx)    opts.push_back(4);   // Distracting
         if (armed && !tc.disarmed)      opts.push_back(5);   // Disarming
+        std::optional<RecRollScope> rec_ch;   // the encounter record (Step 5d): a random pick
+        rec_ch.emplace(*ctx_.rec_, "choice", idx, t, "Maneuver pick");
         const int pick = opts[static_cast<std::size_t>(roll(static_cast<int>(opts.size())) - 1)];
+        rec_ch.reset();
         const ManeuverResult mr = applyManeuverEffect(bm, idx, t, pick);
         if (mr.valid && turnState) npc_.turn().maneuver_used = true;
     }
@@ -256,10 +260,13 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         if (lvl >= 13) { known.push_back(2); known.push_back(3); }
         std::vector<int> effects;
         const int want = lvl >= 17 ? 2 : 1;
-        for (int k = 0; k < want && !known.empty(); ++k) {
-            const auto at = static_cast<std::size_t>(roll(static_cast<int>(known.size())) - 1);
-            effects.push_back(known[at]);
-            known.erase(known.begin() + static_cast<std::ptrdiff_t>(at));
+        {
+            RecRollScope rec_ch2(*ctx_.rec_, "choice", idx, -1, "Brutal Strike pick");   // Step 5d: random picks
+            for (int k = 0; k < want && !known.empty(); ++k) {
+                const auto at = static_cast<std::size_t>(roll(static_cast<int>(known.size())) - 1);
+                effects.push_back(known[at]);
+                known.erase(known.begin() + static_cast<std::ptrdiff_t>(at));
+            }
         }
         applyBrutalStrikeEffect(bm, idx, t, effects, r);
         last_attack_result_ = r;
@@ -548,6 +555,8 @@ void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bo
 
 bool CombatEngine::npcSpendBardicDieOnMiss(BattleMap& bm, const Attack& action, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", action.attacker_idx, action.target_idx, "Bardic Inspiration");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const int idx = action.attacker_idx;
     Agent::Stats s = bm.getAgentStats(idx);
     const int die = s.bardic_inspiration_die;

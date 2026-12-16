@@ -191,6 +191,15 @@ bool CombatEngine::moveAgent(BattleMap& bm, int idx, Cell newOrigin, MovementTyp
         break;
     }
 
+    // The encounter record (Step 5d): a Move segment, its path, mode and cost (E5).
+    const bool rec_on = ctx_.rec_->on();
+    auto rec_budget = [&] {
+        const Agent& a = *bm.placedAgents()[static_cast<std::size_t>(idx)].agent;
+        return a.getWalkRemaining() + a.getFlyRemaining() + a.getSwimRemaining() + a.getBurrowRemaining();
+    };
+    const int rec_before = rec_on ? rec_budget() : 0;
+    if (rec_on) ctx_.rec_->beginSegment("Move", idx);
+
     // Delegate to BattleMap for pathfinding and movement budget logic
     if (!bm.moveAgent(idx, newOrigin, type))
         return false;
@@ -198,6 +207,14 @@ bool CombatEngine::moveAgent(BattleMap& bm, int idx, Cell newOrigin, MovementTyp
     // The cells this move passed through (plan D3): the route walked, or the straight line for
     // flight. Copied now, before anything else can move a creature and replace lastMovePath().
     const std::vector<Cell> pathCells = movedThrough(bm.lastMovePath(), oldOrigin, newOrigin, type);
+    if (rec_on) {
+        std::vector<RecCell> rp{RecCell{oldOrigin.col, oldOrigin.row}};
+        for (const Cell& c : pathCells) rp.push_back(RecCell{c.col, c.row});
+        rp.push_back(RecCell{newOrigin.col, newOrigin.row});
+        const char* mode = type == MovementType::Fly ? "fly" : type == MovementType::Swim ? "swim"
+                         : type == MovementType::Burrow ? "burrow" : "walk";
+        ctx_.rec_->addMove(rp, mode, std::max(0, rec_before - rec_budget()));
+    }
 
     // Charger (D9): remember a walk's route for a Charge Attack; any other kind of move clears it.
     if (type == MovementType::Walk) mv_.setLastWalk(idx, pathCells);
@@ -286,6 +303,9 @@ bool CombatEngine::jumpAgent(BattleMap& bm, int idx, Cell newOrigin, bool is_run
     Cell oldOrigin = agents[static_cast<std::size_t>(idx)].origin;
 
     // Delegate to BattleMap for jump logic
+    const bool rec_on = ctx_.rec_->on();   // the encounter record (Step 5d): a jump is a Move
+    const int rec_before = rec_on ? bm.placedAgents()[static_cast<std::size_t>(idx)].agent->getWalkRemaining() : 0;
+    if (rec_on) ctx_.rec_->beginSegment("Move", idx);
     if (!bm.jumpAgent(idx, newOrigin, is_running))
         return false;
     mv_.clearLastWalk(idx);   // Charger (D9): a jump is not a walk
@@ -294,6 +314,13 @@ bool CombatEngine::jumpAgent(BattleMap& bm, int idx, Cell newOrigin, bool is_run
 
     // Check for spell effects along the jump path
     std::vector<Cell> pathCells = getCellsAlongPath(oldOrigin, newOrigin);
+    if (rec_on) {
+        std::vector<RecCell> rp{RecCell{oldOrigin.col, oldOrigin.row}};
+        for (const Cell& c : pathCells) rp.push_back(RecCell{c.col, c.row});
+        rp.push_back(RecCell{newOrigin.col, newOrigin.row});
+        ctx_.rec_->addMove(rp, "jump",
+            std::max(0, rec_before - bm.placedAgents()[static_cast<std::size_t>(idx)].agent->getWalkRemaining()));
+    }
 
     // Track which effects we've already applied
     std::unordered_set<int> appliedEffects;
@@ -354,8 +381,11 @@ bool CombatEngine::teleportAgent(BattleMap& bm, int idx, int target_col, int tar
     {
         Agent::Conditions mcond = bm.getAgentConditions(idx);
         if (mcond.forcecaged) {
+            RecRollScope rec_sv(*ctx_.rec_, "save", idx, -1, "Forcecage");   // Step 5d
+            rec_sv.ability("CHA");
             int d20   = roll(20);
             int total = d20 + saveModFor(bm, idx, SaveCha);
+            rec_sv.d20(total, mcond.forcecage_dc, total >= mcond.forcecage_dc ? "success" : "fail", false, d20 == 1);
             if (total < mcond.forcecage_dc) {
                 log_("{} tries to teleport out of the Forcecage but fails the Charisma save "
                      "({} vs DC {}) — the teleport is blocked.",
@@ -374,8 +404,11 @@ bool CombatEngine::teleportAgent(BattleMap& bm, int idx, int target_col, int tar
     }
 
     // Set the new position
+    const Cell rec_from = agents[static_cast<std::size_t>(idx)].origin;
     if (!bm.setAgentPosition(idx, targetCell))
         return false;
+    ctx_.rec_->effect("teleport", -1, idx, {}, 0, RecCell{rec_from.col, rec_from.row},
+                      RecCell{targetCell.col, targetCell.row});   // the encounter record (Step 5d)
 
     // Check for spell effects at the destination
     for (const auto& effect : bm.activeSpellEffects()) {
@@ -535,11 +568,15 @@ void CombatEngine::checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOr
         if (slip_counter >= terrain.slip_distance_feet) {
             // Roll DEX save
             Agent::Stats target_stats = bm.getAgentStats(agent_idx);
+            RecRollScope rec_sl(*ctx_.rec_, "save", agent_idx, -1, terrain.name);   // Step 5d
+            rec_sl.ability("DEX");
             int save_d20 = roll(20);
             int save_mod = (target_stats.dex - 10) / 2;
             if (target_stats.dex < 10 && (target_stats.dex - 10) % 2 != 0) --save_mod;  // floor for odd negative scores
             if (target_stats.save_prof_dex) save_mod += target_stats.prof_bonus;        // DEX save proficiency
             int total_save = save_d20 + save_mod;
+    rec_sl.modifier("DEX save", save_mod);
+    rec_sl.d20(total_save, terrain.slip_save_dc, total_save >= terrain.slip_save_dc ? "success" : "fail", false, save_d20 == 1);
 
             log_("{} attempts DEX save ({}) vs DC {} - d20={}, mod={}, total={}",
                  agents[static_cast<std::size_t>(agent_idx)].agent->name(),

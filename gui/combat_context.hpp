@@ -25,11 +25,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "combat_types.hpp"   // NpcVisualEvent
+#include "encounter_record.hpp"
 #include "message_logger.hpp"
 
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <string>
@@ -44,6 +46,11 @@ namespace rpg {
 struct CombatContext {
     // ── RNG ──────────────────────────────────────────────────────────────
     std::mt19937 rng_;
+
+    // ── Encounter record (NPC_LEARNING_PLAN.md Step 5d; not serialized — host-drained) ──
+    // Off by default. rules::roll feeds it every die; see encounter_record.hpp. Shared so the
+    // BattleMap's HP/death observer (BattleMap::setRecordObserver) can outlive the engine safely.
+    std::shared_ptr<EncounterRecorder> rec_{std::make_shared<EncounterRecorder>()};
 
     // ── Logging / GUI hooks (not serialized — rebound by the host) ─────────
     MessageLogger* logger_{nullptr};

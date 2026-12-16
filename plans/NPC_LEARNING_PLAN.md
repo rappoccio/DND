@@ -1138,6 +1138,55 @@ its dice, from which statistics and Step 6's training targets are both read.
 
 Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+), not a silent change.
 
+**5d.1 as built (2026-12-15, 334/0, uncommitted):**
+- `gui/encounter_record.hpp`: `EncounterRecorder` (turns, segments, rolls, modifiers, replacements,
+  damage, effects) held as a `shared_ptr` in `CombatContext::rec_`; off by default, not serialized
+  (a snapshot restore keeps the live one). RAII `RecRollScope` / `RecSegmentScope` / `RecActScope`.
+- **Dice feed:** `rules::roll` (the only RNG draw) reports every face; `std::source_location` is
+  threaded through `roll` / `rollAdvantage` / `rollDisadvantage` / `d20Test(For)` / `saveModFor`
+  so an orphan names its caller. A face lands on the innermost open roll; none open = orphan.
+- **Typed rolls** at the chokepoints (`rollToHit`, `rollDamage`, `rollSpellAttack`, `rollSpellSave`,
+  `rollFixedDcSave`, both concentration saves, initiative, death saves, `beginCheck`/`endCheck`,
+  `rollDamageDice`/`rollSpellTypeDamage` under an act) and ~120 feature sites. Kinds: attack, save,
+  check, death_save, initiative, concentration, damage, healing, other, choice (an NPC's random
+  pick, e.g. a Brutal Strike effect). A scope that closes with nothing in it is dropped, so a
+  feature's entry scope costs nothing when its guard returns early.
+- **HP / death** are observed at `BattleMap::setAgentStats` / `setAgentConditions`
+  (`setRecordObserver`): every HP or temp-HP change becomes a damage row (claimed by the damage roll
+  that caused it, or an area's one shared roll) or a healing / temp_hp effect; `down`, `death`,
+  `condition_on/off` (ConditionTracker), `concentration_end`, `teleport` are effects.
+- **Segments:** top-level segments are sticky (open until the next begins or the turn ends, so a
+  flow that parks and resumes stays inside): Free "Start of turn" / "End of turn", Move (path,
+  mode, feet from the budget spent), Action / Bonus Action (attacks by slot, casts by casting time;
+  consecutive ones of one actor merge, so a Multiattack is one Action). Reaction segments nest
+  under what triggered them, opened by the five reaction-window appliers and reaction casts.
+- **Named pieces (E4):** weapon attack (ability, proficiency, Archery, attack bonus, weapon, Sacred
+  Weapon, Bless, Bane, Blade Ward, Exhaustion, Bardic), spell attack, every `saveModFor` save
+  (ability, proficiency, Bless, Bane, aura, items), Indomitable Might, initiative; advantage /
+  disadvantage sources named at weapon attacks (51), spell attacks (14), spell saves (13),
+  initiative, death and concentration saves, plus "held" grants. Replacements: Portent (both),
+  Halfling Luck, Trance of Order, Seeking Spell, Legendary Resistance, automatic failure.
+- **Bindings:** `record_start(bm)`, `record_stop(bm)`, `recording`, `record_round(n)`,
+  `encounter_record()` (`{table: {column: list}}`, ready for `pyarrow.Table.from_pydict`),
+  `record_completeness()` (dice, orphans by site, unsegmented).
+- **Test** `tests/test_encounter_record.py`: zero orphans and zero unsegmented over 60 arena
+  encounters (~11.6k dice); a recorded episode's outcome equals the unrecorded one; recording off
+  leaves nothing; one scripted attack end to end; record consistency (every die in exactly one roll,
+  d20 total = kept + named modifiers, damage rows reconcile with HP, ids/parents valid). Off-suite
+  sweep: 2,000 encounters, 471k dice, 0 orphans, 0 consistency failures. Recording overhead in
+  memory ≈ 0% (Parquet cost is 5d.2's measurement). Determinism golden unchanged.
+- **Partial, for later sub-steps:** ability checks record the d20(s), roller and result, not the
+  total or modifiers (a contest's defender d20 sits in the same roll); 9 long-tail saves written
+  `roll(20, saveModFor(…))` record total and modifiers but not the DC/result; named adv/dis sources
+  are not given at the per-condition repeat saves and feature saves (net adv only); NPC reactions
+  taken inline (`maybe…Inline`) sit in the triggering segment, not a Reaction segment of their own;
+  Dash/Dodge/Disengage open no segment (no dice); decisions (E6) are not captured yet; Python-side
+  rolls (`main.py`, `app_spells.py`) are not scoped (5d.3, GUI).
+- **Found along the way (not changed; E20+ candidates):** (1) the automated Diviner's Portent planner
+  (`npcArmPortent`) estimates saves through `saveModFor`, which rolls a target's Bless/Bane d4 from
+  the game RNG during planning (recorded as `other` "Portent estimate"); (2) death saves add the CON
+  modifier (`rollDeathSave` and `beginTurn`), but a Death Saving Throw has no ability modifier.
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

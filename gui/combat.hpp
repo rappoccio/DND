@@ -50,6 +50,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <source_location>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -755,7 +756,8 @@ public:
     // Canonical saving-throw modifier for agent_idx vs ability `ab`: ability modifier +
     // proficiency (if proficient) + aura bonuses. Single source of truth for every save site.
     // Not const: rolls Bless's 1d4 (mutates rng_) when the saver is blessed. See the definition.
-    [[nodiscard]] int saveModFor(const BattleMap& bm, int agent_idx, SaveAbility_t ab) noexcept;
+    [[nodiscard]] int saveModFor(const BattleMap& bm, int agent_idx, SaveAbility_t ab,
+                   std::source_location where = std::source_location::current()) noexcept;
     // Indomitable Might (Barbarian L18): a STR saving throw total can't be lower than the
     // Barbarian's STR score. Returns the (possibly raised) total.
     [[nodiscard]] int applyIndomitableMight(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int total) const noexcept;
@@ -788,15 +790,22 @@ public:
     }
 
     // ── Dice rollers ──────────────────────────────────────────────────────
-    int roll(int sides, int modifier = 0);            // 1dN + modifier
-    int rollAdvantage(int sides, int modifier = 0);   // max(2dN) + modifier
-    int rollDisadvantage(int sides, int modifier = 0);// min(2dN) + modifier
+    // `where` (defaulted at the call site) names the roller for the encounter record's orphan
+    // report (Step 5d, E12); it never changes a roll.
+    int roll(int sides, int modifier = 0,
+             std::source_location where = std::source_location::current());             // 1dN + modifier
+    int rollAdvantage(int sides, int modifier = 0,
+                      std::source_location where = std::source_location::current());    // max(2dN) + modifier
+    int rollDisadvantage(int sides, int modifier = 0,
+                         std::source_location where = std::source_location::current()); // min(2dN) + modifier
     // The kept d20 of a D20 Test: adv and dis cancel. Halfling Luck (SPECIES_PLAN.md D10): when
     // `lucky`, each die that shows a natural 1 is rerolled once and the new roll stands (logged
     // under `who`). With lucky false it rolls exactly as roll / rollAdvantage / rollDisadvantage.
-    int d20Test(bool lucky, bool adv = false, bool dis = false, std::string_view who = {});
+    int d20Test(bool lucky, bool adv = false, bool dis = false, std::string_view who = {},
+                std::source_location where = std::source_location::current());
     // The same for the creature at idx, Luck read from its species.
-    int d20TestFor(const BattleMap& bm, int idx, bool adv = false, bool dis = false);
+    int d20TestFor(const BattleMap& bm, int idx, bool adv = false, bool dis = false,
+                   std::source_location where = std::source_location::current());
 
     // Grant one-shot advantage (adv=true) or disadvantage (adv=false) on the NEXT D20 Test,
     // via pending_advantage_. With no `owner` any d20 takes it (roll(20)/rollToHit). With an
@@ -1548,6 +1557,20 @@ public:
 
     // ── RNG control ───────────────────────────────────────────────────────
     void reseed(uint32_t seed);
+
+    // The encounter record (NPC_LEARNING_PLAN.md Step 5d; encounter_record.hpp). Off by default.
+    [[nodiscard]] EncounterRecorder& recorder() noexcept { return *ctx_.rec_; }
+    [[nodiscard]] const EncounterRecorder& recorder() const noexcept { return *ctx_.rec_; }
+    [[nodiscard]] std::shared_ptr<EncounterRecorder> recorderPtr() const noexcept { return ctx_.rec_; }
+    // The encounter record's segment for an attack / a cast (Action, Bonus Action or Reaction).
+    void recAttackSegment(const BattleMap& bm, const Attack& a);
+    // recCastSegment returns the RAII handle of a Reaction segment it had to open (a reaction cast with
+    // no Reaction segment open), else null.
+    std::unique_ptr<RecSegmentScope> recCastSegment(const SpellAction& a, const Spell& sp);
+    // A Reaction segment for a reaction window's answer (null when recording is off or it is a Skip);
+    // the segment closes when the handle goes.
+    [[nodiscard]] std::unique_ptr<RecSegmentScope> recReactionSegment(const ReactionCtx& ctx,
+                                                                      const ReactionResponse& resp);
 
     // ── Snapshot / restore (COMBAT_REFACTOR_PLAN.md R5) ───────────────────
     // Round-trip the engine's whole combat state: the RNG's mt19937 STATE (not its

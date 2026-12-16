@@ -208,6 +208,23 @@ std::vector<int> CombatEngine::threateningAgents(const BattleMap& bm, int target
 //  Attack roll
 // ─────────────────────────────────────────────────────────────────────────────
 
+// The named pieces of a weapon attack's modifier (E4), summing to `attack_mod`: what rules::attackModifier
+// folds together, unfolded. The ability piece is the remainder, so the list always reconciles.
+static void recordAttackModifiers(RecRollScope& rs, const Weapon& w, const Agent::Stats& a, int attack_mod)
+{
+    if (!rs.get()) return;
+    const int prof   = w.proficient ? a.prof_bonus : 0;
+    const int archery = (w.type == WeaponType::Ranged && !w.thrown && a.hasFeat("Archery")) ? 2 : 0;
+    const int sacred = (a.hasClass(CharacterClass::Paladin) && a.sacred_weapon_turns > 0) ? a.sacred_weapon_bonus : 0;
+    const int ability = attack_mod - prof - archery - a.attack_bonus - w.bonus_hit - sacred;
+    rs.modifier("ability", ability);
+    rs.modifier("proficiency", prof);
+    rs.modifier("Archery", archery);
+    rs.modifier("attack bonus", a.attack_bonus);
+    rs.modifier("weapon", w.bonus_hit);
+    rs.modifier("Sacred Weapon", sacred);
+}
+
 AttackResult CombatEngine::rollToHit(const Weapon& w,
                                       const Agent::Stats& attacker,
                                       int target_ac,
@@ -216,6 +233,8 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
                                       int exhaustion_level,
                                       bool target_blade_warded)
 {
+    // Encounter record (Step 5d): the attack roll. Roller and target come from the enclosing act.
+    RecRollScope rec_roll(*ctx_.rec_, "attack", -1, -1, w.name);
     AttackResult r;
     r.disadvantage = disadvantage;
     r.advantage    = advantage;
@@ -260,6 +279,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
         if (d == 1 && attacker.hasLuck()) {
             d = roll(20);
             d20_detail += std::format(" (Luck: 1→{})", d);
+            ctx_.rec_->replaced(1, d, "Halfling Luck");
         }
         return d;
     };
@@ -287,6 +307,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     // Apply portent die if one was pending (after advantage/disadvantage selection). Portent fixes the
     // die outright, so d20_primary follows it too (Restore Balance must not undo a Portent substitution).
     if (pending_portent >= 0) {
+        ctx_.rec_->replaced(r.d20, pending_portent, "Portent");
         d20_detail += std::format(" (portent {}→{})", r.d20, pending_portent);
         r.d20 = pending_portent; r.d20_primary = pending_portent;
     }
@@ -295,6 +316,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     // sorcerer's own attack rolls. Applied to r.d20 BEFORE crit/fumble eval so a floored nat-1 stops
     // being a fumble (and a nat-20 is never touched — the floor is only 10).
     if (const int floored = attacker.applyTranceFloor(r.d20); floored != r.d20) {
+        ctx_.rec_->replaced(r.d20, floored, "Trance of Order");
         d20_detail += std::format(" (trance {}->{})", r.d20, floored);
         r.d20 = floored;
     }
@@ -316,6 +338,19 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     const char* outcome = r.critical ? "CRITICAL HIT"
                         : r.fumble    ? "MISS (nat 1)"
                         : r.hit       ? "HIT" : "MISS";
+    if (RecRoll* rr = rec_roll.get()) {
+        rr->kept = r.d20;
+        rr->adv  = (advantage == disadvantage) ? 0 : (advantage ? 1 : -1);
+        if (pa > 0) rr->adv_sources.emplace_back("held");
+        if (pa < 0) rr->dis_sources.emplace_back("held");
+        rec_roll.d20(r.total_roll, target_ac, r.hit ? "hit" : "miss", r.critical, r.fumble);
+        recordAttackModifiers(rec_roll, w, attacker, r.attack_mod);
+        rec_roll.modifier("Bardic Inspiration", roll_bonus);
+        rec_roll.modifier("Bless", bless_d4);
+        rec_roll.modifier("Bane", -bane_d4);
+        rec_roll.modifier("Blade Ward", -ward_d4);
+        rec_roll.modifier("Exhaustion", -2 * exhaustion_level);
+    }
     log_("To-hit: d20 {}{} {:+}(hit){} = {} vs AC {} → {}",
          r.d20, d20_detail, r.attack_mod, extra, r.total_roll, target_ac, outcome);
 
@@ -334,6 +369,12 @@ void CombatEngine::rollDamage(const Weapon& w,
                                const BattleMap* bm,
                                int target_idx)
 {
+    // Encounter record (Step 5d): the weapon's damage roll, under the attack roll it follows.
+    RecRollScope rec_dmg(*ctx_.rec_, "damage", -1, target_idx, w.name);
+    if (RecRoll* rr = rec_dmg.get()) {
+        rr->parent = ctx_.rec_->lastAttackRoll();
+        rr->crit = result.critical;
+    }
     result.dice_results.clear();
     int raw = 0;
 
@@ -367,6 +408,8 @@ void CombatEngine::rollDamage(const Weapon& w,
         std::string part = std::format("{}d{} [{}]={} {}", num_dice, die_size,
                                        dice_str, type_damage, type_name);
         log_plain.push_back(part);
+        if (RecRoll* rr = rec_dmg.get())
+            rr->addDamageType(type_name, static_cast<int>(static_cast<float>(type_damage) * multiplier), multiplier);
         if (multiplier != 1.0f) {
             part += std::format(" x{:g}={}", multiplier,
                                 static_cast<int>(static_cast<float>(type_damage) * multiplier));
@@ -586,6 +629,14 @@ void CombatEngine::rollDamage(const Weapon& w,
         static_cast<float>(primary_unscaled + result.damage_mod) * mod_mult);
     const int modified_mod = combined_scaled - primary_scaled;
     result.total_damage = std::max(0, raw + modified_mod + size_enfeeble_mod);
+    if (RecRoll* rr = rec_dmg.get()) {
+        rr->total = result.total_damage;
+        rr->totaled = true;
+        rec_dmg.modifier("ability", ability_mod);
+        rec_dmg.modifier("weapon", w.bonus_damage);
+        rec_dmg.modifier("scaled flat", modified_mod - result.damage_mod);   // resistance's share of the flat bonus
+        rec_dmg.modifier(attacker.size_damage_dice > 0 ? "Enlarge" : "Reduce/Enfeeble", size_enfeeble_mod);
+    }
     result.damage_breakdown.clear();
     result.damage_breakdown.push_back({"weapon", result.total_damage});
 
@@ -629,7 +680,13 @@ int CombatEngine::damageAgent(BattleMap& bm, int idx, int amount) noexcept
             s.hasClass(CharacterClass::Barbarian) &&
             s.classLevel(CharacterClass::Barbarian) >= 11) {
             // Make a CON save vs Relentless Rage DC
-            int save_roll = roll(20, saveModFor(bm, idx, SaveCon));
+            int save_roll = 0;
+            {   // the encounter record (Step 5d): the save, in its own roll
+                RecRollScope rec_sv(*ctx_.rec_, "save", idx, -1, "Relentless Rage");
+                rec_sv.ability(rules::saveAbbrev(SaveCon));
+                save_roll = roll(20, saveModFor(bm, idx, SaveCon));
+                if (RecRoll* rr = rec_sv.get()) { rr->total = save_roll; rr->totaled = true; }
+            }
             if (save_roll >= s.relentless_rage_dc) {
                 // Success: drop to 1 HP instead of 0, and increase DC for next use
                 s.hp_cur = 1;
@@ -767,8 +824,11 @@ void CombatEngine::processDamageTaken(BattleMap& bm, int idx, int amount, unsign
             log_("{} takes damage — {} ends.", agentName(bm, idx), cond.condition_name);
         } else if (cond.on_damage == OnDamage_t::RepeatSave) {
             // Damage-triggered save is made at Advantage (Tasha's Hideous Laughter).
+            RecRollScope rec_sv(*ctx_.rec_, "save", idx, cond.caster_idx, cond.condition_name);   // Step 5d
+            rec_sv.ability(rules::saveAbbrev(cond.save_ability));
             int total = rollAdvantage(20, saveModFor(bm, idx, cond.save_ability));
             total = applyIndomitableMight(bm, idx, cond.save_ability, total);
+            rec_sv.d20(total, cond.save_dc, total >= cond.save_dc ? "success" : "fail");
             if (total >= cond.save_dc) {
                 to_remove.push_back(cond.condition_id);
                 log_("{} shakes off {} after taking damage ({} vs DC {}).",
@@ -817,14 +877,17 @@ AttackResult CombatEngine::resolveAttack(const Weapon& w,
                         : target.getStats().base_ac;
     // A held one-shot Advantage the attacker owns (Tides of Chaos, Lucky). rollToHit only sees
     // stats, so it can take an anonymous grant but not tell whose an owned one is.
+    int attacker_idx = -1;
     if (bm) {
         const auto agents = bm->placedAgents();
         for (std::size_t i = 0; i < agents.size(); ++i)
             if (agents[i].agent.get() == &attacker) {
-                foldHeldAdvantage(*bm, static_cast<int>(i), advantage, disadvantage);
+                attacker_idx = static_cast<int>(i);
+                foldHeldAdvantage(*bm, attacker_idx, advantage, disadvantage);
                 break;
             }
     }
+    RecActScope rec_act(*ctx_.rec_, attacker_idx, target_idx);   // the encounter record (Step 5d)
     AttackResult r = rollToHit(w, attacker.getStats(), target_ac, advantage, disadvantage,
                                attacker.getConditions().exhaustion_level,
                                target.getStats().blade_warded);
@@ -838,6 +901,7 @@ AttackResult CombatEngine::resolveAttack(const Weapon& w,
         if (inspiration_bonus > 0) {
             r.total_damage += inspiration_bonus;
             r.damage_breakdown.push_back({"combat inspiration", inspiration_bonus});
+            ctx_.rec_->addToRoll(ctx_.rec_->lastClosedRoll(), "Combat Inspiration", inspiration_bonus);
         }
 
         // Barbarian Rage damage bonus (STR-based attacks only)
@@ -848,6 +912,7 @@ AttackResult CombatEngine::resolveAttack(const Weapon& w,
             int rage_bonus = getRageDamageBonus(attacker.getStats().classLevel(CharacterClass::Barbarian));
             r.total_damage += rage_bonus;
             r.damage_breakdown.push_back({"rage", rage_bonus});
+            ctx_.rec_->addToRoll(ctx_.rec_->lastClosedRoll(), "Rage", rage_bonus);
         }
 
         // Compute resulting HP without mutating the target — the caller applies
@@ -1021,6 +1086,7 @@ bool CombatEngine::canBeguilingDefenses(const BattleMap& bm, int target_idx) con
 
 bool CombatEngine::applyBeguilingDefenses(BattleMap& bm, int reactor_idx, const Attack& action, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "save", action.attacker_idx, reactor_idx, "Beguiling Defenses");   // Step 5d
     if (!canBeguilingDefenses(bm, reactor_idx)) return false;
     if (!r.hit || r.total_damage <= 0) return false;
 
@@ -1061,6 +1127,8 @@ bool CombatEngine::applyBeguilingDefenses(BattleMap& bm, int reactor_idx, const 
     const int save_d20 = roll(20);
     const int save_total = save_d20 + save_mod;
     const bool failed = save_total < save_dc;
+    rec_roll.ability("WIS");
+    rec_roll.d20(save_total, save_dc, failed ? "fail" : "success", false, save_d20 == 1);
     log_("{} makes a WIS save vs Beguiling Defenses (DC {}): {} + {} = {} ({})",
          agentName(bm, attacker), save_dc, save_d20, save_mod, save_total,
          failed ? "FAILED" : "PASSED");
@@ -1181,6 +1249,7 @@ bool CombatEngine::canParry(const BattleMap& bm, int defender_idx) const
 
 bool CombatEngine::applyParry(BattleMap& bm, int reactor_idx, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor_idx, -1, "Parry");   // Step 5d (damage reduction)
     if (!canParry(bm, reactor_idx)) return false;
     if (!r.hit || r.total_damage <= 0) return false;
     Agent::Stats s = bm.getAgentStats(reactor_idx);
@@ -1313,6 +1382,7 @@ bool CombatEngine::canDeflectAttacks(const BattleMap& bm, int defender_idx) cons
 
 bool CombatEngine::applyDeflectAttacks(BattleMap& bm, int reactor_idx, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor_idx, -1, "Deflect Attacks");   // Step 5d (damage reduction)
     if (!canDeflectAttacks(bm, reactor_idx)) return false;
     if (!r.hit || r.total_damage <= 0) return false;
     const Agent::Stats s = bm.getAgentStats(reactor_idx);
@@ -1397,6 +1467,8 @@ bool CombatEngine::canCombatInspirationAC(const BattleMap& bm, const Attack& act
 // Returns the rolled die value on success, or -1 on failure. Always spends the reaction + die.
 int CombatEngine::applyCombatInspirationAC(BattleMap& bm, int reactor_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor_idx, -1, "Combat Inspiration");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const auto& agents = bm.placedAgents();
     if (reactor_idx < 0 || reactor_idx >= static_cast<int>(agents.size())) return -1;
     Agent::Stats ts = bm.getAgentStats(reactor_idx);
@@ -1992,8 +2064,11 @@ void CombatEngine::forceAutoHit(BattleMap& bm, InFlightAttack& s)
         };
         Agent::Stats atk_stats = bm.getAgentStats(s.action.attacker_idx);
         const int  dc    = rules::spellSaveDcFromAbility(atk_stats, w.save_for_damage_ability);
+        RecRollScope rec_fs(*ctx_.rec_, "save", s.action.target_idx, s.action.attacker_idx, w.name);   // Step 5d
+        rec_fs.ability(rules::saveAbbrev(w.save_for_damage_ability));
         int        total = roll(20) + saveModFor(bm, s.action.target_idx, w.save_for_damage_ability);
         total = applyIndomitableMight(bm, s.action.target_idx, w.save_for_damage_ability, total);
+        rec_fs.d20(total, dc, total >= dc ? "success" : "fail");
         if (total >= dc) {                   // saved → the bite has no effect
             s.r.hit = false; s.r.critical = false; s.r.fumble = false; s.r.total_damage = 0;
             log_("{} succeeds on its {} save (DC {}, rolled {}) vs {}'s {} — no effect",
@@ -2089,6 +2164,8 @@ void CombatEngine::reevaluateAttackHit(AttackResult& r) const noexcept
 
 bool CombatEngine::applyBendLuckToAttack(BattleMap& bm, int reactor, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, -1, "Bend Luck");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -2114,6 +2191,8 @@ bool CombatEngine::applyBendLuckToAttack(BattleMap& bm, int reactor, AttackResul
 
 bool CombatEngine::applyCuttingWordsToAttack(BattleMap& bm, int reactor, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, -1, "Cutting Words");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -2139,6 +2218,8 @@ bool CombatEngine::applyCuttingWordsToAttack(BattleMap& bm, int reactor, AttackR
 
 bool CombatEngine::applySilveryBarbsToAttack(BattleMap& bm, int reactor, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, -1, "Silvery Barbs");   // Step 5d (the attacker's reroll)
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -2168,6 +2249,8 @@ bool CombatEngine::applySilveryBarbsToAttack(BattleMap& bm, int reactor, AttackR
 
 bool CombatEngine::applyWardingFlareToAttack(BattleMap& bm, int reactor, int target, AttackResult& r)
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", reactor, target, "Warding Flare");   // Step 5d
+    if (RecRoll* rr = rec_roll.get()) rr->parent = ctx_.rec_->lastAttackRoll();
     const auto& agents = bm.placedAgents();
     if (reactor < 0 || reactor >= static_cast<int>(agents.size())) return false;
     Agent::Stats s = bm.getAgentStats(reactor);
@@ -2433,6 +2516,7 @@ bool CombatEngine::maybeD20SeenInline(BattleMap& bm, const Attack& action, Attac
 // features still fire later); Uncanny Dodge leaves the hit but reduces the damage applied.
 void CombatEngine::applyAttackReaction(BattleMap& bm, const ReactionCtx& ctx, const ReactionResponse& resp)
 {
+    const auto rec_seg = recReactionSegment(ctx, resp);   // the encounter record (Step 5d)
     if (resp.option < 0 || resp.option >= static_cast<int>(ctx.options.size())) return;  // skip/invalid
     const ReactionOption& opt = ctx.options[static_cast<std::size_t>(resp.option)];
     if (opt.kind != ReactionOption::Feature) return;
@@ -2491,6 +2575,7 @@ void CombatEngine::rollInFlightAttack(BattleMap& bm, InFlightAttack& s)
 bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
 {
     const Attack& action = s.action;
+    ctx_.rec_->clearPendingSources();   // the encounter record: this attack's sources start here
 
     auto agents = bm.placedAgents();
     int  n      = static_cast<int>(agents.size());
@@ -2534,9 +2619,12 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     {
         Agent::Conditions tcond = tgt_pt.agent->getConditions();
         if (tcond.sanctuary_active && !areAllies(bm, action.attacker_idx, action.target_idx)) {
+            RecRollScope rec_sv(*ctx_.rec_, "save", action.attacker_idx, action.target_idx, "Sanctuary");   // Step 5d
+            rec_sv.ability("WIS");
             int d20   = roll(20);
             int wmod  = saveModFor(bm, action.attacker_idx, SaveWis);
             int total = d20 + wmod;
+            rec_sv.d20(total, tcond.sanctuary_dc, total < tcond.sanctuary_dc ? "fail" : "success", false, d20 == 1);
             if (total < tcond.sanctuary_dc) {
                 log_("Sanctuary: {} fails the WIS save ({}+{}={} vs DC {}) — the attack is lost",
                      atk_pt.agent->name(), d20, wmod, total, tcond.sanctuary_dc);
@@ -2681,7 +2769,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
             log_("{}: no Disadvantage firing in melee (feat)",
                  agentName(bm, action.attacker_idx));
         else
-            disadv = true;
+            { disadv = true; ctx_.rec_->advSource(-1, "ranged attack in melee"); }
     }
 
     // Check agent conditions for advantage/disadvantage
@@ -2694,6 +2782,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         if (as.hasClass(CharacterClass::Ranger) && as.classLevel(CharacterClass::Ranger) >= 17 &&
             as.hunters_mark_target == action.target_idx) {
             adv = true;
+            ctx_.rec_->advSource(+1, "Precise Hunter");
             log_("Precise Hunter: Advantage vs the marked target");
         }
     }
@@ -2705,6 +2794,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         if (as.hasClass(CharacterClass::Rogue) && as.rogue_subclass == AssassinPath &&
             as.classLevel(CharacterClass::Rogue) >= 3 && !tgt_pt.agent->getConditions().has_taken_turn_this_combat) {
             adv = true;
+            ctx_.rec_->advSource(+1, "Assassinate");
             log_("Assassinate: Advantage vs a creature that hasn't acted yet");
         }
     }
@@ -2725,6 +2815,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
                 if (footprintDistance(h.origin, h.agent->getSize(),
                                       tgt_pt.origin, tgt_pt.agent->getSize()) <= 1) {
                     adv = true;
+                    ctx_.rec_->advSource(+1, "Versatile Trickster");
                     log_("Versatile Trickster: Advantage — target is next to your Mage Hand");
                     break;
                 }
@@ -2750,6 +2841,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
                 if (footprintDistance(d.origin, d.agent->getSize(),
                                       tgt_pt.origin, tgt_pt.agent->getSize()) <= 1) {
                     adv = true;
+                    ctx_.rec_->advSource(+1, "Invoke Duplicity");
                     log_("Invoke Duplicity: Advantage — you and your duplicate flank the target");
                     break;
                 }
@@ -2765,9 +2857,11 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         if (ac.condition_name != "ClairvoyantCombatant") continue;
         if (ac.caster_idx == action.attacker_idx && ac.agent_idx == action.target_idx) {
             adv = true;
+            ctx_.rec_->advSource(+1, "Clairvoyant Combatant");
             log_("Clairvoyant Combatant: Advantage vs the marked creature");
         } else if (ac.agent_idx == action.attacker_idx && ac.caster_idx == action.target_idx) {
             dis = true;
+            ctx_.rec_->advSource(-1, "Clairvoyant Combatant");
             log_("Clairvoyant Combatant: Disadvantage attacking the warlock");
         }
     }
@@ -2779,6 +2873,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         if (ac.condition_name != "FeyTaunt") continue;
         if (ac.agent_idx == action.attacker_idx && ac.caster_idx != action.target_idx) {
             dis = true;
+            ctx_.rec_->advSource(-1, "Taunting Step");
             log_("Taunting Step: {} has Disadvantage attacking anyone but the Archfey warlock",
                  agentName(bm, action.attacker_idx));
         }
@@ -2794,11 +2889,13 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
             ds.classLevel(CharacterClass::Ranger) >= 7) {
             if (ds.defensive_tactics == DefensiveTactics::EscapeTheHorde && action.opportunity) {
                 dis = true;
+                ctx_.rec_->advSource(-1, "Escape the Horde");
                 log_("Escape the Horde: Opportunity Attack vs the Hunter has Disadvantage");
             } else if (ds.defensive_tactics == DefensiveTactics::MultiattackDefense) {
                 const auto& hb = tgt_pt.agent->getConditions().multiattack_def_hit_by;
                 if (std::find(hb.begin(), hb.end(), action.attacker_idx) != hb.end()) {
                     dis = true;
+                    ctx_.rec_->advSource(-1, "Multiattack Defense");
                     log_("Multiattack Defense: this attacker already hit the Hunter — Disadvantage");
                 }
             }
@@ -2812,11 +2909,13 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     if (atk_cond.reckless_attack && w.type != WeaponType::Ranged &&
         (w.type == WeaponType::Melee || w.thrown)) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Barbarian Reckless Attack");
     }
 
     // Zealot Zealous Presence (L10): creature with zealous_blessing gets Advantage on attacks
     if (atk_cond.zealous_blessing) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Zealous Presence");
         log_("Advantage: Zealous Presence");
     }
 
@@ -2824,6 +2923,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // aura has Advantage on attack rolls. Continuous — re-checked on every attack.
     if (hasAdvantageAura(bm, action.attacker_idx)) {
         adv = true;
+        ctx_.rec_->advSource(+1, "inside an advantage aura");
         log_("Advantage: inside an advantage aura");
     }
 
@@ -2833,6 +2933,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         const Agent::Stats& asv = atk_pt.agent->getStats();
         if (asv.vow_of_enmity_turns > 0 && asv.vow_of_enmity_target == action.target_idx) {
             adv = true;
+            ctx_.rec_->advSource(+1, "Vow of Enmity");
             log_("Advantage: Vow of Enmity");
         }
     }
@@ -2853,6 +2954,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
             if (al.agent->getStats().hp_cur <= 0) continue;
             if (footprintDistance(al.origin, al.agent->getSize(), tgt_pt.origin, tgt_sz) > 1) continue;
             adv = true;
+            ctx_.rec_->advSource(+1, "Pack Tactics");
             log_("Pack Tactics: Advantage — {} is next to the target", agentName(bm, i));
             break;
         }
@@ -2861,12 +2963,14 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // Attacker blinded: attacks have disadvantage
     if (atk_cond.blinded) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker is blinded");
         log_("Disadvantage: attacker is blinded");
     }
 
     // Attacker poisoned: attacks have disadvantage
     if (atk_cond.poisoned) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker is poisoned");
         log_("Disadvantage: attacker is poisoned");
     }
 
@@ -2884,6 +2988,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
             // The target is protected only if it IS this Lion or another Lion-active barbarian.
             if (action.target_idx == i || tgt_pt.agent->getConditions().lion_aura_active) break;
             dis = true;
+            ctx_.rec_->advSource(-1, "Lion");
             log_("Disadvantage: Lion (within 5 ft of {}, attacking someone else)", agentName(bm, i));
             break;
         }
@@ -2893,6 +2998,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // The OA path flags the attack via Attack::opportunity.
     if (action.opportunity && tgt_pt.agent->getStats().hasFeat("Speedy")) {
         dis = true;
+        ctx_.rec_->advSource(-1, "has Speedy");
         log_("Disadvantage: {} has Speedy (Opportunity Attack against them)",
              agentName(bm, action.target_idx));
     }
@@ -2901,16 +3007,19 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // its own attack rolls until the feat-user's next turn (mark cleared in beginTurn).
     if (atk_cond.slasher_marked) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker was crit by Slasher");
         log_("Disadvantage: attacker was crit by Slasher");
     }
 
     // Grave Domain Path to the Grave: a cursed creature has Disadvantage on attack rolls.
     if (atk_cond.grave_cursed_by >= 0) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker is cursed");
         log_("Disadvantage: attacker is cursed (Path to the Grave)");
     }
     if (atk_cond.howled_by >= 0) {   // Lupin Howl (D8)
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker is Howled");
         log_("Disadvantage: attacker is Howled");
     }
 
@@ -2920,6 +3029,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
             if (ac.agent_idx == action.attacker_idx && ac.condition_name == "Frightened" && ac.caster_idx >= 0) {
                 if (bm.hasLineOfSight(atk_pt.origin, atk_sz, bm.placedAgents()[ac.caster_idx].origin, 1)) {
                     dis = true;
+                    ctx_.rec_->advSource(-1, "attacker is frightened and fear source is in LOS");
                     log_("Disadvantage: attacker is frightened and fear source is in LOS");
                 }
                 break;
@@ -2931,6 +3041,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     if (atk_cond.grappled) {
         if (action.target_idx != atk_cond.grappler_idx) {
             dis = true;
+            ctx_.rec_->advSource(-1, "attacker is grappled");
             log_("Disadvantage: attacker is grappled");
         }
     }
@@ -2938,6 +3049,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // Attacker restrained: disadvantage on its attacks
     if (atk_cond.restrained) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker is restrained");
         log_("Disadvantage: attacker is restrained");
     }
 
@@ -2945,12 +3057,14 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // (a STR-based-test approximation; the −1d8 damage rider is applied in rollDamage).
     if (atk_pt.agent->getStats().enfeebled) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker is enfeebled");
         log_("Disadvantage: attacker is enfeebled (Ray of Enfeeblement)");
     }
 
     // Foresight: the seer has Advantage on its own attack rolls (and all saves — see saveAdvantageFor).
     if (atk_pt.agent->getStats().has_foresight) {
         adv = true;
+        ctx_.rec_->advSource(+1, "attacker has Foresight");
         log_("Advantage: attacker has Foresight");
     }
 
@@ -2958,6 +3072,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     bool attacker_was_hidden = atk_cond.hidden;
     if (attacker_was_hidden) {
         adv = true;
+        ctx_.rec_->advSource(+1, "attacker is hidden");
         log_("Advantage: attacker is hidden");
     }
 
@@ -2967,6 +3082,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     if (atk_cond.invisible &&
         !canPerceiveTarget(bm, action.target_idx, action.attacker_idx)) {
         adv = true;
+        ctx_.rec_->advSource(+1, "attacker is invisible");
         log_("Advantage: attacker is invisible");
     }
 
@@ -2975,22 +3091,26 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // that creature's attacks against the Ranger.
     if (umbralSightHides(bm, action.target_idx, action.attacker_idx)) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Umbral Sight");
         log_("Advantage: Umbral Sight (unseen in Darkness by a creature relying on Darkvision)");
     }
     if (umbralSightHides(bm, action.attacker_idx, action.target_idx)) {
         dis = true;
+        ctx_.rec_->advSource(-1, "Umbral Sight");
         log_("Disadvantage: Umbral Sight (the target is unseen in Darkness to the attacker's Darkvision)");
     }
 
     // Rogue Steady Aim: the bonus action grants advantage on this attack (consumed below).
     if (atk_cond.steady_aim) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Steady Aim");
         log_("Advantage: Steady Aim");
     }
 
     // Warrior of Shadow Shadow Step (L6+): next attack after Shadow Step has Advantage
     if (atk_cond.shadow_step_advantage) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Shadow Step");
         log_("Advantage: Shadow Step");
     }
 
@@ -3013,6 +3133,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
 
             if (dist <= 1) {
                 adv = true;
+                ctx_.rec_->advSource(+1, "Wild Heart Wolf Form ally within 5 feet");
                 log_("Advantage: Wild Heart Wolf Form ally within 5 feet");
                 break;
             }
@@ -3029,18 +3150,21 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     const bool tgt_incapacitated_at_attack = tgt_cond.paralyzed || tgt_unconscious_at_attack;
     if (tgt_cond.paralyzed) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target is paralyzed");
         log_("Advantage: target is paralyzed");
     }
 
     // Faerie Fire: attacks against an Outlined creature have Advantage if the attacker can see it.
     if (tgt_cond.outlined && canPerceiveTarget(bm, action.attacker_idx, action.target_idx)) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target is outlined");
         log_("Advantage: target is outlined (Faerie Fire)");
     }
 
     // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
     if (tgt_cond.stunning_strike_exposed) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target shook off a Stunning Strike");
         Agent::Conditions tc = bm.getAgentConditions(action.target_idx);
         tc.stunning_strike_exposed = false;
         bm.setAgentConditions(action.target_idx, tc);
@@ -3050,30 +3174,35 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // Target is blinded: attacker gets advantage
     if (tgt_cond.blinded) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target is blinded");
         log_("Advantage: target is blinded");
     }
 
     // Target is stunned: attacker gets advantage
     if (tgt_cond.stunned) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target is stunned");
         log_("Advantage: target is stunned");
     }
 
     // Target is unconscious: attacker gets advantage
     if (tgt_cond.unconscious) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target is unconscious");
         log_("Advantage: target is unconscious");
     }
 
     // Target is restrained: attacker gets advantage
     if (tgt_cond.restrained) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target is restrained");
         log_("Advantage: target is restrained");
     }
 
     // Target has Reckless Attack active (Barbarian): attacker gets advantage
     if (tgt_cond.reckless_attack) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target has Reckless Attack active");
         log_("Advantage: target has Reckless Attack active");
     }
 
@@ -3081,12 +3210,14 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // negated by Blindsight/Truesight; that carve-out is not modeled — the flag applies flatly.)
     if (tgt_pt.agent->getStats().attackers_disadvantage) {
         dis = true;
+        ctx_.rec_->advSource(-1, "target is blurred / has Foresight");
         log_("Disadvantage: target is blurred / has Foresight");
     }
 
     // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
     if (rules::holyAuraOver(bm, action.target_idx)) {
         dis = true;
+        ctx_.rec_->advSource(-1, "target is inside a Holy Aura");
         log_("Disadvantage: target is inside a Holy Aura");
     }
 
@@ -3094,6 +3225,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // Bludgeoning have Advantage until the feat-user's next turn (mark cleared in beginTurn).
     if (tgt_cond.crusher_marked) {
         adv = true;
+        ctx_.rec_->advSource(+1, "target was crit by Crusher");
         log_("Advantage: target was crit by Crusher");
     }
 
@@ -3101,6 +3233,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     if (tgt_cond.grappled && tgt_cond.grappler_idx == action.attacker_idx &&
         atk_pt.agent->getStats().hasFeat("Grappler")) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Grappler attacking a creature it has grappled");
         log_("Advantage: Grappler attacking a creature it has grappled");
     }
 
@@ -3121,10 +3254,12 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         // Within 5 feet (1 cell on 5ft/cell grid): attacker gets advantage (melee)
         if (dist <= 1) {
             adv = true;
+            ctx_.rec_->advSource(+1, "target is prone and within 5 feet");
             log_("Advantage: target is prone and within 5 feet");
         } else if (is_ranged) {
             // Beyond 5 feet with ranged attack: attacker gets disadvantage
             dis = true;
+            ctx_.rec_->advSource(-1, "target is prone and attacker is beyond 5 feet");
             log_("Disadvantage: target is prone and attacker is beyond 5 feet");
         }
     }
@@ -3155,6 +3290,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     const bool consume_mocked = atk_cond.mocked;
     if (consume_mocked) {
         dis = true;
+        ctx_.rec_->advSource(-1, "attacker was Mocked");
         log_("Disadvantage: attacker was Mocked (Vicious Mockery)");
     }
 
@@ -3162,6 +3298,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // Goading Attack: the attacker is Goaded and is striking someone other than the goader → Disadvantage.
     if (atk_cond.goaded_by >= 0 && atk_cond.goaded_by != action.target_idx) {
         dis = true;
+        ctx_.rec_->advSource(-1, "Goaded");
         log_("Disadvantage: Goaded (must attack {} or suffer Disadvantage)", agentName(bm, atk_cond.goaded_by));
     }
     // Distracting Strike: the target was Distracted by someone else — any other attacker gets Advantage (consumed).
@@ -3174,6 +3311,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     // (consumed, and a superiority die added to damage on a hit, in applyAttackResult).
     if (atk_cond.feint_target_idx == action.target_idx) {
         adv = true;
+        ctx_.rec_->advSource(+1, "Feinting Attack");
         log_("Advantage: Feinting Attack (you feinted this target)");
     }
 
@@ -3261,11 +3399,24 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
 // Atomic attack entry used by internal callers (OA, multiattack, riposte) and the auto/RL path:
 // validate + advantage (determineAdvantage) → roll (resolveAttack) → inline defender Shield window →
 // apply (applyAttackResult). The GUI suspends at the Shield window via beginAttack (step 3b) instead.
+// The encounter record (Step 5d): an attack is its attacker's Action (or Bonus Action, for an off-hand
+// or bonus-slot attack); consecutive attacks share one segment. An Opportunity Attack is resolved inside
+// the reactor's Reaction segment (applyReactionResponse), which this leaves alone.
+void CombatEngine::recAttackSegment(const BattleMap& bm, const Attack& a)
+{
+    if (!ctx_.rec_->on()) return;
+    const char* kind = (a.attack_slot == "bonus" || a.is_offhand) ? "Bonus Action" : "Action";
+    ctx_.rec_->beginSegment(kind, a.attacker_idx, "Attack");
+    ctx_.rec_->addSegmentTarget(a.target_idx);
+    (void)bm;
+}
+
 AttackResult CombatEngine::executeAction(BattleMap& bm, const Attack& action)
 {
+    recAttackSegment(bm, action);
     InFlightAttack s;
     s.action = action;
-    if (!determineAdvantage(bm, s)) return s.r;          // illegal/blocked attack (valid == false)
+    if (!determineAdvantage(bm, s)) { ctx_.rec_->clearPendingSources(); return s.r; }   // illegal/blocked attack (valid == false)
     // Auto/RL Shadowy Dodge (inline via the decider): the target's pre-roll Disadvantage reaction.
     if (decider_ && canShadowyDodge(bm, action.target_idx, action.attacker_idx)) {
         ReactionCtx ctx;
@@ -3481,10 +3632,13 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
         // Save vs bard's spell save DC (CHA, to override the rider)
         const int dc = rules::spellSaveDcFromAbility(tgt_stats, SaveCha);
+        RecRollScope rec_mp(*ctx_.rec_, "save", action.attacker_idx, action.target_idx, "Majestic Presence");   // Step 5d
+        rec_mp.ability("CHA");
         const int atk_save_mod = saveModFor(bm, action.attacker_idx, SaveCha);
         const int atk_save_d20 = roll(20);
         const int atk_save_total = atk_save_d20 + atk_save_mod;
         const bool atk_saved = atk_save_total >= dc;
+    rec_mp.d20(atk_save_total, dc, atk_saved ? "success" : "fail", false, atk_save_d20 == 1);
 
         r.hit = false;  // negate the attack (like Shield)
 
@@ -4102,6 +4256,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             int die = weapon_phys_die(Piercing);
             if (die > 0) {
                 auto it = std::min_element(r.dice_results.begin(), r.dice_results.end());
+                RecRollScope rec_pz(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Piercer");   // Step 5d (a reroll)
                 int oldv = *it, newv = roll(die);
                 float mult = effectivePhysicalDamageMult(atk_stats, tgt_stats, Piercing);
                 int delta = static_cast<int>(static_cast<float>(newv - oldv) * mult);
@@ -4120,6 +4275,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             int die = weapon_phys_die(Piercing);
             if (die > 0) {
                 float mult = effectivePhysicalDamageMult(atk_stats, tgt_stats, Piercing);
+                RecRollScope rec_pc(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Piercer");   // Step 5d
                 int extra = static_cast<int>(static_cast<float>(roll(die)) * mult);
                 r.total_damage += extra;
                 bump_weapon_breakdown(extra);
@@ -4242,6 +4398,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         (w.type == WeaponType::Melee || w.thrown)) {
 
         // Roll 1d6 + floor(level/2)
+        RecRollScope rec_df(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Divine Fury");   // Step 5d
         int divine_fury_bonus = roll(6) + (atk_stats.classLevel(CharacterClass::Barbarian) / 2);
 
         r.total_damage += divine_fury_bonus;
@@ -4269,6 +4426,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
         // Roll 1d6 + floor(level/2)
         int berserker_frenzy_bonus = 0;
+    RecRollScope rec_bf(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Frenzy");   // Step 5d
 
 	for ( int irage_bonus = 0; irage_bonus < getRageDamageBonus(atk_stats.classLevel(CharacterClass::Barbarian)); ++irage_bonus ){
 	  berserker_frenzy_bonus += roll(6);
@@ -4301,6 +4459,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         const int type = std::clamp(atk_stats.hunters_mark_damage_type, 0,
                                     static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
         int raw = 0;
+        RecRollScope rec_hm(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Hunter's Mark");   // Step 5d
         for (int i = 0; i < atk_stats.hunters_mark_dice; ++i)
             raw += roll(atk_stats.hunters_mark_die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
@@ -4342,6 +4501,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 Agent::Stats vs = bm.getAgentStats(splash_idx);
                 Agent::Conditions vc = bm.getAgentConditions(splash_idx);
                 int sraw = 0;
+                RecRollScope rec_hs(*ctx_.rec_, "damage", action.attacker_idx, splash_idx, "Hunter's Mark");   // Step 5d
                 for (int i = 0; i < atk_stats.hunters_mark_dice; ++i)
                     sraw += roll(atk_stats.hunters_mark_die_size);
                 const float smult = vs.magic_damage_multipliers[static_cast<std::size_t>(type)];
@@ -4371,6 +4531,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         const int type = std::clamp(dmg_type, 0, static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
         const int n = r.critical ? dice * 2 : dice;
         int raw = 0;
+        RecRollScope rec_wr(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, label);   // Step 5d
         for (int i = 0; i < n; ++i) raw += roll(die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int wr_damage = static_cast<int>(static_cast<float>(raw) * mult);
@@ -4423,6 +4584,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 const int type = std::clamp(os.hunters_mark_damage_type, 0,
                                             static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
                 int raw = 0;
+                RecRollScope rec_hc(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Hunter's Mark");   // Step 5d
                 for (int i = 0; i < os.hunters_mark_dice; ++i)
                     raw += roll(os.hunters_mark_die_size);
                 const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
@@ -4517,6 +4679,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         // *before* this attack (RAW timing — a full-HP target's first hit doesn't qualify).
         if (atk_stats.classLevel(CharacterClass::Ranger) >= 3 && atk_stats.hunter_prey == HunterPrey::ColossusSlayer &&
             !updated_atk_cond.colossus_slayer_used && r.hp_before < tgt_stats.hp_max) {
+            RecRollScope rec_cs(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Colossus Slayer");   // Step 5d
             int cs = roll(8);
             r.total_damage += cs;
             r.damage_breakdown.push_back({"colossus slayer", cs});
@@ -4611,6 +4774,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     if (r.hit && is_weapon_atk && atk_stats.fey_dreadful_strikes &&
         !updated_atk_cond.fey_dreadful_strikes_used) {
         const int type = static_cast<int>(MagicDamage_t::Psychic);
+        RecRollScope rec_ds(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Dreadful Strikes");   // Step 5d
         const int raw = roll(atk_stats.fey_dreadful_strikes_die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int ds = static_cast<int>(static_cast<float>(raw) * mult);
@@ -5003,6 +5167,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             // restores it — a long rest, RAW). A creature whose Strength reaches 0 dies outright.
             if (weapon_cond.condition_name == "reduceStr1d4") {
                 Agent::Stats vt = bm.getAgentStats(action.target_idx);
+                RecRollScope rec_dr(*ctx_.rec_, "other", action.attacker_idx, action.target_idx, "Strength Drain");   // Step 5d
                 int drain = roll(4);
                 vt.str = std::max(0, vt.str - drain);
                 if (vt.str == 0) vt.hp_cur = 0;
@@ -5041,12 +5206,16 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 const bool save_adv = saveAdvantageFor(bm, action.target_idx, weapon_cond.save_ability)
                     || conditionSaveAdvantage(bm, action.target_idx, weapon_cond.condition_name);
                 const bool save_dis = curseSaveDisadvantage(bm, action.target_idx, weapon_cond.save_ability);
+                RecRollScope rec_wc(*ctx_.rec_, "save", action.target_idx, action.attacker_idx, weapon_cond.condition_name);   // Step 5d
+                rec_wc.ability(rules::saveAbbrev(weapon_cond.save_ability));
                 int save_d20 = auto_fail ? 1
                              : d20TestFor(bm, action.target_idx, save_adv, save_dis);
                 int save_mod = saveModFor(bm, action.target_idx, weapon_cond.save_ability);
                 int save_total = save_d20 + save_mod;
                 save_total = applyIndomitableMight(bm, action.target_idx, weapon_cond.save_ability, save_total);
                 bool saved = auto_fail ? false : (save_total >= save_dc);
+                if (auto_fail) ctx_.rec_->replaced(0, 1, "automatic failure");
+                rec_wc.d20(save_total, save_dc, saved ? "success" : "fail", false, save_d20 == 1);
 
                 condition_applies = !saved;
 

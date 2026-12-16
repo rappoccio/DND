@@ -31,6 +31,7 @@ namespace rpg {
 int CombatEngine::applyDivineSmiteEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                          int slot_level, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Divine Smite");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return -1;
     if (target_idx  < 0 || target_idx  >= static_cast<int>(agents.size())) return -1;
@@ -323,6 +324,7 @@ bool CombatEngine::activateElderChampion(BattleMap& bm, int idx) noexcept
 // among several creatures; this grants the whole pool to one chosen creature — see known_limitations.)
 int CombatEngine::activateInspiringSmite(BattleMap& bm, int idx, int target_idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "healing", idx, target_idx, "Inspiring Smite");   // Step 5d
     const auto& agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return -1;
     if (target_idx < 0 || target_idx >= static_cast<int>(agents.size())) return -1;

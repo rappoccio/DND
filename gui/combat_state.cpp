@@ -172,6 +172,7 @@ int CombatEngine::discardSpentScrolls(BattleMap& bm, int idx) noexcept
 
 bool CombatEngine::spendSpellSlot(BattleMap& bm, int idx, int level) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "spell slot");   // Step 5d
     if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
     if (level < 1 || level > 9) return false;
     PlacedAgent& pa = bm.placedAgentMut(idx);

@@ -32,6 +32,7 @@ namespace rpg {
 void CombatEngine::applyBrutalStrikeEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                           const std::vector<int>& effects, AttackResult& result) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Brutal Strike");   // Step 5d
     auto agents = bm.placedAgents();
     if (attacker_idx < 0 || attacker_idx >= static_cast<int>(agents.size())) return;
     if (target_idx < 0 || target_idx >= static_cast<int>(agents.size())) return;
@@ -167,9 +168,11 @@ bool CombatEngine::applyBranchesOfTree(BattleMap& bm, int reactor, int source)
     if (!ally) {
         const Agent::Stats rs = bm.getAgentStats(reactor);
         const int dc       = rules::spellSaveDcFromAbility(rs, SaveStr);   // 8 + PB + STR mod (2024 PHB)
+        RecRollScope rec_roll(*ctx_.rec_, "save", source, reactor, "Branches of the Tree");   // Step 5d
         const int save_mod = saveModFor(bm, source, SaveStr);      // incl. Aura of Protection
         const int d20      = roll(20);
         const int total    = d20 + save_mod;
+        rec_roll.d20(total, dc, total >= dc ? "success" : "fail", false, d20 == 1);
         log_("{} uses Branches of the Tree on {} (reaction): STR save {} {:+} = {} vs DC {}",
              agentName(bm, reactor), agentName(bm, source), d20, save_mod, total, dc);
         if (total >= dc) {
@@ -272,6 +275,7 @@ bool CombatEngine::applyVitalityOfTheTree(BattleMap& bm, int source, int target)
     const Agent::Stats ss = bm.getAgentStats(source);
     const int dice = std::max(1, getRageDamageBonus(ss.classLevel(CharacterClass::Barbarian)));
     int amount = 0;
+    RecRollScope rec_roll(*ctx_.rec_, "healing", source, target, "Vitality of the Tree");   // Step 5d (temp HP)
     for (int i = 0; i < dice; ++i) amount += roll(6);
 
     Agent::Stats ts = bm.getAgentStats(target);
@@ -509,6 +513,7 @@ void CombatEngine::endRage(BattleMap& bm, int idx)
 
 bool CombatEngine::useIntimidatingPresence(BattleMap& bm, int idx) noexcept
 {
+    RecRollScope rec_roll(*ctx_.rec_, "other", idx, -1, "Intimidating Presence");   // Step 5d
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return false;
 

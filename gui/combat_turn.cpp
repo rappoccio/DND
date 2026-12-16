@@ -74,12 +74,24 @@ int CombatEngine::rollInitiativeD20(const BattleMap& bm, int agent_idx, const Ag
     }
     // Roll Initiative at Advantage: Feral Instinct (Barbarian L7), Assassinate (Assassin Rogue
     // L3+) or Tides of Chaos. Advantage does not stack, so any of them is one extra d20.
-    if (tides ||
-        (s.hasClass(CharacterClass::Barbarian) && s.classLevel(CharacterClass::Barbarian) >= 7) ||
-        (s.hasClass(CharacterClass::Rogue) &&
-         s.rogue_subclass == AssassinPath && s.classLevel(CharacterClass::Rogue) >= 3))
-        return d20Test(s.hasLuck(), true, false, agentName(bm, agent_idx));
-    return d20Test(s.hasLuck(), false, false, agentName(bm, agent_idx));   // Halfling Luck (D10)
+    const bool feral = s.hasClass(CharacterClass::Barbarian) && s.classLevel(CharacterClass::Barbarian) >= 7;
+    const bool assassin = s.hasClass(CharacterClass::Rogue) &&
+                          s.rogue_subclass == AssassinPath && s.classLevel(CharacterClass::Rogue) >= 3;
+    // The encounter record (Step 5d): the Initiative roll, with its named pieces.
+    RecRollScope rec_roll(*ctx_.rec_, "initiative", agent_idx, -1, "Initiative");
+    if (rec_roll.get()) {
+        if (tides)    ctx_.rec_->advSource(+1, "Tides of Chaos");
+        if (feral)    ctx_.rec_->advSource(+1, "Feral Instinct");
+        if (assassin) ctx_.rec_->advSource(+1, "Assassinate");
+    }
+    const int d20 = d20Test(s.hasLuck(), tides || feral || assassin, false, agentName(bm, agent_idx));   // Halfling Luck (D10)
+    if (rec_roll.get()) {
+        const int items = rules::carriedItemBonuses(bm.placedAgents()[static_cast<std::size_t>(agent_idx)]).initiative;
+        rec_roll.modifier("initiative", s.initiativeModifier());
+        rec_roll.modifier("items", items);
+        rec_roll.d20(d20 + s.initiativeModifier() + items, 0, "");
+    }
+    return d20;
 }
 
 std::vector<InitiativeEntry> CombatEngine::rollInitiative(const BattleMap& bm)
@@ -198,6 +210,9 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
     // New turn: advance the counter used for persistent-zone "once per turn" dedup.
     ++ctx_.turnCounter_;
     ctx_.turn_agent_idx_ = agent_idx;
+    // Encounter record (Step 5d): a new turn, and its start-of-turn upkeep as one Free segment.
+    ctx_.rec_->beginTurn(agent_idx);
+    ctx_.rec_->beginSegment("Free", agent_idx, "Start of turn");
 
     // A spell's weapon damage rider (RAVENLOFT M5) counts down at its holder's turn start.
     if (Agent::Stats rs = bm.getAgentStats(agent_idx); rs.weapon_rider_turns > 0) {
@@ -389,10 +404,12 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
                                    vic_pa.origin, vic_pa.agent->getSize()))
                 continue;
             const int save_dc  = rules::spellSaveDcFromAbility(ps, SaveCha);
+            RecRollScope rec_fa(*ctx_.rec_, "save", agent_idx, p, "Frightful Aura");   // Step 5d
             const int save_mod = saveModFor(bm, agent_idx, SaveWis);
             const int save_d20 = d20TestFor(bm, agent_idx,
                                             conditionSaveAdvantage(bm, agent_idx, "Frightened"));
             const int save_total = save_d20 + save_mod;
+            rec_fa.d20(save_total, save_dc, save_total < save_dc ? "fail" : "success", false, save_d20 == 1);
             log_("{} makes a WIS save vs Frightful Aura (DC {}): {} + {} = {} ({})",
                  agent_name, save_dc, save_d20, save_mod, save_total,
                  (save_total < save_dc) ? "FAILED" : "PASSED");
@@ -719,6 +736,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         for (const auto& t : ticks) {
             if (stats.hp_cur <= 0) break;
             int raw = t.flat;
+            RecRollScope rec_dot(*ctx_.rec_, "damage", -1, agent_idx, t.name);   // Step 5d: ongoing damage
             for (int i = 0; i < t.dice; ++i) raw += roll(t.die);
             const Agent::Stats no_source{};  // ongoing effect has no active source
             const float mult = effectiveMagicDamageMult(no_source, stats, t.type, false,
@@ -772,6 +790,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         bool weapons_dirty = false;
         for (auto& w : rch_weapons) {
             if (w.recharge_min > 0 && w.expended) {
+                RecRollScope rec_rc(*ctx_.rec_, "other", agent_idx, -1, "Recharge " + w.name);   // Step 5d
                 int d6 = roll(6);
                 if (d6 >= w.recharge_min) {
                     w.expended = false;
@@ -787,6 +806,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         bool spells_dirty = false;
         for (auto& sp : rch_spells) {
             if (sp.recharge_min > 0 && sp.expended) {
+                RecRollScope rec_rc(*ctx_.rec_, "other", agent_idx, -1, "Recharge " + sp.name);   // Step 5d
                 int d6 = roll(6);
                 if (d6 >= sp.recharge_min) {
                     sp.expended = false;
@@ -855,8 +875,14 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         if (stats.con < 10 && (stats.con - 10) % 2 != 0) --con_mod;
         // Durable (general feat) Defy Death and Reborn Deathless Nature: Advantage on Death Saving Throws.
         // Halfling Luck rerolls a natural 1 (D10).
+        // The encounter record (Step 5d): the death save.
+        RecRollScope rec_death(*ctx_.rec_, "death_save", agent_idx, -1, "Death Save");
+        if (stats.hasDeathSaveAdvantage()) ctx_.rec_->advSource(+1, "Death Save Advantage");
         int death_d20 = d20Test(stats.hasLuck(), stats.hasDeathSaveAdvantage(), false, agentName(bm, agent_idx));
         int death_total = death_d20 + con_mod;
+        rec_death.modifier("CON", con_mod);
+        rec_death.d20(death_total, 10, (death_d20 == 20 || (death_d20 != 1 && death_total >= 10)) ? "success" : "fail",
+                      death_d20 == 20, death_d20 == 1);
 
         if (death_d20 == 20) {
             // Natural 20: auto-stabilize
@@ -1007,6 +1033,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         if (active_cond.next_save_turn > 0) { --active_cond.next_save_turn; break; }
 
         // Save modifier (ability + proficiency + Aura of Protection).
+        RecRollScope rec_cs(*ctx_.rec_, "save", agent_idx, active_cond.caster_idx, active_cond.condition_name);   // Step 5d
         int save_mod = saveModFor(bm, agent_idx, active_cond.save_ability);
         // Advantage (scoped save buff, Phase 0.3) / Disadvantage (Vistani Curse of Weakness) on
         // saves tied to this ability; they cancel when both apply.
@@ -1016,6 +1043,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         int save_d20 = d20TestFor(bm, agent_idx, save_adv, save_dis);   // Halfling Luck
         int save_total = save_d20 + save_mod;
         save_total = applyIndomitableMight(bm, agent_idx, active_cond.save_ability, save_total);
+        rec_cs.d20(save_total, active_cond.save_dc, save_total >= active_cond.save_dc ? "success" : "fail", false, save_d20 == 1);
         int save_dc = active_cond.save_dc;
 
         auto ability_name = [](SaveAbility_t ab) -> std::string {
@@ -1118,6 +1146,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         }
 
         // Save modifier (ability + proficiency + Aura of Protection).
+        RecRollScope rec_cs(*ctx_.rec_, "save", agent_idx, active_cond.caster_idx, active_cond.condition_name);   // Step 5d
         int save_mod = saveModFor(bm, agent_idx, active_cond.save_ability);
         // Advantage (scoped save buff, Phase 0.3; Beguiling Twist vs Charmed/Frightened) /
         // Disadvantage (Vistani Curse of Weakness) on saves tied to this ability; they cancel.
@@ -1127,6 +1156,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         int save_d20 = d20TestFor(bm, agent_idx, save_adv, save_dis);   // Halfling Luck
         int save_total = save_d20 + save_mod - (2 * agent_cond.exhaustion_level);
         save_total = applyIndomitableMight(bm, agent_idx, active_cond.save_ability, save_total);
+        rec_cs.d20(save_total, active_cond.save_dc, save_total >= active_cond.save_dc ? "success" : "fail", false, save_d20 == 1);
         int save_dc = active_cond.save_dc;
 
         auto ability_name = [](SaveAbility_t ab) -> std::string {
@@ -1269,6 +1299,9 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
     const auto& agents = bm.placedAgents();
     if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size())
         return;
+    // Encounter record (Step 5d): end-of-turn upkeep is one Free segment, and the turn closes.
+    RecTurnCloser rec_close{*ctx_.rec_};
+    ctx_.rec_->beginSegment("Free", agent_idx, "End of turn");
 
     const auto& agent = agents[static_cast<std::size_t>(agent_idx)];
     for (const auto& effect : bm.activeSpellEffects()) {
@@ -1350,6 +1383,7 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
         if (active_cond.next_save_turn > 0) { --active_cond.next_save_turn; break; }  // not yet
 
         // Save modifier + advantage/disadvantage, mirroring the beginTurn save loops.
+        RecRollScope rec_cs(*ctx_.rec_, "save", agent_idx, active_cond.caster_idx, active_cond.condition_name);   // Step 5d
         int  save_mod = saveModFor(bm, agent_idx, active_cond.save_ability);
         bool save_adv = saveAdvantageFor(bm, agent_idx, active_cond.save_ability) ||
                         conditionSaveAdvantage(bm, agent_idx, active_cond.condition_name);
@@ -1357,6 +1391,7 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
         int  save_d20 = d20TestFor(bm, agent_idx, save_adv, save_dis);   // Halfling Luck
         int  save_total = save_d20 + save_mod;
         save_total = applyIndomitableMight(bm, agent_idx, active_cond.save_ability, save_total);
+        rec_cs.d20(save_total, active_cond.save_dc, save_total >= active_cond.save_dc ? "success" : "fail", false, save_d20 == 1);
         const int save_dc = active_cond.save_dc;
 
         auto ability_name = [](SaveAbility_t ab) -> std::string {
@@ -1564,8 +1599,14 @@ void CombatEngine::rollDeathSave(BattleMap& bm, int idx) noexcept
     if (stats.con < 10 && (stats.con - 10) % 2 != 0) --con_mod;
     // Durable (general feat) Defy Death and Reborn Deathless Nature: Advantage on Death Saving Throws.
     // Halfling Luck rerolls a natural 1 (D10).
+    // The encounter record (Step 5d): the death save.
+    RecRollScope rec_death(*ctx_.rec_, "death_save", idx, -1, "Death Save");
+    if (stats.hasDeathSaveAdvantage()) ctx_.rec_->advSource(+1, "Death Save Advantage");
     int death_d20 = d20Test(stats.hasLuck(), stats.hasDeathSaveAdvantage(), false, agentName(bm, idx));
     int death_total = death_d20 + con_mod;
+    rec_death.modifier("CON", con_mod);
+    rec_death.d20(death_total, 10, (death_d20 == 20 || (death_d20 != 1 && death_total >= 10)) ? "success" : "fail",
+                  death_d20 == 20, death_d20 == 1);
 
     if (death_d20 == 20) {
         cond.stabilized = true;
@@ -1950,6 +1991,7 @@ FlowStatus CombatEngine::runNpcTurn(BattleMap& bm, int agent_idx)
     if (freshTurn)
         ctx_.npc_visual_events_.clear();
     ctx_.npc_recording_ = true;
+    ctx_.rec_->setDriver("npc");   // the encounter record (Step 5d): an automated turn
 
     // Command (Flee) overrides all strategy: the creature spends its whole turn running away from the fear
     // source and takes no action (Command RAW). Intercept BEFORE the strategy dispatch so it applies to any

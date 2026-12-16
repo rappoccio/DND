@@ -28,6 +28,99 @@
 namespace py = pybind11;
 using namespace rpg;
 
+
+namespace {
+
+// The encounter record as plain columns, one dict per table (Step 5d): what pyarrow.Table.from_pydict
+// takes. Cells are [col, row] pairs.
+py::dict recordColumns(const EncounterRecorder& r)
+{
+    auto cell = [](const RecCell& c) { return py::make_tuple(c.col, c.row); };
+    py::dict out;
+    {
+        py::list turn, round, actor, driver;
+        for (const auto& t : r.turns()) { turn.append(t.turn); round.append(t.round); actor.append(t.actor); driver.append(t.driver); }
+        py::dict d; d["turn"] = turn; d["round"] = round; d["actor"] = actor; d["driver"] = driver;
+        out["turns"] = d;
+    }
+    {
+        py::list seg, turn, parent, kind, actor, action, spell, slot, targets, path, mode, feet;
+        for (const auto& s : r.segments()) {
+            seg.append(s.segment); turn.append(s.turn); parent.append(s.parent); kind.append(s.kind);
+            actor.append(s.actor); action.append(s.action); spell.append(s.spell); slot.append(s.slot_level);
+            targets.append(py::cast(s.targets));
+            py::list p; for (const auto& c : s.path) p.append(cell(c));
+            path.append(p); mode.append(s.mode); feet.append(s.feet);
+        }
+        py::dict d;
+        d["segment"] = seg; d["turn"] = turn; d["parent"] = parent; d["kind"] = kind; d["actor"] = actor;
+        d["action"] = action; d["spell"] = spell; d["slot_level"] = slot; d["targets"] = targets;
+        d["path"] = path; d["mode"] = mode; d["feet"] = feet;
+        out["segments"] = d;
+    }
+    {
+        py::list roll, turn, seg, parent, kind, label, roller, target, sides, faces, kept, adv, advs, diss,
+                 total, tn, result, crit, nat1, dtypes, damts, dmults, ability;
+        for (const auto& x : r.rolls()) {
+            roll.append(x.roll); turn.append(x.turn); seg.append(x.segment); parent.append(x.parent);
+            kind.append(x.kind); label.append(x.label); roller.append(x.roller); target.append(x.target);
+            sides.append(py::cast(x.dice_sides)); faces.append(py::cast(x.dice_faces)); kept.append(x.kept);
+            adv.append(x.adv); advs.append(py::cast(x.adv_sources)); diss.append(py::cast(x.dis_sources));
+            total.append(x.total); tn.append(x.target_number); result.append(x.result);
+            crit.append(x.crit); nat1.append(x.nat1);
+            ability.append(x.ability); dtypes.append(py::cast(x.dmg_types)); damts.append(py::cast(x.dmg_amounts)); dmults.append(py::cast(x.dmg_mults));
+        }
+        py::dict d;
+        d["roll"] = roll; d["turn"] = turn; d["segment"] = seg; d["parent"] = parent; d["kind"] = kind;
+        d["label"] = label; d["roller"] = roller; d["target"] = target; d["dice_sides"] = sides;
+        d["dice_faces"] = faces; d["kept"] = kept; d["adv"] = adv; d["adv_sources"] = advs;
+        d["dis_sources"] = diss; d["total"] = total; d["target_number"] = tn; d["result"] = result;
+        d["crit"] = crit; d["nat1"] = nat1;
+        d["ability"] = ability; d["damage_types"] = dtypes; d["damage_amounts"] = damts; d["damage_mults"] = dmults;
+        out["rolls"] = d;
+    }
+    {
+        py::list roll, name, value;
+        for (const auto& m : r.modifiers()) { roll.append(m.roll); name.append(m.name); value.append(m.value); }
+        py::dict d; d["roll"] = roll; d["name"] = name; d["value"] = value;
+        out["modifiers"] = d;
+    }
+    {
+        py::list roll, from, to, source, by;
+        for (const auto& m : r.replacements()) { roll.append(m.roll); from.append(m.from); to.append(m.to); source.append(m.source); by.append(m.by); }
+        py::dict d; d["roll"] = roll; d["from"] = from; d["to"] = to; d["source"] = source; d["by"] = by;
+        out["replacements"] = d;
+    }
+    {
+        py::list roll, turn, seg, source, target, type, amount, mult, temp, before, after;
+        for (const auto& x : r.damageRows()) {
+            roll.append(x.roll); turn.append(x.turn); seg.append(x.segment); source.append(x.source);
+            target.append(x.target); type.append(x.type); amount.append(x.amount); mult.append(x.mult);
+            temp.append(x.temp_absorbed); before.append(x.hp_before); after.append(x.hp_after);
+        }
+        py::dict d;
+        d["roll"] = roll; d["turn"] = turn; d["segment"] = seg; d["source"] = source; d["target"] = target;
+        d["type"] = type; d["amount"] = amount; d["mult"] = mult; d["temp_absorbed"] = temp;
+        d["hp_before"] = before; d["hp_after"] = after;
+        out["damage"] = d;
+    }
+    {
+        py::list turn, seg, kind, source, target, name, amount, from, to;
+        for (const auto& e : r.effects()) {
+            turn.append(e.turn); seg.append(e.segment); kind.append(e.kind); source.append(e.source);
+            target.append(e.target); name.append(e.name); amount.append(e.amount);
+            from.append(cell(e.from)); to.append(cell(e.to));
+        }
+        py::dict d;
+        d["turn"] = turn; d["segment"] = seg; d["kind"] = kind; d["source"] = source; d["target"] = target;
+        d["name"] = name; d["amount"] = amount; d["from"] = from; d["to"] = to;
+        out["effects"] = d;
+    }
+    return out;
+}
+
+} // namespace
+
 void bindCombatTurn(py::class_<CombatEngine>& engine) {
     engine
         .def_static("attack_modifier",
@@ -38,9 +131,40 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
                     [](const Weapon& w) { return rules::poleStrikeWeapon(w); },
                     py::arg("weapon"),
                     "Polearm Master Pole Strike: a Quarterstaff, a Spear, or a Heavy Reach melee weapon.")
-        .def("roll",             &CombatEngine::roll,            py::arg("sides"), py::arg("modifier") = 0)
-        .def("roll_advantage",    &CombatEngine::rollAdvantage,   py::arg("sides"), py::arg("modifier") = 0)
-        .def("roll_disadvantage", &CombatEngine::rollDisadvantage,py::arg("sides"), py::arg("modifier") = 0)
+        // ── Encounter record (NPC_LEARNING_PLAN.md Step 5d) ──────────────────
+        .def("record_start", [](CombatEngine& e, BattleMap& bm) {
+                 e.recorder().start();
+                 bm.setRecordObserver(e.recorderPtr());
+             }, py::arg("battle_map"),
+             "Start a fresh encounter record (discarding any earlier one) of the fight on battle_map,\n"
+             "whose HP changes and deaths it observes. Recording never draws from the RNG: a recorded\n"
+             "fight rolls exactly the dice an unrecorded one does.")
+        .def("record_stop", [](CombatEngine& e, BattleMap& bm) {
+                 e.recorder().stop();
+                 bm.setRecordObserver(nullptr);
+             }, py::arg("battle_map"),
+             "Stop recording and detach from battle_map; the record stays until taken or restarted.")
+        .def_property_readonly("recording", [](const CombatEngine& e) { return e.recorder().on(); })
+        .def("record_round", [](CombatEngine& e, int r) { e.recorder().setRound(r); }, py::arg("round_num"),
+             "The combat round (0-based) the host is in; stamped on each turn the record opens.")
+        .def("encounter_record", [](const CombatEngine& e) { return recordColumns(e.recorder()); },
+             "The record so far as columns: {table: {column: list}} for turns, segments, rolls,\n"
+             "modifiers, replacements, damage, effects.")
+        .def("record_completeness", [](const CombatEngine& e) {
+                 const auto& r = e.recorder();
+                 py::dict d;
+                 d["dice"] = r.dice(); d["orphans"] = r.orphans(); d["unsegmented"] = r.unsegmented();
+                 d["orphan_sites"] = py::cast(r.orphanSites());
+                 return d;
+             },
+             "E12: dice rolled while recording, those with no roll record attached (orphans, by\n"
+             "call site), and resolutions made in a turn with no segment open.")
+        .def("roll",              [](CombatEngine& e, int sides, int modifier) { return e.roll(sides, modifier); },
+             py::arg("sides"), py::arg("modifier") = 0)
+        .def("roll_advantage",    [](CombatEngine& e, int sides, int modifier) { return e.rollAdvantage(sides, modifier); },
+             py::arg("sides"), py::arg("modifier") = 0)
+        .def("roll_disadvantage", [](CombatEngine& e, int sides, int modifier) { return e.rollDisadvantage(sides, modifier); },
+             py::arg("sides"), py::arg("modifier") = 0)
         .def("grant_pending_advantage", &CombatEngine::grantPendingAdvantage, py::arg("advantage") = true,
              py::arg("owner") = -1,
              "Grant one-shot advantage (advantage=True) or disadvantage on the NEXT D20 Test\n"
@@ -299,7 +423,7 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "RAVENLOFT M1: the summed passive bonuses of the agent's carried, switched-on items\n"
              "(class-limited spell bonuses only when the agent has that class).")
         .def("save_mod_for",
-             &CombatEngine::saveModFor,
+             [](CombatEngine& e, const BattleMap& bm, int idx, SaveAbility_t ab) { return e.saveModFor(bm, idx, ab); },
              py::arg("battle_map"), py::arg("agent_idx"), py::arg("ability"),
              "Canonical saving-throw modifier for an agent vs an ability: ability mod + proficiency\n"
              "+ aura bonuses. Single source of truth used by every save site.")
