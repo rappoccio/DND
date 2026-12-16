@@ -10,6 +10,7 @@ bin edge and normalized height can be worked out on paper. No parquet is read.
   · a folded tail is clipped into the last bin, x label says ≥  (test_render_folds_the_tail)
   · zoom draws one plot; batch labels drop the shared prefix    (test_zoom_and_batch_labels)
   · saved PNG directories follow D16                            (test_save_dirs)
+  · the window's stat list and Save-PNG name (no Tk window)      (test_window_helpers)
 
 Headless (Agg); no engine import.
 """
@@ -184,6 +185,30 @@ def test_save_dirs():
     print("✅ test_save_dirs")
 
 
+def test_window_helpers():
+    from metrics import METRICS
+    from viewer.app import CATEGORIES, stat_choices, view_hash
+    lines, by_label = stat_choices()
+    # Every stat once, under its category's header, categories in D11 order.
+    assert sorted(by_label.values()) == sorted(METRICS)
+    headers = [ln for ln in lines if ln not in by_label]
+    assert headers == [f"── {c} ──" for c in CATEGORIES]
+    cat = None
+    for ln in lines:
+        if ln in headers:
+            cat = ln.strip("─ ")
+        else:
+            assert METRICS[by_label[ln]][0] == cat
+    # The hash ignores set order and names the whole view.
+    a = View(stat="kills", filters={"role": {"ST", NONE}}, batches=(B1, B2))
+    b = View(stat="kills", filters={"role": {NONE, "ST"}}, batches=(B1, B2))
+    assert view_hash(a) == view_hash(b) and len(view_hash(a)) == 8
+    assert view_hash(a) != view_hash(View(stat="kills", filters=a.filters, batches=(B2, B1)))
+    assert view_hash(a) != view_hash(View(stat="kills", filters=a.filters, batches=(B1, B2),
+                                          zoom="A"))
+    print("✅ test_window_helpers")
+
+
 if __name__ == "__main__":
     test_options_with_missing()
     test_select_filters_and_colors()
@@ -191,4 +216,5 @@ if __name__ == "__main__":
     test_render_folds_the_tail()
     test_zoom_and_batch_labels()
     test_save_dirs()
+    test_window_helpers()
     print("\nAll PC stats viewer tests passed! 🎉")

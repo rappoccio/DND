@@ -11,7 +11,8 @@ Background: each batch file has 24k rows and 48 columns, including `cls`, `sub`,
 Wizard 3, the rest 4), and between 242 and 1,698 rows per subclass.
 
 **Status (2026-12-16):** V0 committed bc4026c, V1 committed 1f665d0, V2 committed (see
-*V2 notes* below); `class_hists.py` deleted by the user after comparing the PNGs. V3 next.
+*V2 notes* below); `class_hists.py` deleted by the user after comparing the PNGs. V3
+implemented (341/0; see *V3 notes*); V4 live check passed 2026-12-16. **Plan COMPLETE.**
 Note: `METRICS` has **37** stats, so the default view writes 37 PNGs per run, not the 36
 that D15 says.
 
@@ -39,6 +40,25 @@ that D15 says.
   first bin, ~0.97, on `dmg_total`) flattens the others. Open question for V3.
 - Tests: `tests/test_pc_stats_viewer.py` (6 tests, golden edges/heights read from the
   `StepPatch` artists), registered after `test_analysis_metrics.py`.
+
+### V3 notes
+- `analysis/viewer/app.py`: `ViewerApp` (Tk + `FigureCanvasTkAgg`); `python3 analysis/viewer
+  [BATCH ...]` opens it (default: the last batch by name). Every change, and a window resize
+  (debounced 300 ms), re-renders through `render(figsize=canvas size)`, so the title rect is
+  always right; the canvas's own resize hook is unbound.
+- Stat combobox: category headers (`── offense ──`) in D11 order, selecting one reverts.
+  Batch checkbuttons list every `experiments/*/analysis/pc_stats.parquet`; a 5th tick is
+  refused; line styles follow tick order. Filter checkbox sets are rebuilt from the ticked
+  batches' values, keeping unticked values unticked.
+- "Limit to class" with plots by `cls` also zooms to that class, so the other 11 plots don't
+  show as "no rows". Filters that empty a plot otherwise (e.g. plots by difficulty, Low
+  unticked) still show it as "no rows".
+- Save PNG: `views/<stat>_<sha1[:8] of the view>.png`, at `SAVE_FIGSIZE`/`SAVE_DPI`.
+- `viewer.sh`: refuses if any container publishes `:6080->`; runs `/entrypoint.sh` (no map
+  arg) in the background, waits for `/tmp/.X11-unix/X99`, then the viewer on `:99`.
+- Checked headless (Xvfb + `PIL.ImageGrab`, driven by calling the handlers): default grid,
+  filter, class limit/zoom, plots by difficulty × colors by role, resize to 1200×800, Save
+  PNG. `test_window_helpers` covers the stat list and view hash without a window.
 
 ## Step 0: decisions (FROZEN 2026-12-16)
 
@@ -153,5 +173,5 @@ Each step is committed when you ask for it, and pushed only on a separate ask.
   D15, D16, D18, D21). Run `--save` on both batches and on the pair. You compare the PNGs
   against the old `hists/`, then delete `class_hists.py` (D19). **Done 2026-12-16.**
 - **V3**: add `app.py` (Tk window, controls, zoom, Save PNG) and `viewer.sh` (D7, D12, D14,
-  D17, D20).
-- **V4**: you launch `./viewer.sh` and check it live over noVNC.
+  D17, D20). **Done 2026-12-16.**
+- **V4**: you launch `./viewer.sh` and check it live over noVNC. **Done 2026-12-16.**

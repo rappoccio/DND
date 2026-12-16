@@ -1,5 +1,6 @@
-"""PC stats viewer (PC_STATS_VIEWER_PLAN.md D15, D16)::
+"""PC stats viewer (PC_STATS_VIEWER_PLAN.md D15, D16, D20)::
 
+    python3 analysis/viewer [BATCH ...]                      # the Tk window (needs DISPLAY)
     python3 analysis/viewer --save BATCH [BATCH ...] [--levels 1-4] [--difficulty High]
 
 ``--save`` writes the default view (plots by class, colors by subclass, no zoom) of every
@@ -9,9 +10,8 @@ stat in ``METRICS``, one PNG each:
   · several batches: experiments/<last>/analysis/hists_vs_<others>[_tag]/NN_<stat>.png
 
 ``NN`` is the stat's 1-based place in ``METRICS``; ``_tag`` is e.g. ``_L1-4_High``.
-Without ``--save`` it would open the window, which comes in V3.
-
-Like every project tool, run it in the container.
+Without ``--save`` it opens the window on the batches named (default: the last by name),
+which ``viewer.sh`` shows over noVNC. Like every project tool, run it in the container.
 """
 
 from __future__ import annotations
@@ -55,11 +55,17 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="PC stats viewer")
     ap.add_argument("--save", nargs="+", metavar="BATCH",
                     help="write the default view of every stat as PNGs (up to 4 batches)")
+    ap.add_argument("batches", nargs="*", metavar="BATCH",
+                    help="batches ticked when the window opens (up to 4)")
     ap.add_argument("--levels", help="party level range, e.g. 5 or 1-4")
     ap.add_argument("--difficulty", choices=["Low", "Moderate", "High"])
     args = ap.parse_args()
     if not args.save:
-        sys.exit("window not built yet (V3); use --save BATCH [BATCH ...]")
+        if args.levels or args.difficulty:
+            sys.exit("--levels and --difficulty go with --save; the window has its own filters")
+        from viewer.app import run
+        run(args.batches)
+        return
     if len(args.save) > 4:
         sys.exit("at most 4 batches (one line style each)")
 
