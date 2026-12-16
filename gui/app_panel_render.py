@@ -61,7 +61,7 @@ _BON_RUN_ESCAPE    = ("grapple_esc", "telekinetic_feat")
 # not take them (`actions._BONUS_ECONOMY`).
 _BON_RUN_UNBANDED  = ("grapple_drop", "use_item", "extinguish", "escape_net", "healing_hands",
                       "haste_action", "horde_breaker", "sudden_strike", "beasts_strike",
-                      "action_surge", "draconic_flight_end", "large_form_end",
+                      "action_surge", "brutal_strike", "draconic_flight_end", "large_form_end",
                       "celestial_revelation_end", "wind_walk_end", "rage_of_the_gods")
 
 # The Archfey trio, named on its own only because the rider selector's label is the one

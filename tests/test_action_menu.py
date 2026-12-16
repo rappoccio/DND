@@ -128,6 +128,44 @@ def test_every_action_id_in_the_source_has_a_widget():
     print("✅ test_every_action_id_in_the_source_has_a_widget passed")
 
 
+def test_every_bonus_action_is_drawn_by_some_run():
+    """An id offered in the Bonus group but named in none of `_BON_DRAW_RUNS` is built,
+    never drawn, so nobody can click it. Brutal Strike shipped that way after its button
+    existed (live play, 2026-12-15)."""
+    import ast
+    import app_panel_render as apr
+    tree = ast.parse(open(os.path.join(_ROOT, "gui", "actions.py")).read())
+    ids = set()
+    for n in ast.walk(tree):
+        if (isinstance(n, ast.Call) and getattr(n.func, "id", None) == "Action" and n.args
+                and isinstance(n.args[0], ast.Constant)
+                and any(isinstance(a, ast.Name) and a.id == "GROUP_BONUS"
+                        for a in list(n.args) + [k.value for k in n.keywords])):
+            ids.add(n.args[0].value)
+    assert len(ids) > 50, ids
+    drawn = {i for run in apr._BON_DRAW_RUNS for i in run}
+    assert not ids - drawn, f"bonus actions drawn by no run: {sorted(ids - drawn)}"
+    print("✅ test_every_bonus_action_is_drawn_by_some_run passed")
+
+
+def test_brutal_strike_is_drawn_after_rage_and_the_click_declares_it():
+    """A raging, Reckless L9 Barbarian who has spent the Bonus Action on Rage still sees
+    Brutal Strike (it is free, so it is outside the band) and the click declares it."""
+    app = _app()
+    aria = _reclass(app, "Aria", rpg.CharacterClass.Barbarian, 9)
+    _set_conditions(app, aria, raging=True, reckless_attack=True)
+    app.bonus_used = True
+    _draw(app)
+    assert "brutal_strike" in app._action_menu, sorted(app._action_menu)
+    assert panel.cbt_btn(app, "brutal_strike").rect.width > 0
+    _click_action(app, "brutal_strike")
+    assert app.combat.get_agent_conditions(app.bm, aria).brutal_strike_declared
+    _draw(app)
+    assert "brutal_strike" not in app._action_menu
+    app.bonus_used = False
+    print("✅ test_brutal_strike_is_drawn_after_rage_and_the_click_declares_it passed")
+
+
 def test_session_group_is_unconditional_and_labels_the_pause_state():
     """§1 is two DM tools that are always on offer; only the label is state."""
     app = _app()
@@ -2156,6 +2194,8 @@ if __name__ == "__main__":
         test_build_returns_only_converted_groups()
         test_every_action_has_a_widget_and_is_enabled()
         test_every_action_id_in_the_source_has_a_widget()
+        test_every_bonus_action_is_drawn_by_some_run()
+        test_brutal_strike_is_drawn_after_rage_and_the_click_declares_it()
         test_session_group_is_unconditional_and_labels_the_pause_state()
         test_end_turn_is_offered_even_while_paused()
         test_drop_concentration_follows_the_condition()
