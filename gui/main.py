@@ -86,6 +86,7 @@ import autosave
 import lair
 import run_control
 import sim_trace
+import gui_record
 import pending
 import playback
 import app_board_render
@@ -694,6 +695,7 @@ class App:
         self.replay_log_file = None  # Will be set during combat start
         self._sim_trace = None       # sim_trace.TraceWriter for the fight (NPC_LEARNING_PLAN Step 1)
         self._sim_trace_nagents = 0  # placed_agents the trace has records for (header + spawned)
+        self._enc = None             # gui_record: the fight's open encounter record (Step 5d.3)
 
         # ── Attack-range overlay ──────────────────────────────────────────
         self._attack_cells_melee:  list = []   # cells attackable by active melee weapon
@@ -3692,6 +3694,7 @@ class App:
         t = self._sim_trace_live()
         if t is not None:
             t.set_decision(self.combat.last_npc_decision())
+        gui_record.note_decision(self, idx, self.combat.last_npc_decision())
         self._trace_events(events)
         if status == rpg.FlowStatus.AwaitingDecision and self.combat.pending_decision().active:
             # The NPC attempted an action; a human gets a reaction/counter window. When it closes,
@@ -3800,7 +3803,9 @@ class App:
             resumed=resumed, extra={"tracker_mode": bool(self.tracker_mode),
                                     # Playback rebuilds the board from the PNG; a page
                                     # calibrated by hand needs its grid back (Step 2).
-                                    "manual_grid": self._manual_grid})
+                                    "manual_grid": self._manual_grid,
+                                    # E17: joins the trace to the encounter record.
+                                    "encounter_id": gui_record.encounter_id(self)})
 
     def _trace_agents_doc(self):
         """The agents file's document in the raw index basis the events are keyed by
@@ -4608,8 +4613,11 @@ class App:
         if not (sw and sw.current > 0):
             self._combat_log_add(f"{self.bm.placed_agents[agent_idx].name}: No Second Wind uses left.")
             return
-        # Roll 1d10 + level
+        # Roll 1d10 + level (on the encounter record: its own Bonus Action, a healing roll)
+        gui_record.segment(self, "Bonus Action", agent_idx, "Second Wind")
+        rid = gui_record.open_roll(self, "healing", agent_idx, agent_idx, "Second Wind")
         roll = self.combat.roll(10)
+        gui_record.close_roll(self, rid)
         healing = roll + stats.char_level
         # Apply healing
         old_hp = stats.hp_cur
@@ -4677,7 +4685,10 @@ class App:
             self._combat_log_add(f"{self.bm.placed_agents[agent_idx].name}: No Tireless uses left.")
             return
         wis_mod = (stats.wis - 10) // 2
+        gui_record.segment(self, "Action", agent_idx, "Tireless")
+        rid = gui_record.open_roll(self, "healing", agent_idx, agent_idx, "Tireless")
         amount = max(1, self.combat.roll(8) + wis_mod)
+        gui_record.close_roll(self, rid)
         old_thp = stats.temp_hp
         # Temp HP never stacks — take the higher (5e semantics).
         if amount > stats.temp_hp:

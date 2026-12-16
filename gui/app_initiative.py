@@ -27,6 +27,7 @@ import rpg_battle_map as rpg
 
 import app_attacks
 import autosave
+import gui_record
 import lair
 import saves
 from constants import PC_FACTION
@@ -486,8 +487,10 @@ def begin_combat(app):
     # then creatures in rooms nobody has seen sit On Deck until their room is revealed.
     app._refresh_fog()
     app._bench_unrevealed_enemies()
+    gui_record.start(app)          # the encounter record (Step 5d.3) takes initiative too
     order = list(app.combat.roll_initiative(app.bm))
     if not order:
+        gui_record.abandon(app)
         return
     # Superior Inspiration (Bard L18+): top up Bardic Inspiration to 2 at combat start.
     # RNG-free, so it doesn't perturb the dice stream; applied before recording begins
@@ -704,6 +707,7 @@ def end_combat(app, award_xp: bool = True):
     if award_xp:
         app._award_encounter_xp()
     app._close_sim_trace("end" if award_xp else "discarded")
+    gui_record.finish(app, "end" if award_xp else "discarded")
     app.move_type             = rpg.MovementType.Walk
     app.combat_active         = False
     lair.end_phase(app)                 # Phase never outlasts the fight
@@ -965,6 +969,7 @@ def advance_turn(app):
     # Round advancement: when turn_idx wraps to 0
     if app.turn_idx < prev_turn_idx:
         app.round_num += 1
+        gui_record.on_round(app)
         # Thief's Reflexes: the bonus first-round turns expire once round 1 ends.
         if app.round_num == 1 and getattr(app, "_thief_reflexes_extra", None):
             remove_thief_reflexes(app)

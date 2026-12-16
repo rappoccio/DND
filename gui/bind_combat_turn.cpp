@@ -159,6 +159,43 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              },
              "E12: dice rolled while recording, those with no roll record attached (orphans, by\n"
              "call site), and resolutions made in a turn with no segment open.")
+        // 5d.3: the GUI's Python-side features (Second Wind, Tireless, Planar Binding) roll through
+        // `roll` / `save_mod_for`; these let them open their own segment and roll record.
+        .def("record_turn", [](const CombatEngine& e) { return e.recorder().currentTurn(); },
+             "The open turn's index in the record (-1: none, or not recording).")
+        .def("record_segment", [](CombatEngine& e, const std::string& kind, int actor,
+                                  const std::string& action) {
+                 return e.recorder().beginSegment(kind, actor, action);
+             }, py::arg("kind"), py::arg("actor"), py::arg("action") = std::string{},
+             "Begin a top-level segment (Action, Bonus Action, …) of the open turn; -1 when off.")
+        .def("record_open_roll", [](CombatEngine& e, const std::string& kind, int roller, int target,
+                                    const std::string& label) {
+                 return e.recorder().openRoll(kind, roller, target, label);
+             }, py::arg("kind"), py::arg("roller"), py::arg("target") = -1,
+             py::arg("label") = std::string{},
+             "Open a roll record that the dice rolled until record_close_roll land on; -1 when off.")
+        .def("record_close_roll", [](CombatEngine& e, int id, py::object total, int target_number,
+                                     const std::string& result, py::dict modifiers) {
+                 if (RecRoll* r = e.recorder().roll(id)) {
+                     if (!total.is_none()) {
+                         // A d20 test: the first d20 is the one that stood (no adv/dis here).
+                         for (std::size_t k = 0; k < r->dice_sides.size(); ++k)
+                             if (r->dice_sides[k] == 20) { r->kept = r->dice_faces[k]; break; }
+                         r->total = total.cast<int>();
+                         r->totaled = true;
+                         r->target_number = target_number;
+                         r->result = result;
+                         r->crit = r->kept == 20;
+                         r->nat1 = r->kept == 1;
+                     }
+                     for (auto [name, value] : modifiers)
+                         e.recorder().modifierOn(id, name.cast<std::string>(), value.cast<int>());
+                 }
+                 e.recorder().closeRoll(id);
+             }, py::arg("roll_id"), py::arg("total") = py::none(), py::arg("target_number") = -1,
+             py::arg("result") = std::string{}, py::arg("modifiers") = py::dict(),
+             "Close a roll opened by record_open_roll. With total: a d20 test's total, target number,\n"
+             "result and named modifiers.")
         .def("roll",              [](CombatEngine& e, int sides, int modifier) { return e.roll(sides, modifier); },
              py::arg("sides"), py::arg("modifier") = 0)
         .def("roll_advantage",    [](CombatEngine& e, int sides, int modifier) { return e.rollAdvantage(sides, modifier); },

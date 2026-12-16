@@ -29,6 +29,7 @@ import pygame
 
 import rpg_battle_map as rpg
 
+import gui_record
 import pending
 from constants import FLASH_BAD, FLASH_GOOD
 from helpers import _INT_TO_ABILITY, _dict_to_spell, is_item_spell, item_spell_label
@@ -1086,8 +1087,13 @@ def resolve_planar_binding(app, target_idx):
         "wis": cstats.spell_save_dc_wis,   "cha":   cstats.spell_save_dc_cha,
     }
     dc = dc_by_ability.get(ab_name, cstats.spell_save_dc_cha) + cstats.spell_dc_bonus
+    gui_record.segment(app, "Action", caster_idx, "Planar Binding")
+    rid = gui_record.open_roll(app, "save", target_idx, caster_idx, "Planar Binding")
     save_mod = app.combat.save_mod_for(app.bm, target_idx, rpg.SaveAbility.SaveCha)
     roll = app.combat.roll(20, save_mod)
+    gui_record.close_roll(app, rid, total=roll, target_number=dc,
+                          result="success" if roll >= dc else "fail",
+                          modifiers={"CHA save": save_mod})
     if roll >= dc:
         app._combat_log_add(
             f"{target.name} succeeds on the Charisma save ({roll} vs DC {dc}) — "

@@ -24,6 +24,7 @@ import pygame
 import rpg_battle_map as rpg
 
 import app_dungeon_pages
+import gui_record
 import placed_items
 from agent_loader import dict_to_stats, restore_class_resources
 from atomic_io import atomic_write_json
@@ -104,6 +105,7 @@ def load_map_png(app, path, keep_window=False, detect=True):
     intentionally left untouched so it survives a swap.
     """
     # ── C++ battle map ─────────────────────────────────────────────────
+    gui_record.finish(app, "superseded")   # a fight's record belongs to the board it was on
     app._map_path = path       # active PNG (dungeon pages reference it by name)
     app.bm = rpg.BattleMap(path)
     try:
@@ -819,6 +821,7 @@ def load_combat_state(app, path: str | None = None, keep_design: bool = False) -
     if app._sim_trace is not None:   # the restored fight gets its own trace, opened lazily
         app._sim_trace.close({"reason": "superseded"})
         app._sim_trace = None
+    gui_record.finish(app, "superseded")   # and its own encounter record, started below
     app.combat_active    = bool(doc.get("combat_active", False)) and bool(order)
     app._seen_armed      = set()
     app.combat_paused    = bool(doc.get("combat_paused", False))
@@ -845,6 +848,7 @@ def load_combat_state(app, path: str | None = None, keep_design: bool = False) -
         return True
     if app.combat_active:
         app.show_terrain = True           # matches how combat start leaves it
+        gui_record.start(app, resumed=True)
     return True
 
 

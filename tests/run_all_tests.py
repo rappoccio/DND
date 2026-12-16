@@ -304,6 +304,8 @@ test_scripts = [
     "test_encounter_record.py",
     # Step 5d.2: the Parquet batch writer, manifest and reader (gui/encounter_store.py).
     "test_encounter_store.py",
+    # Step 5d.3: GUI fights recorded into the run (gui/gui_record.py).
+    "test_gui_record.py",
     # Step 3b: generated parties (gui/party_gen.py, gui/pc_templates.json).
     "test_party_gen.py",
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.
@@ -608,7 +610,12 @@ def run_tests():
     # tests that don't import test_helpers). Honored by battleMapVerbose() in the engine.
     # …and keep the autosave ring (NN7) from writing slots beside the repo's maps on every
     # turn start of every suite's fight. test_autosave.py turns it on for its own Apps.
-    child_env = os.environ | {"RPG_QUIET": "1", "RPG_AUTOSAVE": "0"}
+    # …and send the GUI's encounter records (Step 5d.3, gui_record.py) to a scratch folder
+    # rather than experiments/gui/ or a campaign's run, one batch per fight of every suite.
+    import tempfile
+    record_root = tempfile.TemporaryDirectory(prefix="rpg_records_")
+    child_env = os.environ | {"RPG_QUIET": "1", "RPG_AUTOSAVE": "0",
+                              "RPG_RECORD_ROOT": record_root.name}
     total_passed = 0
     total_failed = 0
     failed_scripts = []

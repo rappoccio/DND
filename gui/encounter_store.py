@@ -34,7 +34,7 @@ import pyarrow as pa
 import pyarrow.dataset as pads
 import pyarrow.parquet as pq
 
-RECORD_VERSION = 1
+RECORD_VERSION = 2         # 2 (5d.3): encounters gains source, dungeon, run, resumed
 _GUI_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_GUI_DIR)
 EXPERIMENTS = os.path.join(_REPO, "experiments")
@@ -45,7 +45,8 @@ CELL = pa.struct([("col", I32), ("row", I32)])
 
 SCHEMAS: dict[str, pa.Schema] = {
     "encounters": pa.schema([
-        ("encounter_id", STR), ("batch", STR), ("index", I64), ("episode", I64), ("arm", STR),
+        ("encounter_id", STR), ("batch", STR), ("index", I64), ("source", STR),
+        ("dungeon", STR), ("run", STR), ("resumed", BOOL), ("episode", I64), ("arm", STR),
         ("npc_policy", STR), ("pc_mode", STR), ("pc_policy", STR), ("model", STR),
         ("scenario_seed", I64), ("seed", I64), ("scenario_hash", STR), ("split", STR),
         ("map", STR), ("terrain", STR), ("party_source", STR), ("party_template", STR),
@@ -116,30 +117,11 @@ def _table(name: str, cols: dict, encounter_id: str) -> pa.Table:
     return pa.Table.from_pydict(data, schema=schema)
 
 
-def encounter_tables(*, encounter_id: str, batch: str, index: int, episode: int, arm: str,
-                     model: str | None, scenario, outcome: dict, record: dict,
-                     creatures: list[dict], decisions: list[dict]) -> dict[str, pa.Table]:
-    """One encounter as ``{table: pyarrow.Table}`` under the fixed schemas. ``record`` is the
-    engine's ``encounter_record()``; ``creatures`` / ``decisions`` are the arena's rows."""
-    m = scenario.meta
-    gen = m.get("generated_party") or {}
-    st, hp = outcome.get("standing", {}), outcome.get("hp_frac", {})
-    enc = {"batch": [batch], "index": [index], "episode": [episode], "arm": [arm],
-           "npc_policy": [outcome["npc_policy"]], "pc_mode": [outcome["pc_mode"]],
-           "pc_policy": [outcome.get("pc_policy")], "model": [model],
-           "scenario_seed": [m.get("scenario_seed")], "seed": [outcome["seed"]],
-           "scenario_hash": [scenario.hash], "split": [scenario.split], "map": [scenario.map],
-           "terrain": [scenario.terrain], "party_source": [m.get("party_source")],
-           "party_template": [gen.get("template")], "party_level": [m.get("party_level")],
-           "difficulty": [m.get("difficulty")], "xp_budget": [m.get("xp_budget")],
-           "xp_spent": [m.get("xp_spent")], "mob_mix": [m.get("mob_mix")],
-           "winner": [outcome["winner"]], "reason": [outcome["reason"]],
-           "rounds": [outcome["rounds"]], "turns": [outcome["turns"]],
-           "reactions": [outcome["reactions"]], "standing_pc": [st.get("pc")],
-           "standing_npc": [st.get("npc")], "hp_frac_pc": [hp.get("pc")],
-           "hp_frac_npc": [hp.get("npc")], "load_s": [outcome.get("load_s")],
-           "fight_s": [outcome.get("fight_s")]}
-    out = {"encounters": _table("encounters", enc, encounter_id)}
+def _assemble(encounter_id: str, enc: dict, record: dict, creatures: list[dict],
+              decisions: list[dict]) -> dict[str, pa.Table]:
+    """``enc`` names some of the encounters row's columns; the rest are null."""
+    row = {f.name: [enc.get(f.name)] for f in SCHEMAS["encounters"] if f.name != "encounter_id"}
+    out = {"encounters": _table("encounters", row, encounter_id)}
     rows = {f.name: [r.get(f.name) for r in creatures] for f in SCHEMAS["creatures"]
             if f.name != "encounter_id"}
     out["creatures"] = _table("creatures", rows, encounter_id)
@@ -149,6 +131,119 @@ def encounter_tables(*, encounter_id: str, batch: str, index: int, episode: int,
             if f.name != "encounter_id"}
     out["decisions"] = _table("decisions", rows, encounter_id)
     return out
+
+
+def encounter_tables(*, encounter_id: str, batch: str, index: int, episode: int, arm: str,
+                     model: str | None, scenario, outcome: dict, record: dict,
+                     creatures: list[dict], decisions: list[dict]) -> dict[str, pa.Table]:
+    """One arena encounter as ``{table: pyarrow.Table}`` under the fixed schemas. ``record`` is
+    the engine's ``encounter_record()``; ``creatures`` / ``decisions`` are the arena's rows."""
+    m = scenario.meta
+    gen = m.get("generated_party") or {}
+    st, hp = outcome.get("standing", {}), outcome.get("hp_frac", {})
+    enc = {"batch": batch, "index": index, "source": "arena", "resumed": False,
+           "episode": episode, "arm": arm,
+           "npc_policy": outcome["npc_policy"], "pc_mode": outcome["pc_mode"],
+           "pc_policy": outcome.get("pc_policy"), "model": model,
+           "scenario_seed": m.get("scenario_seed"), "seed": outcome["seed"],
+           "scenario_hash": scenario.hash, "split": scenario.split, "map": scenario.map,
+           "terrain": scenario.terrain, "party_source": m.get("party_source"),
+           "party_template": gen.get("template"), "party_level": m.get("party_level"),
+           "difficulty": m.get("difficulty"), "xp_budget": m.get("xp_budget"),
+           "xp_spent": m.get("xp_spent"), "mob_mix": m.get("mob_mix"),
+           "winner": outcome["winner"], "reason": outcome["reason"],
+           "rounds": outcome["rounds"], "turns": outcome["turns"],
+           "reactions": outcome["reactions"], "standing_pc": st.get("pc"),
+           "standing_npc": st.get("npc"), "hp_frac_pc": hp.get("pc"),
+           "hp_frac_npc": hp.get("npc"), "load_s": outcome.get("load_s"),
+           "fight_s": outcome.get("fight_s")}
+    return _assemble(encounter_id, enc, record, creatures, decisions)
+
+
+def gui_encounter_tables(*, encounter_id: str, batch: str, outcome: dict, record: dict,
+                         creatures: list[dict], decisions: list[dict], map_path: str,
+                         dungeon: str | None, run: str | None, resumed: bool,
+                         seed: int | None, fight_s: float | None) -> dict[str, pa.Table]:
+    """One GUI fight (E14) as ``{table: pyarrow.Table}``: source ``gui``, the DM's dungeon
+    and run, ``npc_policy`` gui and ``pc_mode`` Human, as the GUI's trace header says."""
+    st, hp = outcome.get("standing", {}), outcome.get("hp_frac", {})
+    enc = {"batch": batch, "index": 0, "source": "gui", "dungeon": dungeon, "run": run,
+           "resumed": resumed, "arm": "gui", "npc_policy": "gui", "pc_mode": "Human",
+           "seed": seed, "map": map_path, "winner": outcome.get("winner"),
+           "reason": outcome.get("reason"), "rounds": outcome.get("rounds"),
+           "turns": outcome.get("turns"), "standing_pc": st.get("pc"),
+           "standing_npc": st.get("npc"), "hp_frac_pc": hp.get("pc"),
+           "hp_frac_npc": hp.get("npc"), "fight_s": fight_s}
+    return _assemble(encounter_id, enc, record, creatures, decisions)
+
+
+# ── Rows the host builds (arena and GUI alike) ──────────────────────────────
+
+PC_FACTION, NPC_FACTION = 2, 1
+SIDES = {PC_FACTION: "pc", NPC_FACTION: "npc"}
+ILLUSION = "Invoke Duplicity"          # a Trickery Cleric's illusion: never a combatant
+
+
+def decision_row(turn: int, idx: int, d) -> dict | None:
+    """An ``rpg.NpcDecision`` as a ``decisions`` row; None when the turn decided nothing."""
+    if d is None or d.agent_idx < 0:
+        return None
+    row = {"turn": turn, "actor": idx, "level": int(d.level), "archetype": d.archetype.name,
+           "rung": d.rung.name, "strategy": d.strategy.name, "macro_kind": None,
+           "macro_target": None, "macro_cell": None, "macro_spell": None,
+           "macro_feature": None, "macro_text": None,
+           "buffs": [str(b.name) for b in (getattr(d, "buffs", []) or [])]}
+    if getattr(d, "has_macro", False):
+        m = d.macro
+        row.update(macro_kind=m.kind.name, macro_target=int(m.target_agent),
+                   macro_cell=(int(m.target_cell.col), int(m.target_cell.row)),
+                   macro_spell=int(m.spell_idx), macro_feature=int(getattr(m, "feature", -1)),
+                   macro_text=str(d.macro_text))
+    return row
+
+
+def creature_rows(eng, bm, agents: list, meta: dict | None = None) -> list[dict]:
+    """The encounter's roster, one row per placed creature (summons included, ``spawned``).
+    ``agents``: the saved agent records the fight started from, in board index order."""
+    import sim_trace
+    meta = meta or {}
+    mob_cr = dict(zip(meta.get("mobs", []), meta.get("mob_cr", [])))
+    mob_role = dict(zip(meta.get("mobs", []), meta.get("mob_role", [])))
+    rows = []
+    for i, pt in enumerate(bm.placed_agents):
+        a = agents[i] if i < len(agents) else None
+        pc = (a is not None and int(a.get("faction", 0)) == PC_FACTION
+              and not sim_trace._is_npc(a))
+        build = (a or {}).get("pc_build") or {}
+        try:
+            archetype = eng.npc_classify_archetype(bm, i).name
+        except Exception:
+            archetype = None
+        rows.append({
+            "agent": i, "name": pt.name, "side": SIDES.get(pt.faction, str(pt.faction)),
+            "spawned": a is None, "summon": pt.summon_spell or None,
+            "class_text": sim_trace.class_text(a) if pc else None,
+            "level": sim_trace.char_level(a) if pc else None,
+            "subclass": build.get("subclass"),
+            "species": ((a or {}).get("stats") or {}).get("species") if pc else None,
+            "cr": mob_cr.get(pt.name), "archetype": archetype,
+            "role": build.get("role") or mob_role.get(pt.name),
+            "start": (int(a["col"]), int(a["row"])) if a is not None else None,
+            "max_hp": int(pt.stats.hp_max), "ac": int(pt.stats.base_ac)})
+    return rows
+
+
+def side_hp_frac(bm, faction: int) -> float:
+    """A side's remaining HP as a share of its maximum, over every creature in play (the
+    fallen count at 0)."""
+    cur = tot = 0
+    for pt in bm.placed_agents:
+        if pt.summon_spell == ILLUSION:
+            continue
+        if pt.faction == faction and not pt.removed_from_play:
+            cur += max(0, pt.stats.hp_cur)
+            tot += max(1, pt.stats.hp_max)
+    return cur / tot if tot else 0.0
 
 
 # ── Writing a batch ─────────────────────────────────────────────────────────

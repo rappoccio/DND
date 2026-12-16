@@ -1219,6 +1219,39 @@ Anything found during 5d.1–5d.5 comes back to the user as an amendment (E20+),
   slower, end to end ≈ 1–2% (board loading is ~80% of an episode). Disk ≈ **4 KB per
   encounter** (12 MB for 3000), so ~1.5 GB for an hour at 16 jobs.
 
+**5d.3 as built (2026-12-15, 336/0, uncommitted):**
+- `gui/gui_record.py`: the GUI's recorder lifecycle. `start` runs in `begin_combat` **before**
+  initiative is rolled (so initiative is on the record; `abandon` if nobody rolls), `on_round`
+  at the round tick, `note_decision` after each automated step of an NPC turn (the decision row
+  keyed by the recorder's open turn, new binding `record_turn`; a resume's re-report replaces
+  it, as in the arena), `finish` in `end_combat` (reason `end`, or `discarded` for Reset).
+- **Where (E14):** a campaign dungeon writes `runs/<run>/records/<batch>/` (the run's own
+  folder, beside `saves/`, not inside it); a board outside a campaign writes
+  `experiments/gui/<batch>/`. `<batch>` = `<YYYYmmdd-HHMMSS.mmm>_<dungeon>_<map>` (`board` when
+  there is no dungeon) and `encounter_id` = `<batch>:0`, the arena's form. One-encounter
+  batch: the same tables, manifest (provenance + outcome + completeness) and reader.
+- **Restores:** loading a save into a running fight (`load_combat_state`), or any map reload
+  (`load_map_png`), first writes the open record as `superseded`; the restored fight starts a
+  fresh record marked `resumed` (its first turn may be part-played). A fight cut by quitting
+  the app is not written; its relaunch records the rest as a resumed fight.
+- **Tracker mode** is not recorded (the dice are at the table; the engine rolls nothing).
+- **Schema:** `RECORD_VERSION` 2: `encounters` gains `source` (`arena` / `gui`), `dungeon`,
+  `run`, `resumed`. Arena-only columns are null for GUI rows; `npc_policy` gui, `pc_mode` Human.
+  `decision_row` / `creature_rows` / `side_hp_frac` moved into `encounter_store` (arena aliases).
+- **E15:** human turns are the recorder's default driver; automated turns are `npc` with a
+  decision row. **E17:** the GUI's `sim_trace.jsonl` header and the arena's trace header carry
+  `encounter_id` (arena: when the episode is recorded).
+- **Python-side dice:** Second Wind, Tireless and Planar Binding now open their own segment
+  and roll record (bindings `record_segment`, `record_open_roll`, `record_close_roll`), so the
+  three `combat.roll` sites outside the engine leave no orphans. The Green Slaad Chaos Staff
+  rider's `random.randint(1, 4)` is not engine RNG and stays off the record (moving it to the
+  engine RNG would change GUI replays).
+- **Tests:** `tests/test_gui_record.py` (a real App fight: batch reads back, initiative on the
+  record, zero orphans, npc vs human drivers + decision rows, roster, trace ↔ record id; Second
+  Wind's roll in its Bonus Action segment; load → superseded + resumed; tracker mode off). The
+  runner sets `RPG_RECORD_ROOT` to a scratch folder so suites' fights don't write batches.
+  Determinism golden unchanged.
+
 ### Step 6 — Imitation baseline (behavior cloning of Level 4)
 - `gui/ml/` (new): the dataset writer, an entity transformer (about 4 layers, d=128,
   archetype token, masked softmax over macro-actions), and the training loop.

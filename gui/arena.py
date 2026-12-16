@@ -440,7 +440,8 @@ class Arena:
                     pc_mode: str = "Heuristic", *, trace_path: str | None = None,
                     round_cap: int = ROUND_CAP, model: str | None = None,
                     policy_factory=None, pc_model: str | None = None,
-                    pc_policy_factory=None, record: bool = False) -> dict:
+                    pc_policy_factory=None, record: bool = False,
+                    encounter_id: str | None = None) -> dict:
         """``model``: the checkpoint a ``bc`` / ``ppo`` policy runs. ``policy_factory``: a
         factory (engine, battle map, seed) -> rank installed in place of ``npc_policy``'s own;
         the name still sets the NPCs' level and is what the outcome records.
@@ -451,7 +452,8 @@ class Arena:
 
         ``record``: the engine records the fight (Step 5d); ``self.last_record`` then holds
         ``{"record", "creatures", "decisions"}`` for ``encounter_store.encounter_tables``.
-        Recording draws nothing from the RNG, so the fight is the same either way (E13)."""
+        Recording draws nothing from the RNG, so the fight is the same either way (E13).
+        ``encounter_id``: the recorded encounter's id, written into the trace header (E17)."""
         if npc_policy not in NPC_POLICIES:
             raise ValueError(f"unknown npc_policy {npc_policy!r} ({sorted(NPC_POLICIES)})")
         if pc_mode not in PC_MODES:
@@ -521,7 +523,8 @@ class Arena:
                 extra={"arena": True, "scenario_hash": scenario.hash,
                        "party": party_makeup(agents),
                        "scenario": {k: v for k, v in scenario.meta.items() if k != "party"},
-                       "manual_grid": self.app._manual_grid})
+                       "manual_grid": self.app._manual_grid,
+                       "encounter_id": encounter_id})
             fight.trace = trace
         outcome = fight.run()
         if record:
@@ -1019,49 +1022,15 @@ class _Fight:
 
 # ── Encounter-record rows (Step 5d.2) ───────────────────────────────────────
 
+# Shared with the GUI's recorder (gui_record.py): they live in encounter_store.
 def _decision_row(turn: int, idx: int, d) -> dict | None:
-    """An ``rpg.NpcDecision`` as a ``decisions`` row; None when the turn decided nothing."""
-    if d is None or d.agent_idx < 0:
-        return None
-    row = {"turn": turn, "actor": idx, "level": int(d.level), "archetype": d.archetype.name,
-           "rung": d.rung.name, "strategy": d.strategy.name, "macro_kind": None,
-           "macro_target": None, "macro_cell": None, "macro_spell": None,
-           "macro_feature": None, "macro_text": None,
-           "buffs": [str(b.name) for b in (getattr(d, "buffs", []) or [])]}
-    if getattr(d, "has_macro", False):
-        m = d.macro
-        row.update(macro_kind=m.kind.name, macro_target=int(m.target_agent),
-                   macro_cell=(int(m.target_cell.col), int(m.target_cell.row)),
-                   macro_spell=int(m.spell_idx), macro_feature=int(getattr(m, "feature", -1)),
-                   macro_text=str(d.macro_text))
-    return row
+    import encounter_store
+    return encounter_store.decision_row(turn, idx, d)
 
 
 def _creature_rows(eng, bm, agents: list, meta: dict) -> list[dict]:
-    """The encounter's roster, one row per placed creature (summons included, ``spawned``)."""
-    mob_cr = dict(zip(meta.get("mobs", []), meta.get("mob_cr", [])))
-    mob_role = dict(zip(meta.get("mobs", []), meta.get("mob_role", [])))
-    rows = []
-    for i, pt in enumerate(bm.placed_agents):
-        a = agents[i] if i < len(agents) else None
-        pc = a is not None and int(a.get("faction", 0)) == PC_FACTION and not _is_npc(a)
-        build = (a or {}).get("pc_build") or {}
-        try:
-            archetype = eng.npc_classify_archetype(bm, i).name
-        except Exception:
-            archetype = None
-        rows.append({
-            "agent": i, "name": pt.name, "side": SIDES.get(pt.faction, str(pt.faction)),
-            "spawned": a is None, "summon": pt.summon_spell or None,
-            "class_text": sim_trace.class_text(a) if pc else None,
-            "level": sim_trace.char_level(a) if pc else None,
-            "subclass": build.get("subclass"),
-            "species": ((a or {}).get("stats") or {}).get("species") if pc else None,
-            "cr": mob_cr.get(pt.name), "archetype": archetype,
-            "role": build.get("role") or mob_role.get(pt.name),
-            "start": (int(a["col"]), int(a["row"])) if a is not None else None,
-            "max_hp": int(pt.stats.hp_max), "ac": int(pt.stats.base_ac)})
-    return rows
+    import encounter_store
+    return encounter_store.creature_rows(eng, bm, agents, meta)
 
 
 # ── Module-level entry points ───────────────────────────────────────────────
@@ -1113,9 +1082,11 @@ def _episode_job(job: dict) -> dict:
     if job.get("trace_dir") and (job.get("trace_all") or keep_trace(seed)):
         trace_path = os.path.join(job["trace_dir"], f"ep{job['k']:06d}_{sc.hash[:10]}.jsonl")
     t0 = time.perf_counter()
+    encounter_id = f"{job['record']}:{job['index']}" if job.get("record") else None
     out = run_episode(sc, seed, job["npc_policy"], job["pc_mode"], trace_path=trace_path,
                       round_cap=job["round_cap"], model=job.get("model"),
-                      pc_model=job.get("pc_model"), record=bool(job.get("record")))
+                      pc_model=job.get("pc_model"), record=bool(job.get("record")),
+                      encounter_id=encounter_id)
     out["episode"] = job["k"]
     if job.get("arm"):
         out["arm"] = job["arm"]
@@ -1123,7 +1094,7 @@ def _episode_job(job: dict) -> dict:
         import encounter_store
         rec = arena().last_record
         index = job["index"]
-        out["encounter_id"] = f"{job['record']}:{index}"
+        out["encounter_id"] = encounter_id
         out["_worker"] = _WORKER_ID
         out["_tables"] = encounter_store.encounter_tables(
             encounter_id=out["encounter_id"], batch=job["record"], index=index,
