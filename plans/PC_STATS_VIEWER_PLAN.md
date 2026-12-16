@@ -10,9 +10,35 @@ Background: each batch file has 24k rows and 48 columns, including `cls`, `sub`,
 `bc_l4macro_6k_b7c`. Each has 12 classes with at most 5 subclasses per class (Cleric 5,
 Wizard 3, the rest 4), and between 242 and 1,698 rows per subclass.
 
-**Status (2026-12-16):** V0 committed bc4026c, V1 committed 1f665d0. V2 next; handoff in
-`plans/PC_STATS_VIEWER_V2_HANDOFF.md`. Note: `METRICS` has **37** stats, so the default view
-writes 37 PNGs per run, not the 36 that D15 says.
+**Status (2026-12-16):** V0 committed bc4026c, V1 committed 1f665d0, V2 committed (see
+*V2 notes* below); `class_hists.py` deleted by the user after comparing the PNGs. V3 next.
+Note: `METRICS` has **37** stats, so the default view writes 37 PNGs per run, not the 36
+that D15 says.
+
+### V2 notes (what V3 builds on)
+- `analysis/viewer/view.py`: `View(stat, plots_by="cls", colors_by="sub", filters={},
+  batches=(), zoom=None)`; `load(batches)` adds a `batch` column; `select(df, view)` is the
+  pure filter-and-group step, returning `Plot(key, curves=[Curve(group, color_index, batch,
+  batch_index, values)])`. `options(df, col)` gives a filter's choices, sorted, with
+  missing values as `NONE = "—"` last. `filters` maps column → set of kept values
+  (`NONE` included); a column not named is unfiltered.
+- A group's color index is its place among all the plot's groups in the **unfiltered**
+  data, so filters never repaint survivors. A 6th+ group is drawn gray (`OVERFLOW`), never a
+  cycled hue (matters for colors-by `role`, which has six values with `—`).
+- `analysis/viewer/render.py`: `render(data, view, figsize=SAVE_FIGSIZE) -> Figure`, built
+  with `matplotlib.figure.Figure` and constrained layout; the three title lines are
+  `fig.text`s above a `rect` that keeps `TITLE_INCHES` free, computed from the figure
+  height at render time (V3 should re-render, or reset the rect, on window resize).
+  `SAVE_FIGSIZE = (17, 11)`, `SAVE_DPI = 110`.
+- Palette: dataviz reference slots 1–5 (`#257de0 #f47230 #00b894 #f2a600 #ee7fac`), passes
+  the skill's validator on adjacent pairs (run with the container's `node`); no five hues
+  pass all-pairs, so the legend carries identity.
+- Batch labels drop the shared `_`-separated prefix (`6k`, `b7c`); with one batch the
+  legend omits the batch. Legend means are of the unclipped values.
+- All plots share one y axis, as `class_hists.py` did; a tall bin in one class (Bard's
+  first bin, ~0.97, on `dmg_total`) flattens the others. Open question for V3.
+- Tests: `tests/test_pc_stats_viewer.py` (6 tests, golden edges/heights read from the
+  `StepPatch` artists), registered after `test_analysis_metrics.py`.
 
 ## Step 0: decisions (FROZEN 2026-12-16)
 
@@ -125,7 +151,7 @@ Each step is committed when you ask for it, and pushed only on a separate ask.
   is also pointed at `metrics.py` so it keeps working until V2.
 - **V2**: add `view.py`, `render.py` and the `--save` mode, with the golden test (D4–D13,
   D15, D16, D18, D21). Run `--save` on both batches and on the pair. You compare the PNGs
-  against the old `hists/`, then delete `class_hists.py` (D19).
+  against the old `hists/`, then delete `class_hists.py` (D19). **Done 2026-12-16.**
 - **V3**: add `app.py` (Tk window, controls, zoom, Save PNG) and `viewer.sh` (D7, D12, D14,
   D17, D20).
 - **V4**: you launch `./viewer.sh` and check it live over noVNC.

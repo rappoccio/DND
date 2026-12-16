@@ -311,6 +311,8 @@ test_scripts = [
     "test_print_encounter.py",
     # PC_STATS_VIEWER_PLAN.md V1: the per-PC stat catalogue and bins (analysis/metrics.py).
     "test_analysis_metrics.py",
+    # PC_STATS_VIEWER_PLAN.md V2: filter-and-group and the renderer (analysis/viewer).
+    "test_pc_stats_viewer.py",
     # Step 3b: generated parties (gui/party_gen.py, gui/pc_templates.json).
     "test_party_gen.py",
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.
