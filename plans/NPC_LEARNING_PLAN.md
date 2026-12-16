@@ -33,6 +33,8 @@ C1–C12 **FROZEN 2026-12-14**). Order now **5c → Step 6 training/gate → Ste
 combat, stored as Parquet, from which statistics are computed and Step 6's targets are read. E1–E19
 agreed in a grilling session 2026-12-15; **FROZEN 2026-12-15** after the user's review. Order
 now **5d → Step 6 training/gate → Step 7**. Analysis (a matplotlib reader GUI) is a separate plan.
+**Step 5d complete 2026-12-15** (37ac05c, E20 682efcc). **Step 6 trained and gated 2026-12-15:
+PASS** (top-1 94.2%, win rate −1.5 pts vs Level 4); next is Step 7 PPO training.
 
 ---
 
@@ -1362,6 +1364,29 @@ Record-only: no die changes, golden unchanged.
   - `train.py` (held-out top-1 per kind/archetype, best epoch kept), `policy.py` (arena
     `--npc-policy bc --model x.pt`, one-thread inference), `gate.py` (both gate numbers, paired
     held-out seeds, 95% CI on the win-rate difference).
+- **Trained and gated 2026-12-15 — PASS** (training run after 5d/E20, 682efcc; 337/0).
+  - Commands (container):
+    `python3 gui/ml/dataset.py --episodes 6000 --jobs 16 --out bc_l4macro_6k`;
+    `python3 gui/ml/train.py --data bc_l4macro_6k --out experiments/bc_l4macro_6k.pt`;
+    `python3 gui/ml/gate.py --model experiments/bc_l4macro_6k.pt --data bc_l4macro_6k --episodes 2000 --jobs 16 --report experiments/bc_l4macro_6k.gate.json`.
+  - **Data:** 6000 l4-macro episodes, both splits → 107,580 decisions, 21,607 held-out; Defer
+    7,429 (6.9%, down from ~8.5% pre-5b/5c), mostly AoE Blaster 2603 / Attack Melee 2007 / Kite
+    Ranged 1855. 59 s on 16 jobs. (The pre-5d npz run had 235k decisions from 6000 episodes;
+    fights are shorter since 5b/5c.)
+  - **Training:** `train.py` defaults (12 epochs, batch 256, lr 3e-4, d=128, 4 layers), 7.5 min
+    on 18 cores. Train top-1 95.1%.
+  - **Gate 1 — agreement: 94.2%** held-out top-1 (≥ 90% ✓), loss 0.15.
+    By kind: Attack 98.0% (n=10295), Kite 94.8% (8542), Defer 87.1% (1235), Control 81.4% (361),
+    Blast 78.9% (332), Heal 72.9% (144), AoE 62.4% (434), Support 61.0% (264).
+    By archetype: Melee 98.0% (10597), Ranged 95.6% (7882), Controller 83.2% (815), Blaster 76.3%
+    (1674), HealerSupport 73.4% (639).
+  - **Gate 2 — win rate**, 2000 paired held-out seeds: Level 4 NPC wins 19.9%, BC 18.4%, diff
+    **−1.5 pts** (95% CI −2.6…−0.4; inside ±3 ✓); same winner 92.2%; draws 82 / 84. The CI
+    excludes 0, so BC is slightly but really weaker — the rare caster kinds (AoE, Support,
+    Heal) are where it disagrees.
+  - Artifacts (gitignored): `experiments/bc_l4macro_6k/` (batch), `experiments/bc_l4macro_6k.pt`,
+    `experiments/bc_l4macro_6k.gate.json`. Wall time for the gate: 9.8 min.
+  - Next: Step 7 PPO from these weights.
 
 ### Step 7 — Reinforcement learning (PPO)
 - Start from the Step 6 weights. Reward: +1 win / −1 loss / 0 draw, plus a small
