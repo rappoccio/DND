@@ -30,14 +30,8 @@
 
 namespace rpg {
 
-// Monk Martial Arts die size by character level (2024 PHB): d6 (1–4), d8 (5–10), d10 (11–16), d12 (17+).
-static int martialArtsDieSize(int level) noexcept
-{
-    if (level >= 17) return 12;
-    if (level >= 11) return 10;
-    if (level >= 5)  return 8;
-    return 6;
-}
+// Monk Martial Arts die size: rules::martialArtsDieSize (shared with the Unarmed Strike resolver).
+using rules::martialArtsDieSize;
 
 void CombatEngine::applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                          AttackResult& result) noexcept
@@ -377,7 +371,10 @@ FlurryResult CombatEngine::executeFlurryOfBlows(BattleMap& bm, int attacker_idx,
     };
     auto strike = [&](AttackResult& out, OpenHandRiderResult& rider) {
         if (bm.getAgentStats(target_idx).hp_cur <= 0) return;   // the target dropped: the rest are lost
-        Attack atk(attacker_idx, target_idx, 0);  // weapon 0 = unarmed
+        // A real Unarmed Strike, whatever slot 0 holds (a Monk wielding a quarterstaff still flurries
+        // with fists): the engine builds it from the Martial Arts die (rules::resolveUnarmedStrike).
+        Attack atk(attacker_idx, target_idx, 0);
+        atk.unarmed_strike = true;
         atk.attack_slot = "bonus";
         out = executeAction(bm, atk);
         apply_riders(out, rider);

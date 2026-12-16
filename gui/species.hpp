@@ -69,6 +69,8 @@ inline constexpr std::uint32_t kSpeciesFeralPounce    = 1u << 25;  // Lupin: Sla
 // MS5:
 inline constexpr std::uint32_t kSpeciesHealingHands   = 1u << 26;  // Aasimar: Magic action heal PB d4, 1/Long Rest (D5)
 inline constexpr std::uint32_t kSpeciesCelestialRev   = 1u << 27;  // Aasimar: Celestial Revelation, L3, 1/Long Rest (D6)
+// Sleep (SRD 5.2):
+inline constexpr std::uint32_t kSpeciesTrance         = 1u << 28;  // Elf: doesn't sleep — auto-succeeds vs the Sleep spell
 
 // Creature type a species makes its member (MORE_SPECIES_PLAN.md D1). Humanoid is the default
 // and sets nothing; Fey sets Stats::is_fey.
@@ -154,7 +156,7 @@ inline constexpr std::array kSpeciesTable{
     SpeciesDef{.name = "Dwarf", .darkvision = 120, .magic_resist_mask = 1u << Poison,
                .flags = kSpeciesResilience | kSpeciesToughness},
     SpeciesDef{.name = "Elf", .darkvision = 60,
-               .flags = kSpeciesSpellAbility | kSpeciesFeyAncestry | kSpeciesKeenSenses,
+               .flags = kSpeciesSpellAbility | kSpeciesFeyAncestry | kSpeciesKeenSenses | kSpeciesTrance,
                .option_label = "Lineage", .options = kElvenLineages},
     SpeciesDef{.name = "Gnome", .darkvision = 60, .size_options = kSpeciesSizeSmall,
                .save_advantage_bits = kGnomishCunningBits, .flags = kSpeciesSpellAbility,

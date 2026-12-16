@@ -34,6 +34,10 @@ struct AttackCondition {
     // (RAVENLOFT M8: Disruption frightens the Fiend or Undead that resists it).
     bool applies_on_save_success = false;
     OnDamage_t on_damage = OnDamage_t::None;   // behavior when the affected creature takes damage
+    // Escalation: when the repeat save FAILS, this condition is replaced by the named one for the
+    // rest of the duration (Sleep: Incapacitated → Unconscious). A success simply ends it. The
+    // replacement makes no further saves. "" = an ordinary condition. Copied onto the tracked one.
+    std::string fail_into;
 
     // ── Damage-over-time rider (Pit Fiend poison, and any future recurring DoT) ──
     // A generic "takes N dice of <type> at the start of each of its turns" effect,

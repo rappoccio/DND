@@ -211,6 +211,67 @@ inline bool poleStrikeWeapon(const Weapon& w)
     return n.find("quarterstaff") != std::string::npos || n.find("spear") != std::string::npos;
 }
 
+// Monk Martial Arts die size by Monk level (SRD 5.2): d6 (1–4), d8 (5–10), d10 (11–16), d12 (17+).
+inline int martialArtsDieSize(int monk_level) noexcept
+{
+    if (monk_level >= 17) return 12;
+    if (monk_level >= 11) return 10;
+    if (monk_level >= 5)  return 8;
+    return 6;
+}
+
+// Is this weapon slot an Unarmed Strike? The default Weapon ("Unarmed", no dice) and the GUI's
+// "MonkUnarmed". Monster stat-block attacks named "Unarmed Strike" carry their own dice and are not
+// touched.
+inline bool isUnarmedStrike(const Weapon& w) noexcept
+{
+    return w.name == "Unarmed" || w.name == "MonkUnarmed";
+}
+
+// Unarmed Strike damage comes from the striker, not from whatever the weapon slot holds:
+//  · a Monk strikes with the Martial Arts die (scaled by Monk level) + STR or DEX, proficient. The
+//    Martial Arts Bonus Action strike adds its ability modifier, so the off-hand flag is cleared.
+//  · anyone else deals 1 + STR Bludgeoning, proficient. rollDamage adds the 1 (unarmedFlatOne) unless
+//    Tavern Brawler or Unarmed Fighting replaces it with a die.
+// Idempotent: resolving a resolved weapon changes nothing.
+inline void resolveUnarmedStrike(Weapon& w, const Agent::Stats& s)
+{
+    if (!isUnarmedStrike(w)) return;
+    w.type       = WeaponType::Melee;
+    w.proficient = true;
+    const int monk = s.classLevel(CharacterClass::Monk);
+    if (monk > 0) {
+        const PhysicalDamage_t t = w.physicalDamageRolls.empty() ? Bludgeoning
+                                                                 : w.physicalDamageRolls.front().type;
+        w.name     = "MonkUnarmed";
+        w.finesse  = true;
+        w.off_hand = false;
+        PhysicalDamageRoll die{};
+        die.type     = t;
+        die.num_dice = 1;
+        die.die_size = martialArtsDieSize(monk);
+        w.physicalDamageRolls = {die};
+    }
+}
+
+// The "1" of a non-Monk's "1 + Strength modifier" Unarmed Strike: a dice-less "Unarmed" whose
+// striker has neither Tavern Brawler nor Unarmed Fighting (each of those rolls a die instead).
+inline int unarmedFlatOne(const Weapon& w, const Agent::Stats& s)
+{
+    return (w.name == "Unarmed" && w.physicalDamageRolls.empty() && w.magicDamageRolls.empty() &&
+            !s.hasFeat("Tavern Brawler") && !s.hasFeat("Unarmed Fighting")) ? 1 : 0;
+}
+
+// Sleep (SRD 5.2): the spell whose targets fall asleep. Matched by name like Command / Shillelagh.
+inline bool isSleepSpell(const Spell& sp) noexcept { return sp.name == "Sleep"; }
+
+// "Creatures that don't sleep, such as elves, or that have Immunity to the Exhaustion condition
+// automatically succeed on saves against [Sleep]." The Elf's Trance is a species flag.
+inline bool sleepImmune(const Agent::Stats& s)
+{
+    return s.hasSpeciesFlag(kSpeciesTrance) || s.immuneToCondition("Exhaustion");
+}
+
 inline int attackModifier(const Weapon& w, const Agent::Stats& s) noexcept
 {
     int base;

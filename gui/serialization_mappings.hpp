@@ -49,7 +49,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     AttackCondition,
     condition_name, condition_duration, push_ft, save_repeat_turns,
     save_ability, save_dc_ability, requires_save, save_at_end_of_turn, applies_on_save_success,
-    on_damage,
+    on_damage, fail_into,
     dot_dice, dot_die_size, dot_flat_bonus, dot_damage_type, prevents_healing, dot_on_failed_save,
     contested, escape_dc,
     curse_kind, kickback_dice, kickback_die_size, kickback_damage_type)

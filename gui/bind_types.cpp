@@ -1413,6 +1413,9 @@ void bindTypes(py::module_& m) {
              "What happens to this condition when the affected creature takes damage:\n"
              "OnDamage.None (default), OnDamage.End (ends immediately), or\n"
              "OnDamage.RepeatSave (repeat the save at Advantage; success ends it).")
+        .def_readwrite("fail_into",          &AttackCondition::fail_into,
+             "Escalation: a failed repeat save replaces this condition with the named one for the\n"
+             "rest of the duration (Sleep: Incapacitated -> Unconscious). \"\" = none.")
         .def_readwrite("curse_kind",          &AttackCondition::curse_kind,
              "Vistani Curse kind installed on apply: 0=none, 1=vulnerability, 2=weakness\n"
              "(save disadvantage), 3=affliction (Blinded/Deafened/Both).")
@@ -2924,6 +2927,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("condition_id",    &ActiveAgentCondition::condition_id)
         .def_readwrite("cast_level",      &ActiveAgentCondition::cast_level)
         .def_readwrite("on_damage",       &ActiveAgentCondition::on_damage)
+        .def_readwrite("fail_into",       &ActiveAgentCondition::fail_into)
         .def_readwrite("ends_at_caster_turn_end", &ActiveAgentCondition::ends_at_caster_turn_end)
         // ── Delayed / stored effect (Quivering Palm, Delayed Blast Fireball, …) ──
         .def_readwrite("delayed_trigger",      &ActiveAgentCondition::delayed_trigger)
@@ -3057,6 +3061,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("target_idx",   &Attack::target_idx)
         .def_readwrite("weapon_idx",   &Attack::weapon_idx)
         .def_readwrite("is_offhand",   &Attack::is_offhand)
+        .def_readwrite("unarmed_strike", &Attack::unarmed_strike)
         .def_readwrite("no_ability_damage", &Attack::no_ability_damage)
         .def_readwrite("attack_slot",  &Attack::attack_slot)
         .def_readwrite("opportunity",  &Attack::opportunity)

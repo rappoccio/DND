@@ -7465,7 +7465,7 @@
     "attack_type": "Save",
     "save_ability": "SaveWis",
     "range": 60,
-    "radius": 15,
+    "radius": 5,
     "width": 0,
     "length": 0,
     "duration": 10,
@@ -7478,9 +7478,11 @@
     "check_los_on_center": true,
     "conditions": [
       {
-        "condition_name": "Unconscious",
+        "condition_name": "Incapacitated",
         "condition_duration": 0,
-        "save_repeat_turns": -1,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "fail_into": "Unconscious",
         "save_dc_ability": "SaveSpellcasterMod",
         "on_damage": "end"
       }

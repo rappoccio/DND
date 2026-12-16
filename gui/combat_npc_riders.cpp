@@ -357,9 +357,7 @@ bool CombatEngine::npcTryActionSurge(BattleMap& bm, int idx)
 bool CombatEngine::npcMonkCanStrike(const BattleMap& bm, int idx, int t) const
 {
     if (!npcAttackable(bm, idx, t)) return false;
-    const auto weapons = bm.getAgentWeapons(idx);
-    if (weapons.empty()) return false;
-    int reach_ft = std::max(5, weapons.front().reach_ft);
+    int reach_ft = 5;   // an Unarmed Strike (the Flurry / Martial Arts strikes), whatever slot 0 holds
     if (bm.getAgentConditions(idx).elemental_attunement_active) reach_ft += 10;
     const auto& agents = bm.placedAgents();
     const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
@@ -530,6 +528,7 @@ void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bo
         // Martial Arts: one Unarmed Strike as a Bonus Action after the Attack action.
         (void)spendBonusAction(bm, idx);
         Attack a(idx, tgt, 0);
+        a.unarmed_strike = true;   // fists, whatever slot 0 holds
         a.attack_slot = "bonus";
         log_("{}: Martial Arts — a bonus Unarmed Strike against {}", agentName(bm, idx), agentName(bm, tgt));
         renderAttack(idx, tgt);

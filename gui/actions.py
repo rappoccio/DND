@@ -470,6 +470,10 @@ class ActionMenu:
         if len(app.combat.get_agent_spells(app.bm, agent_idx)) > 0:
             out.append(Action("spell_action", "✨ Cast Spell", GROUP_ACTION,
                               economy=ECONOMY_ACTION))
+        # Sleep: an Action to shake a sleeper within 5 ft awake.
+        if app.combat.shake_awake_targets(app.bm, agent_idx):
+            out.append(Action("shake_awake", "Shake Awake", GROUP_ACTION,
+                              economy=ECONOMY_ACTION))
         return out
 
     # ── §6 — Portent dice ──────────────────────────────────────────────────────

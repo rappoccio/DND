@@ -151,6 +151,7 @@ class AttackSequence:
     weapon_idx: int = 0
     offhand: object = None                      # None = derive from slot; True/False overrides
     resource: object = None                     # resource spent on a valid attack ("War Priest")
+    unarmed: bool = False                       # strike with an Unarmed Strike, not weapon_idx (Martial Arts)
 
 
 @dataclass

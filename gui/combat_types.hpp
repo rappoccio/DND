@@ -122,6 +122,9 @@ struct Attack {
     // Refused unless the attacker has the feat and the weapon is a Quarterstaff, a Spear, or a
     // Heavy Reach weapon (rules::poleStrikeWeapon). The GUI gates the Bonus Action timing.
     bool pole_strike = false;
+    // Strike with an Unarmed Strike instead of the weapon in weapon_idx (Flurry of Blows). The
+    // engine builds the strike itself (rules::resolveUnarmedStrike); weapon_idx is not read for it.
+    bool unarmed_strike = false;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

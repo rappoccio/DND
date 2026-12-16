@@ -707,7 +707,7 @@ def test_disarming_makes_unarmed():
             hits += 1
             assert rpg.PhysicalDamage.Slashing not in r.physical_damage_types, \
                 "a disarmed attack must not deal the longsword's Slashing damage"
-            assert r.total_damage == 3, f"unarmed should deal only the STR mod (3), got {r.total_damage}"
+            assert r.total_damage == 4, f"unarmed should deal 1 + the STR mod (4), got {r.total_damage}"
     assert hits > 0, "expected at least one unarmed hit"
     print("✅ test_disarming_makes_unarmed passed")
 

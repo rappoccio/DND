@@ -558,6 +558,10 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     bool auto_fail = command_majesty_autofail ||
                      ((target_cond.paralyzed || target_cond.stunned || target_cond.unconscious) &&
                       (sp.save_ability == SaveStr || sp.save_ability == SaveDex));
+    // Sleep (SRD 5.2): "Creatures that don't sleep, such as elves, or that have Immunity to the
+    // Exhaustion condition automatically succeed on saves against this spell." The save is recorded
+    // as a success with an "automatic success" note, the mirror of an automatic failure.
+    const bool auto_success = !auto_fail && rules::isSleepSpell(sp) && rules::sleepImmune(tgt_stats);
 
     // Barbarian Danger Sense (L2+): Advantage on DEX saves unless Incapacitated
     if (sp.save_ability == SaveDex && !target_cond.incapacitated &&
@@ -619,7 +623,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         ctx_.rec_->advSource(+1, "Magic Resistance");
         log_("Magic Resistance: {} has Advantage on the save vs magic", agentName(bm, tgt_idx));
     }
-    if (!auto_fail) foldHeldAdvantage(bm, tgt_idx, target_adv, target_dis);   // Tides, Lucky
+    if (!auto_fail && !auto_success) foldHeldAdvantage(bm, tgt_idx, target_adv, target_dis);   // Tides, Lucky
 
     RecRollScope rec_roll(*ctx_.rec_, "save", tgt_idx, action.caster_idx, sp.name);   // Step 5d
     rec_roll.ability(rules::saveAbbrev(sp.save_ability));
@@ -635,12 +639,16 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
             log_("Target is {}: automatically fails {} save",
                  reason, sp.save_ability == SaveStr ? "STR" : "DEX");
         }
+    } else if (auto_success) {
+        save_d20 = 20;
+        ctx_.rec_->replaced(0, 20, "automatic success");
+        log_("{} doesn't sleep: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
     } else {
         save_d20 = d20TestFor(bm, tgt_idx, target_adv, target_dis);   // adv+dis cancel; Luck
     }
     // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10). Gated on !auto_fail
     // so a forced automatic failure (save_d20 == 1) is never floored.
-    if (!auto_fail) {
+    if (!auto_fail && !auto_success) {
         const int floored = tgt_stats.applyTranceFloor(save_d20);
         if (floored != save_d20) ctx_.rec_->replaced(save_d20, floored, "Trance of Order");
         save_d20 = floored;
@@ -651,7 +659,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     ss.auto_fail = auto_fail;
     ss.total     = save_d20 + ss.save_mod;
     ss.total     = applyIndomitableMight(bm, tgt_idx, sp.save_ability, ss.total);
-    ss.saved     = auto_fail ? false : (ss.total >= ss.dc);
+    ss.saved     = auto_fail ? false : (auto_success || ss.total >= ss.dc);
     if (RecRoll* rr = rec_roll.get()) rr->kept = save_d20;
     rec_roll.d20(ss.total, ss.dc, ss.saved ? "success" : "fail", false, save_d20 == 1);
     // NPC turn playback: flash the save outcome above the target. No HP sync from this event —
@@ -2786,6 +2794,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     // turn (endTurn) rather than the start — the creature can't act on the intervening
                     // turn and only shrugs the effect off starting on its NEXT turn.
                     cond.save_at_end_of_turn = spell_cond.save_at_end_of_turn;
+                    cond.fail_into = spell_cond.fail_into;   // Sleep: Incapacitated → Unconscious
                     // Target can save at the start of their next turn (next_save_turn == 0 means "save now")
                     cond.next_save_turn = 0;
 

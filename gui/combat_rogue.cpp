@@ -379,6 +379,7 @@ bool CombatEngine::applyRendMind(BattleMap& bm, int attacker_idx, int target_idx
     cond.turns_remaining   = 10;
     cond.save_dc           = dc;
     cond.save_repeat_turns = 1;
+    cond.save_at_end_of_turn = true;   // SRD 5.2: "repeats the save at the end of each of its turns"
     cond.next_save_turn    = 0;
     (void)addAgentCondition(bm, cond);
     log_("Rend Mind: {} fails its WIS save ({} vs DC {}) → Stunned", agentName(bm, target_idx),

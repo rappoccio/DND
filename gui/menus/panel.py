@@ -46,6 +46,10 @@ def init_combat_panel(app):
     app.btn_cbt_vampiric_bite = Button(pygame.Rect(px,     dummy_y, W, B),
                                      "🧛 Vampiric Bite",
                                      (120, 30, 45), (160, 50, 65), app.font_md)
+    # Sleep: spend the Action shaking a sleeper within 5 ft awake.
+    app.btn_cbt_shake_awake = Button(pygame.Rect(px,     dummy_y, W, B),
+                                     "Shake Awake",
+                                     COL_BTN_ATK, COL_BTN_ATK_HOV, app.font_md)
     app.btn_cbt_dash        = Button(pygame.Rect(px,               dummy_y, HW, B),
                                      "Dash",
                                      COL_BTN_DASH, COL_BTN_DASH_HOV, app.font_md)

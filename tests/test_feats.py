@@ -265,15 +265,15 @@ def test_tavern_brawler_enhanced_unarmed():
     print("✅ test_tavern_brawler_enhanced_unarmed passed")
 
 
-def test_unarmed_without_feat_is_str_only():
+def test_unarmed_without_feat_is_one_plus_str():
     bm = setup_battle_map(); engine = setup_combat_engine()
     a = _place(engine, bm, "Plain", 5, 5)
     t = _place(engine, bm, "Tgt", 6, 5)
     _arm(engine, bm, a, [_mk_weapon("Unarmed", with_dice=False)], feats=[], strv=14)
     _target(engine, bm, t)
     r = _land_hit(engine, bm, a, t)   # no dice → crit-safe, but skip nat-1 misses
-    assert r.total_damage == 2, f"bare unarmed = STR mod (2) without the feat, got {r.total_damage}"
-    print("✅ test_unarmed_without_feat_is_str_only passed")
+    assert r.total_damage == 3, f"bare unarmed = 1 + STR mod (3) without the feat, got {r.total_damage}"
+    print("✅ test_unarmed_without_feat_is_one_plus_str passed")
 
 
 def test_tavern_brawler_push():
@@ -366,7 +366,7 @@ def main():
     test_savage_attacker_flag_once_per_turn()
     test_savage_attacker_raises_average_damage()
     test_tavern_brawler_enhanced_unarmed()
-    test_unarmed_without_feat_is_str_only()
+    test_unarmed_without_feat_is_one_plus_str()
     test_tavern_brawler_push()
     test_feats_round_trip_fields()
     test_gui_set_origin_feat_idempotent()

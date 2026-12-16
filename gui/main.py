@@ -4361,8 +4361,9 @@ class App:
     def _damage_breakdown_str(self, result) -> str:
         return app_attacks.damage_breakdown_str(self, result)
 
-    def _start_extra_attack(self, weapon_idx=0, offhand=False, resource=None, label='Extra attack', slot='bonus'):
-        return app_attacks.start_extra_attack(self, weapon_idx, offhand, resource, label, slot)
+    def _start_extra_attack(self, weapon_idx=0, offhand=False, resource=None, label='Extra attack', slot='bonus',
+                            unarmed=False):
+        return app_attacks.start_extra_attack(self, weapon_idx, offhand, resource, label, slot, unarmed)
 
     def _offhand_bonus_available(self, idx: int) -> bool:
         return app_attacks.offhand_bonus_available(self, idx)
@@ -8398,6 +8399,14 @@ class App:
                     self._combat_log_add(f"{agent.name}: Dashing (+{self.combat.get_agent_stats(self.bm, idx).speed_walk}ft)")
                     self._update_reach()
                 self.action_used = True
+            if action_id == "shake_awake":
+                idx = self._current_agent_idx()
+                if 0 <= idx < len(self.bm.placed_agents):
+                    sleepers = list(self.combat.shake_awake_targets(self.bm, idx))
+                    if sleepers and self.combat.shake_awake(self.bm, idx, sleepers[0]):
+                        self._combat_log_add(f"{self.bm.placed_agents[idx].name} shakes "
+                                             f"{self.bm.placed_agents[sleepers[0]].name} awake")
+                        self.action_used = True
             if action_id == "dodge":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
@@ -8843,8 +8852,8 @@ class App:
             if action_id == "martial_arts":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    self._start_extra_attack(weapon_idx=0, offhand=False,
-                                             resource=None, label="Martial Arts")
+                    self._start_extra_attack(weapon_idx=0, offhand=False, resource=None,
+                                             label="Martial Arts", unarmed=True)
             if action_id == "flurry_of_blows":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):

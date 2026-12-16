@@ -608,6 +608,17 @@ public:
     // Remove a condition by id. Fires onConditionEnded (caster kickback) before erasing.
     void removeAgentCondition(BattleMap& bm, int condition_id) noexcept;
 
+    // ── Sleep (SRD 5.2): shake a sleeper awake ──────────────────────────────────
+    // "The spell ends on a target if … someone within 5 feet of it takes an action to shake it out of
+    // the spell's effect." isSleepCondition: a tracked Incapacitated/Unconscious that the Sleep spell
+    // put on a creature. shakeAwakeTargets: the creatures within 5 ft of `actor` under such a
+    // condition. shakeAwake ends every Sleep condition on `target` (Unconscious leaves it Prone, RAW);
+    // false when `actor` can't act, isn't within 5 ft, or `target` isn't asleep. The engine doesn't
+    // spend the Action: the caller's economy does (the GUI's action_used).
+    [[nodiscard]] bool isSleepCondition(const BattleMap& bm, const ActiveAgentCondition& c) const;
+    [[nodiscard]] std::vector<int> shakeAwakeTargets(const BattleMap& bm, int actor) const;
+    bool shakeAwake(BattleMap& bm, int actor, int target) noexcept;
+
     // After a spell-applied condition ends (a target saved out of it), drop the caster's
     // concentration IFF that was the last target still affected by the same spell. `ended` must
     // already be removed from the ConditionTracker. Shared by the start-of-turn save loop

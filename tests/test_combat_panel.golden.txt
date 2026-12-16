@@ -141,6 +141,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -312,6 +313,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -483,6 +485,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
@@ -654,6 +657,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
@@ -828,6 +832,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -1001,6 +1006,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_steady_aim | - | - | no
@@ -1171,6 +1177,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -1342,6 +1349,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -1511,6 +1519,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
@@ -1688,6 +1697,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -1861,6 +1871,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -2035,6 +2046,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
@@ -2210,6 +2222,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
@@ -2382,6 +2395,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -2553,6 +2567,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -2728,6 +2743,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -2898,6 +2914,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -3069,6 +3086,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -3247,6 +3265,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -3426,6 +3445,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -3600,6 +3620,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -3774,6 +3795,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -3948,6 +3970,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -4121,6 +4144,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -4292,6 +4316,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -4462,6 +4487,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -4634,6 +4660,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -4806,6 +4833,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -4979,6 +5007,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -5152,6 +5181,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -5332,6 +5362,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -5513,6 +5544,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -5688,6 +5720,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -5866,6 +5899,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -6045,6 +6079,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -6227,6 +6262,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -6398,6 +6434,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -6568,6 +6605,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -6740,6 +6778,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -6912,6 +6951,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -7092,6 +7132,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -7270,6 +7311,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -7449,6 +7491,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -7623,6 +7666,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -7798,6 +7842,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -7970,6 +8015,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -8147,6 +8193,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -8319,6 +8366,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -8491,6 +8539,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -8665,6 +8714,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -8841,6 +8891,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -9014,6 +9065,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -9194,6 +9246,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -9374,6 +9427,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -9545,6 +9599,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -9717,6 +9772,7 @@ btn  | -           | btn_cbt_regain_slot | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -9889,6 +9945,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -10061,6 +10118,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -10234,6 +10292,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -10407,6 +10466,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -10577,6 +10637,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -10748,6 +10809,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -10919,6 +10981,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -11092,6 +11155,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -11263,6 +11327,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
 btn  | -           | btn_cbt_steady_aim | - | - | no
 btn  | -           | btn_cbt_step_of_wind | - | - | no
@@ -11432,6 +11497,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -11608,6 +11674,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -11784,6 +11851,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -11961,6 +12029,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -12138,6 +12207,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -12309,6 +12379,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -12480,6 +12551,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -12651,6 +12723,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no
@@ -12808,6 +12881,7 @@ btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_shove_prone | - | - | no
 btn  | -           | btn_cbt_shove_push | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
@@ -12985,6 +13059,7 @@ btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
 btn  | -           | btn_cbt_shadow_step | - | - | no
+btn  | -           | btn_cbt_shake_awake | - | - | no
 btn  | -           | btn_cbt_spell_action | - | - | no
 btn  | -           | btn_cbt_spell_bonus | - | - | no
 btn  | -           | btn_cbt_standup | - | - | no

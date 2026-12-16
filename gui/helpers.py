@@ -658,6 +658,8 @@ def _condition_to_dict(c) -> dict:
         "condition_id":      c.condition_id,
         "cast_level":        c.cast_level,
         "on_damage":         c.on_damage.name,
+        "save_at_end_of_turn": c.save_at_end_of_turn,
+        "fail_into":         c.fail_into,
         # Delayed / stored effect (Quivering Palm, Delayed Blast Fireball).
         "delayed_trigger":      c.delayed_trigger,
         "delay_dice":           c.delay_dice,
@@ -711,6 +713,8 @@ def _dict_to_condition(d: dict):
         c.on_damage     = getattr(rpg.OnDamage, d.get("on_damage", "None"))
     except AttributeError:
         pass
+    c.save_at_end_of_turn = bool(d.get("save_at_end_of_turn", False))
+    c.fail_into           = str(d.get("fail_into", "") or "")
     # Delayed / stored effect.
     c.delayed_trigger      = bool(d.get("delayed_trigger",      False))
     c.delay_dice           = int(d.get("delay_dice",           0))
@@ -1158,6 +1162,8 @@ def _dict_to_spell(d: dict):
             # compiled module still loads spells.json (falls back to start-of-turn saves).
             if hasattr(c, "save_at_end_of_turn"):
                 c.save_at_end_of_turn = bool(cond_entry.get("save_at_end_of_turn", False))
+            # Escalation (Sleep): a failed repeat save swaps this condition for the named one.
+            c.fail_into = str(cond_entry.get("fail_into", "") or "")
             # RAVENLOFT M8: lands on a successful save instead (Disruption's Frightened).
             c.applies_on_save_success = bool(cond_entry.get("applies_on_save_success", False))
             # Condition requires a save if it names its own save_ability, or if the spell itself

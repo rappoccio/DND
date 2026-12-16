@@ -42,6 +42,7 @@ _ACT_ROW_ATTACK = ("atk_action", "unarmed")
 _ACT_ROW_BITE   = ("vampiric_bite",)
 _ACT_ROW_MOVE   = ("dash", "dodge", "disengage", "hide", "standup", "prone")
 _ACT_ROW_SPELL  = ("spell_action",)
+_ACT_ROW_WAKE   = ("shake_awake",)
 
 # §7's runs: a maximal stretch of converted buttons with no still-fused button between
 # them. Each member is drawn as its own full-width row, in the menu's build order, so
@@ -554,6 +555,8 @@ def draw_combat_panel(app):
         y = panel.draw_action_row(app, panel.menu_group(app, "action", only=_ACT_ROW_MOVE),
                                   lx, y, W, gap, font=app.font_sm)
         y = panel.draw_action_row(app, panel.menu_group(app, "action", only=_ACT_ROW_SPELL),
+                                  lx, y, W, gap)
+        y = panel.draw_action_row(app, panel.menu_group(app, "action", only=_ACT_ROW_WAKE),
                                   lx, y, W, gap)
 
     # ── Spell Slots / N/day display ────────────────────────────────────

@@ -406,6 +406,7 @@ test_scripts = [
 
     # Monk features
     "test_monk.py",
+    "test_sleep_2024.py",
 
     # Fighter features
     "test_weapon_mastery.py",

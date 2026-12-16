@@ -1663,6 +1663,121 @@ def test_stride_of_the_elements_fly_speed():
     print("✅ test_stride_of_the_elements_fly_speed passed")
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Unarmed Strike built by the engine (party monks: quarterstaff in slot 0, a bare "Unarmed"
+# off-hand). Martial Arts die by Monk level, + DEX; 1 + STR for anyone else.
+# ─────────────────────────────────────────────────────────────────────────────
+
+_MA_DIE = [(1, 6), (5, 8), (11, 10), (17, 12)]
+
+
+def _party_monk_weapons():
+    """What party_gen writes for a Monk: Quarterstaff +1 main hand, the string "Unarmed" off hand
+    (resolved to a default Weapon flagged off_hand)."""
+    qs = rpg.Weapon()
+    qs.name = "Quarterstaff +1"
+    qs.type = rpg.WeaponType.Melee
+    qs.proficient = True
+    qs.reach_ft = 5
+    qs.bonus_hit = 1
+    qs.bonus_damage = 1
+    roll = rpg.PhysicalDamageRoll()
+    roll.type = rpg.PhysicalDamage.Bludgeoning
+    roll.num_dice = 1
+    roll.die_size = 6
+    qs.physical_damage_types = [roll]
+    off = rpg.Weapon()            # name "Unarmed", no dice
+    off.off_hand = True
+    return [qs, off, rpg.Weapon()]
+
+
+def _party_monk(level):
+    bm, engine, atk, tgt = _setup(level, dex=16)
+    _soft_target(engine, bm, tgt, hp=100000)    # many hits in a row: keep the dummy standing
+    engine.set_agent_weapons(bm, atk, _party_monk_weapons())
+    return bm, engine, atk, tgt
+
+
+def _hit(engine, bm, action, tries=60):
+    for _ in range(tries):
+        r = engine.execute_action(bm, action)
+        if r.hit and not r.critical:
+            return r
+    raise AssertionError("attack never landed")
+
+
+def test_party_monk_main_hand_deals_damage():
+    bm, engine, atk, tgt = _party_monk(5)
+    r = _hit(engine, bm, rpg.Attack(atk, tgt, 0))
+    assert 1 + 1 + 3 <= r.total_damage <= 6 + 1 + 3, f"Quarterstaff +1: 1d6+1+3, got {r.total_damage}"
+    print("✅ test_party_monk_main_hand_deals_damage passed")
+
+
+def test_party_monk_off_hand_unarmed_uses_martial_arts_die():
+    """The bare off-hand "Unarmed" strikes with the Martial Arts die + DEX (it used to deal 0)."""
+    for level, die in _MA_DIE:
+        bm, engine, atk, tgt = _party_monk(level)
+        seen = set()
+        for _ in range(40):
+            a = rpg.Attack(atk, tgt, 1)
+            r = _hit(engine, bm, a)
+            assert 1 + 3 <= r.total_damage <= die + 3, \
+                f"L{level} off-hand unarmed: 1d{die}+3, got {r.total_damage}"
+            seen.add(r.total_damage)
+        assert max(seen) > 6 + 3 or die == 6, f"L{level}: the die should exceed d6 ({sorted(seen)})"
+    print("✅ test_party_monk_off_hand_unarmed_uses_martial_arts_die passed")
+
+
+def test_party_monk_flurry_is_unarmed():
+    """Flurry of Blows strikes with fists, not the quarterstaff in slot 0."""
+    for level, die in _MA_DIE:
+        landed = 0
+        for _ in range(30):
+            bm, engine, atk, tgt = _party_monk(level)
+            fr = engine.execute_flurry_of_blows(bm, atk, tgt, -1)
+            assert fr.valid, "Flurry should run"
+            for r in (fr.attack1, fr.attack2):
+                if r.valid and r.hit and not r.critical:
+                    landed += 1
+                    assert 1 + 3 <= r.total_damage <= die + 3, \
+                        f"L{level} Flurry strike: 1d{die}+3, got {r.total_damage}"
+                    assert r.total_damage != 0
+            if landed >= 4:
+                break
+        assert landed > 0, f"L{level}: no Flurry strike landed"
+    print("✅ test_party_monk_flurry_is_unarmed passed")
+
+
+def test_unarmed_strike_flag_on_any_slot():
+    """Attack.unarmed_strike swaps the slot's weapon for an Unarmed Strike (the Martial Arts bonus)."""
+    bm, engine, atk, tgt = _party_monk(1)
+    a = rpg.Attack(atk, tgt, 0)
+    a.unarmed_strike = True
+    for _ in range(30):
+        r = _hit(engine, bm, a)
+        assert 4 <= r.total_damage <= 9, f"L1 unarmed: 1d6+3, got {r.total_damage}"
+    print("✅ test_unarmed_strike_flag_on_any_slot passed")
+
+
+def test_non_monk_unarmed_is_one_plus_str():
+    """Anyone else's Unarmed Strike deals 1 + STR (not just the STR mod, which was 0 at STR 10)."""
+    for strength, expected in [(10, 1), (14, 3), (6, 0)]:
+        bm = setup_battle_map()
+        engine = setup_combat_engine()
+        atk = add_agent_to_battle(engine, bm, create_test_agent("Brawler", 5, 5))
+        tgt = add_agent_to_battle(engine, bm, create_test_agent("Dummy", 6, 5))
+        _soft_target(engine, bm, tgt)
+        s = engine.get_agent_stats(bm, atk)
+        s.set_class_level(rpg.CharacterClass.Fighter, 1)
+        s.str = strength
+        s.dex = 10
+        engine.set_agent_stats(bm, atk, s)
+        engine.set_agent_weapons(bm, atk, [rpg.Weapon(), rpg.Weapon(), rpg.Weapon()])
+        r = _hit(engine, bm, rpg.Attack(atk, tgt, 0), tries=200)
+        assert r.total_damage == expected, f"STR {strength}: 1 + STR = {expected}, got {r.total_damage}"
+    print("✅ test_non_monk_unarmed_is_one_plus_str passed")
+
+
 if __name__ == "__main__":
     test_unarmored_defense()
     test_focus_points_resource()
@@ -1741,4 +1856,9 @@ if __name__ == "__main__":
     # Subclass passive senses / speeds
     test_shadow_monk_gains_darkvision()
     test_stride_of_the_elements_fly_speed()
+    test_party_monk_main_hand_deals_damage()
+    test_party_monk_off_hand_unarmed_uses_martial_arts_die()
+    test_party_monk_flurry_is_unarmed()
+    test_unarmed_strike_flag_on_any_slot()
+    test_non_monk_unarmed_is_one_plus_str()
     print("\n✅ All Monk tests passed!")

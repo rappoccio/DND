@@ -16,6 +16,7 @@
 #include "battle_map.hpp"
 #include "combat_internal.hpp"
 #include "condition_tracker.hpp"
+#include "rules.hpp"
 
 #include <algorithm>
 #include <format>
@@ -80,6 +81,7 @@ nlohmann::json conditionToJson(const ActiveAgentCondition& c)
         {"condition_id", c.condition_id},
         {"cast_level", c.cast_level},
         {"on_damage", static_cast<int>(c.on_damage)},
+        {"fail_into", c.fail_into},
         {"ends_at_caster_turn_end", c.ends_at_caster_turn_end},
         {"dot_dice", c.dot_dice},
         {"dot_die_size", c.dot_die_size},
@@ -125,6 +127,7 @@ ActiveAgentCondition conditionFromJson(const nlohmann::json& j)
     c.condition_id         = j.value("condition_id", c.condition_id);
     c.cast_level           = j.value("cast_level", c.cast_level);
     c.on_damage            = static_cast<OnDamage_t>(j.value("on_damage", static_cast<int>(c.on_damage)));
+    c.fail_into            = j.value("fail_into", c.fail_into);
     c.ends_at_caster_turn_end = j.value("ends_at_caster_turn_end", c.ends_at_caster_turn_end);
     c.dot_dice             = j.value("dot_dice", c.dot_dice);
     c.dot_die_size         = j.value("dot_die_size", c.dot_die_size);
@@ -1558,6 +1561,50 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
 
     conditions_.append(cond);
     return cond.condition_id;
+}
+
+// ── Sleep: shake a sleeper awake ──────────────────────────────────────────────
+bool CombatEngine::isSleepCondition(const BattleMap& bm, const ActiveAgentCondition& c) const
+{
+    if (c.condition_name != "Incapacitated" && c.condition_name != "Unconscious") return false;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (c.caster_idx < 0 || c.caster_idx >= n || c.spell_idx < 0) return false;
+    const auto spells = bm.getAgentSpells(c.caster_idx);
+    return c.spell_idx < static_cast<int>(spells.size()) &&
+           rules::isSleepSpell(spells[static_cast<std::size_t>(c.spell_idx)]);
+}
+
+std::vector<int> CombatEngine::shakeAwakeTargets(const BattleMap& bm, int actor) const
+{
+    std::vector<int> out;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (actor < 0 || actor >= n) return out;
+    const PlacedAgent& ap = agents[static_cast<std::size_t>(actor)];
+    if (!ap.agent || ap.removed_from_play || bm.getAgentStats(actor).hp_cur <= 0) return out;
+    if (bm.getAgentConditions(actor).incapacitated) return out;
+    for (const auto& c : conditions_.all()) {
+        const int t = c.agent_idx;
+        if (t == actor || t < 0 || t >= n) continue;
+        if (std::find(out.begin(), out.end(), t) != out.end()) continue;
+        const PlacedAgent& tp = agents[static_cast<std::size_t>(t)];
+        if (!tp.agent || tp.removed_from_play) continue;
+        if (footprintDistance(ap.origin, ap.agent->getSize(), tp.origin, tp.agent->getSize()) > 1) continue;
+        if (isSleepCondition(bm, c)) out.push_back(t);
+    }
+    return out;
+}
+
+bool CombatEngine::shakeAwake(BattleMap& bm, int actor, int target) noexcept
+{
+    const auto targets = shakeAwakeTargets(bm, actor);
+    if (std::find(targets.begin(), targets.end(), target) == targets.end()) return false;
+    std::vector<int> ids;
+    for (const auto& c : conditions_.all())
+        if (c.agent_idx == target && isSleepCondition(bm, c)) ids.push_back(c.condition_id);
+    for (int id : ids) removeAgentCondition(bm, id);   // records condition_off; Unconscious leaves Prone
+    log_("{} shakes {} awake", agentName(bm, actor), agentName(bm, target));
+    return true;
 }
 
 void CombatEngine::removeAgentCondition(BattleMap& bm, int condition_id) noexcept

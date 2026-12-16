@@ -143,6 +143,14 @@ void bindCombatSpells(py::class_<CombatEngine>& engine) {
              "Rolls CON save (DC = max(10, damage/2)).\n"
              "Clears concentration on failed save.\n"
              "Returns ConcentrationSaveResult with details.")
+        .def("shake_awake_targets", &CombatEngine::shakeAwakeTargets,
+             py::arg("battle_map"), py::arg("actor_idx"),
+             "Sleep: creatures within 5 ft of actor_idx that the Sleep spell holds (Incapacitated or\n"
+             "Unconscious). Empty when the actor can't act.")
+        .def("shake_awake", &CombatEngine::shakeAwake,
+             py::arg("battle_map"), py::arg("actor_idx"), py::arg("target_idx"),
+             "Sleep: actor_idx spends its Action (the caller's economy) shaking target_idx awake —\n"
+             "every Sleep condition on it ends (Unconscious leaves it Prone). False if not allowed.")
         .def("check_concentration_on_damage",
              &CombatEngine::checkConcentrationOnDamage,
              py::arg("battle_map"), py::arg("target_idx"), py::arg("damage"), py::arg("damager_idx") = -1,

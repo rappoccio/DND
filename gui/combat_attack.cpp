@@ -361,7 +361,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
 //  Damage
 // ─────────────────────────────────────────────────────────────────────────────
 
-void CombatEngine::rollDamage(const Weapon& w,
+void CombatEngine::rollDamage(const Weapon& w_in,
                                const Agent::Stats& attacker,
                                const Agent::Stats& target,
                                AttackResult& result,
@@ -369,6 +369,10 @@ void CombatEngine::rollDamage(const Weapon& w,
                                const BattleMap* bm,
                                int target_idx)
 {
+    // Every caller gets the same Unarmed Strike (Martial Arts die / 1 + STR); idempotent.
+    Weapon w_resolved = w_in;
+    rules::resolveUnarmedStrike(w_resolved, attacker);
+    const Weapon& w = w_resolved;
     // Encounter record (Step 5d): the weapon's damage roll, under the attack roll it follows.
     RecRollScope rec_dmg(*ctx_.rec_, "damage", -1, target_idx, w.name);
     if (RecRoll* rr = rec_dmg.get()) {
@@ -573,7 +577,8 @@ void CombatEngine::rollDamage(const Weapon& w,
     // flagged off_hand, so a dual-wielder's first attack keeps its mod).
     const bool offhand_no_mod = w.off_hand && !attacker.hasFeat("Two-Weapon Fighting");
     if ((suppress_positive_mod || offhand_no_mod) && ability_mod > 0) ability_mod = 0;  // Cleave / off-hand: keep only a negative mod
-    result.damage_mod   = ability_mod + w.bonus_damage;
+    const int weapon_flat = w.bonus_damage + rules::unarmedFlatOne(w, attacker);   // "1 + STR" unarmed
+    result.damage_mod   = ability_mod + weapon_flat;
 
     // The flat damage bonus (ability modifier + weapon bonus) is the same damage type as the
     // weapon's primary damage roll, so the target's resistance/vulnerability/immunity must scale
@@ -636,7 +641,7 @@ void CombatEngine::rollDamage(const Weapon& w,
         rr->total = result.total_damage;
         rr->totaled = true;
         rec_dmg.modifier("ability", ability_mod);
-        rec_dmg.modifier("weapon", w.bonus_damage);
+        rec_dmg.modifier("weapon", weapon_flat);
         rec_dmg.modifier("scaled flat", modified_mod - result.damage_mod);   // resistance's share of the flat bonus
         rec_dmg.modifier(attacker.size_damage_dice > 0 ? "Enlarge" : "Reduce/Enfeeble", size_enfeeble_mod);
     }
@@ -2652,11 +2657,11 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         }
     }
 
-    if (action.weapon_idx < 0 ||
-            action.weapon_idx >= static_cast<int>(atk_pt.weapons.size()))
+    if (!action.unarmed_strike && (action.weapon_idx < 0 ||
+            action.weapon_idx >= static_cast<int>(atk_pt.weapons.size())))
         return false;
 
-    Weapon w = atk_pt.weapons[static_cast<std::size_t>(action.weapon_idx)];
+    Weapon w = action.unarmed_strike ? Weapon{} : atk_pt.weapons[static_cast<std::size_t>(action.weapon_idx)];
 
     // Limited-use / Recharge gate (NPC breath-weapon-as-attack, N/day attacks). uses_max == 0 ⇒
     // unlimited. A recharge weapon that has been spent (expended) can't be used until it recharges
@@ -2716,6 +2721,8 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         w = improvised;
         log_("{} is Disarmed — attacking with an improvised Unarmed Strike", agentName(bm, action.attacker_idx));
     }
+    // An Unarmed Strike's damage comes from the striker (Martial Arts die / 1 + STR), not the slot.
+    rules::resolveUnarmedStrike(w, atk_pt.agent->getStats());
 
     int atk_sz = atk_pt.agent->getSize();
     int tgt_sz = tgt_pt.agent->getSize();
@@ -4355,7 +4362,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // Tavern Brawler (Origin feat) — Push: on an Unarmed-Strike hit, shove the target 5 ft
     // straight away from you (once per turn). Reuses the forced-movement primitive shared
     // by Weapon Mastery Push and shove riders.
-    if (r.hit && w.name == "Unarmed" && atk_stats.hasFeat("Tavern Brawler") &&
+    if (r.hit && rules::isUnarmedStrike(w) && atk_stats.hasFeat("Tavern Brawler") &&
         !atk_cond.tavern_brawler_push_used_this_turn) {
         int cells = bm.forceMoveAgent(action.target_idx, atk_pt.origin, 5);
         if (cells > 0)

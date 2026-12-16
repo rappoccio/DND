@@ -95,6 +95,7 @@ CLASS: dict[str, str] = {
     "nick": A,
     "unarmed": C_A,
     "vampiric_bite": C_A,
+    "shake_awake": I,
     "dash": I,
     "dodge": I,
     "disengage": I,

@@ -1411,6 +1411,23 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
                  save_d20, save_mod, save_total, save_dc, ended.condition_name);
             if (ended.condition_name == "Charmed" || ended.condition_name == "Frightened")
                 charmFearSaveSucceeded(bm, agent_idx);   // Beguiling Twist's trigger
+        } else if (!active_cond.fail_into.empty()) {
+            // Escalation (Sleep): the failed save swaps this condition for `fail_into` for the rest
+            // of the duration — same caster, spell, DC and on-damage rule, and no further saves.
+            // Copy first: removeAgentCondition erases the slot. The old one ends before the new one
+            // lands, so the record reads "<old> off, <new> on".
+            ActiveAgentCondition next = active_cond;
+            log_("{} save vs {} (end of turn) — rolled {} + {} = {} vs DC {} — FAILED → {}",
+                 ability_name(next.save_ability), next.condition_name,
+                 save_d20, save_mod, save_total, save_dc, next.fail_into);
+            removeAgentCondition(bm, next.condition_id);
+            next.condition_name      = next.fail_into;
+            next.fail_into.clear();
+            next.condition_id        = -1;
+            next.save_repeat_turns   = -1;
+            next.next_save_turn      = -1;
+            next.save_at_end_of_turn = false;
+            (void)addAgentCondition(bm, next);
         } else {
             active_cond.next_save_turn = std::max(0, active_cond.save_repeat_turns - 1);
             log_("{} save vs {} (end of turn) — rolled {} + {} = {} vs DC {} — FAILED",
@@ -4349,7 +4366,8 @@ NpcAttackAnalysis CombatEngine::npcAnalyzeAttack(const BattleMap& bm, int attack
     const Agent::Conditions& tc = tp.agent->getConditions();
     const auto& weapons = bm.getAgentWeapons(attacker_idx);
     if (weapon_idx < 0 || weapon_idx >= static_cast<int>(weapons.size())) return out;
-    const Weapon& w = weapons[static_cast<std::size_t>(weapon_idx)];
+    Weapon w = weapons[static_cast<std::size_t>(weapon_idx)];
+    rules::resolveUnarmedStrike(w, as);   // Martial Arts die / 1 + STR, as rollDamage resolves it
 
     // ── Advantage/disadvantage estimate: the dominant condition-driven sources of performAttack ──
     const int atk_sz = ap.agent->getSize(), tgt_sz = tp.agent->getSize();
@@ -4428,7 +4446,7 @@ NpcAttackAnalysis CombatEngine::npcAnalyzeAttack(const BattleMap& bm, int attack
     };
     int dmg_mod = damageAbilityMod(w, as);
     if (w.off_hand && !as.hasFeat("Two-Weapon Fighting") && dmg_mod > 0) dmg_mod = 0;
-    dmg_mod += w.bonus_damage;
+    dmg_mod += w.bonus_damage + rules::unarmedFlatOne(w, as);
     float mod_mult = 1.0f;   // the flat mod takes the primary damage type's multiplier (rollDamage)
     if (!w.physicalDamageRolls.empty())
         mod_mult = effectivePhysicalDamageMult(as, ts, w.physicalDamageRolls.front().type);

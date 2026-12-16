@@ -240,6 +240,27 @@ def test_rend_mind_stuns_and_spends_use():
     print("✅ test_rend_mind_stuns_and_spends_use passed")
 
 
+def test_rend_mind_saves_at_end_of_turn():
+    """SRD 5.2: the Stunned target repeats the save at the END of each of its turns — it loses
+    the turn it starts Stunned even when the save would succeed, and is free afterwards."""
+    bm = setup_battle_map()
+    engine = setup_combat_engine()
+    atk = add_agent_to_battle(engine, bm, create_test_agent("SK", 5, 5))
+    tgt = add_agent_to_battle(engine, bm, create_test_agent("Dummy", 6, 5), hp=500)
+    _soulknife(engine, bm, atk, 17)
+    _high_ac_target(engine, bm, tgt)
+    assert engine.apply_rend_mind(bm, atk, tgt) is True
+    s = engine.get_agent_stats(bm, tgt)
+    s.wis = 50                                    # +20: the repeat save now always beats the DC
+    engine.set_agent_stats(bm, tgt, s)
+    res = engine.begin_turn(bm, tgt)
+    assert res.turn_skipped, "a Stunned target loses its turn"
+    assert engine.get_agent_conditions(bm, tgt).stunned, "no save at the start of the turn"
+    engine.end_turn(bm, tgt)
+    assert not engine.get_agent_conditions(bm, tgt).stunned, "the end-of-turn save ends Stunned"
+    print("✅ test_rend_mind_saves_at_end_of_turn passed")
+
+
 def test_rend_mind_falls_back_to_three_dice():
     bm = setup_battle_map()
     engine = setup_combat_engine()
@@ -279,6 +300,7 @@ if __name__ == "__main__":
     test_psychic_veil_uses_then_dice()
     test_psychic_veil_gated_below_l13()
     test_rend_mind_stuns_and_spends_use()
+    test_rend_mind_saves_at_end_of_turn()
     test_rend_mind_falls_back_to_three_dice()
     test_rend_mind_gated_below_l17()
     print("\n✅ All Soulknife subclass tests passed")

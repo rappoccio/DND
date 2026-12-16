@@ -79,6 +79,7 @@ def continue_attack_sequence_after_rider(app, atk_idx: int):
         # zero it here or a stale count makes the next Attack click read as mid-sequence.
         app.attack_seq.remaining = 0
         app.attack_seq.offhand = None
+        app.attack_seq.unarmed = False
         app.attack_seq.resource = None
         # Boon of Dimensional Travel — arm Blink Steps once the Attack action is fully spent (this is
         # the rider-path twin of the exhausted branch in _finish_attack).
@@ -176,6 +177,7 @@ def start_attack(app, slot: str):
         app.attack_seq.slot = slot
         # A normal attack uses default (slot-derived) proficiency and no resource cost.
         app.attack_seq.offhand = None
+        app.attack_seq.unarmed = False
         app.attack_seq.resource = None
     elif slot != app.attack_seq.slot:
         # Can't start a different slot while attacks are pending
@@ -371,7 +373,7 @@ def damage_breakdown_str(app, result) -> str:
 
 
 def start_extra_attack(app, weapon_idx=0, offhand=False, resource=None, label="Extra attack",
-                        slot="bonus"):
+                        slot="bonus", unarmed=False):
     """Generic 'make one extra weapon attack' setup — reused by War Priest, Great Weapon Master,
     Nick, etc. Configures the pending-attack knobs and enters target selection; the shared
     target-click → _resolve_combat_attack does the attack and spends `resource` (if any).
@@ -393,6 +395,7 @@ def start_extra_attack(app, weapon_idx=0, offhand=False, resource=None, label="E
     app.attack_seq.weapon_idx = weapon_idx
     app.attack_seq.offhand = offhand     # proficient (not an off-hand strike) when False
     app.attack_seq.resource = resource   # spent on a valid attack (e.g. "War Priest")
+    app.attack_seq.unarmed = unarmed     # an Unarmed Strike, whatever weapon_idx holds (Martial Arts)
     app._combat_log_add(f"{label} — click a target.")
 
 
@@ -535,7 +538,9 @@ def resolve_combat_attack(app, target_idx: int):
     action = rpg.Attack(atk_idx, target_idx, app.attack_seq.weapon_idx)
     action.is_offhand = (slot == "bonus") if app.attack_seq.offhand is None else app.attack_seq.offhand
     action.attack_slot = slot  # Pass the slot type to C++ ("action" or "bonus")
-    action.thrown = attack_is_a_throw(app, atk_idx, target_idx, app.attack_seq.weapon_idx)
+    action.unarmed_strike = bool(app.attack_seq.unarmed)
+    action.thrown = (not action.unarmed_strike and
+                     attack_is_a_throw(app, atk_idx, target_idx, app.attack_seq.weapon_idx))
     action.bite_empower = app.pending_bite_empower   # read only for the "Vampiric Bite" weapon
     action.pole_strike = bool(getattr(app, "pending_pole_strike", False))
 
@@ -882,6 +887,7 @@ def finish_attack(app):
         if not has_more_attacks:
             app.attack_seq.slot = ""
             app.attack_seq.offhand = None
+            app.attack_seq.unarmed = False
             app.attack_seq.resource = None
 
     # FLAG: Move to C++
@@ -1032,6 +1038,7 @@ def finish_attack(app):
                 app.attack_seq.remaining = 0   # bonus sequences leave it stale; see the rider path
                 # Clear the generic extra-attack knobs so they don't leak to the next attack.
                 app.attack_seq.offhand = None
+                app.attack_seq.unarmed = False
                 app.attack_seq.resource = None
                 # Boon of Dimensional Travel — arm Blink Steps: the Attack action is fully spent.
                 if slot == "action":
