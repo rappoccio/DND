@@ -56,6 +56,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -169,6 +170,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=658 max_scroll=0
 
@@ -220,6 +222,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -339,6 +342,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=620 max_scroll=0
 
@@ -392,6 +396,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -509,6 +514,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=586 max_scroll=0
 
@@ -556,6 +562,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -679,6 +686,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=484 max_scroll=0
 
@@ -731,6 +739,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -849,6 +858,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=654 max_scroll=0
 
@@ -905,6 +915,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -1018,6 +1029,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=658 max_scroll=0
 
@@ -1075,6 +1087,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -1187,6 +1200,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=692 max_scroll=0
 
@@ -1243,6 +1257,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -1356,6 +1371,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=658 max_scroll=0
 
@@ -1408,6 +1424,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -1525,6 +1542,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=586 max_scroll=0
 
@@ -1585,6 +1603,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -1697,6 +1716,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -1758,6 +1778,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -1869,6 +1890,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=744 max_scroll=0
 
@@ -1927,6 +1949,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -2042,6 +2065,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=638 max_scroll=0
 
@@ -2101,6 +2125,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -2215,6 +2240,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=672 max_scroll=0
 
@@ -2270,6 +2296,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -2384,6 +2411,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=590 max_scroll=0
 
@@ -2440,6 +2468,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -2553,6 +2582,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=658 max_scroll=0
 
@@ -2614,6 +2644,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -2725,6 +2756,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=744 max_scroll=0
 
@@ -2778,6 +2810,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -2894,6 +2927,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=590 max_scroll=0
 
@@ -2946,6 +2980,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -3064,6 +3099,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=654 max_scroll=0
 
@@ -3125,6 +3161,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -3238,6 +3275,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=712 max_scroll=0
 
@@ -3307,6 +3345,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -3416,6 +3455,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=826 max_scroll=0
 
@@ -3475,6 +3515,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_clairvoyant_combatant | - | - | no
@@ -3588,6 +3629,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=676 max_scroll=0
 
@@ -3646,6 +3688,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -3759,6 +3802,7 @@ btn  | -           | btn_cbt_wholeness_of_body | - | - | no
 btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=676 max_scroll=0
 
@@ -3818,6 +3862,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -3931,6 +3976,7 @@ btn  | -           | btn_cbt_wholeness_of_body | - | - | no
 btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=688 max_scroll=0
 
@@ -3992,6 +4038,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -4101,6 +4148,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=806 max_scroll=0
 
@@ -4162,6 +4210,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -4271,6 +4320,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=806 max_scroll=0
 
@@ -4328,6 +4378,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -4440,6 +4491,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=692 max_scroll=0
 
@@ -4497,6 +4549,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -4610,6 +4663,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 meta | bottom=692 max_scroll=0
 
 === 27 warlock, great old one 6 — Cyra (clairvoyant_combatant, magical_cunning) ===
@@ -4668,6 +4722,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -4780,6 +4835,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -4839,6 +4895,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -4951,6 +5008,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -5011,6 +5069,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -5122,6 +5181,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=744 max_scroll=0
 
@@ -5187,6 +5247,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -5298,6 +5359,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=758 max_scroll=0
 
@@ -5368,6 +5430,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -5478,6 +5541,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=792 max_scroll=0
 
@@ -5541,6 +5605,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -5651,6 +5716,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=812 max_scroll=0
 
@@ -5717,6 +5783,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -5824,6 +5891,7 @@ btn  | -           | btn_cbt_war_priest | - | - | no
 btn  | -           | btn_cbt_warping_implosion | - | - | no
 btn  | -           | btn_cbt_wholeness_of_body | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=914 max_scroll=0
 
@@ -5895,6 +5963,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -6004,6 +6073,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=860 max_scroll=0
 
@@ -6075,6 +6145,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -6184,6 +6255,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=826 max_scroll=0
 
@@ -6243,6 +6315,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -6353,6 +6426,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=692 max_scroll=0
 
@@ -6409,6 +6483,7 @@ btn  | -           | btn_cbt_bend_luck | - | - | no
 btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -6522,6 +6597,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=726 max_scroll=0
 
@@ -6579,6 +6655,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -6691,6 +6768,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=726 max_scroll=0
 
@@ -6750,6 +6828,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -6862,6 +6941,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -6927,6 +7007,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -7039,6 +7120,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=758 max_scroll=0
 
@@ -7104,6 +7186,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -7216,6 +7299,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=724 max_scroll=0
 
@@ -7282,6 +7366,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -7393,6 +7478,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=758 max_scroll=0
 
@@ -7452,6 +7538,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -7565,6 +7652,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=676 max_scroll=0
 
@@ -7625,6 +7713,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -7737,6 +7826,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -7794,6 +7884,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -7908,6 +7999,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=642 max_scroll=0
 
@@ -7971,6 +8063,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -8082,6 +8175,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=744 max_scroll=0
 
@@ -8140,6 +8234,7 @@ btn  | -           | btn_cbt_beguiling_restore | - | - | no
 btn  | -           | btn_cbt_bend_luck | - | - | no
 btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -8251,6 +8346,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=828 max_scroll=0
 
@@ -8313,6 +8409,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -8421,6 +8518,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=840 max_scroll=0
 
@@ -8482,6 +8580,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -8594,6 +8693,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -8657,6 +8757,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -8767,6 +8868,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=778 max_scroll=0
 
@@ -8827,6 +8929,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -8939,6 +9042,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=710 max_scroll=0
 
@@ -9007,6 +9111,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -9117,6 +9222,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=826 max_scroll=0
 
@@ -9185,6 +9291,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -9295,6 +9402,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=792 max_scroll=0
 
@@ -9356,6 +9464,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -9464,6 +9573,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=760 max_scroll=0
 
@@ -9527,6 +9637,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -9634,6 +9745,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=874 max_scroll=0
 
@@ -9696,6 +9808,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -9804,6 +9917,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=840 max_scroll=0
 
@@ -9866,6 +9980,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -9974,6 +10089,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=840 max_scroll=0
 
@@ -10035,6 +10151,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -10145,6 +10262,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=778 max_scroll=0
 
@@ -10205,6 +10323,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -10316,6 +10435,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=744 max_scroll=0
 
@@ -10373,6 +10493,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -10485,6 +10606,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=692 max_scroll=0
 
@@ -10542,6 +10664,7 @@ btn  | -           | btn_cbt_bend_luck | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -10654,6 +10777,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=726 max_scroll=0
 
@@ -10711,6 +10835,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -10823,6 +10948,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=692 max_scroll=0
 
@@ -10881,6 +11007,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -10992,6 +11119,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=760 max_scroll=0
 
@@ -11050,6 +11178,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -11161,6 +11290,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=692 max_scroll=0
 
@@ -11215,6 +11345,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -11330,6 +11461,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=620 max_scroll=0
 
@@ -11400,6 +11532,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -11504,6 +11637,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=982 max_scroll=2
 
@@ -11574,6 +11708,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -11678,6 +11813,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=982 max_scroll=2
 
@@ -11748,6 +11884,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -11853,6 +11990,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=967 max_scroll=0
 
@@ -11914,6 +12052,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -12028,6 +12167,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=661 max_scroll=0
 
@@ -12085,6 +12225,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -12197,6 +12338,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=726 max_scroll=0
 
@@ -12255,6 +12397,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
 btn  | -           | btn_cbt_clairvoyant_combatant | - | - | no
@@ -12366,6 +12509,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=760 max_scroll=0
 
@@ -12423,6 +12567,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
 btn  | -           | btn_cbt_clairvoyant_combatant | - | - | no
@@ -12535,6 +12680,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=726 max_scroll=0
 
@@ -12567,6 +12713,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -12693,6 +12840,7 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=354 max_scroll=0
 
@@ -12752,6 +12900,7 @@ btn  | -           | btn_cbt_bite_grappled | - | - | no
 btn  | -           | btn_cbt_blink_steps | - | - | no
 btn  | -           | btn_cbt_bm_maneuver | - | - | no
 btn  | -           | btn_cbt_boon_of_fate | - | - | no
+btn  | -           | btn_cbt_brutal_strike | - | - | no
 btn  | -           | btn_cbt_celestial_revelation | - | - | no
 btn  | -           | btn_cbt_celestial_revelation_end | - | - | no
 btn  | -           | btn_cbt_charge_arcane_ward | - | - | no
@@ -12865,5 +13014,6 @@ btn  | -           | btn_cbt_wild_magic_bonus_cast | - | - | no
 btn  | -           | btn_cbt_wild_magic_extra_action | - | - | no
 btn  | -           | btn_cbt_wild_magic_teleport | - | - | no
 btn  | -           | btn_cbt_wild_shape | - | - | no
+btn  | -           | btn_cbt_wind_walk_end | - | - | no
 btn  | -           | btn_cbt_zealous_presence | - | - | no
 meta | bottom=714 max_scroll=0

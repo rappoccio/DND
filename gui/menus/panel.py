@@ -196,6 +196,14 @@ def init_combat_panel(app):
     app.btn_cbt_adrenaline_rush = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Adrenaline Rush",
                                      (170, 70, 50), (210, 100, 80), app.font_md)
+    # Wind Walk (SPECIES_PLAN.md SP3, D7): reverting is a free click.
+    app.btn_cbt_wind_walk_end = Button(pygame.Rect(px, dummy_y, W, B),
+                                     "End Wind Walk",
+                                     (110, 130, 170), (140, 165, 205), app.font_md)
+    # Barbarian L9 Brutal Strike (Step 5c C3): free declaration before a Reckless attack roll.
+    app.btn_cbt_brutal_strike = Button(pygame.Rect(px, dummy_y, W, B),
+                                     "Brutal Strike",
+                                     (180, 80, 60), (220, 110, 90), app.font_md)
     # Dragonborn Draconic Flight (SPECIES_PLAN.md SP5): start (Bonus Action) and free dismissal.
     app.btn_cbt_draconic_flight = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Draconic Flight",

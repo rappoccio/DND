@@ -114,6 +114,20 @@ def test_every_action_has_a_widget_and_is_enabled():
     print("✅ test_every_action_has_a_widget_and_is_enabled passed")
 
 
+def test_every_action_id_in_the_source_has_a_widget():
+    """Every literal `Action("<id>", …)` in actions.py names a `btn_cbt_<id>`, offered to
+    this scene or not. Brutal Strike (5c C3) and End Wind Walk (SP3) shipped without one,
+    and a click on either crashed the GUI in `panel.cbt_btn`."""
+    import re
+    src = open(os.path.join(_ROOT, "gui", "actions.py")).read()
+    ids = sorted(set(re.findall(r'\bAction\(\s*"([a-z0-9_]+)"', src)))
+    assert len(ids) > 50, ids
+    app = _app()
+    missing = [i for i in ids if not hasattr(app, "btn_cbt_" + i)]
+    assert not missing, f"actions with no btn_cbt_ widget: {missing}"
+    print("✅ test_every_action_id_in_the_source_has_a_widget passed")
+
+
 def test_session_group_is_unconditional_and_labels_the_pause_state():
     """§1 is two DM tools that are always on offer; only the label is state."""
     app = _app()
@@ -2141,6 +2155,7 @@ if __name__ == "__main__":
         test_action_used_is_the_current_creatures_engine_flag()
         test_build_returns_only_converted_groups()
         test_every_action_has_a_widget_and_is_enabled()
+        test_every_action_id_in_the_source_has_a_widget()
         test_session_group_is_unconditional_and_labels_the_pause_state()
         test_end_turn_is_offered_even_while_paused()
         test_drop_concentration_follows_the_condition()
