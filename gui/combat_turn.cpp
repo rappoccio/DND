@@ -1916,8 +1916,26 @@ void CombatEngine::npcSeedTurnMovement(BattleMap& bm, int agent_idx)
 {
     if (npc_.movementSeededFor() == agent_idx) return;   // seeded ahead of the buff phase (Step 5b A5)
     const Agent::Stats s = bm.getAgentStats(agent_idx);
-    bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent->initMovement(
-        s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+    Agent& a = *bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent;
+    a.initMovement(s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+
+    // A Prone NPC stands up first (SRD 5.2: half its Speed; Athlete 5 ft). Nothing else ever ends Prone
+    // for an automated creature. Speed 0, or too little movement left, and it stays down.
+    Agent::Conditions c = bm.getAgentConditions(agent_idx);
+    if (c.prone && !c.unconscious && !c.dead) {
+        const int speed = c.stunning_strike_slowed ? s.speed_walk / 2 : s.speed_walk;
+        const int cost  = s.hasFeat("Athlete") ? 5 : speed / 2;
+        if (speed > 0 && a.getWalkRemaining() >= cost) {
+            const auto raw = a.rawMovement();
+            a.addMovement(-std::min(cost, raw[0]), -std::min(cost, raw[1]),
+                          -std::min(cost, raw[2]), -std::min(cost, raw[3]));
+            (void)spendWalk(agent_idx, cost);
+            c.prone = false;
+            bm.setAgentConditions(agent_idx, c);
+            ctx_.rec_->effect("condition_off", agent_idx, agent_idx, "Prone");   // Step 5d
+            log_("{} stands up, spending {} feet of movement", agentName(bm, agent_idx), cost);
+        }
+    }
 }
 
 std::vector<int> CombatEngine::npcCastableSpells(const BattleMap& bm, int agent_idx) const

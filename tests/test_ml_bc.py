@@ -128,7 +128,9 @@ def test_batch_reads_back_what_was_decided():
 def test_recording_labels_leaves_the_fight_unchanged():
     """A recorded l4-macro episode (labels kept) is the same fight as an unrecorded one, and its
     features rows sit on turns the NPCs took."""
-    sc = arena.scenario_for_split(1, 1, "any")
+    # Scenario 3 (three monsters): scenario 1's lone Creeping Hut can spend the whole fight Stunned
+    # and Command-Halted, which leaves no decision to keep.
+    sc = arena.scenario_for_split(1, 3, "any")
     keep = ("winner", "reason", "rounds", "turns", "standing", "hp_frac")
     a = arena.run_episode(sc, 7920, "l4-macro")
     b = arena.run_episode(sc, 7920, "l4-macro", record=True)

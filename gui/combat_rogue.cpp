@@ -184,7 +184,7 @@ void CombatEngine::applyCunningStrikeRiders(BattleMap& bm, int attacker_idx, int
         SaveAbility_t sa; std::string name; int dur; int repeat;
         switch (e) {
             case 0: sa = SaveCon; name = "Poisoned";    dur = 10; repeat = 1; break;
-            case 1: sa = SaveDex; name = "Prone";       dur = 10; repeat = 0; break;
+            case 1: sa = SaveDex; name = "Prone";       dur = 0;  repeat = 0; break;   // flag only (below)
             case 4: sa = SaveCon; name = "Unconscious"; dur = 10; repeat = 1; break;  // Knock Out
             case 5: sa = SaveDex; name = "Blinded";     dur = 2;  repeat = 0; break;  // Obscure
             default: continue;  // 3=Daze deferred / unknown
@@ -211,17 +211,23 @@ void CombatEngine::applyCunningStrikeRiders(BattleMap& bm, int attacker_idx, int
         else if (name == "Unconscious") { tc.unconscious = true; tc.incapacitated = true; tc.prone = true; }
         bm.setAgentConditions(target_idx, tc);
 
-        ActiveAgentCondition cond;
-        cond.agent_idx        = target_idx;
-        cond.caster_idx       = attacker_idx;
-        cond.spell_idx        = -1;
-        cond.condition_name   = name;
-        cond.save_ability     = sa;
-        cond.turns_remaining  = dur;
-        cond.save_dc          = dc;
-        cond.save_repeat_turns = repeat;
-        cond.next_save_turn   = 0;
-        (void)addAgentCondition(bm, cond);
+        // Trip's Prone lasts until the creature stands up: the flag only. A tracked condition gave it
+        // a DEX save at each turn start to end it, which Prone has no rule for.
+        if (name != "Prone") {
+            ActiveAgentCondition cond;
+            cond.agent_idx        = target_idx;
+            cond.caster_idx       = attacker_idx;
+            cond.spell_idx        = -1;
+            cond.condition_name   = name;
+            cond.save_ability     = sa;
+            cond.turns_remaining  = dur;
+            cond.save_dc          = dc;
+            cond.save_repeat_turns = repeat;
+            cond.next_save_turn   = 0;
+            (void)addAgentCondition(bm, cond);
+        } else {
+            ctx_.rec_->effect("condition_on", attacker_idx, target_idx, "Prone");   // Step 5d
+        }
         log_("Cunning Strike: {} fails its {} save → {} (DC {})",
              agentName(bm, target_idx), name, name, dc);
 

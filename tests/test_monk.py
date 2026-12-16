@@ -204,6 +204,81 @@ def test_stunning_strike_applies_stunned():
     print("✅ test_stunning_strike_applies_stunned passed")
 
 
+def _stun_target(level=17):
+    """A Monk (DC 19) and a CON-1 target that always fails Stunning Strike; the target is now Stunned."""
+    bm, engine, atk, tgt = _setup(level, dex=10, wis=20)
+    a = engine.get_agent_stats(bm, atk)
+    a.prof_bonus = 6
+    engine.set_agent_stats(bm, atk, a)
+    ts = engine.get_agent_stats(bm, tgt)
+    ts.con = 1
+    ts.save_prof_con = False
+    engine.set_agent_stats(bm, tgt, ts)
+    cond = engine.get_agent_conditions(bm, atk)
+    cond.stunning_strike_available = True
+    engine.set_agent_conditions(bm, atk, cond)
+    assert engine.apply_stunning_strike(bm, atk, tgt).stunned
+    return bm, engine, atk, tgt
+
+
+def test_stunning_strike_costs_the_target_its_turn():
+    """SRD 5.2: Stunned until the start of the Monk's next turn, with no save to end it. The target's own
+    turn start used to roll a DEX save vs DC 0 (the struct default) that always succeeded, so the stunned
+    creature acted anyway."""
+    for _ in range(20):                   # the old bug passed every time; any seed shows it
+        bm, engine, atk, tgt = _stun_target()
+        res = engine.begin_turn(bm, tgt)
+        assert res.turn_skipped, "a Stunned creature loses its turn"
+        assert engine.get_agent_conditions(bm, tgt).stunned, "no save ends the Stun at the target's turn"
+        engine.begin_turn(bm, atk)
+        engine.tick_agent_conditions_for_caster(bm, atk)
+        assert not engine.get_agent_conditions(bm, tgt).stunned, "the Stun ends at the Monk's next turn"
+    print("✅ test_stunning_strike_costs_the_target_its_turn passed")
+
+
+def test_open_hand_topple_lasts_until_the_target_stands():
+    """Open Hand Topple: Prone with no save to end it, and nothing but standing up (half Speed) ends it.
+    It used to be a caster-ticked condition with a free DC-0 DEX save at the target's turn start."""
+    for _ in range(20):
+        bm, engine, atk, tgt = _setup(3, dex=10, wis=20)
+        a = engine.get_agent_stats(bm, atk)
+        a.prof_bonus = 6
+        engine.set_agent_stats(bm, atk, a)
+        cond = engine.get_agent_conditions(bm, atk)
+        cond.open_hand_rider_available = True
+        engine.set_agent_conditions(bm, atk, cond)
+        ts = engine.get_agent_stats(bm, tgt)
+        ts.dex = 1
+        ts.save_prof_dex = False
+        engine.set_agent_stats(bm, tgt, ts)
+        assert engine.apply_open_hand_rider(bm, atk, tgt, 0).target_knocked_prone
+        res = engine.begin_turn(bm, tgt)
+        assert not res.turn_skipped
+        assert engine.get_agent_conditions(bm, tgt).prone, "no save ends Prone at the target's turn start"
+        assert not any(c.condition_name == "Prone" for c in engine.active_agent_conditions), \
+            "Topple's Prone is the flag only, not a tracked condition"
+        engine.begin_turn(bm, atk)
+        engine.tick_agent_conditions_for_caster(bm, atk)
+        assert engine.get_agent_conditions(bm, tgt).prone, "the Monk's next turn doesn't end it either"
+    print("✅ test_open_hand_topple_lasts_until_the_target_stands passed")
+
+
+def test_prone_npc_stands_up_for_half_its_speed():
+    """An automated creature that starts its turn Prone stands up, paying half its Speed."""
+    bm, engine, atk, tgt = _setup(3)
+    tc = engine.get_agent_conditions(bm, tgt)
+    tc.prone = True
+    engine.set_agent_conditions(bm, tgt, tc)
+    log = rpg.MessageLogger(); engine.set_logger(log)
+    engine.begin_turn(bm, tgt)
+    engine.run_npc_turn(bm, tgt)
+    lines = log.flush()
+    walk = engine.get_agent_stats(bm, tgt).speed_walk
+    assert not engine.get_agent_conditions(bm, tgt).prone, "the NPC should have stood up"
+    assert any(f"stands up, spending {walk // 2} feet" in ln for ln in lines), lines
+    print("✅ test_prone_npc_stands_up_for_half_its_speed passed")
+
+
 def test_stunning_strike_resisted():
     """Stunning Strike on a high-CON target: target makes the save, no Stun, but 1 Focus is still spent,
     and (SRD 5.2) its Speed is halved and the next attack against it has Advantage.
@@ -1595,6 +1670,9 @@ if __name__ == "__main__":
     test_unarmed_strike_damage()
     test_stunning_strike_eligibility()
     test_stunning_strike_applies_stunned()
+    test_stunning_strike_costs_the_target_its_turn()
+    test_open_hand_topple_lasts_until_the_target_stands()
+    test_prone_npc_stands_up_for_half_its_speed()
     test_stunning_strike_resisted()
     test_martial_arts_scaling()
     test_extra_attack_l5()

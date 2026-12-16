@@ -227,7 +227,10 @@ StunningStrikeResult CombatEngine::applyStunningStrike(BattleMap& bm, int attack
         RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Stunning Strike");
         rec_sv.ability(rules::saveAbbrev(SaveCon));
         res.save_roll = roll(20, saveModFor(bm, target_idx, SaveCon));
-        if (RecRoll* rr = rec_sv.get()) { rr->total = res.save_roll; rr->totaled = true; }
+        if (RecRoll* rr = rec_sv.get()) {
+            rr->total = res.save_roll; rr->totaled = true;
+            rr->target_number = dc; rr->result = res.save_roll >= dc ? "success" : "fail";
+        }
     }
 
     ActiveAgentCondition cond;
@@ -235,7 +238,10 @@ StunningStrikeResult CombatEngine::applyStunningStrike(BattleMap& bm, int attack
     cond.caster_idx      = attacker_idx;
     cond.turns_remaining = 1;                              // until the start of the Monk's next turn
     if (res.save_roll < dc) {
-        cond.condition_name = "Stunned";
+        // SRD 5.2: Stunned until the start of the Monk's next turn (the caster tick ends it), with no
+        // save to end it early. The default repeat save (DC 0) freed the target at its own turn start.
+        cond.condition_name    = "Stunned";
+        cond.save_repeat_turns = -1;
         res.stunned = addAgentCondition(bm, cond) >= 0;   // -1: immune to Stunned
         if (res.stunned)
             log_("{} is Stunned (Stunning Strike — save {} vs DC {})",
@@ -283,15 +289,18 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
             RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Open Hand Rider");
             rec_sv.ability(rules::saveAbbrev(SaveDex));
             res.knockdown_save_roll = roll(20, saveModFor(bm, target_idx, SaveDex));
-            if (RecRoll* rr = rec_sv.get()) { rr->total = res.knockdown_save_roll; rr->totaled = true; }
+            if (RecRoll* rr = rec_sv.get()) {
+                rr->total = res.knockdown_save_roll; rr->totaled = true;
+                rr->target_number = dc; rr->result = res.knockdown_save_roll >= dc ? "success" : "fail";
+            }
         }
         if (res.knockdown_save_roll < dc) {
-            ActiveAgentCondition cond;
-            cond.agent_idx = target_idx;
-            cond.caster_idx = attacker_idx;
-            cond.condition_name = "Prone";
-            cond.turns_remaining = 1;
-            res.target_knocked_prone = addAgentCondition(bm, cond) >= 0;   // -1: immune to Prone
+            // Prone lasts until the creature stands up (half its Speed): the flag only, no tracked
+            // condition — a tracked one got a free DC-0 save at the target's turn start.
+            applyProne(bm, target_idx);                                    // no-op when immune
+            res.target_knocked_prone = bm.getAgentConditions(target_idx).prone;
+            if (res.target_knocked_prone)
+                ctx_.rec_->effect("condition_on", attacker_idx, target_idx, "Prone");   // Step 5d
             if (res.target_knocked_prone)
                 log_("{} is knocked Prone (Open Hand Topple — DEX save {} vs DC {})",
                      agentName(bm, target_idx), res.knockdown_save_roll, dc);
@@ -306,7 +315,10 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
             RecRollScope rec_sv(*ctx_.rec_, "save", target_idx, -1, "Open Hand Rider");
             rec_sv.ability(rules::saveAbbrev(SaveStr));
             res.push_save_roll = roll(20, saveModFor(bm, target_idx, SaveStr));
-            if (RecRoll* rr = rec_sv.get()) { rr->total = res.push_save_roll; rr->totaled = true; }
+            if (RecRoll* rr = rec_sv.get()) {
+                rr->total = res.push_save_roll; rr->totaled = true;
+                rr->target_number = dc; rr->result = res.push_save_roll >= dc ? "success" : "fail";
+            }
         }
         if (res.push_save_roll < dc) {
             const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
