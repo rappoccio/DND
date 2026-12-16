@@ -166,7 +166,7 @@ ToppleResult CombatEngine::applyTopple(BattleMap& bm, int attacker_idx, int targ
     res.save_roll = roll(20, mod);
 
     if (res.save_roll < dc) {
-        applyProne(bm, target_idx);
+        applyProne(bm, target_idx, attacker_idx);
         res.toppled = true;
         log_("{} is knocked Prone (Topple — save {} vs DC {})",
              agentName(bm, target_idx), res.save_roll, dc);
@@ -497,7 +497,7 @@ bool CombatEngine::applyGiantAncestryOnHit(BattleMap& bm, int attacker_idx, Atta
     const int left = bm.getAgentStats(attacker_idx).giantAncestryRemaining();
 
     if (ga == GiantAncestry::Hill) {
-        applyProne(bm, t);
+        applyProne(bm, t, attacker_idx);
         log_("{}: Hill's Tumble — {} is knocked Prone ({} left)", agentName(bm, attacker_idx),
              agentName(bm, t), left);
         return true;

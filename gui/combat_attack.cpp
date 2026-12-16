@@ -3875,11 +3875,10 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         atk_stats.barbarian_subclass == WildHeartPath &&
         atk_stats.classLevel(CharacterClass::Barbarian) >= 14 && atk_stats.wild_heart_power == RamPower &&
         atk_cond.raging && tgt_sz <= 2) {
-        Agent::Conditions tgt_prone = bm.getAgentConditions(action.target_idx);
-        if (!tgt_prone.prone && !conditionImmune(bm, action.target_idx, "Prone")) {
-            tgt_prone.prone = true;
-            bm.setAgentConditions(action.target_idx, tgt_prone);
-            log_("{} is knocked Prone (Ram)", agentName(bm, action.target_idx));
+        if (!bm.getAgentConditions(action.target_idx).prone) {
+            applyProne(bm, action.target_idx, action.attacker_idx);   // records condition_on
+            if (bm.getAgentConditions(action.target_idx).prone)
+                log_("{} is knocked Prone (Ram)", agentName(bm, action.target_idx));
         }
     }
 
@@ -5146,11 +5145,11 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         Agent::Conditions updated_tgt_cond = tgt_cond;
         updated_tgt_cond.unconscious = false;
         updated_tgt_cond.incapacitated = false;
-        updated_tgt_cond.prone = false;  // Waking up also clears prone
         updated_tgt_cond.death_save_successes = 0;
         updated_tgt_cond.death_save_failures = 0;
         updated_tgt_cond.stabilized = false;
         bm.setAgentConditions(action.target_idx, updated_tgt_cond);
+        endProne(bm, action.target_idx);   // waking up also clears prone (records condition_off)
         log_("Target healed above 0 HP and wakes up!");
     }
 

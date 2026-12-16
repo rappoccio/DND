@@ -221,7 +221,72 @@ def test_expired_condition_records_off():
     print("✅ test_expired_condition_records_off passed")
 
 
+# ── Prone, which is a flag only, is recorded going on and coming off ─────────
+def _prone_rows(eng, who):
+    E = eng.encounter_record()["effects"]
+    return [(k, src) for k, n, src, t in zip(E["kind"], E["name"], E["source"], E["target"])
+            if n == "Prone" and t == who]
+
+
+def test_prone_is_recorded():
+    """applyProne records condition_on once, with its source, only when the flag goes false -> true;
+    standing up records condition_off once; an immune creature records nothing. Shove and Command's
+    Grovel both go through it."""
+    from test_bard import _glamour6, _charm, _cast_command
+    from test_helpers import setup_battle_map, setup_combat_engine, add_agent_to_battle, create_test_agent
+
+    # Shove (knock prone), then a second apply_prone on the prone target, then standing up.
+    bm, eng, _logger, ag = _build_scene()
+    aria, skarn = ag["Aria"], ag["Skarn"]
+    assert bm.set_agent_position(skarn, rpg.Cell(4, 3))
+    eng.record_start(bm)
+    eng.record_round(0)
+    eng.begin_turn(bm, aria)
+    for _ in range(40):
+        act = rpg.ShoveAction()
+        act.attacker_idx, act.target_idx, act.knock_prone = aria, skarn, True
+        if eng.execute_shove(bm, act).knocked_prone:
+            break
+    assert eng.get_agent_conditions(bm, skarn).prone
+    eng.apply_prone(bm, skarn, aria)                       # already down: no second row
+    eng.end_turn(bm, aria)
+    eng.begin_turn(bm, skarn)
+    if eng.get_agent_conditions(bm, skarn).prone:          # a PC-driven stand-up, if the seeding didn't
+        eng.standup(bm, skarn)
+    assert not eng.get_agent_conditions(bm, skarn).prone
+    eng.record_stop(bm)
+    assert _prone_rows(eng, skarn) == [("condition_on", aria), ("condition_off", skarn)], \
+        _prone_rows(eng, skarn)
+
+    # Immune: nothing lands, nothing is recorded.
+    eng2 = rpg.CombatEngine(7)
+    bm2 = setup_battle_map()
+    t = add_agent_to_battle(eng2, bm2, create_test_agent("Stone", 5, 5))
+    s = eng2.get_agent_stats(bm2, t)
+    s.condition_immunities = ["Prone"]
+    eng2.set_agent_stats(bm2, t, s)
+    eng2.record_start(bm2)
+    eng2.apply_prone(bm2, t)
+    eng2.record_stop(bm2)
+    assert not eng2.get_agent_conditions(bm2, t).prone and _prone_rows(eng2, t) == []
+
+    # Command: Grovel.
+    bm3 = setup_battle_map(); eng3 = setup_combat_engine()
+    bard = add_agent_to_battle(eng3, bm3, create_test_agent("GlamourBard", 5, 5))
+    foe = add_agent_to_battle(eng3, bm3, create_test_agent("Foe", 6, 5))
+    _glamour6(eng3, bm3, bard)
+    eng3.activate_mantle_of_majesty(bm3, bard)
+    _charm(eng3, bm3, foe, bard)                           # the save auto-fails
+    eng3.record_start(bm3)
+    _cast_command(eng3, bm3, bard, foe, 2)
+    eng3.record_stop(bm3)
+    assert eng3.get_agent_conditions(bm3, foe).prone
+    assert _prone_rows(eng3, foe) == [("condition_on", bard)], _prone_rows(eng3, foe)
+    print("✅ test_prone_is_recorded passed")
+
+
 if __name__ == "__main__":
+    test_prone_is_recorded()
     test_expired_condition_records_off()
     test_off_records_nothing()
     test_one_attack_is_recorded()

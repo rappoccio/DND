@@ -22,8 +22,11 @@ view moved, and that what gets stored is unchanged by the view:
     app's map, and its overlay follows the zoom.
 """
 
+import atexit
 import os
+import shutil
 import sys
+import tempfile
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -38,7 +41,13 @@ import rpg_battle_map as rpg
 from main import App
 from constants import PANEL_W
 
-MAP_PATH = os.path.join(_ROOT, "maps", "TestGrid12x12.png")
+# A private copy of the map and its terrain file: closing the terrain editor saves the
+# terrain (resolved_walls included), which must not land in the tracked maps/ file.
+_TMP = tempfile.mkdtemp(prefix="editor_zoom_pan_")
+atexit.register(shutil.rmtree, _TMP, True)
+for _f in ("TestGrid12x12.png", "TestGrid12x12_terrain.json"):
+    shutil.copy(os.path.join(_ROOT, "maps", _f), _TMP)
+MAP_PATH = os.path.join(_TMP, "TestGrid12x12.png")
 SEED = 20261019
 
 

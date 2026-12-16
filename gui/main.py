@@ -8423,7 +8423,7 @@ class App:
             if action_id == "prone":
                 idx = self._current_agent_idx()
                 if 0 <= idx < len(self.bm.placed_agents):
-                    self.combat.apply_prone(self.bm, idx)
+                    self.combat.apply_prone(self.bm, idx, idx)   # self-inflicted
                     self._combat_log_add(f"{self.bm.placed_agents[idx].name}: Going prone")
                     self._update_reach()
                     self._update_attack_overlay()

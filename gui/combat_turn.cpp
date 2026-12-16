@@ -1930,9 +1930,7 @@ void CombatEngine::npcSeedTurnMovement(BattleMap& bm, int agent_idx)
             a.addMovement(-std::min(cost, raw[0]), -std::min(cost, raw[1]),
                           -std::min(cost, raw[2]), -std::min(cost, raw[3]));
             (void)spendWalk(agent_idx, cost);
-            c.prone = false;
-            bm.setAgentConditions(agent_idx, c);
-            ctx_.rec_->effect("condition_off", agent_idx, agent_idx, "Prone");   // Step 5d
+            endProne(bm, agent_idx);   // records condition_off
             log_("{} stands up, spending {} feet of movement", agentName(bm, agent_idx), cost);
         }
     }

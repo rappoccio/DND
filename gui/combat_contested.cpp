@@ -108,8 +108,8 @@ ShoveResult CombatEngine::executeShove(BattleMap& bm, const ShoveAction& action)
 
     if (result.success) {
         if (action.knock_prone) {
-            applyProne(bm, action.target_idx);
-            result.knocked_prone = true;
+            applyProne(bm, action.target_idx, action.attacker_idx);
+            result.knocked_prone = bm.getAgentConditions(action.target_idx).prone;   // immune: no
             result.log_message = "\"" + std::string(attacker.agent->name()) + "\" knocked \"" + std::string(target.agent->name()) + "\" prone.";
         } else {
             // Push 5ft away

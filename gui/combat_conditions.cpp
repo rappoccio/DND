@@ -455,23 +455,47 @@ void CombatEngine::applyFrightened(BattleMap& bm, int idx) noexcept
     log_("Agent is Frightened: dropped weapons, disadvantage on attacks/checks when fear source in LOS, cannot approach");
 }
 
-void CombatEngine::applyProne(BattleMap& bm, int idx) noexcept
+bool CombatEngine::setProne(BattleMap& bm, int idx) noexcept
 {
-    auto agents = bm.placedAgents();
-    if (idx < 0 || idx >= static_cast<int>(agents.size())) return;
-    if (conditionImmune(bm, idx, "Prone")) return;
+    const auto& agents = bm.placedAgents();
+    if (idx < 0 || idx >= static_cast<int>(agents.size())) return false;
+    if (conditionImmune(bm, idx, "Prone")) return false;
 
     // Set prone condition (movement restricted to crawling, disadvantage on attacks)
     Agent::Conditions cond = bm.getAgentConditions(idx);
     // A creature in gaseous form (Gaseous Form / vampire Misty Escape) is immune to the Prone condition.
     if (cond.gaseous_form) {
         log_("{} is in gaseous form and is immune to Prone", agentName(bm, idx));
-        return;
+        return false;
     }
+    if (cond.prone) return false;   // already down
     cond.prone = true;
     bm.setAgentConditions(idx, cond);
+    return true;
+}
 
+void CombatEngine::applyProne(BattleMap& bm, int idx, int source_idx) noexcept
+{
+    if (!setProne(bm, idx)) return;
+    ctx_.rec_->effect("condition_on", source_idx, idx, "Prone");   // Step 5d
     log_("Agent is now prone: movement costs doubled (triple in difficult terrain), disadvantage on attack rolls");
+}
+
+void CombatEngine::endProne(BattleMap& bm, int idx) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    if (idx < 0 || idx >= static_cast<int>(agents.size())) return;
+
+    std::vector<int> tracked;
+    for (const auto& ac : conditions_.all())
+        if (ac.agent_idx == idx && ac.condition_name == "Prone") tracked.push_back(ac.condition_id);
+    for (int id : tracked) removeAgentCondition(bm, id);   // records condition_off, clears the flag
+
+    Agent::Conditions cond = bm.getAgentConditions(idx);
+    if (!cond.prone) return;
+    cond.prone = false;
+    bm.setAgentConditions(idx, cond);
+    if (tracked.empty()) ctx_.rec_->effect("condition_off", idx, idx, "Prone");   // Step 5d
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -503,7 +527,7 @@ bool CombatEngine::extinguishBurning(BattleMap& bm, int idx) noexcept
     // rolling on the ground." Note applyProne re-reads the conditions, so clear the flame afterwards
     // rather than in one write — and go through applyProne so the Prone rules (gaseous-form immunity)
     // stay in one place.
-    applyProne(bm, idx);
+    applyProne(bm, idx, idx);
     cond = bm.getAgentConditions(idx);
     cond.burning = false;
     bm.setAgentConditions(idx, cond);
@@ -669,6 +693,7 @@ void CombatEngine::applyUnconscious(BattleMap& bm, int idx) noexcept
     }
 
     Agent::Conditions cond = bm.getAgentConditions(idx);
+    const bool was_prone = cond.prone;
     cond.unconscious = true;
     cond.incapacitated = true;
     cond.prone = true;
@@ -689,6 +714,8 @@ void CombatEngine::applyUnconscious(BattleMap& bm, int idx) noexcept
     }
 
     bm.setAgentConditions(idx, cond);
+    // A creature that falls Unconscious falls Prone too; waking or standing records it ending.
+    if (!was_prone) ctx_.rec_->effect("condition_on", -1, idx, "Prone");   // Step 5d
 
     log_("Agent is Unconscious: incapacitated, prone, speed 0, attacks have advantage, auto-fail STR/DEX saves, auto-crit within 5ft");
     resolveDeathBurst(bm, idx);   // a PC "explodes on death" creature would burst here too (empty spell = no-op)
@@ -1141,7 +1168,7 @@ void CombatEngine::applyCommandEffect(BattleMap& bm, int bard_idx, int target_id
             break;
         }
         case 2:    // Grovel — the target falls Prone and ends its turn
-            applyProne(bm, target_idx);
+            applyProne(bm, target_idx, bard_idx);
             log_("Command (Grovel): {} falls Prone", agentName(bm, target_idx));
             break;
         case 3: {  // Halt — no move, no action, no Bonus Action next turn (Incapacitated for one turn)
@@ -1321,7 +1348,9 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                 // knockdown mastery path, which forces a STR save first; here the generic weapon-
                 // condition path applies Prone directly. Routes through applyProne so the Prone
                 // rules (gaseous-form immunity) still apply and end-of-prone teardown is unchanged.
-                applyProne(bm, cond.agent_idx);
+                // setProne, not applyProne: addAgentCondition has recorded condition_on already.
+                if (setProne(bm, cond.agent_idx))
+                    log_("Agent is now prone: movement costs doubled (triple in difficult terrain), disadvantage on attack rolls");
             } else if (cond.condition_name == "Unconscious") {
                 applyUnconscious(bm, cond.agent_idx);
             } else if (cond.condition_name == "Poisoned") {

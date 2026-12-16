@@ -206,9 +206,8 @@ void CombatEngine::applyCunningStrikeRiders(BattleMap& bm, int attacker_idx, int
         // Set the flag immediately, and register an ActiveAgentCondition for duration / repeat saves.
         Agent::Conditions tc = bm.getAgentConditions(target_idx);
         if      (name == "Poisoned")    tc.poisoned = true;
-        else if (name == "Prone")       tc.prone = true;
         else if (name == "Blinded")     tc.blinded = true;
-        else if (name == "Unconscious") { tc.unconscious = true; tc.incapacitated = true; tc.prone = true; }
+        else if (name == "Unconscious") { tc.unconscious = true; tc.incapacitated = true; }  // Prone: applyUnconscious
         bm.setAgentConditions(target_idx, tc);
 
         // Trip's Prone lasts until the creature stands up: the flag only. A tracked condition gave it
@@ -226,7 +225,7 @@ void CombatEngine::applyCunningStrikeRiders(BattleMap& bm, int attacker_idx, int
             cond.next_save_turn   = 0;
             (void)addAgentCondition(bm, cond);
         } else {
-            ctx_.rec_->effect("condition_on", attacker_idx, target_idx, "Prone");   // Step 5d
+            applyProne(bm, target_idx, attacker_idx);   // records condition_on
         }
         log_("Cunning Strike: {} fails its {} save → {} (DC {})",
              agentName(bm, target_idx), name, name, dc);

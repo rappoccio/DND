@@ -901,8 +901,9 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "given SaveAbility, per Stats::save_advantage_mask.")
         .def("apply_prone",
              &CombatEngine::applyProne,
-             py::arg("battle_map"), py::arg("idx"),
-             "Apply prone condition to agent[idx].")
+             py::arg("battle_map"), py::arg("idx"), py::arg("source_idx") = -1,
+             "Knock agent[idx] Prone (no-op when immune or in gaseous form). Records condition_on,\n"
+             "with source_idx as its source, only when the flag goes false -> true.")
         .def("standup",
              &CombatEngine::standup,
              py::arg("battle_map"), py::arg("idx"),

@@ -3369,9 +3369,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                         rec_slip.modifier("DEX save", dex_mod);
                         rec_slip.d20(d20 + dex_mod, sp.slip_save_dc, d20 + dex_mod < sp.slip_save_dc ? "fail" : "success", false, d20 == 1);
                         if (d20 + dex_mod < sp.slip_save_dc && !conditionImmune(bm, i, "Prone")) {
-                            Agent::Conditions cond_i = bm.getAgentConditions(i);
-                            cond_i.prone = true;
-                            bm.setAgentConditions(i, cond_i);
+                            applyProne(bm, i, action.caster_idx);   // records condition_on
                             log_("Slipping terrain: {} fails DEX save (d20={}) — prone.",
                                  bm.placedAgents()[i].agent->name(), d20);
                         }

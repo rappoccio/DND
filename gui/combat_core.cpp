@@ -260,7 +260,7 @@ ShieldBashResult CombatEngine::applyShieldBash(BattleMap& bm, int attacker_idx, 
     if (res.saved) return res;
 
     if (knock_prone) {
-        applyProne(bm, target_idx);
+        applyProne(bm, target_idx, attacker_idx);
         res.knocked_prone = bm.getAgentConditions(target_idx).prone;
         if (res.knocked_prone)
             log_("{} is knocked Prone (Shield Bash)", agentName(bm, target_idx));

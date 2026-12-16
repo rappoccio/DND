@@ -531,7 +531,16 @@ public:
     void applyCharmed(BattleMap& bm, int idx) noexcept;
     void dropAgentWeapons(BattleMap& bm, int idx) noexcept;
     void applyFrightened(BattleMap& bm, int idx) noexcept;
-    void applyProne(BattleMap& bm, int idx) noexcept;
+    // Knock a creature Prone (flag only; Prone lasts until it stands). Records condition_on in the
+    // encounter record only when the flag actually goes false -> true; immune / gaseous creatures
+    // get nothing. source_idx: who knocked it down (-1 unknown), for the record.
+    void applyProne(BattleMap& bm, int idx, int source_idx = -1) noexcept;
+    // The flag half of applyProne, no record: returns true when the flag went false -> true. For the
+    // tracked-"Prone" path in addAgentCondition, which records the condition itself.
+    bool setProne(BattleMap& bm, int idx) noexcept;
+    // Prone ends (standing up, waking, springing back): ends any tracked "Prone" condition, which
+    // records condition_off through onConditionEnded, or else clears the flag and records it here.
+    void endProne(BattleMap& bm, int idx) noexcept;
     void applyGrappled(BattleMap& bm, int target_idx, int grappler_idx, int escape_dc) noexcept;
     void applyHidden(BattleMap& bm, int idx) noexcept;  // set hidden condition
     void applyUnconscious(BattleMap& bm, int idx) noexcept;  // incapacitated, prone, speed 0, auto-fail STR/DEX saves

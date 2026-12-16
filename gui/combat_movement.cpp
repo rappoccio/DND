@@ -587,7 +587,7 @@ void CombatEngine::checkSlippingTerrain(BattleMap& bm, int agent_idx, Cell oldOr
             if (total_save < terrain.slip_save_dc) {
                 // Save failed — apply prone condition and skip turn
                 log_("{} slipped on {} and fell prone", agents[static_cast<std::size_t>(agent_idx)].agent->name(), terrain.name);
-                applyProne(bm, agent_idx);
+                applyProne(bm, agent_idx);   // nobody's doing: source -1
                 agents[static_cast<std::size_t>(agent_idx)].agent->setSlippedThisTurn(true);
             } else {
                 // Save succeeded — stay upright
@@ -631,8 +631,7 @@ void CombatEngine::standup(BattleMap& bm, int idx) noexcept
 
     // Deduct cost and remove prone condition
     spendWalk(idx, standup_cost);
-    cond.prone = false;
-    bm.setAgentConditions(idx, cond);
+    endProne(bm, idx);   // records condition_off
 
     log_("{} stands up, spending {} feet of movement", agentName(bm, idx), standup_cost);
 }

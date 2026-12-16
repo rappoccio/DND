@@ -85,10 +85,10 @@ int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int 
     if (!result.target_down) {
         Agent::Conditions tgt_cond = bm.getAgentConditions(target_idx);
         const int tgt_sz = agents[static_cast<std::size_t>(target_idx)].agent->getSize();
-        if (tgt_sz <= 3 && !tgt_cond.prone && !conditionImmune(bm, target_idx, "Prone")) {
-            tgt_cond.prone = true;
-            bm.setAgentConditions(target_idx, tgt_cond);
-            log_("{} is knocked Prone (Eldritch Smite)", agentName(bm, target_idx));
+        if (tgt_sz <= 3 && !tgt_cond.prone) {
+            applyProne(bm, target_idx, attacker_idx);   // records condition_on
+            if (bm.getAgentConditions(target_idx).prone)
+                log_("{} is knocked Prone (Eldritch Smite)", agentName(bm, target_idx));
         }
     }
 
@@ -410,10 +410,10 @@ bool CombatEngine::triggerSearingVengeance(BattleMap& bm, int idx) noexcept
     Agent::Conditions cond = bm.getAgentConditions(idx);
     cond.unconscious          = false;
     cond.stabilized           = false;
-    cond.prone                = false;              // "spring back to your feet"
     cond.death_save_successes = 0;
     cond.death_save_failures  = 0;
     bm.setAgentConditions(idx, cond);
+    endProne(bm, idx);                              // "spring back to your feet"
 
     int cha_mod = (stats.cha - 10) / 2;
     if (stats.cha < 10 && (stats.cha - 10) % 2 != 0) --cha_mod;

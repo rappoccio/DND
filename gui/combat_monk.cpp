@@ -297,10 +297,8 @@ OpenHandRiderResult CombatEngine::applyOpenHandRider(BattleMap& bm, int attacker
         if (res.knockdown_save_roll < dc) {
             // Prone lasts until the creature stands up (half its Speed): the flag only, no tracked
             // condition — a tracked one got a free DC-0 save at the target's turn start.
-            applyProne(bm, target_idx);                                    // no-op when immune
+            applyProne(bm, target_idx, attacker_idx);   // no-op when immune; records condition_on
             res.target_knocked_prone = bm.getAgentConditions(target_idx).prone;
-            if (res.target_knocked_prone)
-                ctx_.rec_->effect("condition_on", attacker_idx, target_idx, "Prone");   // Step 5d
             if (res.target_knocked_prone)
                 log_("{} is knocked Prone (Open Hand Topple — DEX save {} vs DC {})",
                      agentName(bm, target_idx), res.knockdown_save_roll, dc);

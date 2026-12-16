@@ -179,11 +179,9 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
         if (res.save_roll < dc && conditionImmune(bm, target_idx, "Prone")) {
             // Condition Immunity: the trip lands no condition.
         } else if (res.save_roll < dc) {
-            Agent::Conditions tc = bm.getAgentConditions(target_idx);
-            tc.prone = true;                      // until it stands up: the flag only, no tracked
-            bm.setAgentConditions(target_idx, tc);  // condition (that one got a free DC-0 save)
+            // Until it stands up: the flag only, no tracked condition (that one got a free DC-0 save).
+            applyProne(bm, target_idx, attacker_idx);   // records condition_on
             res.condition_applied = true;
-            ctx_.rec_->effect("condition_on", attacker_idx, target_idx, "Prone");   // Step 5d
             log_("{} is tripped Prone (Battle Master Tripping Attack — save {} vs DC {})",
                  agentName(bm, target_idx), res.save_roll, dc);
         } else {
