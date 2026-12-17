@@ -161,7 +161,7 @@ def draw_spell_aoe_preview(app, cpx: int):
     if not (0 <= ps.idx < len(spells)):
         return
     sp    = spells[ps.idx]
-    if sp.geometry == rpg.SpellGeometry.Rectangle:
+    if app._pending_spell_is_wall():
         # Oriented wall: before the anchor is set there is nothing to preview
         # (the hovered cell is the candidate start point). Once anchored, the
         # wall runs from the anchor toward the cursor, clamped to its length.

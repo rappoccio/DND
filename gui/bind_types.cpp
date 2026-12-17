@@ -2442,6 +2442,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("force_dome", &SpellAction::force_dome,
              "Wall of Force shape: False = a line from (aoe_col, aoe_row) toward (aoe_col2, aoe_row2);\n"
              "True = a dome ring of the spell's radius around (aoe_col, aoe_row).")
+        .def_readwrite("force_square", &SpellAction::force_square,
+             "Wall of Force square box: a 20x20-ft ring round a 10x10-ft inside whose top-left cell is\n"
+             "(aoe_col, aoe_row). Takes precedence over force_dome.")
         .def_readwrite("enlarge", &SpellAction::enlarge,
              "Enlarge/Reduce mode: False = Reduce (CON save); True = Enlarge (Enlarged condition;\n"
              "no save on the caster or an ally).")

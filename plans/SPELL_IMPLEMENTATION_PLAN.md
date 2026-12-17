@@ -339,8 +339,8 @@ registered in `tests/run_all_tests.py`; `./test.sh` green before each commit.
 
 | Step | Contents | Status |
 |---|---|---|
-| WF1 | Wall of Force engine: force-wall cell flag + line-of-effect check (movement, attack and spell targeting, AoE pruning) that `canSee` ignores; line and dome shapes; ends with concentration; Disintegrate removes it, Dispel Magic ignores it; teleport crosses it, Etherealness doesn't | ✅ built 2026-12-17 (342/0), uncommitted |
-| WF2 | Wall of Force GUI (DM placement like Wall of Stone, translucent cells) + planner use (a): dome the strongest enemy | ⬜ |
+| WF1 | Wall of Force engine: force-wall cell flag + line-of-effect check (movement, attack and spell targeting, AoE pruning) that `canSee` ignores; line and dome shapes; ends with concentration; Disintegrate removes it, Dispel Magic ignores it; teleport crosses it, Etherealness doesn't | ✅ committed 4c7f1ab (342/0) |
+| WF2 | Wall of Force GUI (DM placement like Wall of Stone, translucent cells) + planner use (a): dome the strongest enemy | ✅ live-checked (342/0). *As built:* Line/Dome/Square 4x4 picker at cast; dome aimed with one click, previewed via `CombatEngine.force_dome_cells`; Wall of Force on `control_priority` after Divine Word; the planner domes the enemy with the most HP in range, Medium or smaller, only if another enemy stays outside, with no ally or caster sealed in and no Wall of Force already on the ring |
 | T7.1 | Save / HP-gate spells: Synaptic Static, Psychic Scream, Wail of the Banshee, Detonate, Power Word Pain | ⬜ |
 | T7.2 | Strikes: Hail of Thorns, Steel Wind Strike | ⬜ |
 | T7.3 | Emanations / zones: Conjure Minor Elementals, Yolande's Regal Presence, Cloud of Daggers, Lightning Ring aura | ⬜ |
@@ -358,6 +358,10 @@ registered in `tests/run_all_tests.py`; `./test.sh` green before each commit.
   whoever is inside. *As built:* the inside is the disc one cell smaller than the radius (a
   plus of 5 cells at 10 ft) and the ring is every cell 8-way adjacent to it, so diagonal steps and
   rays can't slip out.
+  *Amended (user, 2026-12-17):* the grid can't draw the RAW ¼-inch shell, so every ring is a
+  full 5-ft cell thick. A third shape, **Square 4x4**: a 20×20-ft ring round a 10×10-ft inside
+  (2×2 cells, room for a Large creature), aimed at the inside's top-left cell
+  (`SpellAction.force_square`).
 - **S3 Wall of Force push (no save).** A creature on a new force cell moves to the nearest free
   cell: for a line, on the side away from the caster; for a dome, enemies inward, allies outward.
 - **S4 Power Word Pain.** A new "Pained" condition that also applies Charmed: Speed ≤ 10 ft,

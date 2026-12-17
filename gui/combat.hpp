@@ -376,6 +376,15 @@ public:
     // The strategies one archetype contributes to rung 3, in preference order.
     [[nodiscard]] static std::vector<NpcAutomationStrategy> npcArchetypeStrategies(NpcArchetype a);
 
+    // Wall of Force dome (Tier 6 Step 0 S2): the ring of force cells around `center` (`ring`) and the
+    // cells it seals in (`inside`: the disc one cell smaller than the radius; the ring is every other cell
+    // 8-way adjacent to it). Pure geometry, unclipped to the grid. Shared by the cast, the NPC planner and
+    // the GUI's aim preview.
+    static void forceDomeCells(Cell center, int radius_ft, std::vector<Cell>& ring, std::vector<Cell>& inside);
+    // Wall of Force square box: `inside` is the 2x2 cells from `corner` (10x10 ft, room for a Large
+    // creature), `ring` the 12 cells round it (20x20 ft outside). Unclipped to the grid.
+    static void forceSquareCells(Cell corner, std::vector<Cell>& ring, std::vector<Cell>& inside);
+
     // Archetype models. STEP 4 STAND-IN: a model is a ranked strategy list — what a tree leaf will hold
     // (Step 8 replaces the list with a tree whose leaves store ranked macro-actions, loaded from
     // gui/npc_models/). An empty list clears that archetype. With no model for any archetype, Levels 5/6
@@ -3268,6 +3277,12 @@ private:
     [[nodiscard]] NpcCastPlan npcPlanControlCast(const BattleMap& bm, int agent_idx) const noexcept;
     [[nodiscard]] NpcCastPlan npcPlanHealCast   (const BattleMap& bm, int agent_idx) const noexcept;
     [[nodiscard]] NpcCastPlan npcPlanSupportCast(const BattleMap& bm, int agent_idx) const noexcept;
+    // Wall of Force planner use (a) (SPELL_IMPLEMENTATION_PLAN.md WF2): may the caster dome enemy `j` from
+    // where it stands? `j` is attackable and Medium or smaller (a Large footprint can't fit the dome's
+    // inside), another attackable enemy remains outside (doming the last enemy is a stalemate), neither the
+    // caster nor a living ally stands in the sealed inside, and no Wall of Force already stands on the ring.
+    // Range is the caller's to check.
+    [[nodiscard]] bool npcForceDomeOk(const BattleMap& bm, int agent_idx, const Spell& sp, int j) const;
     // PreferBlast (C17, Step 5c.7a): Level 4's damage spell in place of a weapon. Among the castable Blast spells
     // that spend no slot (cantrips; an NPC's spells; resource and item spells), the most average damage on the
     // lowest-HP enemy it can reach from here; approach_target = the nearest enemy when none is in range.

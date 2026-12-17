@@ -335,6 +335,7 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     app.cast_setup.command_word = -1
     app.cast_setup.curse_choice = -1
     app.cast_setup.forcecage_sealed   = False   # Forcecage form: False = Cage (20 ft), True = Box (10 ft)
+    app.cast_setup.force_shape        = 0       # Wall of Force shape: 0 = line, 1 = dome, 2 = square
     app.cast_setup.enlarge            = False   # Enlarge/Reduce mode: False = Reduce
     app.cast_setup.shape_form         = ""      # Shapechange form (SP5)
     # A new cast always starts with no leftover Chromatic Orb leap chain (e.g. if a prior
@@ -463,6 +464,24 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
         app._ask_actor(idx, "action", "Forcecage: choose a form",
                         [(lbl, (lambda v=val: _on_forcecage([v]))) for lbl, val in forcecage_opts],
                         render="picker", on_cancel=lambda: _on_forcecage([]),
+                        cancellable=False)
+        return
+
+    # Cast-time shape choice (Wall of Force, WF2): a Line of 10-ft panels aimed with two clicks like
+    # Wall of Stone; a Dome (10-ft radius) aimed with one click at its centre; or a Square box, 4x4
+    # cells outside round a 2x2 inside (room for a Large creature), aimed with one click at the
+    # inside's top-left cell. Dome and Square seal in whoever stands inside. The choice rides on
+    # SpellAction.force_dome / force_square.
+    if getattr(sp_, "creates_force_wall", False):
+        shape_opts = [("Line — up to 100 ft (click its start, then its end)", 0),
+                      ("Dome — 10-ft radius (click its centre)", 1),
+                      ("Square 4x4 — 10x10-ft inside (click its top-left cell)", 2)]
+        def _on_shape(chosen, s=s, si_=si_, sp_=sp_, slot_level_=slot_level_):
+            app.cast_setup.force_shape = chosen[0] if chosen else 0
+            dispatch_spell_geometry(app, s, si_, sp_, slot_level_, idx)
+        app._ask_actor(idx, "action", "Wall of Force: choose a shape",
+                        [(lbl, (lambda v=val: _on_shape([v]))) for lbl, val in shape_opts],
+                        render="picker", on_cancel=lambda: _on_shape([]),
                         cancellable=False)
         return
 
@@ -640,7 +659,11 @@ def dispatch_spell_geometry(app, s, si_, sp_, slot_level_, idx):
         # AoE (Line, Cone, Sphere, Square, Rectangle)
         is_aoe = True
         app.spell_anchor_cell    = None
-        if sp_.geometry == rpg.SpellGeometry.Rectangle:
+        if getattr(sp_, "creates_force_wall", False) and app.cast_setup.force_shape == 1:
+            hint = "click the dome's centre"
+        elif getattr(sp_, "creates_force_wall", False) and app.cast_setup.force_shape == 2:
+            hint = "click the square's top-left inside cell"
+        elif sp_.geometry == rpg.SpellGeometry.Rectangle:
             # Oriented wall: click an anchor, then click again to set
             # direction/length (up to the spell's max length).
             hint = "click the wall's start point"
@@ -819,6 +842,11 @@ def resolve_spell_cast_aoe(app, cell):
     if getattr(sp, "teleportation_spell", False):
         resolve_teleport_spell(app, cell)
         return
+    if (getattr(sp, "creates_force_wall", False) and app.cast_setup.force_shape
+            and not wall_anchor_in_range(app, cell)):
+        # Wall of Force dome / square: its aim cell must lie within range; stay armed for another click.
+        app._combat_log_add("Out of range — pick a closer cell for the wall.")
+        return
 
     action = rpg.SpellAction()
     action.caster_idx     = caster_idx
@@ -835,6 +863,9 @@ def resolve_spell_cast_aoe(app, cell):
         # Magic Circle / Hallow: the warded types + direction chosen at cast time (see _activate_spell).
         action.ward_creature_mask = getattr(app, "pending_ward_mask", 0)
         action.ward_traps         = getattr(app, "pending_ward_traps", False)
+    if getattr(sp, "creates_force_wall", False):
+        action.force_dome   = app.cast_setup.force_shape == 1   # Wall of Force shape (WF2)
+        action.force_square = app.cast_setup.force_shape == 2
     if ((sp.geometry == rpg.SpellGeometry.Rectangle or sp.name == "Move Earth")
             and app.spell_anchor_cell is not None):
         # Oriented wall: anchor is the first click, `cell` is the endpoint. Move Earth: the
@@ -860,6 +891,7 @@ def resolve_spell_cast_aoe(app, cell):
     app.cast_setup.free_cast  = False
     app.cast_setup.use_grant  = False
     app.cast_setup.rebolt     = False
+    app.cast_setup.force_shape = 0
     app.spell_hover_cell         = None
     app.spell_anchor_cell        = None
 
@@ -1415,9 +1447,28 @@ def pending_spell_obj(app):
 
 
 def pending_spell_is_wall(app) -> bool:
-    """True when the pending AoE spell is an oriented Rectangle 'wall'."""
+    """True when the pending AoE spell is an oriented Rectangle 'wall' (two clicks). A Wall of
+    Force cast as a dome is not: it is aimed with one click at its centre."""
     sp = app._pending_spell()
-    return sp is not None and sp.geometry == rpg.SpellGeometry.Rectangle
+    return (sp is not None and sp.geometry == rpg.SpellGeometry.Rectangle
+            and not pending_spell_is_force_enclosure(app))
+
+
+def pending_spell_is_force_enclosure(app) -> bool:
+    """True when the pending spell is a Wall of Force cast as a dome or a square box (WF2)."""
+    sp = app._pending_spell()
+    return (sp is not None and getattr(sp, "creates_force_wall", False)
+            and app.cast_setup.force_shape != 0)
+
+
+def force_enclosure_ring(app, aim, radius_ft: int) -> list:
+    """The Wall of Force dome's or square's ring at `aim`, clipped to the grid (the engine's geometry)."""
+    if app.cast_setup.force_shape == 2:
+        ring, _inside = rpg.CombatEngine.force_square_cells(aim)
+    else:
+        ring, _inside = rpg.CombatEngine.force_dome_cells(aim, radius_ft)
+    cols, rows = app.bm.grid_cols, app.bm.grid_rows
+    return [c for c in ring if 0 <= c.col < cols and 0 <= c.row < rows]
 
 
 def pending_spell_is_move_earth(app) -> bool:
@@ -1610,6 +1661,8 @@ def area_template(app, caster_idx: int, sp, center) -> list:
     """The cells an area spell centred on `center` would cover, cut by its range and
     line of sight. The hover preview draws it, and a remote caster's confirm sends it
     as `you.aoe` (M5e E-8), so the two cannot disagree."""
+    if getattr(sp, "creates_force_wall", False) and app.cast_setup.force_shape:
+        return force_enclosure_ring(app, center, sp.radius)   # Wall of Force dome / square: its ring
     return filter_spell_cells_by_range_and_los(app, 
         aoe_cells(app, center, sp), caster_idx, sp, center_cell=center)
 

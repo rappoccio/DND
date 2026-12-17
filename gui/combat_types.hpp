@@ -226,6 +226,9 @@ struct SpellAction {
     bool     forcecage_sealed = false;
     // Wall of Force (only read when casting it): false = a line, true = a dome ring (Step 0 S2).
     bool     force_dome = false;
+    // Wall of Force square box (user, 2026-12-17): a 20x20-ft ring of force cells round a 10x10-ft inside whose
+    // top-left cell is (aoe_col, aoe_row). Takes precedence over force_dome.
+    bool     force_square = false;
     // Enlarge/Reduce mode (MORE_SPECIES_PLAN.md MS2): false = Reduce (the stored spell, CON save),
     // true = Enlarge (applies Enlarged; no save when the target is the caster or an ally).
     bool     enlarge = false;

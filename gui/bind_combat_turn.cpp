@@ -374,6 +374,24 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "from rung 3. Consulted at Levels 5/6 and by the Policy strategy at Level 0. Must be deterministic.")
         .def("clear_npc_policy", &CombatEngine::clearNpcPolicy)
         .def("npc_policy_loaded", &CombatEngine::npcPolicyLoaded)
+        .def_static("force_dome_cells",
+             [](const Cell& center, int radius_ft) {
+                 std::vector<Cell> ring, inside;
+                 CombatEngine::forceDomeCells(center, radius_ft, ring, inside);
+                 return py::make_tuple(ring, inside);
+             },
+             py::arg("center"), py::arg("radius_ft"),
+             "Wall of Force dome geometry: (ring, inside) cell lists around `center` (unclipped to the\n"
+             "grid). `ring` is the force wall; `inside` is what it seals in. The GUI previews the ring.")
+        .def_static("force_square_cells",
+             [](const Cell& corner) {
+                 std::vector<Cell> ring, inside;
+                 CombatEngine::forceSquareCells(corner, ring, inside);
+                 return py::make_tuple(ring, inside);
+             },
+             py::arg("corner"),
+             "Wall of Force square box geometry: (ring, inside), the inside being the 2x2 cells from\n"
+             "`corner` (10x10 ft) and the ring the 12 cells round it (20x20 ft). Unclipped to the grid.")
         .def("npc_control_priority",
              &CombatEngine::npcControlPriority,
              "PreferControl (Step 8) config: the DM-authored control-spell priority order the planner walks,\n"

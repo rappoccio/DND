@@ -3808,6 +3808,41 @@ const std::set<std::string>& CombatEngine::npcClassificationIgnore() const noexc
     return npc_.classificationIgnore();
 }
 
+// Wall of Force planner use (a) (SPELL_IMPLEMENTATION_PLAN.md WF2): dome one enemy to take it out of the
+// fight, as Forcecage does. See combat.hpp for the rules; range is the caller's.
+bool CombatEngine::npcForceDomeOk(const BattleMap& bm, int agent_idx, const Spell& sp, int j) const
+{
+    const auto agents = bm.placedAgents();
+    const int  n = static_cast<int>(agents.size());
+    if (j < 0 || j >= n || !npcAttackable(bm, agent_idx, j)) return false;
+    const PlacedAgent& t = agents[static_cast<std::size_t>(j)];
+    if ((t.agent ? t.agent->getSize() : 1) > 1) return false;
+
+    std::vector<Cell> ring, inside;
+    forceDomeCells(t.origin, sp.radius, ring, inside);
+    for (const Cell& c : ring)
+        if (bm.isForceWall(c)) return false;                   // already walled in (or a wall in the way)
+    const auto overlapsInside = [&](const PlacedAgent& pa) {
+        const int sz = pa.agent ? pa.agent->getSize() : 1;
+        for (const Cell& c : inside)
+            if (c.col >= pa.origin.col && c.col < pa.origin.col + sz &&
+                c.row >= pa.origin.row && c.row < pa.origin.row + sz) return true;
+        return false;
+    };
+    bool otherEnemy = false;
+    for (int k = 0; k < n; ++k) {
+        if (k == j) continue;
+        const PlacedAgent& pa = agents[static_cast<std::size_t>(k)];
+        if (pa.removed_from_play || pa.on_deck) continue;
+        if (k == agent_idx || areAllies(bm, agent_idx, k)) {
+            if (!getAgentConditions(bm, k).dead && overlapsInside(pa)) return false;   // sealed in with it
+        } else if (npcAttackable(bm, agent_idx, k)) {
+            otherEnemy = true;
+        }
+    }
+    return otherEnemy;
+}
+
 // PreferControl (Step 8): walk the DM-authored control_priority list IN ORDER and cast the FIRST entry that
 // is castable right now with a valid enemy target/aim. Single-target control (Hold Person, Command) lands on
 // the nearest attackable enemy (range + LoS gated); area control (Hypnotic Pattern, Slow) picks the aim that
@@ -3848,6 +3883,31 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
 
         const bool isArea = sp.geometry != Spell::Single && sp.geometry != Spell::Multiple;
         const int  rangeFt = effectiveSpellRange(bm, agent_idx, sp);
+
+        if (sp.creates_force_wall) {
+            // Wall of Force (WF2, use (a)): dome the strongest enemy in range — most HP left, then the
+            // larger maximum, then the nearer. The runCasterTurn executor casts it as a dome.
+            int best = -1, bestHp = -1, bestMax = -1, bestDist = std::numeric_limits<int>::max();
+            for (int j = 0; j < n; ++j) {
+                if (!npcForceDomeOk(bm, agent_idx, sp, j)) continue;
+                const Cell o = agents[static_cast<std::size_t>(j)].origin;
+                const int dCells = std::max(std::abs(o.col - casterOrigin.col), std::abs(o.row - casterOrigin.row));
+                if (dCells * 5 > rangeFt) continue;
+                const Agent::Stats st = bm.getAgentStats(j);
+                if (st.hp_cur > bestHp || (st.hp_cur == bestHp &&
+                        (st.hp_max > bestMax || (st.hp_max == bestMax && dCells < bestDist)))) {
+                    best = j; bestHp = st.hp_cur; bestMax = st.hp_max; bestDist = dCells;
+                }
+            }
+            if (best >= 0) {
+                plan.spell_idx      = si;
+                plan.aim            = agents[static_cast<std::size_t>(best)].origin;
+                plan.score          = 1;
+                plan.target_indices = {};   // the dome is aimed at the cell; it rolls nothing
+                return plan;
+            }
+            continue;
+        }
 
         if (isArea) {
             // Area control: aim at the enemy cluster that catches the most net enemies (>0). Placed areas
@@ -4250,6 +4310,8 @@ FlowStatus CombatEngine::runCasterTurn(BattleMap& bm, int agent_idx, CasterInten
     action.aoe_col        = plan.aim.col;
     action.aoe_row        = plan.aim.row;
     action.target_indices = plan.target_indices;   // explicit targets (Single/Multiple/Heal/Support)
+    // Wall of Force: the planners only ever dome a creature (WF2, use (a)).
+    action.force_dome     = bm.getAgentSpells(agent_idx)[static_cast<std::size_t>(plan.spell_idx)].creates_force_wall;
 
     log_("NPC {} casts {}", agentName(bm, agent_idx),
          bm.getAgentSpells(agent_idx)[static_cast<std::size_t>(plan.spell_idx)].name);
@@ -4864,8 +4926,10 @@ std::vector<NpcMacroAction> CombatEngine::availableMacroActions(const BattleMap&
         const int up = upcastSlot(si);
         for (int j : enemies)
             addSpell(K::Control, j, at(j).origin, si,
-                     !blocked && canHit(j) && (npcIsAreaSpell(sp) || typeOk(sp, j)) &&
-                     (!npcIsAreaSpell(sp) || npcAreaNetEnemies(bm, sp, agent_idx, at(j).origin) > 0), up);
+                     !blocked && canHit(j) &&
+                     (sp.creates_force_wall ? npcForceDomeOk(bm, agent_idx, sp, j) :   // WF2: a dome on j
+                      (npcIsAreaSpell(sp) || typeOk(sp, j)) &&
+                      (!npcIsAreaSpell(sp) || npcAreaNetEnemies(bm, sp, agent_idx, at(j).origin) > 0)), up);
     }
     for (int si : castable) {
         if (!isHpHealSpell(spellAt(si))) continue;
@@ -5066,6 +5130,17 @@ NpcCastPlan CombatEngine::npcForcedCastPlan(const BattleMap& bm, int agent_idx, 
                bm.hasLineOfSight(me.origin, ms, at(j).origin, js);
     };
 
+    if (sp.creates_force_wall) {   // Wall of Force (WF2): a dome on the target, as npcPlanControlCast domes
+        if (!npcForceDomeOk(bm, agent_idx, sp, t)) return plan;
+        if (chebyshevCells(at(t).origin, me.origin) * 5 > rangeFt) {
+            plan.approach_target = t;
+            return plan;
+        }
+        plan.spell_idx = a.spell_idx;
+        plan.aim       = at(t).origin;
+        plan.score     = 1;
+        return plan;
+    }
     if (npcIsAreaSpell(sp)) {   // area control: aimed at the target's cell, as npcPlanControlCast aims
         const Cell aim = at(t).origin;
         const bool reach = (!npcIsPlacedArea(sp) || chebyshevCells(aim, me.origin) * 5 <= rangeFt) &&

@@ -32,8 +32,10 @@ def _load_spell(name):
     raise AssertionError(f"{name} not found in spells.json")
 
 
-def _place(engine, bm, name, col, row, faction=1):
-    idx = add_agent_to_battle(engine, bm, create_test_agent(name, col, row))
+def _place(engine, bm, name, col, row, faction=1, size=1):
+    cfg = create_test_agent(name, col, row)
+    cfg.size = size
+    idx = add_agent_to_battle(engine, bm, cfg)
     bm.set_agent_faction(idx, faction)
     s = engine.get_agent_stats(bm, idx)
     s.speed_walk = 60
@@ -65,7 +67,7 @@ def _pos(bm, idx):
     return (o.col, o.row)
 
 
-def _cast_wall(engine, bm, caster, a, b=None, dome=False):
+def _cast_wall(engine, bm, caster, a, b=None, dome=False, square=False):
     engine.set_agent_spells(bm, caster, [_load_spell("Wall of Force")])
     action = rpg.SpellAction()
     action.caster_idx = caster
@@ -75,6 +77,7 @@ def _cast_wall(engine, bm, caster, a, b=None, dome=False):
     if b is not None:
         action.aoe_col2, action.aoe_row2 = b
     action.force_dome = dome
+    action.force_square = square
     return engine.execute_spell(bm, action)
 
 
@@ -243,6 +246,132 @@ def test_force_wall_survives_save_round_trip():
     print("✅ test_force_wall_survives_save_round_trip passed")
 
 
+# ── WF2: the dome's shared geometry and the NPC planner (use (a): dome the strongest enemy) ──────────
+
+def _flat(bm, cell):
+    return cell.row * bm.grid_cols + cell.col
+
+
+def test_force_dome_cells_binding_matches_the_cast():
+    """The GUI previews the dome with CombatEngine.force_dome_cells; the cast raises exactly that ring."""
+    bm, engine = setup_battle_map(), setup_combat_engine()
+    caster = _place(engine, bm, "Wizard", 1, 5)
+    _caster(engine, bm, caster)
+    ring, inside = rpg.CombatEngine.force_dome_cells(rpg.Cell(6, 5), 10)
+    assert {(c.col, c.row) for c in inside} == {(6, 5), (5, 5), (7, 5), (6, 4), (6, 6)}, "10 ft: a plus"
+    assert _cast_wall(engine, bm, caster, (6, 5), dome=True).valid
+    walls = _force_walls(bm)
+    assert len(walls) == 1
+    want = {_flat(bm, c) for c in ring
+            if 0 <= c.col < bm.grid_cols and 0 <= c.row < bm.grid_rows}
+    assert set(walls[0].cell_indices) == want, "the preview ring and the cast ring agree"
+    print("✅ test_force_dome_cells_binding_matches_the_cast passed")
+
+
+def test_square_box_seals_a_large_creature():
+    """The Square 4x4 shape (user, 2026-12-17): a 20x20-ft ring round a 10x10-ft inside, aimed at the
+    inside's top-left cell. A Large enemy fits inside and is sealed in; an ally on the ring is pushed out."""
+    bm, engine = setup_battle_map(), setup_combat_engine()
+    caster = _place(engine, bm, "Wizard", 0, 5)
+    big = _place(engine, bm, "Ogre", 5, 5, size=2)
+    ally = _place(engine, bm, "Cleric", 4, 5)
+    for idx, f in ((caster, 1), (big, 2), (ally, 1)):
+        bm.set_agent_faction(idx, f)
+    _caster(engine, bm, caster)
+    ring, inside = rpg.CombatEngine.force_square_cells(rpg.Cell(5, 5))
+    assert {(c.col, c.row) for c in inside} == {(5, 5), (6, 5), (5, 6), (6, 6)}
+    assert len(ring) == 12 and {(c.col, c.row) for c in ring} >= {(4, 4), (7, 7), (4, 7), (7, 4)}
+    assert _cast_wall(engine, bm, caster, (5, 5), square=True).valid
+    walls = _force_walls(bm)
+    assert len(walls) == 1 and set(walls[0].cell_indices) == {_flat(bm, c) for c in ring}
+    assert _pos(bm, big) == (5, 5), "the Large enemy inside stays put"
+    reach = {(c.col, c.row) for c in bm.reachable_cells(rpg.Cell(5, 5), 2, 60, rpg.MovementType.Walk, big)}
+    assert reach <= {(5, 5)}, f"the box seals the Large enemy in: {reach}"
+    ax, _ = _pos(bm, ally)
+    assert ax < 4, f"an ally on the ring is pushed outward, got {_pos(bm, ally)}"
+    assert not bm.has_line_of_sight(rpg.Cell(5, 5), 2, rpg.Cell(0, 5), 1)
+    assert bm.has_clear_sight(rpg.Cell(5, 5), 2, rpg.Cell(0, 5), 1)
+    print("✅ test_square_box_seals_a_large_creature passed")
+
+
+def _dome_npc(engine, bm, npc):
+    """An automated PreferControl caster whose only spell is Wall of Force (level 0: always castable)."""
+    _caster(engine, bm, npc)
+    wof = _load_spell("Wall of Force")
+    wof.level = 0
+    engine.set_agent_spells(bm, npc, [wof])
+    bm.set_agent_npc_automated(npc, True)
+    bm.set_agent_npc_automation_strategy(npc, rpg.NpcAutomationStrategy.PreferControl)
+
+
+def _set_hp(engine, bm, idx, hp):
+    s = engine.get_agent_stats(bm, idx)
+    s.hp_cur = s.hp_max = hp
+    engine.set_agent_stats(bm, idx, s)
+
+
+def _sealed(bm, idx):
+    c0, r0 = _pos(bm, idx)
+    return all((c - c0) ** 2 + (r - r0) ** 2 <= 1 for (c, r) in _reach(bm, idx))
+
+
+def _dome_board(ally_beside_strong=False):
+    bm, engine = setup_battle_map(), setup_combat_engine()
+    npc = _place(engine, bm, "Mage", 1, 5)
+    weak = _place(engine, bm, "Squire", 8, 2)
+    strong = _place(engine, bm, "Champion", 8, 8)
+    ally = _place(engine, bm, "Guard", 8, 9) if ally_beside_strong else -1
+    for idx, f in ((npc, 1), (weak, 2), (strong, 2), (ally, 1)):
+        if idx >= 0:
+            bm.set_agent_faction(idx, f)
+    _set_hp(engine, bm, weak, 10)
+    _set_hp(engine, bm, strong, 60)
+    _dome_npc(engine, bm, npc)
+    return bm, engine, npc, weak, strong
+
+
+def test_npc_domes_the_strongest_enemy():
+    bm, engine, npc, weak, strong = _dome_board()
+    assert "Wall of Force" in engine.npc_control_priority()
+    engine.begin_turn(bm, npc)
+    assert engine.run_npc_turn(bm, npc) == rpg.FlowStatus.Completed
+    assert len(_force_walls(bm)) == 1, "the NPC raises one Wall of Force"
+    assert bm.is_force_wall(rpg.Cell(10, 8)) and bm.is_force_wall(rpg.Cell(6, 8)), "a dome round the strong foe"
+    assert _sealed(bm, strong), "the strongest enemy is sealed in"
+    assert not _sealed(bm, weak), "the weaker enemy is left outside"
+    assert engine.get_agent_conditions(bm, npc).concentrating
+    print("✅ test_npc_domes_the_strongest_enemy passed")
+
+
+def test_npc_wont_seal_an_ally_in_with_the_enemy():
+    """An ally standing in the strongest enemy's dome: the planner domes the next enemy instead, and
+    the macro-action candidates mark the strong foe's dome illegal."""
+    bm, engine, npc, weak, strong = _dome_board(ally_beside_strong=True)
+    cands = {(a.target_agent, a.legal) for a in engine.available_macro_actions(bm, npc)
+             if a.kind == rpg.NpcMacroKind.Control and a.spell_idx == 0}
+    assert (strong, False) in cands and (weak, True) in cands, cands
+    engine.begin_turn(bm, npc)
+    engine.run_npc_turn(bm, npc)
+    assert bm.is_force_wall(rpg.Cell(10, 2)) and bm.is_force_wall(rpg.Cell(6, 2)), "the dome goes round the weak foe"
+    assert not bm.is_force_wall(rpg.Cell(6, 8))
+    assert _sealed(bm, weak)
+    print("✅ test_npc_wont_seal_an_ally_in_with_the_enemy passed")
+
+
+def test_npc_wont_dome_the_last_enemy():
+    """Doming the only enemy left is a stalemate: no wall."""
+    bm, engine = setup_battle_map(), setup_combat_engine()
+    npc = _place(engine, bm, "Mage", 1, 5)
+    foe = _place(engine, bm, "Champion", 6, 5)
+    bm.set_agent_faction(npc, 1)
+    bm.set_agent_faction(foe, 2)
+    _dome_npc(engine, bm, npc)
+    engine.begin_turn(bm, npc)
+    engine.run_npc_turn(bm, npc)
+    assert not _force_walls(bm), "no dome on the last enemy"
+    print("✅ test_npc_wont_dome_the_last_enemy passed")
+
+
 if __name__ == "__main__":
     test_wall_of_force_json_flags_round_trip()
     test_force_wall_blocks_movement_and_effect_not_sight()
@@ -253,4 +382,9 @@ if __name__ == "__main__":
     test_disintegrate_destroys_wall_dispel_does_not()
     test_teleport_crosses_wall_but_not_into_it()
     test_force_wall_survives_save_round_trip()
+    test_force_dome_cells_binding_matches_the_cast()
+    test_square_box_seals_a_large_creature()
+    test_npc_domes_the_strongest_enemy()
+    test_npc_wont_seal_an_ally_in_with_the_enemy()
+    test_npc_wont_dome_the_last_enemy()
     print("\nAll Wall of Force tests passed.")

@@ -702,25 +702,6 @@ static const char* metamagicName(MetamagicOption opt) noexcept
 
 namespace {
 
-// Wall of Force dome (Step 0 S2): a ring of force cells around `center` that seals in whatever
-// stands inside. `inside` is the disc one cell smaller than the radius (the centre cell alone at
-// 5 ft); `ring` is every other cell 8-way adjacent to it, so no step (diagonals included) and no
-// line leaves the inside without crossing the ring.
-void forceDomeCells(Cell center, int radius_ft, std::vector<Cell>& ring, std::vector<Cell>& inside)
-{
-    inside = sphereCellsAround(center.col, center.row, std::max(0, radius_ft - 5));
-    auto has = [](const std::vector<Cell>& v, int c, int r) {
-        for (const Cell& x : v) if (x.col == c && x.row == r) return true;
-        return false;
-    };
-    for (const Cell& x : inside)
-        for (int dc = -1; dc <= 1; ++dc)
-            for (int dr = -1; dr <= 1; ++dr) {
-                const int c = x.col + dc, r = x.row + dr;
-                if (!has(inside, c, r) && !has(ring, c, r)) ring.push_back(Cell{c, r});
-            }
-}
-
 // Wall of Force push (Step 0 S3, no save): move every creature whose footprint overlaps the new wall
 // to the nearest free spot on its side. A line: the side away from the caster. A dome: the caster's
 // enemies inward, everyone else (the caster and its allies) outward. Searched outward ring by ring
@@ -795,6 +776,39 @@ void pushOffForceWall(const CombatEngine& eng, BattleMap& bm, int caster_idx,
 }
 
 }  // namespace
+
+// Wall of Force dome (Step 0 S2): a ring of force cells around `center` that seals in whatever
+// stands inside. `inside` is the disc one cell smaller than the radius (the centre cell alone at
+// 5 ft); `ring` is every other cell 8-way adjacent to it, so no step (diagonals included) and no
+// line leaves the inside without crossing the ring.
+void CombatEngine::forceDomeCells(Cell center, int radius_ft, std::vector<Cell>& ring,
+                                  std::vector<Cell>& inside)
+{
+    ring.clear();
+    inside = sphereCellsAround(center.col, center.row, std::max(0, radius_ft - 5));
+    auto has = [](const std::vector<Cell>& v, int c, int r) {
+        for (const Cell& x : v) if (x.col == c && x.row == r) return true;
+        return false;
+    };
+    for (const Cell& x : inside)
+        for (int dc = -1; dc <= 1; ++dc)
+            for (int dr = -1; dr <= 1; ++dr) {
+                const int c = x.col + dc, r = x.row + dr;
+                if (!has(inside, c, r) && !has(ring, c, r)) ring.push_back(Cell{c, r});
+            }
+}
+
+void CombatEngine::forceSquareCells(Cell corner, std::vector<Cell>& ring, std::vector<Cell>& inside)
+{
+    ring.clear();
+    inside.clear();
+    for (int dc = -1; dc <= 2; ++dc)
+        for (int dr = -1; dr <= 2; ++dr) {
+            const Cell c{corner.col + dc, corner.row + dr};
+            const bool in = dc >= 0 && dc <= 1 && dr >= 0 && dr <= 1;
+            (in ? inside : ring).push_back(c);
+        }
+}
 
 SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action)
 {
@@ -3587,12 +3601,15 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         const Cell a{action.aoe_col, action.aoe_row};
         const Cell b{action.aoe_col2, action.aoe_row2};
         std::vector<Cell> wall, inside;
-        if (action.force_dome)
-            forceDomeCells(a, sp.radius, wall, inside);
+        const bool enclosed = action.force_square || action.force_dome;   // pushes in/out like a dome
+        if (action.force_square)
+            CombatEngine::forceSquareCells(a, wall, inside);
+        else if (action.force_dome)
+            CombatEngine::forceDomeCells(a, sp.radius, wall, inside);
         else
             wall = bm.wallCells(a, b.col >= 0 ? b : a, sp.width, sp.length);
         if (!wall.empty()) {
-            pushOffForceWall(*this, bm, action.caster_idx, wall, inside, action.force_dome, a,
+            pushOffForceWall(*this, bm, action.caster_idx, wall, inside, enclosed, a,
                              b.col >= 0 ? b : a);
             const int wall_id = bm.placeForceWall(
                 sp.name, wall, sp.duration, action.caster_idx, action.spell_idx,
@@ -3600,7 +3617,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             if (wall_id >= 0) {
                 result.terrain_effect_ids.push_back(wall_id);
                 log_("{} casts {} — an invisible {} of force.", agentName(bm, action.caster_idx),
-                     sp.name, action.force_dome ? "dome" : "wall");
+                     sp.name, action.force_square ? "box" : action.force_dome ? "dome" : "wall");
             }
         }
     }
