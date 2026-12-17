@@ -88,7 +88,7 @@ bool VisibilityService::canSee(const BattleMap& bm, int viewer_idx, int target_i
             || (dist_ft <= 10 && (vs.hasFeat("Blind Fighting") || vs.hasFeat("Skulker")));
         if (!blindsight) return false;
     }
-    if (!bm.hasLineOfSight(viewer.origin, vsz, target.origin, tsz)) return false;
+    if (!bm.hasClearSight(viewer.origin, vsz, target.origin, tsz)) return false;   // a Wall of Force is invisible
     return canPerceiveTarget(bm, viewer_idx, target_idx);
 }
 
@@ -263,7 +263,7 @@ HideResult VisibilityService::checkHide(BattleMap& bm, int agent_idx, bool in_co
         int observer_size = observer_pa.agent->getSize();
 
         // Check line of sight
-        if (bm.hasLineOfSight(hider_origin, hider_size, observer_origin, observer_size)) {
+        if (bm.hasClearSight(hider_origin, hider_size, observer_origin, observer_size)) {
             result.log_message = std::format(
                 "{} cannot hide: {} can see them",
                 hider_pa.agent->name(), observer_pa.agent->name()
@@ -300,7 +300,7 @@ HideResult VisibilityService::checkHide(BattleMap& bm, int agent_idx, bool in_co
 
         // Only contest against agents who have LOS to the hider
         // (The first loop already confirmed no one has direct LOS, but checking again for clarity)
-        if (!bm.hasLineOfSight(hider_origin, hider_size, observer_origin, observer_size)) {
+        if (!bm.hasClearSight(hider_origin, hider_size, observer_origin, observer_size)) {
             continue;  // Agent can't see hider, skip Perception contest
         }
 
@@ -386,7 +386,7 @@ std::string VisibilityService::checkHiddenAgentDetection(BattleMap& bm, int agen
         int observer_size = observer_pa.agent->getSize();
 
         // Only check agents with LOS to the hidden agent
-        if (!bm.hasLineOfSight(hider_origin, hider_size, observer_origin, observer_size)) {
+        if (!bm.hasClearSight(hider_origin, hider_size, observer_origin, observer_size)) {
             continue;
         }
 

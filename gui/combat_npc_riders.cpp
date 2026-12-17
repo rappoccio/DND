@@ -452,7 +452,7 @@ bool CombatEngine::npcTryShadowStep(BattleMap& bm, int idx, int target_idx, int 
         if (!isValidTeleportDestination(bm, c.col, c.row) || !footprintFree(bm, idx, c, ms)) continue;
         const int d = footprintDistance(c, ms, tp.origin, ts);
         if (d < 1 || d > reach_ft / 5) continue;
-        if (!bm.hasLineOfSight(me.origin, ms, c, ms)) continue;          // a space it can see
+        if (!bm.hasClearSight(me.origin, ms, c, ms)) continue;           // a space it can see
         if (!bm.hasLineOfSight(c, ms, tp.origin, ts)) continue;
         if (darknessConceals(bm, idx, c, target_idx)) continue;
         best = c; bestSteps = steps; found = true;
@@ -603,7 +603,7 @@ bool CombatEngine::npcTryStepsOfTheFey(BattleMap& bm, int idx)
         if (dc == 0 && dr == 0) continue;
         const Cell c{me.origin.col + dc, me.origin.row + dr};
         if (!isValidTeleportDestination(bm, c.col, c.row) || !footprintFree(bm, idx, c, ms)) continue;
-        if (!bm.hasLineOfSight(me.origin, ms, c, ms)) continue;
+        if (!bm.hasClearSight(me.origin, ms, c, ms)) continue;
         int near = std::numeric_limits<int>::max();
         for (int j : enemies) {
             const PlacedAgent& e = agents[static_cast<std::size_t>(j)];
@@ -736,7 +736,7 @@ bool CombatEngine::npcTryInvokeDuplicity(BattleMap& bm, int idx)
             const double d = std::sqrt(dx * dx + dy * dy);
             if (d * 5.0 > 30.0 + 1e-6) continue;
             if (!isValidTeleportDestination(bm, c, r) || !spawnCellFree(bm, cell)) continue;
-            if (!bm.hasLineOfSight(me.origin, ms, cell, 1)) continue;
+            if (!bm.hasClearSight(me.origin, ms, cell, 1)) continue;
             if (!found || d < pickD) { pick = cell; pickD = d; found = true; }
         }
         if (found) cells.push_back(pick);

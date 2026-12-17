@@ -1130,7 +1130,7 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
         if (active_cond.condition_name == "Frightened" && active_cond.caster_idx >= 0) {
             Cell src = bm.placedAgents()[active_cond.caster_idx].origin;
             Cell vic = bm.placedAgents()[active_cond.agent_idx].origin;
-            if (bm.hasLineOfSight(vic, 1, src, 1)) continue;  // still sees source, no save
+            if (bm.hasClearSight(vic, 1, src, 1)) continue;  // still sees source, no save
         }
 
         // Unconscious: auto-fail STR/DEX saves
@@ -2425,7 +2425,7 @@ bool CombatEngine::npcFindCoverCell(const BattleMap& bm, int agent_idx, Cell& ou
             if (areAllies(bm, agent_idx, i)) continue;
             const PlacedAgent& obs = agents[static_cast<std::size_t>(i)];
             if (obs.agent->getConditions().incapacitated || obs.agent->getStats().hp_cur <= 0) continue;
-            if (bm.hasLineOfSight(c, ms, obs.origin, obs.agent->getSize())) return false;
+            if (bm.hasClearSight(c, ms, obs.origin, obs.agent->getSize())) return false;
         }
         return true;
     };

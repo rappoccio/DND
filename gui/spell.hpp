@@ -199,6 +199,14 @@ namespace rpg {
       // applyWallOverride, restoring the original terrain when the effect ends / concentration drops.
       bool creates_wall_terrain{false};
 
+      // Wall of Force (Tier 6) — an invisible force wall placed as a force_wall terrain effect
+      // (BattleMap::placeForceWall): a line of up to `length` ft aimed with a second point, or (with
+      // SpellAction.force_dome) a ring of radius `radius` around the aim point. Blocks movement and
+      // line of effect, not sight. Dispel Magic ignores it.
+      bool creates_force_wall{false};
+      // Disintegrate: aimed at a Wall of Force cell (no creature target), it destroys that wall.
+      bool destroys_force_wall{false};
+
       // Divine Intervention D3 — Planar Binding: on a failed Charisma save the targeted
       // creature is bound to the caster's service (transferred to the caster's team). The
       // engine does nothing with this flag; it only routes the GUI's single-target click to

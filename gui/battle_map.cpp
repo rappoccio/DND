@@ -420,6 +420,9 @@ bool BattleMap::isBlocked(Cell origin, int size, MovementType mt) const noexcept
             // left as it was; the GUI moves off-grid creatures back on when it loads them.
             if (c.col < 0 || c.row < 0 || c.col >= cols_ || c.row >= rows_) continue;
 
+            // Wall of Force: nothing physically passes through it, burrowers included.
+            if (isForceWall(c)) return true;
+
             // Check if cell is in disallowed_ (auto-detected walls), unless a terrain-shaping
             // effect (Passwall, Move Earth) has opened it
             const auto ci = static_cast<std::size_t>(c.row * cols_ + c.col);
@@ -796,6 +799,7 @@ std::vector<Cell> BattleMap::walkRoute(int idx, Cell dest, MovementType type, in
 
                 if (!inBounds(next, pa.agent->getSize())) continue;
                 if (!phasing && isBlocked(next, pa.agent->getSize(), type)) continue;
+                if (phasing && forceWallBlocks(next, pa.agent->getSize())) continue;   // Wall of Force
                 if (!phasing && edgesActive_ && type != MovementType::Burrow && stepCrossesWall(cell, next, pa.agent->getSize())) continue;
                 // Enemy footprints block the path; allies may be passed through (but not stopped on,
                 // which is enforced by the destination check below).
@@ -1196,6 +1200,7 @@ CellSet BattleMap::pathfindMovement(Cell origin, int tokenSize,
                 if (!inBounds(next, tokenSize))  continue;
                 // A phasing creature paths through walls and closed doors (but never stops in one).
                 if (!phasing && isBlocked(next, tokenSize, type))  continue;
+                if (phasing && forceWallBlocks(next, tokenSize))  continue;   // Wall of Force stops phasers too
                 if (!phasing && edgesActive_ && type != MovementType::Burrow && stepCrossesWall(cell, next, tokenSize))  continue;
                 // Enemy footprints block the path entirely; allies may be passed through.
                 if (agentOccupancy(next, tokenSize, mover_idx) == 2)  continue;
@@ -1524,6 +1529,18 @@ void BattleMap::removeItemFromAgent(int idx, int item_idx) noexcept
 bool BattleMap::hasLineOfSight(Cell from, int fromSize,
                                 Cell to,   int toSize) const noexcept
 {
+    return lineClear(from, fromSize, to, toSize, true);
+}
+
+bool BattleMap::hasClearSight(Cell from, int fromSize,
+                               Cell to,   int toSize) const noexcept
+{
+    return lineClear(from, fromSize, to, toSize, false);
+}
+
+bool BattleMap::lineClear(Cell from, int fromSize, Cell to, int toSize,
+                          bool force_blocks) const noexcept
+{
     // D&D 5e rule: LoS exists if ANY cell of the attacker's footprint has
     // an unobstructed straight line to ANY cell of the target's footprint.
     // Checking cell-to-cell (1×1 → 1×1) instead of centroid-to-centroid
@@ -1551,6 +1568,7 @@ bool BattleMap::hasLineOfSight(Cell from, int fromSize,
         // Auto-detected walls (unless opened), Wall terrain, and an illusory wall (Major Image)
         const auto i = static_cast<std::size_t>(r * cols_ + c);
         if (i < sightBlock_.size() && sightBlock_[i]) return true;
+        if (force_blocks && i < forceBlock_.size() && forceBlock_[i]) return true;   // Wall of Force
         return isWallCell(Cell{c, r});
     };
 
@@ -2271,8 +2289,8 @@ void BattleMap::resetLightLevels() noexcept {
 bool BattleMap::canSee(Cell obs_origin, int obs_size,
                        int darkvision_ft, int truesight_ft, int devilssight_ft,
                        Cell tgt_origin, int tgt_size) const noexcept {
-    // LOS check first
-    if (!hasLineOfSight(obs_origin, obs_size, tgt_origin, tgt_size))
+    // LOS check first (sight only: a Wall of Force is invisible)
+    if (!hasClearSight(obs_origin, obs_size, tgt_origin, tgt_size))
         return false;
 
     // Find minimum Chebyshev distance between observer and target footprints
@@ -2587,6 +2605,7 @@ void BattleMap::updateTerrain() {
     const std::size_t n = static_cast<std::size_t>(std::max(0, rows_)) * static_cast<std::size_t>(std::max(0, cols_));
     openedWall_.assign(n, 0);
     sightBlock_.assign(n, 0);
+    forceBlock_.assign(n, 0);
 
     // Apply all active effects, keeping the most restrictive per cell
     for (const auto& effect : activeTerrainEffects_) {
@@ -2598,6 +2617,7 @@ void BattleMap::updateTerrain() {
                 tempTerrainDiff_[i] = std::max(tempTerrainDiff_[i], effect.difficulty);
             if (i >= n) continue;
             if (effect.blocks_sight) sightBlock_[i] = 1;
+            if (effect.force_wall) forceBlock_[i] = 1;
             if (k < effect.set_terrain.size() &&
                 effect.set_terrain[k] != static_cast<int>(TerrainType::Wall))
                 openedWall_[i] = 1;
@@ -2612,6 +2632,54 @@ bool BattleMap::isWallCell(Cell c) const noexcept {
     if (i < terrainType_.size() && terrainType_[i] == TerrainType::Wall) return true;
     if (i < openedWall_.size() && openedWall_[i]) return false;
     return disallowed_.contains(c);
+}
+
+bool BattleMap::isForceWall(Cell c) const noexcept {
+    if (c.col < 0 || c.row < 0 || c.col >= cols_ || c.row >= rows_) return false;
+    const auto i = static_cast<std::size_t>(c.row) * static_cast<std::size_t>(cols_)
+                 + static_cast<std::size_t>(c.col);
+    return i < forceBlock_.size() && forceBlock_[i];
+}
+
+bool BattleMap::forceWallBlocks(Cell origin, int size) const noexcept {
+    for (int dc = 0; dc < size; ++dc)
+        for (int dr = 0; dr < size; ++dr)
+            if (isForceWall(Cell{origin.col + dc, origin.row + dr})) return true;
+    return false;
+}
+
+int BattleMap::forceWallAt(Cell c) const noexcept {
+    if (!isForceWall(c)) return -1;
+    const int flat = c.row * cols_ + c.col;
+    for (const auto& e : activeTerrainEffects_)
+        if (e.force_wall &&
+            std::find(e.cell_indices.begin(), e.cell_indices.end(), flat) != e.cell_indices.end())
+            return e.id;
+    return -1;
+}
+
+int BattleMap::placeForceWall(std::string name, std::vector<Cell> cells, int turns_remaining,
+                              int source_agent_idx, int spell_idx, int cast_level,
+                              bool requires_concentration) {
+    std::vector<int> indices;
+    for (const auto& cell : cells)
+        if (cell.col >= 0 && cell.col < cols_ && cell.row >= 0 && cell.row < rows_)
+            indices.push_back(cell.row * cols_ + cell.col);
+    if (indices.empty()) return -1;
+    ActiveTerrainEffect effect{};
+    effect.id                     = nextEffectId_++;
+    effect.name                   = std::move(name);
+    effect.cell_indices           = std::move(indices);
+    effect.difficulty             = TerrainDifficulty::Normal;
+    effect.turns_remaining        = turns_remaining;
+    effect.source_agent_idx       = source_agent_idx;
+    effect.spell_idx              = spell_idx;
+    effect.cast_level             = cast_level;
+    effect.requires_concentration = requires_concentration;
+    effect.force_wall             = true;
+    activeTerrainEffects_.push_back(std::move(effect));
+    updateTerrain();
+    return activeTerrainEffects_.back().id;
 }
 
 int BattleMap::placeTerrainShape(std::string name, std::vector<Cell> cells,
@@ -2839,6 +2907,7 @@ void BattleMap::clearTerrainEffects() noexcept {
     std::fill(tempTerrainDiff_.begin(), tempTerrainDiff_.end(), TerrainDifficulty::Normal);
     std::fill(openedWall_.begin(), openedWall_.end(), std::uint8_t{0});
     std::fill(sightBlock_.begin(), sightBlock_.end(), std::uint8_t{0});
+    std::fill(forceBlock_.begin(), forceBlock_.end(), std::uint8_t{0});
 }
 
 std::vector<ActiveTerrainEffect> BattleMap::activeTerrainEffects() const {

@@ -5087,7 +5087,7 @@ class App:
         if self._agent_at(cell) >= 0 or not self.combat.is_valid_teleport_destination(self.bm, cell.col, cell.row):
             self._combat_log_add("Blink Steps: destination is blocked — pick another cell.")
             return
-        if not self.bm.has_line_of_sight(origin, pt.size, cell, 1):
+        if not self.bm.has_clear_sight(origin, pt.size, cell, 1):
             self._combat_log_add("Blink Steps: no line of sight to that cell — pick a visible one.")
             return
         if self.combat.teleport_agent(self.bm, idx, cell.col, cell.row):
@@ -6941,6 +6941,8 @@ class App:
             "binds_creature":        getattr(s, "binds_creature", False),
             "ward_blocks_living":    getattr(s, "ward_blocks_living", False),
             "creates_wall_terrain":  getattr(s, "creates_wall_terrain", False),
+            "creates_force_wall":    getattr(s, "creates_force_wall", False),
+            "destroys_force_wall":   getattr(s, "destroys_force_wall", False),
             "conditions":            conditions,
             # N/day + Recharge (breath weapons). See helpers._dict_to_spell.
             "uses_max":              s.uses_max,

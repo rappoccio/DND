@@ -329,8 +329,50 @@ aura.
   sheet display and the importer (DDB arcanum picks) follow.
 - Tests: one cast per rest, no slot spent, can't upcast, refreshed by a long rest only.
 
+## Tiers 6–7 Step 0 — FROZEN 2026-12-17
 
+Agreed with the user 2026-12-17. Amend only by explicit user decision.
 
+**Build order and steps.** One commit per step (on request), one test file per step with a
+test per spell (`tests/test_spell_wall_of_force.py`, `tests/test_spells_t7_1.py`, …), each
+registered in `tests/run_all_tests.py`; `./test.sh` green before each commit.
+
+| Step | Contents | Status |
+|---|---|---|
+| WF1 | Wall of Force engine: force-wall cell flag + line-of-effect check (movement, attack and spell targeting, AoE pruning) that `canSee` ignores; line and dome shapes; ends with concentration; Disintegrate removes it, Dispel Magic ignores it; teleport crosses it, Etherealness doesn't | ✅ built 2026-12-17 (342/0), uncommitted |
+| WF2 | Wall of Force GUI (DM placement like Wall of Stone, translucent cells) + planner use (a): dome the strongest enemy | ⬜ |
+| T7.1 | Save / HP-gate spells: Synaptic Static, Psychic Scream, Wail of the Banshee, Detonate, Power Word Pain | ⬜ |
+| T7.2 | Strikes: Hail of Thorns, Steel Wind Strike | ⬜ |
+| T7.3 | Emanations / zones: Conjure Minor Elementals, Yolande's Regal Presence, Cloud of Daggers, Lightning Ring aura | ⬜ |
+| T7.4 | Self-buffs with a repeatable action: Investiture of Flame, Investiture of Wind, Lightning Ring line (Call Lightning's re-bolt generalized to a per-spell sub-action) | ⬜ |
+| T7.5 | Mental Prison | ⬜ |
+| T7.6 | Mystic Arcanum: engine, bindings, sheet, `party_gen` seeded pick, DDB importer | ⬜ |
+| T7.7 | Close-out: new spells into the 6b.1 preferred bands (Wall of Force → Wizard L9), docs; user live check | ⬜ |
+
+**Decisions.**
+- **S1 Wall of Force sight vs. passage.** The engine has one LOS ray blocked by Wall cells, and
+  Major Image's `blocks_sight` is the inverse of what's needed. Wall of Force adds a force-wall
+  cell kind that blocks movement, attacks and spells (line of effect) but not sight (`canSee`).
+- **S2 Wall of Force shapes.** A straight line of up to ten 10-ft panels (aimed with two points
+  like Wall of Stone), or a dome modelled as a ring of force cells at radius ≤ 10 ft, sealing in
+  whoever is inside. *As built:* the inside is the disc one cell smaller than the radius (a
+  plus of 5 cells at 10 ft) and the ring is every cell 8-way adjacent to it, so diagonal steps and
+  rays can't slip out.
+- **S3 Wall of Force push (no save).** A creature on a new force cell moves to the nearest free
+  cell: for a line, on the side away from the caster; for a dome, enemies inward, allies outward.
+- **S4 Power Word Pain.** A new "Pained" condition that also applies Charmed: Speed ≤ 10 ft,
+  Disadvantage on D20 Tests except CON saves, CON save before casting (failure wastes the spell
+  and the action, not the slot), CON save at the end of each of its turns ends it.
+- **S5 Mental Prison.** On a failed save the target is Restrained, Blinded and Deafened (plainly,
+  not "beyond the illusion" only — user, too complex for the gain). 10d10 break-out damage when
+  it is moved out or makes a melee attack; the spell then ends.
+- **S6 Mystic Arcanum.** One `GrantedSpell` per arcanum level (`source: "arcanum"`, `uses: 1`),
+  recharged by a long rest only; unlocks at Warlock *class* level 11/13/15/17 (an addition to
+  `GrantedSpell`, whose `unlock_level` is a character level today). Cast at its own level, no
+  slot, no upcasting; short rests and Magical Cunning don't touch it; a slot cast of the arcanum
+  spell is refused explicitly.
+- **S7 Repeatable actions** (Investitures, Lightning Ring line) reuse Call Lightning's re-bolt
+  path: no slot, no Counterspell window, costs the Action.
 
 ---
 

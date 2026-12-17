@@ -2333,6 +2333,11 @@ void bindTypes(py::module_& m) {
              "Wall of Stone: an oriented Rectangle wall (aimed with a second point like Wall of\n"
              "Fire) whose cells become solid Wall terrain for the duration, then restore. Reuses\n"
              "the terrain-effect lifecycle with the place_terrain_effect sets_wall flag.")
+        .def_readwrite("creates_force_wall", &Spell::creates_force_wall,
+             "Wall of Force: places an invisible force wall (a line aimed with a second point, or a\n"
+             "dome ring with SpellAction.force_dome) that blocks movement and line of effect, not sight.")
+        .def_readwrite("destroys_force_wall", &Spell::destroys_force_wall,
+             "Disintegrate: cast at a Wall of Force cell with no target, it destroys that wall.")
         .def_readwrite("ends_conditions", &Spell::ends_conditions,
              "Restorative Heal: condition names ended on each healed target (e.g. Power\n"
              "Word Heal ends Charmed/Frightened/Paralyzed/Poisoned/Stunned).")
@@ -2434,6 +2439,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("forcecage_sealed", &SpellAction::forcecage_sealed,
              "Forcecage form: False = Cage (20-ft barred, attacks/spells pass through); True = Box\n"
              "(10-ft solid, two-way seal — occupant can't act out and can't be targeted from outside).")
+        .def_readwrite("force_dome", &SpellAction::force_dome,
+             "Wall of Force shape: False = a line from (aoe_col, aoe_row) toward (aoe_col2, aoe_row2);\n"
+             "True = a dome ring of the spell's radius around (aoe_col, aoe_row).")
         .def_readwrite("enlarge", &SpellAction::enlarge,
              "Enlarge/Reduce mode: False = Reduce (CON save); True = Enlarge (Enlarged condition;\n"
              "no save on the caster or an ally).")
@@ -3229,6 +3237,8 @@ void bindTypes(py::module_& m) {
              "Movement ward direction: False keeps warded types out, True traps them inside.")
         .def_readonly("ward_all_living",   &ActiveTerrainEffect::ward_all_living,
              "Antilife Shell: True if this ward blocks any non-Undead mover (by 'alive?').")
+        .def_readonly("force_wall",        &ActiveTerrainEffect::force_wall,
+             "Wall of Force: True if this effect is an invisible force wall.")
         .def_readonly("sets_wall",         &ActiveTerrainEffect::sets_wall,
              "Wall of Stone: True if this effect turns its cells into solid Wall terrain.")
         .def_readonly("set_terrain",       &ActiveTerrainEffect::set_terrain,

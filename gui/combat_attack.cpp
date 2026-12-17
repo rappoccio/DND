@@ -1246,7 +1246,7 @@ bool CombatEngine::isSeenTeleportSpace(const BattleMap& bm, int idx, Cell dest, 
         for (int c = 0; c < sz; ++c)
             if (!isValidTeleportDestination(bm, dest.col + c, dest.row + r)) return false;
     if (bm.agentOccupancy(Cell{dest.col, dest.row}, sz, idx) != 0) return false;           // unoccupied
-    return bm.hasLineOfSight(me.origin, sz, Cell{dest.col, dest.row}, sz);                 // a space you can see
+    return bm.hasClearSight(me.origin, sz, Cell{dest.col, dest.row}, sz);                  // a space you can see
 }
 
 bool CombatEngine::canParry(const BattleMap& bm, int defender_idx) const

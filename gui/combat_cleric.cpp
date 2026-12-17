@@ -220,7 +220,7 @@ int CombatEngine::invokeDuplicity(BattleMap& bm, int cleric_idx, const std::vect
         const double dx = c.col - me.origin.col, dy = c.row - me.origin.row;
         if (std::sqrt(dx * dx + dy * dy) * 5.0 > 30.0 + 1e-6) continue;
         if (!isValidTeleportDestination(bm, c.col, c.row)) continue;
-        if (!bm.hasLineOfSight(me.origin, me.agent->getSize(), c, 1)) continue;
+        if (!bm.hasClearSight(me.origin, me.agent->getSize(), c, 1)) continue;
         bool taken = false;   // a living creature's footprint (a corpse or a tombstone doesn't block)
         for (const PlacedAgent& p : bm.placedAgents()) {
             if (p.removed_from_play || p.agent->getConditions().dead) continue;

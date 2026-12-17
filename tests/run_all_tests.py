@@ -520,6 +520,7 @@ test_scripts = [
     # (save-gated conditions, both fail + save paths), Antilife Shell (ward_all_living), and Wall
     # of Stone (sets_wall solid terrain).
     "test_spells_tier2.py",
+    "test_spell_wall_of_force.py",
 
     # Dispel Magic (SPELLS_TO_WIRE Phase 4: auto-end level<=slot, else DC 10+level check; clears concentration)
     "test_dispel_magic.py",

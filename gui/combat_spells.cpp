@@ -281,7 +281,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     if (caster_pa.agent->getConditions().frightened) {
         for (const auto& ac : conditions_.all()) {
             if (ac.agent_idx == action.caster_idx && ac.condition_name == "Frightened" && ac.caster_idx >= 0) {
-                if (bm.hasLineOfSight(caster_pa.origin, caster_pa.agent->getSize(),
+                if (bm.hasClearSight(caster_pa.origin, caster_pa.agent->getSize(),
                                       bm.placedAgents()[ac.caster_idx].origin, 1)) {
                     caster_dis = true;
                     ctx_.rec_->advSource(-1, "caster is frightened and fear source is in LOS");
@@ -700,6 +700,102 @@ static const char* metamagicName(MetamagicOption opt) noexcept
     }
 }
 
+namespace {
+
+// Wall of Force dome (Step 0 S2): a ring of force cells around `center` that seals in whatever
+// stands inside. `inside` is the disc one cell smaller than the radius (the centre cell alone at
+// 5 ft); `ring` is every other cell 8-way adjacent to it, so no step (diagonals included) and no
+// line leaves the inside without crossing the ring.
+void forceDomeCells(Cell center, int radius_ft, std::vector<Cell>& ring, std::vector<Cell>& inside)
+{
+    inside = sphereCellsAround(center.col, center.row, std::max(0, radius_ft - 5));
+    auto has = [](const std::vector<Cell>& v, int c, int r) {
+        for (const Cell& x : v) if (x.col == c && x.row == r) return true;
+        return false;
+    };
+    for (const Cell& x : inside)
+        for (int dc = -1; dc <= 1; ++dc)
+            for (int dr = -1; dr <= 1; ++dr) {
+                const int c = x.col + dc, r = x.row + dr;
+                if (!has(inside, c, r) && !has(ring, c, r)) ring.push_back(Cell{c, r});
+            }
+}
+
+// Wall of Force push (Step 0 S3, no save): move every creature whose footprint overlaps the new wall
+// to the nearest free spot on its side. A line: the side away from the caster. A dome: the caster's
+// enemies inward, everyone else (the caster and its allies) outward. Searched outward ring by ring
+// (Chebyshev), up to 20 cells; a creature with nowhere to go stays put.
+void pushOffForceWall(const CombatEngine& eng, BattleMap& bm, int caster_idx,
+                      const std::vector<Cell>& wall, const std::vector<Cell>& inside, bool dome,
+                      Cell line_a, Cell line_b)
+{
+    auto contains = [](const std::vector<Cell>& v, Cell c) {
+        for (const Cell& x : v) if (x.col == c.col && x.row == c.row) return true;
+        return false;
+    };
+    auto overlaps = [&](const std::vector<Cell>& v, Cell o, int sz) {
+        for (int dc = 0; dc < sz; ++dc)
+            for (int dr = 0; dr < sz; ++dr)
+                if (contains(v, Cell{o.col + dc, o.row + dr})) return true;
+        return false;
+    };
+    auto allIn = [&](const std::vector<Cell>& v, Cell o, int sz) {
+        for (int dc = 0; dc < sz; ++dc)
+            for (int dr = 0; dr < sz; ++dr)
+                if (!contains(v, Cell{o.col + dc, o.row + dr})) return false;
+        return true;
+    };
+    const auto& agents0 = bm.placedAgents();
+    const int n = static_cast<int>(agents0.size());
+    // Line side: the sign of the cross product (b - a) × (p - a) at a footprint's centre.
+    const double ax = line_a.col + 0.5, ay = line_a.row + 0.5;
+    const double bx = line_b.col + 0.5, by = line_b.row + 0.5;
+    auto side = [&](Cell o, int sz) {
+        const double px = o.col + sz / 2.0, py = o.row + sz / 2.0;
+        const double cr = (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+        return (cr > 1e-9) - (cr < -1e-9);
+    };
+    int caster_side = 0;
+    if (!dome && caster_idx >= 0 && caster_idx < n) {
+        const PlacedAgent& cp = agents0[static_cast<std::size_t>(caster_idx)];
+        caster_side = side(cp.origin, cp.agent->getSize());
+    }
+    std::vector<Cell> sphere = wall;   // dome: ring + inside, for "outside the dome"
+    sphere.insert(sphere.end(), inside.begin(), inside.end());
+
+    for (int i = 0; i < n; ++i) {
+        const PlacedAgent& pa = bm.placedAgents()[static_cast<std::size_t>(i)];
+        const int sz = pa.agent->getSize();
+        if (!overlaps(wall, pa.origin, sz)) continue;
+        const bool inward = dome && i != caster_idx && !eng.areAllies(bm, caster_idx, i);
+        auto ok = [&](Cell o) {
+            if (o.col < 0 || o.row < 0 || o.col + sz > bm.gridCols() || o.row + sz > bm.gridRows())
+                return false;
+            if (overlaps(wall, o, sz) || bm.isBlocked(o, sz) || bm.agentOccupancy(o, sz, i) != 0)
+                return false;
+            if (dome) return inward ? allIn(inside, o, sz) : !overlaps(sphere, o, sz);
+            if (caster_side == 0) return true;
+            return side(o, sz) == -caster_side;
+        };
+        bool moved = false;
+        for (int d = 1; d <= 20 && !moved; ++d) {
+            Cell best{-1, -1};
+            double best_e = 1e18;
+            for (int dc = -d; dc <= d; ++dc)
+                for (int dr = -d; dr <= d; ++dr) {
+                    if (std::max(std::abs(dc), std::abs(dr)) != d) continue;
+                    const Cell o{pa.origin.col + dc, pa.origin.row + dr};
+                    if (!ok(o)) continue;
+                    const double e = dc * dc + dr * dr;
+                    if (e < best_e) { best_e = e; best = o; }
+                }
+            if (best.col >= 0) moved = bm.setAgentPosition(i, best);
+        }
+    }
+}
+
+}  // namespace
+
 SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action)
 {
     SpellResult r = executeSpellBody(bm, action);
@@ -1054,6 +1150,16 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         else
             // Cell-aimed cast: end ongoing area magic (Hunger of Hadar, Web, …) at the aim point.
             dispelMagicAtCell(bm, action.caster_idx, action.aoe_col, action.aoe_row, slot_level);
+    }
+
+    // Disintegrate aimed at a Wall of Force (no creature target) destroys that wall at once.
+    if (sp.destroys_force_wall && action.target_indices.empty() &&
+        action.aoe_col >= 0 && action.aoe_row >= 0) {
+        const int wid = bm.forceWallAt(Cell{action.aoe_col, action.aoe_row});
+        if (wid >= 0) {
+            bm.removeTerrainEffect(wid);
+            log_("{}'s {} destroys the Wall of Force.", agentName(bm, action.caster_idx), sp.name);
+        }
     }
 
     // Eldritch Spear invocation: extend the cantrip's range before any range-dependent
@@ -3255,6 +3361,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // the terrain ward placed further below.
     if (result.valid && sp.duration > 1 && sp.geometry != Spell::Single &&
         !sp.creates_movement_ward && !sp.ward_blocks_living && !sp.creates_wall_terrain &&
+        !sp.creates_force_wall &&
         !isTerrainShapingSpell(sp.name)) {
         std::vector<Cell> effect_cells;
 
@@ -3467,6 +3574,33 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 result.terrain_effect_ids.push_back(wall_id);
                 log_("{} casts {} — a solid wall of stone rises.",
                      agentName(bm, action.caster_idx), sp.name);
+            }
+        }
+    }
+
+    // Wall of Force (Tier 6, Step 0 S1–S3): an invisible force wall — a line aimed with a second
+    // point (Wall of Stone's wallCells), or with action.force_dome a ring of the spell's radius around
+    // the aim point. Creatures in the wall's cells are pushed off first (no save), then the wall is
+    // placed as a force_wall terrain effect: it ends with concentration like other terrain.
+    if (result.valid && sp.creates_force_wall &&
+        action.aoe_col >= 0 && action.aoe_row >= 0) {
+        const Cell a{action.aoe_col, action.aoe_row};
+        const Cell b{action.aoe_col2, action.aoe_row2};
+        std::vector<Cell> wall, inside;
+        if (action.force_dome)
+            forceDomeCells(a, sp.radius, wall, inside);
+        else
+            wall = bm.wallCells(a, b.col >= 0 ? b : a, sp.width, sp.length);
+        if (!wall.empty()) {
+            pushOffForceWall(*this, bm, action.caster_idx, wall, inside, action.force_dome, a,
+                             b.col >= 0 ? b : a);
+            const int wall_id = bm.placeForceWall(
+                sp.name, wall, sp.duration, action.caster_idx, action.spell_idx,
+                std::max(action.slot_level, sp.level), sp.requires_concentration);
+            if (wall_id >= 0) {
+                result.terrain_effect_ids.push_back(wall_id);
+                log_("{} casts {} — an invisible {} of force.", agentName(bm, action.caster_idx),
+                     sp.name, action.force_dome ? "dome" : "wall");
             }
         }
     }
@@ -4562,6 +4696,7 @@ CombatEngine::dispelCandidatesAtCell(BattleMap& bm, int caster_idx, int col, int
     for (const auto& te : bm.activeTerrainEffects()) {
         if (te.source_agent_idx < 0 && te.spell_idx < 0) continue;  // DM-painted / mundane: not magic
         if (te.anchor_agent_idx >= 0) continue;                     // moving emanation — dispel via its creature
+        if (te.force_wall) continue;                                // Wall of Force: Dispel Magic can't end it
         if (std::find(te.cell_indices.begin(), te.cell_indices.end(), flat) == te.cell_indices.end())
             continue;
         refs.push_back({DispelRef::Terrain, te.id, te.source_agent_idx, te.spell_idx,
@@ -4641,7 +4776,7 @@ void CombatEngine::dispelSelected(BattleMap& bm, int caster_idx,
             }
     for (int id : terrain_ids)
         for (const auto& te : bm.activeTerrainEffects())
-            if (te.id == id) {
+            if (te.id == id && !te.force_wall) {   // Wall of Force: Dispel Magic can't end it
                 refs.push_back({DispelRef::Terrain, te.id, te.source_agent_idx, te.spell_idx,
                                 dispelEffectLevel(bm, te.source_agent_idx, te.spell_idx, te.cast_level),
                                 te.name});

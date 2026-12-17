@@ -971,6 +971,8 @@ def _spell_to_dict(s) -> dict:
         "creates_movement_ward":  getattr(s, "creates_movement_ward", False),
         "ward_blocks_living":     getattr(s, "ward_blocks_living", False),
         "creates_wall_terrain":   getattr(s, "creates_wall_terrain", False),
+        "creates_force_wall":     getattr(s, "creates_force_wall", False),
+        "destroys_force_wall":    getattr(s, "destroys_force_wall", False),
         "ends_conditions":        list(getattr(s, "ends_conditions", [])),
         # Enspelled items (ENSPELLED_ITEMS_PLAN.md E2): the granting item's tag.
         "item_source":            int(s.item_source),
@@ -1102,6 +1104,10 @@ def _dict_to_spell(d: dict):
         s.ward_blocks_living = bool(d.get("ward_blocks_living", False))
     if hasattr(s, "creates_wall_terrain"):
         s.creates_wall_terrain = bool(d.get("creates_wall_terrain", False))
+    if hasattr(s, "creates_force_wall"):
+        s.creates_force_wall = bool(d.get("creates_force_wall", False))
+    if hasattr(s, "destroys_force_wall"):
+        s.destroys_force_wall = bool(d.get("destroys_force_wall", False))
     if hasattr(s, "ends_conditions"):
         s.ends_conditions = list(d.get("ends_conditions", []))
     s.level = int(d.get("level", 0))

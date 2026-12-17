@@ -257,6 +257,10 @@ struct ActiveTerrainEffect {
     std::vector<int>    set_terrain;
     // Major Image (SP4): the cells block line of sight (an illusory wall) but not movement.
     bool                blocks_sight{false};
+    // Wall of Force (Tier 6): an invisible force wall. Its cells block every kind of movement
+    // (phasing and burrowing too) and line of effect (attacks, spells, auras: hasLineOfSight), but
+    // not sight (hasClearSight / canSee). Dispel Magic ignores it; Disintegrate removes it.
+    bool                force_wall{false};
 
     [[nodiscard]] bool overridesTerrain() const noexcept { return sets_wall || !set_terrain.empty(); }
 };
@@ -740,8 +744,13 @@ public:
     // Bresenham ray from the centre of the `from` agent to the centre of
     // the `to` agent.  Returns false if any intermediate cell is in
     // disallowed_ (i.e. is a wall/obstacle).
+    // This is line of EFFECT too: a Wall of Force (invisible) blocks it. Use hasClearSight where
+    // only seeing matters (canSee, fog, "a space you can see" for a teleport).
     [[nodiscard]] bool hasLineOfSight(Cell from, int fromSize,
                                       Cell to,   int toSize) const noexcept;
+    // Line of sight alone: as hasLineOfSight, but a Wall of Force does not block it.
+    [[nodiscard]] bool hasClearSight(Cell from, int fromSize,
+                                     Cell to,   int toSize) const noexcept;
 
     // All single cells within `rangeFt` feet (Chebyshev, measured from the
     // nearest edge of the attacker's footprint) that have line-of-sight.
@@ -893,6 +902,19 @@ public:
     // A cell walls block for sight or movement: auto-detected (and not opened by a terrain-shaping
     // effect) or painted Wall terrain.
     [[nodiscard]] bool isWallCell(Cell c) const noexcept;
+
+    // Wall of Force (Tier 6). Places a force_wall terrain effect over `cells` (off-grid cells are
+    // dropped). Returns the id, or -1 when no cell is on the grid. The wall changes no terrain; it
+    // ends like any terrain effect (duration, concentration teardown, removeTerrainEffect).
+    int placeForceWall(std::string name, std::vector<Cell> cells, int turns_remaining,
+                       int source_agent_idx, int spell_idx = -1, int cast_level = 0,
+                       bool requires_concentration = false);
+    // True if a Wall of Force stands on the cell.
+    [[nodiscard]] bool isForceWall(Cell c) const noexcept;
+    // True if any cell of the footprint is a Wall of Force cell.
+    [[nodiscard]] bool forceWallBlocks(Cell origin, int size) const noexcept;
+    // The id of the Wall of Force effect on the cell, or -1.
+    [[nodiscard]] int forceWallAt(Cell c) const noexcept;
 
     // Re-point an anchored terrain effect's footprint (moving emanation follows the caster).
     void setTerrainEffectCells(int effect_id, std::vector<Cell> cells) noexcept;
@@ -1153,6 +1175,9 @@ private:
     // discrete lifecycle events (place / tick-expire / remove / clear), never inside updateTerrain.
     void applyWallOverride(ActiveTerrainEffect& e);
     void restoreWallOverride(const ActiveTerrainEffect& e) noexcept;
+    // Shared ray for hasLineOfSight (force walls block) / hasClearSight (they don't).
+    [[nodiscard]] bool lineClear(Cell from, int fromSize, Cell to, int toSize,
+                                 bool force_blocks) const noexcept;
 
     // True iff an agent of `size` placed at `origin` lies entirely within the grid.
     [[nodiscard]] bool inBounds(Cell origin, int size) const noexcept;
@@ -1199,6 +1224,7 @@ private:
     std::vector<TerrainDifficulty>   tempTerrainDiff_;
     std::vector<uint8_t>             openedWall_;  // per cell: a terrain-shaping effect painted it open (overrides disallowed_)
     std::vector<uint8_t>             sightBlock_;  // per cell: an illusory wall (Major Image) blocks line of sight  // pre-computed overlay per cell (default Normal)
+    std::vector<uint8_t>             forceBlock_;  // per cell: a Wall of Force blocks movement + line of effect, not sight
     int nextEffectId_{0};  // monotonically increasing terrain effect id generator
 
     // Dynamic light effects (spells, DM-placed lights, etc.)

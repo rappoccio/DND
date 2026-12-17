@@ -293,7 +293,13 @@ void bindBattleMap(py::module_& m) {
              py::arg("from_origin"), py::arg("from_size"),
              py::arg("to_origin"),   py::arg("to_size"),
              "Bresenham ray from centre of 'from' agent to centre of 'to' agent.\n"
-             "Returns False if any intermediate cell is a wall/obstacle.")
+             "Returns False if any intermediate cell is a wall/obstacle. It is line of effect\n"
+             "too: a Wall of Force blocks it (use has_clear_sight for sight alone).")
+        .def("has_clear_sight",
+             &BattleMap::hasClearSight,
+             py::arg("from_origin"), py::arg("from_size"),
+             py::arg("to_origin"),   py::arg("to_size"),
+             "As has_line_of_sight, but an (invisible) Wall of Force does not block it.")
 
         .def("filter_spell_cells",
              &BattleMap::filterSpellCells,
@@ -474,6 +480,16 @@ void bindBattleMap(py::module_& m) {
              "set_terrain entry (TerrainType as int; empty list = no paint) and/or, with\n"
              "blocks_sight, blocking line of sight over its cells. Restored when it ends.\n"
              "Returns the effect id, or -1 if no cell is on the grid.")
+        .def("place_force_wall", &BattleMap::placeForceWall,
+             py::arg("name"), py::arg("cells"), py::arg("turns_remaining"),
+             py::arg("source_agent_idx"), py::arg("spell_idx") = -1, py::arg("cast_level") = 0,
+             py::arg("requires_concentration") = false,
+             "Wall of Force: place an invisible force wall over cells (blocks movement and line of\n"
+             "effect, not sight). Returns the effect id, or -1 if no cell is on the grid.")
+        .def("is_force_wall", &BattleMap::isForceWall, py::arg("cell"),
+             "True if a Wall of Force stands on the cell.")
+        .def("force_wall_at", &BattleMap::forceWallAt, py::arg("cell"),
+             "The id of the Wall of Force effect on the cell, or -1.")
         .def("is_wall_cell", &BattleMap::isWallCell, py::arg("cell"),
              "True if the cell is a wall: auto-detected (and not opened by Passwall/Move Earth)\n"
              "or Wall terrain.")

@@ -468,6 +468,9 @@ bool CombatEngine::isValidTeleportDestination(const BattleMap& bm, int col, int 
     const CellSet& disallowed = bm.disallowedCells();
     if (disallowed.count(destination))
         return false;
+    // Wall of Force: a teleport crosses it but can't end inside it.
+    if (bm.isForceWall(destination))
+        return false;
 
     return true;
 }
