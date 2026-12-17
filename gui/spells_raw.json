@@ -11603,7 +11603,7 @@
     "range_text": "",
     "range": 0,
     "ritual": false,
-    "casting_time": "hour",
+    "casting_time": "action",
     "reaction_condition": null,
     "verbal": false,
     "somatic": false,

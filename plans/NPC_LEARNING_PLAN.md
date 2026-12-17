@@ -1399,6 +1399,15 @@ Record-only: no die changes, golden unchanged.
   analysis of the records first (E19's separate plan), then this retrain, then Step 7.
   **Amended 2026-12-16:** Step 6b now comes first. It changes what the scripts do, so the
   retrain uses the batch re-recorded after 6b, not `bc_l4macro_6k_b7c`.
+  **Amended 2026-12-16 (user):** before the retrain, `spell_features` (`gui/ml/features.py`)
+  gets what it needs to tell spells apart by effect:
+  - flags for the main conditions a spell applies: Paralyzed, Stunned, Incapacitated,
+    Restrained, Frightened, Prone, Charmed, Banished;
+  - a "can kill this target outright" feature, comparing `instant_kill_threshold` with the
+    target's current HP.
+  Without them, Power Word Kill reads as a plain 12d12 single-target spell, and Hold Person as
+  a no-damage concentration save. The feature width changes, so older checkpoints don't load.
+  The retrain was going to happen anyway.
 
 ### Step 6b — Adjustment of scripted actions before Reinforcement learning (added 2026-12-16; draft, not frozen)
 Why: an audit of 20 random fights from `bc_l4macro_6k_b7c` showed that the scripted behaviour,
@@ -1442,11 +1451,150 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   only the ones 6b.2's groups use.
 - **6b.4 Re-record and hand off.** Re-record the 6000-episode batch with the same command and
   seed, re-run the audit, then retrain and re-gate Step 6 on it and go on to Step 7.
-- **Open for the user (before freezing 6b):** how ambitious the PC spell selection should be
-  (a scored pick per spell, or a per-class priority list); how groups are defined (hand-written
-  templates or tags in `DND2024_MonsterStats.json`); 6b.3's scope.
+- **6b.5 Data-driven spell values (added 2026-12-16, user).** Estimate the worth of each spell
+  or ability in context from the 6b.4 batch, re-tune the 6b.1 bonuses from those numbers once,
+  then re-record. This replaces hand-written weights with measured ones.
+  - Raw win rate per spell is confounded: Power Word Kill only exists at PC level 17+, and
+    spells are cast more in some situations than others. The 6b.1 weighted draw makes each
+    choice random with a known probability. Weighting each outcome by the inverse of that
+    probability then gives an unbiased value per choice: the reward that follows each decision
+    (the Step 7 reward: the end result plus the HP-share term), compared within the same
+    decision context (PC level, slot level, target HP vs. kill threshold, enemies in reach).
+  - Output: a table of value by spell × context bin, with confidence intervals, e.g. "a 9th-level
+    slot vs. a target over 100 HP: Hold Person vs. Power Word Kill". Then the new bonuses.
+  - The engine has no way to clone a fight's state, so forking a fight to try each choice
+    isn't available without engine work. It isn't planned.
+- **Decided 2026-12-16 (user):**
+  - *6b.2 groups:* roughly 12–20 hand-written templates keyed on the existing `meta.type` and
+    subtype (e.g. `Fiend (Devil)`, `Undead`, `Dragon`) and CR. Each template has a leader rule
+    and a minion filter, and fills up to the XP budget. No new tags in
+    `DND2024_MonsterStats.json`. The file has no terrain field, so "beasts of one terrain"
+    becomes beasts by type.
+  - *6b.3 scope:* all 13 dragons (they reuse the existing `Breath*` pattern) plus whichever
+    CR ≥ 10 leaders the 6b.2 templates use. The rest of the 34 are deferred.
+  - *6b.1 approach (2026-12-16, user):* level-banded preferred spells per subclass, applied as
+    a **strong bonus, not an absolute priority**. We want some randomness.
+- **6b.1 investigation (2026-12-16).** Measured on `bc_l4macro_6k_b7c`, real PCs only:
+
+  | PC level | casts of 4th–5th-level spells | casts of 6th–9th-level spells | casts at a 6th+ slot |
+  |---|---|---|---|
+  | 13–16 | 6 | 90 | 386 |
+  | 17–20 | 9 | 233 | 915 |
+
+  High slots go mostly into upcasting low-level spells. The top casts at 17–20 are Healing
+  Word, Eldritch Blast, Fireball, Call Lightning, Hex, Hold Person and Command. Causes:
+  - The high-level spells **are** on the sheets (`party_gen` fills ranked lists from the top
+    level down). A level-17 Draconic Sorcerer has Meteor Swarm, Disintegrate and Finger of Death.
+  - The current signatures are all 1st–3rd level. The engine never reads `signature_spells`.
+    Signatures only come first on the sheet, and the planners keep the first spell on a tie.
+  - The Blast planner ranks by enemies caught, then damage, so Fireball (upcast or not) keeps
+    winning. Nothing asks whether a spell is a good use of a high slot.
+  - Some pool spells aren't wired at all, in `spells.json` or in code, and would do nothing if
+    cast: Wall of Force, Confusion, Slow, Stinking Cloud, Compulsion, Guardian of Faith, Aura of
+    Life, and Antimagic Field (deferred). They are left out of the table below. Wall of Force is
+    to be implemented (user, 2026-12-16; `plans/SPELL_IMPLEMENTATION_PLAN.md` Tier 6). Once it
+    is, it goes into the Wizard bands at 9. Holy Aura, Globe of Invulnerability, Time Stop and
+    Arcane Hand are wired in code or as summons, and could still be added at review. `Radiance of the Dawn` (a Light Domain signature) is a Channel Divinity,
+    not in `spells.json`, and stays a feature.
+- **6b.1 design (draft for review).**
+  - `pc_templates.json`: `signatures.spells` becomes a band map, e.g.
+    `{"1": [...], "5": [...], "9": [...]}`. Cantrip signatures (Blade Ward, …) stay as they are.
+    `party_gen` puts every band's spells at or below the PC's level on the sheet first, as now.
+    The record keeps `signature_spells` (the current band) for the engine to read.
+  - Engine, Level 4: the current band's spells get a strong score bonus. This bonus applies to
+    choosing the kind (so a preferred control spell can beat a Blast turn) as well as to
+    choosing the spell within it. The pick is a seeded weighted draw over the scored candidates
+    instead of an argmax, so the preferred spell usually wins but not always. The bonus size
+    and draw temperature are config values in `npc_automation_config.json`. Lower bands' spells
+    are scored normally.
+  - Each decision records every candidate's draw probability, as a new decisions/segments
+    column, so 6b.5 can weight outcomes by it. The candidates are kept too, not only the pick.
+  - The determinism golden is regenerated on purpose, as in S10.
+  - *Measure:* the table above, before and after, plus `audit_sample.py`.
+- **6b.1 preferred spells by level band (DRAFT, for the user to review).** Bands are class
+  levels. A spell in a band is cast at its own level or upcast. "—" = no new pick, so the band
+  above carries on.
+
+  *Full casters* (bands unlock spell levels: 1→1st–2nd, 5→3rd, 7→4th, 9→5th, 11→6th, 13→7th,
+  15→8th, 17→9th):
+
+  | Subclass | 1 | 5 | 7 | 9 | 11 | 13 | 15 | 17 |
+  |---|---|---|---|---|---|---|---|---|
+  | Bard.Dance | Dissonant Whispers, Healing Word | Hypnotic Pattern, Mass Healing Word | Polymorph | Hold Monster, Mass Cure Wounds | Irresistible Dance | Forcecage, Power Word Fortify | Power Word Stun | Power Word Kill, Power Word Heal |
+  | Bard.Glamour | Command, Healing Word, Charm Person | Mass Healing Word, Hypnotic Pattern | Greater Invisibility | Mass Cure Wounds, Hold Monster | Mass Suggestion, Eyebite | Power Word Fortify, Forcecage | Dominate Monster, Power Word Stun | Power Word Heal |
+  | Bard.Lore | Dissonant Whispers, Hideous Laughter | Hypnotic Pattern | Polymorph | Hold Monster, Synaptic Static | Eyebite, Mass Suggestion | Forcecage | Power Word Stun | Power Word Kill |
+  | Bard.Valor | Cloud of Daggers, Hold Person | Fear | Greater Invisibility | Hold Monster | Irresistible Dance | Forcecage, Prismatic Spray | Power Word Stun | Power Word Kill |
+  | Cleric.LifeDomain | Healing Word, Bless, Cure Wounds | Mass Healing Word, Spirit Guardians | Aura of Life, Death Ward | Mass Cure Wounds | Heal | Power Word Fortify | Holy Aura | Mass Heal, Power Word Heal |
+  | Cleric.LightDomain | Guiding Bolt, Scorching Ray, | Fireball, Spirit Guardians | Wall of Fire | Flame Strike | Blade Barrier | Fire Storm | Sunburst | — |
+  | Cleric.TrickeryDomain | Command, Charm Person | Hypnotic Pattern, Spirit Guardians | Confusion | Dominate Person | Harm, Blade Barrier | Divine Word | Earthquake | Mass Heal |
+  | Cleric.WarDomain | Guiding Bolt, Spiritual Weapon | Spirit Guardians | Fure Sguekd | Hold Monster, Steel Wind Strike | Harm | Fire Storm | — | Mass Heal |
+  | Cleric.GraveDomain | Healing Word, Inflict Wounds | Vampiric Touch | Blight | Contagion | Heal, Harm | Power Word Fortify, Divine Word | Sunburst | Mass Heal, Power Word Heal |
+  | Druid.CircleOfMoon | Moonbeam, Healing Word | Call Lightning | Ice Storm | Insect Plague | Sunbeam, Heal | Fire Storm, Reverse Gravity | Earthquake | Storm of Vengeance |
+  | Druid.CircleOfLand | Entangle, Spike Growth | Sleet Storm | Ice Storm, Blight | Insect Plague | Wall of Thorns | Reverse Gravity, Fire Storm | Earthquake | Storm of Vengeance |
+  | Druid.CircleOfSea | Thunderwave, Shatter | Call Lightning | Ice Storm | Hold Monster, Conjure Elemental | Sunbeam | Fire Storm | Sunburst, Incendiary Cloud | Storm of Vengeance |
+  | Druid.CircleOfStars | Healing Word, Guiding Bolt | Mass Healing Word, Call Lightning | Blight | Mass Cure Wounds | Heal, Sunbeam | Reverse Gravity, Fire Storm | Sunburst | Storm of Vengeance |
+  | Sorcerer.Draconic | Chromatic Orb, Command | Fear, Fireball | Vitriolic Sphere, Wall of Fire | Summon Dragon | Chain Lightning, Disintegrate | Delayed Blast Fireball, Finger of Death | Incendiary Cloud | Meteor Swarm |
+  | Sorcerer.WildMagic | Scorching Ray, Shatter | Fireball | Ice Storm | Cone of Cold | Chain Lightning, Circle of Death | Delayed Blast Fireball | Incendiary Cloud | Meteor Swarm |
+  | Sorcerer.Aberrant | Dissonant Whispers, Mind Sliver | Hunger of Hadar | Black Tentacles, Summon Aberration | Hold Monster | Eyebite | Reverse Gravity | Power Word Stun | Power Word Kill |
+  | Sorcerer.Clockwork | Aid, Chromatic Orb | Haste | Summon Construct | Hold Monster | Eyebite | Reverse Gravity | Power Word Stun | Power Word Kill |
+  | Wizard.Abjurer | Shield, Hold Person (+ Counterspell at 5) | Hypnotic Pattern | Black Tentacles, Banishment | Hold Monster | Flesh to Stone | Forcecage | Maze, Power Word Stun | Weird, Power Word Kill |
+  | Wizard.Diviner | Hold Person, Chromatic Orb | Hypnotic Pattern | Black Tentacles | Hold Monster | Eyebite | Forcecage | Power Word Stun, Maze | Weird, Power Word Kill |
+  | Wizard.Evoker | Scorching Ray, Chromatic Orb | Fireball | Vitriolic Sphere | Cone of Cold | Chain Lightning, Disintegrate, Freezing Sphere | Delayed Blast Fireball, Finger of Death | Incendiary Cloud, Sunburst | Meteor Swarm, Power Word Kill |
+
+
+
+  *Pact casters* (1→1st–2nd, 5→3rd, 7→4th, 9→5th; Mystic Arcanum is not in the build pools,
+  so nothing above 9):
+
+  | Subclass | 1 | 5 | 7 | 9 |
+  |---|---|---|---|---|
+  | Warlock.Fiend | Burning Hands, Hex, Command | Fireball | Wall of Fire | Hold Monster |
+  | Warlock.Archfey | Faerie Fire, Hold Person | Hypnotic Pattern | Banishment | Hold Monster, Dominate Person |
+  | Warlock.GreatOldOne | Dissonant Whispers, Hideous Laughter | Hunger of Hadar | Banishment | Hold Monster |
+  | Warlock.Celestial | Cure Wounds, Guiding Bolt | Hunger of Hadar | Blight | Flame Strike (Celestial expanded list; not in the build pool, goes on the sheet as a signature) |
+
+  *Half casters* (1→1st, 5→2nd, 9→3rd, 13→4th, 17→5th):
+
+  | Subclass | 1 | 5 | 9 | 13 | 17 |
+  |---|---|---|---|---|---|
+  | Paladin.OathOfDevotion | Shield of Faith, Bless | Aid | Beacon of Hope | Banishment | — |
+  | Paladin.OathOfGlory | Divine Smite, Heroism | Shining Smite | Haste | Banishment | — |
+  | Paladin.OathOfAncients | Ensnaring Strike | Moonbeam | Plant Growth | Ice Storm | — |
+  | Paladin.OathOfVengeance | Hunter's Mark, Divine Smite | Hold Person | Haste | Banishment | Hold Monster |
+  | Ranger.BeastMaster | Hunter's Mark | Spike Growth | Conjure Animals | — | — |
+  | Ranger.FeyWanderer | Hunter's Mark, Charm Person | Summon Fey | Conjure Animals | — | — |
+  | Ranger.GloomStalker | Hunter's Mark | Spike Growth | Fear | Greater Invisibility | — |
+  | Ranger.Hunter | Hunter's Mark | Spike Growth | Conjure Animals | Conjure Woodland Beings | — |
+
+  *Third casters* (3→1st, 7→2nd, 13→3rd, 19→4th):
+
+  | Subclass | 3 | 7 | 13 | 19 |
+  |---|---|---|---|---|
+  | Fighter.EldritchKnight | Shield | Shatter | Haste, Fireball | Banishment |
+  | Rogue.ArcaneTrickster | Sleep | Hold Person | Hypnotic Pattern | Phantasmal Killer |
+
+  Check at review: Hex, Hunter's Mark, Shield, Counterspell and Summon Fey have no effect
+  fields in `spells.json`, but they work through riders, reactions and summons, so they stay.
+  Beacon of Hope, Plant Growth and Conjure Animals need a check that the planners use them.
+- **Open for the user (before freezing 6b):** review the 6b.1 tables and design above.
 
 ### Step 7 — Reinforcement learning (PPO)
+- **Amended 2026-12-16 (user): an arms race.** This replaces "`pc_mode=Heuristic` first"
+  below. Expect several rounds.
+  - Round 0: both sides on Level 4, as tuned by 6b and 6b.5.
+  - Round 1: train the **PCs** (PPO) against Level-4 NPCs until the paired eval levels off.
+  - Round 2: train the **NPCs** against the frozen Round-1 PC policy (plus Level 4 in the pool,
+    so they don't overfit to one opponent).
+  - Then alternate, PCs then NPCs, each against the other side's latest policy and a pool of
+    past snapshots. This is the existing SelfPlay machinery, with the PC side going first.
+  - Stop when a round no longer moves the paired win-rate difference beyond its CI.
+  - Every snapshot is kept, so any round's policies can be played or evaluated later.
+  - To settle before Round 1: where the PC policy starts. Option one is BC on PC-side Level-4
+    decisions, which needs the recorder to write PC-side features (today `decisions` /
+    `features` hold the NPC side only). Option two is `--pc-init` from the NPC BC weights.
+    Check which works.
+  - PC spell choice (e.g. Power Word Kill vs. Hold Person) is learned in the PC rounds. Until
+    then it is set by the 6b.1 / 6b.5 bonuses.
 - Start from the Step 6 weights. Reward: +1 win / −1 loss / 0 draw, plus a small
   HP-weighted damage-dealt-minus-taken term per round. Team reward is shared across the
   NPC side.
