@@ -248,6 +248,8 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     // Bane — the mirror: a baned creature subtracts a fresh 1d4 from every attack roll. Kept
     // as its own piece on the to-hit line, and stacks with Bless if both are somehow active.
     int bane_d4  = attacker.baned ? roll(4) : 0;
+    // Synaptic Static (T7.1): a fresh 1d6 off every attack roll.
+    int static_d6 = attacker.synaptic_static ? roll(6) : 0;
     // Blade Ward — the TARGET's ward: the attacker subtracts a fresh 1d4 from the roll.
     int ward_d4  = target_blade_warded ? roll(4) : 0;
     r.target_ac    = target_ac;
@@ -323,7 +325,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
 
     r.critical   = (r.d20 >= attacker.crit_threshold);
     r.fumble     = (r.d20 == 1);
-    r.total_roll = r.d20 + r.attack_mod - (2 * exhaustion_level) + roll_bonus + bless_d4 - bane_d4 - ward_d4;
+    r.total_roll = r.d20 + r.attack_mod - (2 * exhaustion_level) + roll_bonus + bless_d4 - bane_d4 - static_d6 - ward_d4;
     r.hit        = r.critical || (!r.fumble && r.total_roll >= target_ac);
 
     // Always surface the full to-hit math on one line: the natural d20 (with the adv/dis dice
@@ -333,6 +335,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     if (roll_bonus)       extra += std::format(" {:+}(bonus)", roll_bonus);
     if (bless_d4)         extra += std::format(" {:+}(bless)", bless_d4);
     if (bane_d4)          extra += std::format(" {:+}(bane)", -bane_d4);
+    if (static_d6)        extra += std::format(" {:+}(synaptic static)", -static_d6);
     if (ward_d4)          extra += std::format(" {:+}(blade ward)", -ward_d4);
     if (exhaustion_level) extra += std::format(" {:+}(exhaustion)", -2 * exhaustion_level);
     const char* outcome = r.critical ? "CRITICAL HIT"
@@ -348,6 +351,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
         rec_roll.modifier("Bardic Inspiration", roll_bonus);
         rec_roll.modifier("Bless", bless_d4);
         rec_roll.modifier("Bane", -bane_d4);
+        rec_roll.modifier("Synaptic Static", -static_d6);
         rec_roll.modifier("Blade Ward", -ward_d4);
         rec_roll.modifier("Exhaustion", -2 * exhaustion_level);
     }
@@ -2996,6 +3000,13 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         dis = true;
         ctx_.rec_->advSource(-1, "attacker is poisoned");
         log_("Disadvantage: attacker is poisoned");
+    }
+
+    // Power Word Pain (T7.1): Disadvantage on every D20 Test bar CON saves.
+    if (atk_cond.pained) {
+        dis = true;
+        ctx_.rec_->advSource(-1, "attacker is in pain (Power Word Pain)");
+        log_("Disadvantage: attacker is in pain (Power Word Pain)");
     }
 
     // Wild Heart L14 Lion — Disadvantage aura. An enemy within 5 ft of a Lion-raging Barbarian has

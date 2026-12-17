@@ -54,7 +54,7 @@ PLACEMENT_KEYS = ("encounter", "page", "z", SHEET_TAG, WHOLE_TAG)
 # ``stats`` keys that are play state: HP, buffs and their bookkeeping, per-rest uses.
 PLAY_STATS = (
     "hp_cur", "temp_hp", "available_hit_points",
-    "blessed", "baned", "hasted", "haste_speed_bonus", "haste_action_available",
+    "blessed", "baned", "synaptic_static", "hasted", "haste_speed_bonus", "haste_action_available",
     "aid_hp_bonus", "longstrider_bonus", "expeditious_retreat", "attackers_disadvantage",
     "blade_warded", "has_foresight", "barkskin_ac_bonus", "enfeebled", "size_damage_dice",
     "mind_blank_psychic_saved", "regenerate_saved", "divine_intervention_lock",

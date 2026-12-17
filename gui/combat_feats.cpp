@@ -1069,7 +1069,14 @@ int CombatEngine::checkBonus(BattleMap& bm, int idx) noexcept
         log_("{}: Knowledge from a Past Life +{} to the same roll", agentName(bm, idx), ctx_.past_life_d6_);
         return ctx_.last_check_.strengthen + ctx_.past_life_d6_;
     }
-    const int s = consumeStrengthenBonus(bm, idx);
+    int s = consumeStrengthenBonus(bm, idx);
+    // Synaptic Static (T7.1): a fresh 1d6 off the check. Kept with the strengthen bonus, so a
+    // Past Life replay of the same roll carries the same penalty.
+    if (bm.getAgentStats(idx).synaptic_static) {
+        const int static_d6 = roll(6);
+        s -= static_d6;
+        log_("Synaptic Static: -{} to {}'s check", static_d6, agentName(bm, idx));
+    }
     if (!ctx_.check_replaying_ && ctx_.last_check_.idx == idx) ctx_.last_check_.strengthen = s;
     return s;
 }

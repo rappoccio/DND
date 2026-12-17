@@ -429,6 +429,7 @@ void bindTypes(py::module_& m) {
         .def_readwrite("save_advantage_mask", &Agent::Stats::save_advantage_mask)
         .def_readwrite("blessed", &Agent::Stats::blessed)   // Bless: +1d4 to attacks & saves
         .def_readwrite("baned", &Agent::Stats::baned)       // Bane:  -1d4 to attacks & saves
+        .def_readwrite("synaptic_static", &Agent::Stats::synaptic_static)  // -1d6 attacks/checks/concentration
         .def_readwrite("blade_warded", &Agent::Stats::blade_warded)  // Blade Ward: attackers -1d4
         // Haste (Phase 2): +2 AC, Adv on DEX saves, doubled Speed, one extra limited action/turn.
         .def_readwrite("hasted", &Agent::Stats::hasted)
@@ -1112,6 +1113,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("charmed",       &Agent::Conditions::charmed)
         .def_readwrite("charmed_by",    &Agent::Conditions::charmed_by,
              "Index of the creature that Charmed this one (-1 = none). Used by Mantle of Majesty.")
+        .def_readwrite("pained",        &Agent::Conditions::pained,
+             "Power Word Pain (T7.1): Charmed, Speed at most 10 ft, Disadvantage on D20 Tests other\n"
+             "than CON saves, and a CON save before casting a spell.")
         .def_readwrite("frightened",    &Agent::Conditions::frightened)
         .def_readwrite("slipped_this_turn", &Agent::Conditions::slipped_this_turn)
         .def_readwrite("restrained",    &Agent::Conditions::restrained)
@@ -2338,6 +2342,16 @@ void bindTypes(py::module_& m) {
              "dome ring with SpellAction.force_dome) that blocks movement and line of effect, not sight.")
         .def_readwrite("destroys_force_wall", &Spell::destroys_force_wall,
              "Disintegrate: cast at a Wall of Force cell with no target, it destroys that wall.")
+        .def_readwrite("min_target_int", &Spell::min_target_int,
+             "T7.1: a target with an Intelligence score below this is unaffected (Psychic Scream: 3).\n"
+             "0 = no gate.")
+        .def_readwrite("requires_hearing", &Spell::requires_hearing,
+             "T7.1: a Deafened target is unaffected (Wail of the Banshee).")
+        .def_readwrite("burst_radius_ft", &Spell::burst_radius_ft,
+             "T7.1 Detonate: every other creature within this many feet of the target saves\n"
+             "(burst_save_ability) against the spell's damage, half on a success. 0 = no burst.")
+        .def_readwrite("burst_save_ability", &Spell::burst_save_ability,
+             "T7.1 Detonate: the burst's saving throw ability.")
         .def_readwrite("ends_conditions", &Spell::ends_conditions,
              "Restorative Heal: condition names ended on each healed target (e.g. Power\n"
              "Word Heal ends Charmed/Frightened/Paralyzed/Poisoned/Stunned).")
@@ -2523,6 +2537,9 @@ void bindTypes(py::module_& m) {
              "IDs of light effects placed by this spell (for Python render cache).")
         .def_readonly("cast_as_bonus_action",       &SpellResult::cast_as_bonus_action,
              "Metamagic Quickened: this cast was made as a Bonus Action.")
+        .def_readonly("wasted_by_pain",             &SpellResult::wasted_by_pain,
+             "Power Word Pain: the Pained caster failed its CON save; the spell and its action are\n"
+             "wasted, the slot is not.")
         .def("__repr__", [](const SpellResult& r){
             if (!r.valid) return std::string("<SpellResult invalid>");
             return "<SpellResult '" + r.spell_name + "' "

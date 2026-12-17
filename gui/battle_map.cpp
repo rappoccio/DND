@@ -1059,8 +1059,10 @@ void BattleMap::applyDash(int idx) noexcept
     const Agent::Stats& st = pa.agent->getStats();
     // Charger (2024, ADDRESSING_OPEN_ITEMS.md D9) — Improved Dash: 10 ft more Speed, walk and fly.
     const int charger = st.hasFeat("Charger") ? 10 : 0;
-    pa.agent->addMovement(st.speed_walk + charger, st.speed_fly + (st.speed_fly > 0 ? charger : 0),
-                          st.speed_swim, st.speed_burrow);
+    // Power Word Pain (T7.1): Speed is at most 10 ft, so a Dash adds at most 10 ft.
+    const auto cap = [&](int ft) { return pa.agent->getConditions().pained ? std::min(ft, 10) : ft; };
+    pa.agent->addMovement(cap(st.speed_walk + charger), cap(st.speed_fly + (st.speed_fly > 0 ? charger : 0)),
+                          cap(st.speed_swim), cap(st.speed_burrow));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

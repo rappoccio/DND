@@ -521,6 +521,9 @@ test_scripts = [
     # of Stone (sets_wall solid terrain).
     "test_spells_tier2.py",
     "test_spell_wall_of_force.py",
+    # Spell Tiers 6–7 T7.1: Synaptic Static, Psychic Scream, Wail of the Banshee, Detonate,
+    # Power Word Pain (Pained: Charmed, Speed 10, Disadvantage bar CON saves, CON save to cast).
+    "test_spells_t7_1.py",
 
     # Dispel Magic (SPELLS_TO_WIRE Phase 4: auto-end level<=slot, else DC 10+level check; clears concentration)
     "test_dispel_magic.py",

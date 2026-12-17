@@ -538,6 +538,14 @@ public:
     void restoreMovementAfterIncapacitation(BattleMap& bm, int idx) noexcept;
     void applyStunned(BattleMap& bm, int idx) noexcept;
     void applyCharmed(BattleMap& bm, int idx) noexcept;
+    // Can't be Charmed: a stat-block immunity, Beguiling Defenses (Archfey L10) or Mind Blank.
+    // Logs the reason. Power Word Pain's rider (T7.1) is refused on this, not just the flag.
+    [[nodiscard]] bool charmImmune(const BattleMap& bm, int idx) const noexcept;
+    // Power Word Pain (T7.1): Disadvantage on this creature's ability checks (a D20 Test).
+    [[nodiscard]] bool checkDisadvantage(const BattleMap& bm, int idx) const noexcept;
+    // An ability check's d20 for a site that rolled a plain d20 (or d20TestFor with Advantage when
+    // `adv`): unchanged unless the creature is Pained, when it rolls with Disadvantage.
+    int checkRoll(const BattleMap& bm, int idx, bool adv = false);
     void dropAgentWeapons(BattleMap& bm, int idx) noexcept;
     void applyFrightened(BattleMap& bm, int idx) noexcept;
     // Knock a creature Prone (flag only; Prone lasts until it stands). Records condition_on in the

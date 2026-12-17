@@ -87,14 +87,16 @@ ShoveResult CombatEngine::executeShove(BattleMap& bm, const ShoveAction& action)
     // Halfling Luck; Goliath Large Form: Advantage on Strength checks.
     // The check is recorded so a Reborn can re-evaluate it with Past Life (D10).
     beginCheck(action.attacker_idx);
-    int attacker_d20 = checkD20(d20TestFor(bm, action.attacker_idx, attacker_stats.inLargeForm()));
+    int attacker_d20 = checkD20(d20TestFor(bm, action.attacker_idx, attacker_stats.inLargeForm(),
+                                                 checkDisadvantage(bm, action.attacker_idx)));
     int attacker_total = attacker_d20 + attacker_str_mod + attacker_prof
                        + checkBonus(bm, action.attacker_idx);
 
     // Roll defender: max(Athletics, Acrobatics) = max(STR, DEX) + d20
     int target_str_mod = (target.agent->getStats().str - 10) / 2;
     int target_dex_mod = (target.agent->getStats().dex - 10) / 2;
-    int target_d20 = checkContestD20(action.target_idx, d20TestFor(bm, action.target_idx));
+    int target_d20 = checkContestD20(action.target_idx,
+                                     d20TestFor(bm, action.target_idx, false, checkDisadvantage(bm, action.target_idx)));
     int target_athletic = target_d20 + target_str_mod;
     int target_acrobatic = target_d20 + target_dex_mod;
     int defender_total = std::max(target_athletic, target_acrobatic);
@@ -177,7 +179,7 @@ PickLockResult CombatEngine::attemptPickLock(BattleMap& bm, int agent_idx, int d
     const Agent::Stats st = getAgentStats(bm, agent_idx);
     int bonus = st.sleightOfHand();
     beginCheck(agent_idx);
-    int d20 = checkD20(roll(20));
+    int d20 = checkD20(checkRoll(bm, agent_idx));
 
     result.valid   = true;
     result.roll    = d20;
@@ -245,7 +247,7 @@ BreakDoorResult CombatEngine::attemptBreakDoor(BattleMap& bm, int agent_idx, int
     const Agent::Stats st = getAgentStats(bm, agent_idx);
     int bonus = st.athletics();
     beginCheck(agent_idx);
-    int d20 = checkD20(st.inLargeForm() ? d20TestFor(bm, agent_idx, true) : roll(20));   // Large Form: Advantage
+    int d20 = checkD20(checkRoll(bm, agent_idx, st.inLargeForm()));   // Large Form: Advantage
 
     result.valid   = true;
     result.roll    = d20;
@@ -463,7 +465,7 @@ ChestCheckResult CombatEngine::attemptPickChestLock(BattleMap& bm, int agent_idx
     const Agent::Stats st = getAgentStats(bm, agent_idx);
     r.valid   = true;
     beginCheck(agent_idx);
-    r.roll    = checkD20(roll(20));
+    r.roll    = checkD20(checkRoll(bm, agent_idx));
     r.total   = r.roll + st.sleightOfHand() + checkBonus(bm, agent_idx);
     r.success = r.total >= r.dc;
     endCheck(r.success);
@@ -493,7 +495,7 @@ ChestCheckResult CombatEngine::attemptBreakChest(BattleMap& bm, int agent_idx, i
     const Agent::Stats st = getAgentStats(bm, agent_idx);
     r.valid   = true;
     beginCheck(agent_idx);
-    r.roll    = checkD20(st.inLargeForm() ? d20TestFor(bm, agent_idx, true) : roll(20));   // Large Form: Advantage
+    r.roll    = checkD20(checkRoll(bm, agent_idx, st.inLargeForm()));   // Large Form: Advantage
     r.total   = r.roll + st.athletics() + checkBonus(bm, agent_idx);
     r.success = r.total >= r.dc;
     endCheck(r.success);
@@ -521,7 +523,7 @@ ChestCheckResult CombatEngine::attemptFindChestTrap(BattleMap& bm, int agent_idx
     if (st.intel < 10 && (st.intel - 10) % 2 != 0) --investigation;
     r.valid = true;
     beginCheck(agent_idx);
-    r.roll  = checkD20(roll(20));
+    r.roll  = checkD20(checkRoll(bm, agent_idx));
     r.total = r.roll + std::max(perception, investigation) + checkBonus(bm, agent_idx);
     r.dc    = trap.detect_dc;
     // Only a live, unfound trap makes this a check that can fail (no trap: nothing to find).
@@ -559,7 +561,7 @@ ChestCheckResult CombatEngine::attemptDisarmChestTrap(BattleMap& bm, int agent_i
     const Agent::Stats st = getAgentStats(bm, agent_idx);
     r.valid   = true;
     beginCheck(agent_idx);
-    r.roll    = checkD20(roll(20));
+    r.roll    = checkD20(checkRoll(bm, agent_idx));
     r.total   = r.roll + st.sleightOfHand() + checkBonus(bm, agent_idx);
     r.dc      = trap.disarm_dc;
     r.success = r.total >= r.dc;
@@ -613,13 +615,15 @@ GrappleResult CombatEngine::resolveGrapple(BattleMap& bm, int attacker_idx, int 
     if (contested) {
         // Halfling Luck; Goliath Large Form: Advantage on Strength checks.
         beginCheck(attacker_idx);   // recorded for Past Life (D10)
-        int attacker_d20 = checkD20(d20TestFor(bm, attacker_idx, attacker_stats.inLargeForm()));
+        int attacker_d20 = checkD20(d20TestFor(bm, attacker_idx, attacker_stats.inLargeForm(),
+                                                     checkDisadvantage(bm, attacker_idx)));
         int attacker_total = attacker_d20 + attacker_str_mod + attacker_prof
                            + checkBonus(bm, attacker_idx);
         // Defender: max(Athletics, Acrobatics) = max(STR, DEX) + the same d20.
         int target_str_mod = (target.agent->getStats().str - 10) / 2;
         int target_dex_mod = (target.agent->getStats().dex - 10) / 2;
-        int target_d20 = checkContestD20(target_idx, d20TestFor(bm, target_idx));
+        int target_d20 = checkContestD20(target_idx,
+                                         d20TestFor(bm, target_idx, false, checkDisadvantage(bm, target_idx)));
         int defender_total = std::max(target_d20 + target_str_mod, target_d20 + target_dex_mod);
         result.attacker_roll = attacker_total;
         result.defender_roll = defender_total;
@@ -718,8 +722,8 @@ GrappleEscapeResult CombatEngine::executeGrappleEscape(BattleMap& bm, int agent_
     // (Large Form's Advantage on Strength checks adds nothing more).
     const bool powerful = stats.hasPowerfulBuild();
     beginCheck(agent_idx);   // recorded for Past Life (D10)
-    int str_d20 = checkD20(d20TestFor(bm, agent_idx, powerful || stats.inLargeForm()));   // Halfling Luck
-    int dex_d20 = checkD20(d20TestFor(bm, agent_idx, powerful));
+    int str_d20 = checkD20(d20TestFor(bm, agent_idx, powerful || stats.inLargeForm(), checkDisadvantage(bm, agent_idx)));   // Halfling Luck
+    int dex_d20 = checkD20(d20TestFor(bm, agent_idx, powerful, checkDisadvantage(bm, agent_idx)));
     int str_roll = str_d20 + str_mod;
     int dex_roll = dex_d20 + dex_mod;
     result.escape_roll = std::max(str_roll, dex_roll) + checkBonus(bm, agent_idx);

@@ -501,6 +501,9 @@ struct SpellResult {
     std::vector<int> terrain_effect_ids    = {};      // ids of new terrain effects placed by this spell
     std::vector<int> light_effect_ids      = {};      // ids of new light effects placed by this spell
     bool cast_as_bonus_action              = false;   // Metamagic Quickened: cast as a Bonus Action this turn
+    // Power Word Pain (T7.1, S4): the Pained caster failed its CON save, so the spell and the action
+    // are wasted (valid stays true so the caller charges the action) but no slot or use is spent.
+    bool wasted_by_pain                    = false;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

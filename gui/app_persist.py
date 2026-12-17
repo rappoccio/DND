@@ -354,6 +354,7 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
                 "save_advantage_mask": s.save_advantage_mask,
                 "blessed":            s.blessed,
                 "baned":              s.baned,
+                "synaptic_static":    s.synaptic_static,
                 "hasted":                 s.hasted,
                 "haste_speed_bonus":      s.haste_speed_bonus,
                 "haste_action_available": s.haste_action_available,

@@ -292,6 +292,13 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         }
     }
 
+    // Power Word Pain (T7.1): Disadvantage on every D20 Test bar CON saves.
+    if (caster_pa.agent->getConditions().pained) {
+        caster_dis = true;
+        ctx_.rec_->advSource(-1, "caster is in pain (Power Word Pain)");
+        log_("Disadvantage: caster is in pain (Power Word Pain)");
+    }
+
     // Grave Domain Path to the Grave: a cursed caster has Disadvantage on attack rolls.
     if (caster_pa.agent->getConditions().grave_cursed_by >= 0) {
         caster_dis = true;
@@ -413,6 +420,13 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         mod -= bane_d4;
         rec_roll.modifier("Bane", -bane_d4);
         log_("Bane: -{} to spell attack", bane_d4);
+    }
+    // Synaptic Static (T7.1): a fresh 1d6 off the spell attack roll.
+    if (caster_stats.synaptic_static) {
+        int static_d6 = roll(6);
+        mod -= static_d6;
+        rec_roll.modifier("Synaptic Static", -static_d6);
+        log_("Synaptic Static: -{} to spell attack", static_d6);
     }
     // Blade Ward — the target's ward subtracts a fresh 1d4 from the attack roll against it.
     if (agents[static_cast<std::size_t>(tgt_idx)].agent->getStats().blade_warded) {
@@ -815,7 +829,8 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action)
     SpellResult r = executeSpellBody(bm, action);
     // Time Stop (SP7): a spell of the caster's that reaches another creature ends it — a chosen target
     // (a heal or buff lands there without a target_results row) or one an area rolled against.
-    if (r.valid) {
+    // A spell lost to Power Word Pain reaches no one.
+    if (r.valid && !r.wasted_by_pain) {
         for (int t : action.target_indices) noteTimeStopTouch(bm, action.caster_idx, t);
         for (const auto& tr : r.target_results) noteTimeStopTouch(bm, action.caster_idx, tr.target_idx);
     }
@@ -1061,6 +1076,34 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     result.spell_idx   = action.spell_idx;
     result.spell_name  = sp.name;
     result.attack_type = sp.attack_type;
+
+    // Power Word Pain (T7.1, S4): a Pained caster makes a CON save before the spell takes shape.
+    // On a failure the spell and the action are wasted (valid, so the caller charges the action),
+    // the slot or use is not. Not for a Call Lightning re-bolt, which is no new cast.
+    if (caster_pa.agent->getConditions().pained && !action.rebolt) {
+        int pain_dc = 10;
+        for (const auto& ac : conditions_.all())
+            if (ac.agent_idx == action.caster_idx && ac.condition_name == "Pained")
+                pain_dc = std::max(pain_dc, ac.save_dc);
+        RecRollScope rec_pain(*ctx_.rec_, "save", action.caster_idx, -1, "Power Word Pain");   // Step 5d
+        rec_pain.ability("CON");
+        const bool adv = saveAdvantageFor(bm, action.caster_idx, SaveCon);
+        const bool dis = curseSaveDisadvantage(bm, action.caster_idx, SaveCon);
+        int d20 = d20TestFor(bm, action.caster_idx, adv, dis);
+        d20 = caster_pa.agent->getStats().applyTranceFloor(d20);
+        const int total = d20 + saveModFor(bm, action.caster_idx, SaveCon);
+        const bool ok = total >= pain_dc;
+        if (RecRoll* rr = rec_pain.get()) rr->kept = d20;
+        rec_pain.d20(total, pain_dc, ok ? "success" : "fail", false, d20 == 1);
+        log_("{} fights through the pain to cast {}: CON save {} vs DC {} — {}",
+             agentName(bm, action.caster_idx), sp.name, total, pain_dc, ok ? "SAVED" : "FAILED");
+        if (!ok) {
+            result.wasted_by_pain = true;
+            log_("{}'s {} is lost to the pain (the action is spent, the slot is not)",
+                 agentName(bm, action.caster_idx), sp.name);
+            return result;
+        }
+    }
 
     const Agent::Stats& caster_stats = caster_pa.agent->getStats();
 
@@ -1693,6 +1736,18 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             log_("{} is unaffected by {} — Globe of Invulnerability.", agentName(bm, tgt_idx), sp.name);
             continue;
         }
+        // T7.1 target gates: Psychic Scream spares a creature of INT 2 or lower, Wail of the
+        // Banshee one that can't hear.
+        if (sp.min_target_int > 0 &&
+            bm.getAgentStats(tgt_idx).intel < sp.min_target_int) {
+            log_("{} is unaffected by {} — Intelligence {} is too low.", agentName(bm, tgt_idx),
+                 sp.name, bm.getAgentStats(tgt_idx).intel);
+            continue;
+        }
+        if (sp.requires_hearing && bm.getAgentConditions(tgt_idx).deafened) {
+            log_("{} is unaffected by {} — it can't hear.", agentName(bm, tgt_idx), sp.name);
+            continue;
+        }
 
         Agent::Stats tgt_stats = bm.getAgentStats(tgt_idx);
         SpellTargetResult tr;
@@ -1872,6 +1927,21 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             }
         }
 
+        // Power Word Kill / Wail of the Banshee: a creature at or below the HP threshold dies
+        // outright — no save, no damage roll. Above it the spell resolves normally (PWK's 12d12,
+        // Wail's CON save). Reduce it to 0 here and let the post-switch knockout handler take it
+        // down; `instakilled` upgrades that to true death (no death saves) and skips the riders.
+        const bool instakill_now = sp.type == Spell::Harm && sp.instant_kill_threshold > 0 &&
+                                   tr.hp_before > 0 && tr.hp_before <= sp.instant_kill_threshold;
+        if (instakill_now) {
+            instakilled       = true;
+            tr.hit            = true;
+            tr.total_damage   = tr.hp_before;
+            tgt_stats.temp_hp = 0;
+            tgt_stats.hp_cur  = 0;
+            log_("{}: {} has {} HP (<= {}) — dies instantly", sp.name,
+                 agentName(bm, tgt_idx), tr.hp_before, sp.instant_kill_threshold);
+        } else
         // Help spells (e.g. Sanctuary) neither heal nor damage — they only apply their
         // conditions (handled after this switch). Mark a "hit" so condition application proceeds.
         if (sp.type == Spell::Help) {
@@ -2449,22 +2519,6 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 break;  // Exit the attack-type switch, not the target loop
             }
 
-            // Power Word Kill: a creature at or below the HP threshold dies outright — no
-            // damage roll. Above the threshold it takes the spell's normal damage (the 12d12
-            // Psychic rolled below). Reduce it to 0 here and let the post-switch knockout
-            // handler take it down; `instakilled` upgrades that to true death (no death saves).
-            if (sp.type == Spell::Harm && sp.instant_kill_threshold > 0 &&
-                tr.hp_before > 0 && tr.hp_before <= sp.instant_kill_threshold) {
-                instakilled       = true;
-                tr.hit            = true;
-                tr.total_damage   = tr.hp_before;
-                tgt_stats.temp_hp = 0;
-                tgt_stats.hp_cur  = 0;
-                log_("Power Word Kill: {} has {} HP (<= {}) — dies instantly",
-                     agentName(bm, tgt_idx), tr.hp_before, sp.instant_kill_threshold);
-                break;  // to the post-switch handler (hp<=0 → applyUnconscious → true death)
-            }
-
             std::vector<int> dice;
             int total = 0;
             // Empowered Spell: per-target reroll budget of CHA mod damage dice (0 = inactive).
@@ -2863,20 +2917,26 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     }
                 }
 
-                // Power Word Stun (and kin): the condition takes hold only if the target's
-                // current Hit Points are at or below the threshold. Above it, no condition
-                // lands (RAW: the target's Speed instead drops to 0 for a round — a marginal
-                // rider not modeled here; the meaningful stun/no-stun gate is what matters).
+                // Power Word Stun / Power Word Pain: the condition takes hold only if the target's
+                // Hit Points were at or below the threshold when the spell struck, before its own
+                // damage (Pain's 6d8). Above it, no condition lands (RAW Stun: Speed 0 for a round
+                // instead — a marginal rider not modeled here).
                 if (condition_applies && sp.condition_hp_threshold > 0 &&
-                    tgt_stats.hp_cur > sp.condition_hp_threshold) {
+                    tr.hp_before > sp.condition_hp_threshold) {
                     condition_applies = false;
-                    log_("{} has {} HP (> {}) — {} does not take hold",
-                         agentName(bm, tgt_idx), tgt_stats.hp_cur,
+                    log_("{} had {} HP (> {}) — {} does not take hold",
+                         agentName(bm, tgt_idx), tr.hp_before,
                          sp.condition_hp_threshold, spell_cond.condition_name);
                 }
                 // Stat-block Condition Immunity: the save/damage still resolve; the condition doesn't land.
                 if (condition_applies && conditionImmune(bm, tgt_idx, spell_cond.condition_name))
                     condition_applies = false;
+                // Power Word Pain (S4): the pain rides on Charmed, so whatever stops Charmed stops it.
+                // The damage has landed already.
+                if (condition_applies && spell_cond.condition_name == "Pained" && charmImmune(bm, tgt_idx))
+                    condition_applies = false;
+                // A creature the spell killed outright (Wail of the Banshee) takes no rider.
+                if (instakilled) condition_applies = false;
 
                 if (condition_applies) {
                     log_("[APPLY] Applying condition '{}' to {}, requires_save={}, push_ft={}",
@@ -3153,6 +3213,117 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         }
 
         result.target_results.push_back(tr);
+    }
+
+    // ── Detonate (T7.1): the burst around the target ─────────────────────────
+    // Every OTHER creature within burst_radius_ft of the spell's one target makes a save against
+    // the spell's damage, rolled once for the whole burst; half on a success, and Disadvantage on
+    // the save when the spell dropped the target to 0 HP. Total Cover (and a Wall of Force) from
+    // the target blocks it, like any area.
+    if (sp.burst_radius_ft > 0 && sp.type == Spell::Harm && !result.target_results.empty()) {
+        const SpellTargetResult primary = result.target_results.front();
+        const int ptgt = primary.target_idx;
+        const auto& live = bm.placedAgents();
+        if (ptgt >= 0 && ptgt < static_cast<int>(live.size())) {
+            const bool dropped = primary.hp_before > 0 && primary.hp_after <= 0;
+            const Cell porigin = live[static_cast<std::size_t>(ptgt)].origin;
+            const int  psize   = live[static_cast<std::size_t>(ptgt)].agent->getSize();
+            const int  burst_dc = rules::spellSaveDcFor(caster_pa, sp);
+            const SaveAbility_t bab = sp.burst_save_ability;
+            log_("{}: the burst around {} ({} ft){}", sp.name, agentName(bm, ptgt), sp.burst_radius_ft,
+                 dropped ? " — the target fell, so saves are at Disadvantage" : "");
+
+            std::vector<int>  burst_dice;
+            std::vector<int>  burst_base;
+            {
+                RecRollScope rec_bd(*ctx_.rec_, "damage", action.caster_idx, -1, sp.name);   // Step 5d
+                for (const auto& ri : sp.magic_damage_rolls)
+                    burst_base.push_back(rollSpellTypeDamage(caster_stats, ri.type, ri.num_dice,
+                                                             ri.die_size, burst_dice, true) + ri.bonus);
+            }
+            for (int i = 0; i < static_cast<int>(live.size()); ++i) {
+                if (i == ptgt) continue;
+                const PlacedAgent& opa = live[static_cast<std::size_t>(i)];
+                if (bm.isAgentRemovedFromPlay(i) || opa.agent->getConditions().dead) continue;
+                if (footprintDistance(porigin, psize, opa.origin, opa.agent->getSize()) * 5 > sp.burst_radius_ft)
+                    continue;
+                if (!bm.hasLineOfSight(porigin, psize, opa.origin, opa.agent->getSize())) continue;
+                if (sealedApart(bm, ptgt, i) ||
+                    rules::globeShields(bm, action.caster_idx, i, std::max(action.slot_level, sp.level)))
+                    continue;
+                RecActScope rec_bt(*ctx_.rec_, action.caster_idx, i);   // Step 5d: this creature
+
+                Agent::Stats os = bm.getAgentStats(i);
+                const Agent::Conditions oc = bm.getAgentConditions(i);
+                SpellTargetResult btr;
+                btr.target_idx = i;
+                btr.hp_before  = os.hp_cur;
+
+                const bool auto_fail = (oc.paralyzed || oc.stunned || oc.unconscious) &&
+                                       (bab == SaveStr || bab == SaveDex);
+                bool adv = opa.agent->hasAdvantage() || saveAdvantageFor(bm, i, bab);
+                bool dis = opa.agent->hasDisadvantage() || curseSaveDisadvantage(bm, i, bab) || dropped;
+                if (bab == SaveDex && oc.restrained) dis = true;
+                if (bab == SaveDex && !oc.incapacitated && os.hasClass(CharacterClass::Barbarian) &&
+                    os.classLevel(CharacterClass::Barbarian) >= 2)
+                    adv = true;   // Danger Sense
+                RecRollScope rec_bs(*ctx_.rec_, "save", i, action.caster_idx, sp.name);
+                rec_bs.ability(rules::saveAbbrev(bab));
+                int d20 = auto_fail ? 1 : d20TestFor(bm, i, adv, dis);
+                if (!auto_fail) {
+                    const int floored = os.applyTranceFloor(d20);
+                    if (floored != d20) ctx_.rec_->replaced(d20, floored, "Trance of Order");
+                    d20 = floored;
+                } else {
+                    ctx_.rec_->replaced(0, 1, "automatic failure");
+                }
+                const int smod = auto_fail ? 0 : saveModFor(bm, i, bab);
+                btr.saved    = !auto_fail && d20 + smod >= burst_dc;
+                btr.save_d20 = d20;
+                btr.save_mod = smod;
+                btr.save_dc  = burst_dc;
+                if (RecRoll* rr = rec_bs.get()) rr->kept = d20;
+                rec_bs.d20(d20 + smod, burst_dc, btr.saved ? "success" : "fail", false, d20 == 1);
+
+                int dmg = 0;
+                for (std::size_t r = 0; r < sp.magic_damage_rolls.size(); ++r) {
+                    const float mult = effectiveMagicDamageMult(caster_stats, os, sp.magic_damage_rolls[r].type,
+                                                                true, &bm, i);
+                    int part = static_cast<int>(static_cast<float>(burst_base[r]) * mult);
+                    if (btr.saved) part /= 2;
+                    dmg += part;
+                }
+                if (bab == SaveDex) dmg = applyDexSaveForHalf(bm, i, btr.saved, dmg, true);   // Evasion
+                dmg = spellDamageWards(bm, action.caster_idx, i, os, std::max(0, dmg));
+                bm.setAgentStats(i, os);   // a ward may have spent itself
+                btr.hit          = true;
+                btr.dice_results = burst_dice;
+                btr.total_damage = dmg;
+                log_("{} {} {} damage from the {} burst ({} save {} vs DC {})", agentName(bm, i),
+                     btr.saved ? "takes half," : "takes", dmg, sp.name, rules::saveAbbrev(bab),
+                     d20 + smod, burst_dc);
+                if (dmg > 0) {
+                    (void)damageAgent(bm, i, dmg);
+                    if (checkConcentrationOnDamage(bm, i, dmg, action.caster_idx)) {
+                        btr.concentration_checked = true;
+                        btr.concentration_lost    = true;
+                    }
+                    processDamageTaken(bm, i, dmg, magicTypeMaskFromSpell(sp));
+                    const Agent::Conditions after = bm.getAgentConditions(i);
+                    if (bm.getAgentStats(i).hp_cur <= 0) {
+                        if (!after.unconscious && !after.dead) {
+                            applyUnconscious(bm, i);
+                            grantDarkOnesBlessing(bm, i, action.caster_idx);
+                        } else if (after.unconscious && !after.dead) {
+                            rollDeathSave(bm, i);
+                        }
+                    }
+                }
+                btr.hp_after    = bm.getAgentStats(i).hp_cur;
+                btr.target_down = btr.hp_after <= 0;
+                result.target_results.push_back(btr);
+            }
+        }
     }
 
     // ── Overchannel (Evoker L14): resolve after all damage lands ──────────────
@@ -4411,6 +4582,13 @@ ConcentrationSaveResult CombatEngine::concentrationSave(
     int con_mod = (s.con - 10) / 2;
     if (s.con < 10 && (s.con - 10) % 2 != 0) --con_mod;
     con_mod += s.save_prof_con ? s.prof_bonus : 0;
+    // Synaptic Static (T7.1): a fresh 1d6 off the save to keep concentration.
+    if (s.synaptic_static) {
+        const int static_d6 = roll(6);
+        con_mod -= static_d6;
+        if (rec_roll.get()) rec_roll.modifier("Synaptic Static", -static_d6);
+        log_("Synaptic Static: -{} to {}'s concentration save", static_d6, agentName(bm, agent_idx));
+    }
     r.con_mod = con_mod;
     r.passed  = (r.save_d20 + con_mod >= r.save_dc);
     if (rec_roll.get()) {
@@ -4959,6 +5137,26 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
         Agent::Stats st = bm.getAgentStats(cond.agent_idx);
         st.baned = false;
         bm.setAgentStats(cond.agent_idx, st);
+        return;
+    }
+    // Synaptic Static (T7.1) — clear the -1d6 on every end path.
+    if (n == "SynapticStatic") {
+        Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+        st.synaptic_static = false;
+        bm.setAgentStats(cond.agent_idx, st);
+        return;
+    }
+    // Power Word Pain (T7.1) — the pain ends, and the Charmed it brought with it unless another
+    // Charmed condition still holds the creature.
+    if (n == "Pained") {
+        Agent::Conditions pc = bm.getAgentConditions(cond.agent_idx);
+        pc.pained = false;
+        bool other_charm = false;
+        for (const auto& o : conditions_.all())
+            if (o.agent_idx == cond.agent_idx && o.condition_id != cond.condition_id &&
+                o.condition_name == "Charmed") other_charm = true;
+        if (!other_charm) { pc.charmed = false; pc.charmed_by = -1; }
+        bm.setAgentConditions(cond.agent_idx, pc);
         return;
     }
     // Blade Ward — clear the attackers' -1d4 on every end path (concentration drop, expiry, Dispel).

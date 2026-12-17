@@ -207,6 +207,21 @@ namespace rpg {
       // Disintegrate: aimed at a Wall of Force cell (no creature target), it destroys that wall.
       bool destroys_force_wall{false};
 
+      // Tier 7 (T7.1) target gates for a directly-targeted spell. A target that fails a gate is
+      // skipped (logged), and the rest of the cast resolves as usual.
+      // min_target_int > 0: a creature with an Intelligence score below this is unaffected
+      // (Psychic Scream: "Intelligence of 2 or lower" → 3).
+      int  min_target_int{0};
+      // The target must be able to hear: a Deafened creature is unaffected (Wail of the Banshee).
+      bool requires_hearing{false};
+
+      // Detonate (T7.1): after the spell resolves on its one target, every OTHER creature within
+      // burst_radius_ft of that target makes a burst_save_ability save against the spell's own
+      // damage (rolled once for the burst), half on a success, with Disadvantage when the spell
+      // dropped the target to 0 Hit Points. 0 = no burst. Total Cover from the target blocks it.
+      int           burst_radius_ft{0};
+      SaveAbility_t burst_save_ability{SaveDex};
+
       // Divine Intervention D3 — Planar Binding: on a failed Charisma save the targeted
       // creature is bound to the caster's service (transferred to the caster's team). The
       // engine does nothing with this flag; it only routes the GUI's single-target click to

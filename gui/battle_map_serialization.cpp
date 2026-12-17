@@ -95,7 +95,7 @@ namespace {
     X(speed_fly_remaining) X(speed_climb_remaining) X(speed_burrow_remaining) \
     X(prof_bonus) X(save_prof_str) X(save_prof_dex) X(save_prof_con) \
     X(save_prof_intel) X(save_prof_wis) X(save_prof_cha) X(save_advantage_mask) \
-    X(blessed) X(baned) X(blade_warded) X(hasted) X(haste_speed_bonus) X(haste_action_available) \
+    X(blessed) X(baned) X(synaptic_static) X(blade_warded) X(hasted) X(haste_speed_bonus) X(haste_action_available) \
     X(aid_hp_bonus) X(longstrider_bonus) X(expeditious_retreat) \
     X(attackers_disadvantage) X(has_foresight) X(barkskin_ac_bonus) X(enfeebled) \
     X(size_damage_dice) X(immune_charm) X(mind_blank_psychic_saved) \
@@ -169,7 +169,7 @@ namespace {
     X(hidden) X(invisible) X(invisible_persists_on_action) X(attacked_while_invisible) \
     X(incapacitated) X(sanctuary_active) X(sanctuary_dc) X(concentrating) \
     X(concentrating_on) X(call_lightning_slot) X(call_lightning_col) X(call_lightning_row) X(has_advantage) X(has_disadvantage) X(paralyzed) X(blinded) \
-    X(deafened) X(stunned) X(prone) X(charmed) X(charmed_by) X(frightened) \
+    X(deafened) X(stunned) X(prone) X(charmed) X(charmed_by) X(pained) X(frightened) \
     X(slipped_this_turn) X(restrained) X(netted) X(net_escape_dc) X(forcecaged) X(speed_zeroed) \
     X(forcecage_dc) X(forcecage_sealed) X(untouchable) X(burning) X(poisoned) X(petrified) \
     X(gaseous_form) X(wind_walk) X(time_stop) X(time_stop_turns) X(time_frozen) X(unconscious) X(dead) X(death_save_successes) \

@@ -398,26 +398,44 @@ void CombatEngine::applyStunned(BattleMap& bm, int idx) noexcept
     log_("Agent stunned: cannot act, auto-fails STR/DEX saves, attacks have advantage");
 }
 
+bool CombatEngine::charmImmune(const BattleMap& bm, int idx) const noexcept
+{
+    if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
+    if (conditionImmune(bm, idx, "Charmed")) return true;
+    const Agent::Stats& s = bm.getAgentStats(idx);
+    // Beguiling Defenses (Archfey Warlock L10+): immune to the Charmed condition.
+    if (s.hasClass(CharacterClass::Warlock) &&
+        s.warlock_subclass == ArchfeyPath && s.classLevel(CharacterClass::Warlock) >= 10) {
+        log_("{} can't be Charmed (Beguiling Defenses)", agentName(bm, idx));
+        return true;
+    }
+    // Mind Blank: immune to the Charmed condition for the duration.
+    if (s.immune_charm) {
+        log_("{} can't be Charmed (Mind Blank)", agentName(bm, idx));
+        return true;
+    }
+    return false;
+}
+
+bool CombatEngine::checkDisadvantage(const BattleMap& bm, int idx) const noexcept
+{
+    if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
+    if (!bm.getAgentConditions(idx).pained) return false;
+    log_("Power Word Pain: {} has Disadvantage on the check", agentName(bm, idx));
+    return true;
+}
+
+int CombatEngine::checkRoll(const BattleMap& bm, int idx, bool adv)
+{
+    if (checkDisadvantage(bm, idx)) return d20TestFor(bm, idx, adv, true);
+    return adv ? d20TestFor(bm, idx, true) : roll(20);
+}
+
 void CombatEngine::applyCharmed(BattleMap& bm, int idx) noexcept
 {
     auto agents = bm.placedAgents();
     if (idx < 0 || idx >= static_cast<int>(agents.size())) return;
-    if (conditionImmune(bm, idx, "Charmed")) return;
-
-    // Beguiling Defenses (Archfey Warlock L10+): immune to the Charmed condition.
-    {
-        const Agent::Stats s = bm.getAgentStats(idx);
-        if (s.hasClass(CharacterClass::Warlock) &&
-            s.warlock_subclass == ArchfeyPath && s.classLevel(CharacterClass::Warlock) >= 10) {
-            log_("{} can't be Charmed (Beguiling Defenses)", agentName(bm, idx));
-            return;
-        }
-        // Mind Blank: immune to the Charmed condition for the duration.
-        if (s.immune_charm) {
-            log_("{} can't be Charmed (Mind Blank)", agentName(bm, idx));
-            return;
-        }
-    }
+    if (charmImmune(bm, idx)) return;
 
     // Set charmed condition
     Agent::Conditions cond = bm.getAgentConditions(idx);
@@ -570,7 +588,7 @@ EscapeNetResult CombatEngine::escapeNet(BattleMap& bm, int actor_idx, int target
     res.valid = true;
     res.dc    = tc.net_escape_dc;
     beginCheck(actor_idx);   // recorded for Past Life (D10)
-    res.d20   = checkD20(roll(20));
+    res.d20   = checkD20(checkRoll(bm, actor_idx));
     res.total = res.d20 + str_mod + checkBonus(bm, actor_idx);
     res.freed = (res.total >= res.dc);
     endCheck(res.freed);
@@ -1406,6 +1424,21 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                 Agent::Stats st = bm.getAgentStats(cond.agent_idx);
                 st.baned = true;
                 bm.setAgentStats(cond.agent_idx, st);
+            } else if (cond.condition_name == "SynapticStatic") {
+                // Synaptic Static (T7.1) — -1d6 to attack rolls, ability checks and concentration
+                // saves. A Stats flag beside Bane's. Cleared via clearSpellConditionEffect.
+                Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+                st.synaptic_static = true;
+                bm.setAgentStats(cond.agent_idx, st);
+            } else if (cond.condition_name == "Pained") {
+                // Power Word Pain (T7.1, S4): the target is also Charmed by the caster. The speed cap,
+                // the Disadvantage and the casting save read `pained`.
+                applyCharmed(bm, cond.agent_idx);
+                auto pc = bm.getAgentConditions(cond.agent_idx);
+                pc.pained     = true;
+                pc.charmed_by = cond.caster_idx;
+                bm.setAgentConditions(cond.agent_idx, pc);
+                log_("{} is wracked by pain (Charmed; Speed 10 ft at most)", agentName(bm, cond.agent_idx));
             } else if (cond.condition_name == "BladeWarded") {
                 // Blade Ward — attack rolls against this creature take a fresh -1d4. Flag lives on
                 // Stats so rollToHit/rollSpellAttack see it. Cleared via clearSpellConditionEffect.

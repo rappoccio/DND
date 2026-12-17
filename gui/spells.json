@@ -10943,5 +10943,190 @@
     "school": "",
     "resource_name": "Breath Weapon",
     "resource_cost": 1
+  },
+  {
+    "name": "Synaptic Static",
+    "description": "Psychic energy erupts in a 20-foot-radius Sphere centered on a point within range. Each creature there makes an Intelligence saving throw, taking 8d6 Psychic damage on a failed save or half as much on a success. A creature that fails is muddled for 1 minute: it subtracts 1d6 from its attack rolls, its ability checks and its Constitution saving throws to maintain concentration. It repeats the Intelligence save at the end of each of its turns, ending the effect on a success.",
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Save",
+    "save_ability": "SaveInt",
+    "range": 120,
+    "radius": 20,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 8,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 5,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "SynapticStatic",
+        "condition_duration": 10,
+        "save_ability": "SaveInt",
+        "save_dc_ability": "SaveSpellcasterMod",
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true
+      }
+    ]
+  },
+  {
+    "name": "Psychic Scream",
+    "description": "Up to ten creatures of your choice that you can see within range, each with an Intelligence of 3 or higher, make an Intelligence saving throw. On a failed save a target takes 14d6 Psychic damage and has the Stunned condition; on a success it takes half the damage only. A Stunned target repeats the save at the end of each of its turns, ending the effect on itself on a success.",
+    "type": "Harm",
+    "geometry": "Multiple",
+    "attack_type": "Save",
+    "save_ability": "SaveInt",
+    "range": 90,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "num_targets": 10,
+    "targets_per_upcast_level": 0,
+    "min_target_int": 3,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 14,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 9,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Stunned",
+        "condition_duration": 100,
+        "save_ability": "SaveInt",
+        "save_dc_ability": "SaveSpellcasterMod",
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true
+      }
+    ]
+  },
+  {
+    "name": "Wail of the Banshee",
+    "description": "Up to ten creatures within range that can hear you are struck by a deathly wail. A target with 50 Hit Points or fewer dies. Any other target makes a Constitution saving throw, taking 12d10 Psychic damage and having the Deafened condition for 1 hour on a failed save, or taking half as much damage only on a success.",
+    "type": "Harm",
+    "geometry": "Multiple",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 60,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "num_targets": 10,
+    "targets_per_upcast_level": 0,
+    "instant_kill_threshold": 50,
+    "requires_hearing": true,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 12,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 9,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "necromancy",
+    "conditions": [
+      {
+        "condition_name": "Deafened",
+        "condition_duration": 600,
+        "save_ability": "SaveCon",
+        "save_dc_ability": "SaveSpellcasterMod",
+        "save_repeat_turns": -1
+      }
+    ]
+  },
+  {
+    "name": "Detonate",
+    "description": "One creature you can see within range makes a Constitution saving throw, taking 10d10 Fire damage on a failed save or half as much on a success. Then every other creature within 60 feet of that target makes a Dexterity saving throw, taking 10d10 Fire damage on a failed save or half as much on a success. Those saves have Disadvantage if this spell reduced the target to 0 Hit Points.",
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 60,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "burst_radius_ft": 60,
+    "burst_save_ability": "SaveDex",
+    "magic_damage_types": [
+      {
+        "type": "Fire",
+        "num_dice": 10,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 9,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "evocation"
+  },
+  {
+    "name": "Power Word Pain",
+    "description": "One creature you can see within range takes 6d8 Force damage. If it had 100 Hit Points or fewer before that damage, it is wracked with pain and has the Charmed condition: its Speed can't exceed 10 feet, it has Disadvantage on D20 Tests other than Constitution saving throws, and before it casts a spell it must succeed on a Constitution saving throw or the spell and the action are wasted (the slot is not). It repeats the Constitution save at the end of each of its turns, ending the effect on a success. A creature that can't be Charmed takes the damage only.",
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Automatic",
+    "save_ability": "SaveCon",
+    "range": 60,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "condition_hp_threshold": 100,
+    "magic_damage_types": [
+      {
+        "type": "Force",
+        "num_dice": 6,
+        "die_size": 8
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 7,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Pained",
+        "requires_save": false,
+        "condition_duration": 100,
+        "save_ability": "SaveCon",
+        "save_dc_ability": "SaveSpellcasterMod",
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true
+      }
+    ]
   }
 ]

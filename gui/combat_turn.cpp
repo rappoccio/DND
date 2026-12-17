@@ -1236,12 +1236,15 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
     if (cond.ambushers_leap) speed_bonus += 10;   // Gloom Stalker Ambusher's Leap (first turn of combat)
     // Stunning Strike, saved: Speed halved this turn (Agent::initMovement halves the agent's own budget).
     const int speed_div = cond.stunning_strike_slowed ? 2 : 1;
+    // Power Word Pain (T7.1): Speed at most 10 ft.
+    const bool pained_now = bm.getAgentConditions(agent_idx).pained;
+    const auto pain_cap = [pained_now](int ft) { return pained_now ? std::min(ft, 10) : ft; };
     // seedMoveBudgets clamps each to >= 0, exactly as the four std::max calls here did.
     mv_.seedMoveBudgets(agent_idx,
-                        (stats.speed_walk + speed_bonus) / speed_div - move_penalty,
-                        stats.speed_fly    / speed_div - move_penalty,
-                        stats.speed_swim   / speed_div - move_penalty,
-                        stats.speed_burrow / speed_div - move_penalty);
+                        pain_cap((stats.speed_walk + speed_bonus) / speed_div) - move_penalty,
+                        pain_cap(stats.speed_fly    / speed_div) - move_penalty,
+                        pain_cap(stats.speed_swim   / speed_div) - move_penalty,
+                        pain_cap(stats.speed_burrow / speed_div) - move_penalty);
 
     // Warrior of Shadow L17 Cloak of Shadows: Invisibility expires if agent moves to bright light
     if (cond.cloak_of_shadows_active) {
@@ -1934,7 +1937,11 @@ void CombatEngine::npcSeedTurnMovement(BattleMap& bm, int agent_idx)
     if (npc_.movementSeededFor() == agent_idx) return;   // seeded ahead of the buff phase (Step 5b A5)
     const Agent::Stats s = bm.getAgentStats(agent_idx);
     Agent& a = *bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent;
-    a.initMovement(s.speed_walk + ambushersLeapFt(bm, agent_idx), s.speed_fly, s.speed_swim, s.speed_burrow);
+    // Power Word Pain (T7.1): Speed at most 10 ft.
+    const bool pained_now = bm.getAgentConditions(agent_idx).pained;
+    const auto pain_cap = [pained_now](int ft) { return pained_now ? std::min(ft, 10) : ft; };
+    a.initMovement(pain_cap(s.speed_walk + ambushersLeapFt(bm, agent_idx)), pain_cap(s.speed_fly),
+                   pain_cap(s.speed_swim), pain_cap(s.speed_burrow));
 
     // A Prone NPC stands up first (SRD 5.2: half its Speed; Athlete 5 ft). Nothing else ever ends Prone
     // for an automated creature. Speed 0, or too little movement left, and it stays down.

@@ -143,6 +143,11 @@ namespace rpg {
       // roll and saving throw. Reaches rollToHit/rollSpellAttack (const Agent::Stats&) and
       // saveModFor. Set in addAgentCondition("Baned"), cleared in clearSpellConditionEffect.
       bool baned{false};
+      // Synaptic Static (T7.1) — a creature that failed the save subtracts a fresh 1d6 from its
+      // attack rolls, ability checks and Constitution saves to maintain concentration. Lives on
+      // Stats beside Bane so it reaches rollToHit/rollSpellAttack. Set in
+      // addAgentCondition("SynapticStatic"), cleared in clearSpellConditionEffect.
+      bool synaptic_static{false};
       // Blade Ward — while set, any creature making an attack roll against this one subtracts a
       // fresh 1d4 from it (weapon and spell attacks alike). Set in addAgentCondition("BladeWarded"),
       // cleared in clearSpellConditionEffect.
@@ -1549,6 +1554,10 @@ namespace rpg {
       bool prone{false};         // crawling only, disadvantage on attacks; advantage for attackers within 5ft
       bool charmed{false};       // cannot attack the charmer or target with damaging abilities
       int  charmed_by{-1};       // index of the creature that Charmed this one (-1 = none / unknown source). Set when a spell applies Charmed; used by Mantle of Majesty (Command auto-fails for a creature Charmed by the casting bard).
+      // Power Word Pain (T7.1): Charmed (charmed is set too), Speed at most 10 ft, Disadvantage on
+      // D20 Tests other than CON saves, and a CON save before casting a spell (a failure wastes the
+      // spell and the action, not the slot). Set by the "Pained" condition, cleared with it.
+      bool pained{false};
       bool frightened{false};    // disadvantage on attacks/checks when source in LOS; cannot move closer to source
       bool slipped_this_turn{false}; // slipped on ice/grease this turn; cannot use action/bonus action
       bool restrained{false};     // speed drops to 0, attacks have disadvantage, attacks against have advantage

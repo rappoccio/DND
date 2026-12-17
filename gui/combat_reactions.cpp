@@ -804,10 +804,12 @@ CombatEngine::CastStep CombatEngine::stepTopCast(BattleMap& bm)
             }
         }
         bool is_save_spell = false;
+        int  instakill_hp  = 0;   // Wail of the Banshee: a target this low dies with no save to roll
         if (c.action.caster_idx >= 0 && c.action.caster_idx < static_cast<int>(agents.size())) {
             const auto& spells = bm.getAgentSpells(c.action.caster_idx);
             if (c.action.spell_idx >= 0 && c.action.spell_idx < static_cast<int>(spells.size())) {
                 const Spell& sp = spells[static_cast<std::size_t>(c.action.spell_idx)];
+                if (sp.type == Spell::Harm) instakill_hp = sp.instant_kill_threshold;
                 is_save_spell = (sp.attack_type == Spell::Save) &&
                                 (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple) &&
                                 // Enlarge on a willing target rolls no save (MS2).
@@ -822,8 +824,13 @@ CombatEngine::CastStep CombatEngine::stepTopCast(BattleMap& bm)
             const MetamagicOption pre_mm =
                 (c.action.metamagic  == MetamagicHeightened ||
                  c.action.metamagic2 == MetamagicHeightened) ? MetamagicHeightened : MetamagicNone;
-            for (int tgt : c.action.target_indices)
+            for (int tgt : c.action.target_indices) {
+                if (instakill_hp > 0 && tgt >= 0 && tgt < static_cast<int>(agents.size())) {
+                    const int hp = bm.getAgentStats(tgt).hp_cur;
+                    if (hp > 0 && hp <= instakill_hp) continue;   // no save: it dies outright
+                }
                 c.save_prerolls.push_back(rollSpellSave(bm, c.action, tgt, pre_mm));
+            }
             c.has_save_preroll = true;                              // executeSpell consumes these
             for (const SpellSave& ss : c.save_prerolls)
                 for (int reactor : saveFailReactors(bm, c.action, ss))

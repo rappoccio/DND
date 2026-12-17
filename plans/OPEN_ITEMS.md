@@ -210,3 +210,14 @@ since both touch the RNG stream and so the determinism golden.
   amount is added to the voided hit's `total_damage`. HP loss is right (only the Graze amount),
   but the concentration save DC and `processDamageTaken` see the larger total. Found in NPC
   learning E20, 2026-12-15.
+- **[code] Sphere spells carry a placeholder radius.** Most `Sphere` entries in `gui/spells.json`
+  store `"radius": 15` whatever their text says, so the area drawn and hit is wrong. Text vs stored:
+  Fireball 20/15, Delayed Blast Fireball 20/15, Cloudkill 20/15, Fog Cloud 20/15, Incendiary Cloud
+  20/15, Insect Plague 20/15, Spike Growth 20/15, Stinking Cloud 20/15, Silence 20/15, Vitriolic
+  Sphere 20/15, Calm Emotions 20/15, Hellfire 20/15, Weird 30/15, Mass Cure Wounds 30/15, Meteor
+  Swarm 40/15, Circle of Death 60/15, Daylight 60/15, Freezing Sphere 60/15, Sunburst 60/15,
+  Symbol 60/15, Earthquake 100/15, Plant Growth 100/10, Shatter 10/15, Confusion 10/15, Acid
+  Splash 5/15, Purify Food and Drink 5/15, Teleportation Circle 5/15. Entries with no radius in
+  the text (Web, Slow, the illusions, …) need checking against the spell text too. Ice Storm,
+  Hunger of Hadar, Sleet Storm and Synaptic Static are right. Also check how the engine turns
+  `radius` into cells, so a 20-ft Sphere covers what the rules say. Found in T7.1, 2026-12-17.

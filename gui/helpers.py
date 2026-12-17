@@ -989,6 +989,14 @@ def _spell_to_dict(s) -> dict:
         out["fixed_save_dc"] = s.fixed_save_dc
     if s.engulfs:
         out["engulfs"] = True
+    # T7.1 target gates and Detonate's burst — only when set, like the M4/M8 fields above.
+    if s.min_target_int:
+        out["min_target_int"] = s.min_target_int
+    if s.requires_hearing:
+        out["requires_hearing"] = True
+    if s.burst_radius_ft:
+        out["burst_radius_ft"] = s.burst_radius_ft
+        out["burst_save_ability"] = s.burst_save_ability.name
     if s.weapon_rider.num_dice > 0:
         out["weapon_rider"] = {"type": s.weapon_rider.type.name, "num_dice": s.weapon_rider.num_dice,
                                "die_size": s.weapon_rider.die_size}
@@ -1124,6 +1132,12 @@ def _dict_to_spell(d: dict):
     # Engulf (D12, SP8c): a fixed save DC (the summoner's) and the hold-one-creature gate.
     s.fixed_save_dc = int(d.get("fixed_save_dc", 0))
     s.engulfs = bool(d.get("engulfs", False))
+    # T7.1: Psychic Scream's INT gate, Wail of the Banshee's hearing gate, Detonate's burst.
+    s.min_target_int = int(d.get("min_target_int", 0))
+    s.requires_hearing = bool(d.get("requires_hearing", False))
+    s.burst_radius_ft = int(d.get("burst_radius_ft", 0))
+    s.burst_save_ability = getattr(rpg.SaveAbility, d.get("burst_save_ability") or "SaveDex",
+                                   rpg.SaveAbility.SaveDex)
     rider = d.get("weapon_rider")
     if isinstance(rider, dict):
         r = rpg.MagicDamageRoll()

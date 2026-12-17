@@ -185,6 +185,10 @@ bool CombatEngine::curseSaveDisadvantage(const BattleMap& bm, int agent_idx, Sav
         (bm.getAgentConditions(agent_idx).grave_cursed_by >= 0 ||
          bm.getAgentConditions(agent_idx).howled_by >= 0))   // Lupin Howl (D8): the same Disadvantage
         return true;
+    // Power Word Pain (T7.1, S4): Disadvantage on every saving throw except a Constitution one.
+    if (agent_idx < static_cast<int>(bm.placedAgents().size()) &&
+        bm.getAgentConditions(agent_idx).pained && ab != SaveCon)
+        return true;
     for (const ActiveAgentCondition& c : conditions_.all()) {
         if (c.agent_idx == agent_idx && c.curse_disadv_ability == static_cast<int>(ab))
             return true;

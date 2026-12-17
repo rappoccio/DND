@@ -1290,7 +1290,7 @@ GraspingEscapeResult CombatEngine::escapeGraspingShot(BattleMap& bm, int actor_i
     const int str_mod = dndMod(st.str);
     res.valid = true;
     beginCheck(actor_idx);   // recorded for Past Life (MORE_SPECIES_PLAN.md D10)
-    res.d20   = checkD20(roll(20));
+    res.d20   = checkD20(checkRoll(bm, actor_idx));
     res.total = res.d20 + str_mod + checkBonus(bm, actor_idx);
     res.freed = res.total >= res.dc;
     endCheck(res.freed);
