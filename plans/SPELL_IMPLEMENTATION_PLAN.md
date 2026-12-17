@@ -249,6 +249,86 @@ _Why (user):_ Light = torch in the existing light system; Antipathy/Sympathy
 inflicts Frightened/Charmed; Shillelagh ≈ True Strike (bludgeoning, bonus action,
 spellcasting-ability melee stat); Absorb Elements should halve damage.
 
+## Tier 6 — Wall of Force (user-promoted 2026-12-16) ⬜ not started
+
+_Why (user):_ very strong, so very popular, and only 5th level. Found during NPC learning
+Step 6b.1: the spell sits in the Wizard build pools (`pc_templates.json`) but has no effect.
+Its `spells.json` entry is `Harm`/`Single` with no damage and no condition, so casting it
+spends the action and does nothing.
+
+| Spell | Lvl | Effect (SRD 5.2) | Reuse / notes |
+|---|---|---|---|
+| Wall of Force | 5 | Invisible wall within 120 ft, concentration, up to 10 min. Either a flat wall of ten contiguous 10×10-ft panels, or a hemispherical dome / globe of radius up to 10 ft. Nothing physically passes through it. It is immune to all damage, Dispel Magic can't remove it, and Disintegrate destroys it at once. A creature in the wall's space is pushed to a side of the caster's choice, with no save. | Wall of Stone's `sets_wall` cell creation, plus concentration end-of-effect cleanup (as other concentration terrain). A dome around one enemy works like Forcecage without the CHA teleport gate. |
+
+Points to settle before building:
+- **Sight vs. passage.** The wall is invisible: it blocks movement, attacks and spells
+  through it, but not sight. Find out whether the engine separates line of sight from line
+  of effect. Wall of Stone's terrain blocks both. If they aren't separate, Wall of Force
+  needs a new terrain flag (e.g. a `force_wall` cell that `canSee` passes and movement and
+  targeting refuse).
+- **Shapes to support.** The minimum is a straight line of panels and a 10-ft-radius dome
+  around a chosen point. Arbitrary panel layouts are out.
+- **Interactions.** Disintegrate removes it (targeting the wall). Dispel Magic ignores it.
+  Etherealness and teleports: teleport crosses it, the Ethereal Plane does not.
+- **Automation (Level 4 / NPC learning 6b.1).** Two uses for the planner: (a) dome the
+  strongest enemy (isolate it, as with Forcecage), and (b) a line that splits the enemy group
+  or seals a corridor between the party and the melee. (a) is enough for the first pass. Once
+  it's wired, Wall of Force goes into the Wizard preferred-spell bands at level 9.
+- **GUI.** Placement on the DM console, like Wall of Stone's. Cells drawn translucent,
+  since the wall is invisible to the creatures but the DM must see it.
+- **Tests.** A new `tests/test_spell_wall_of_force.py`: blocks movement and attacks through
+  the wall, doesn't block sight, ends with concentration, Disintegrate removes it, Dispel
+  Magic doesn't.
+
+## Tier 7 — NPC learning 6b.1 preferred spells + Mystic Arcanum (user-promoted 2026-12-17) ⬜ not started
+
+_Why (user):_ the 6b.1 preferred-spell tables (`plans/NPC_LEARNING_PLAN.md`) name spells the
+engine lacks, plus Warlock Mystic Arcanum for the 11–17 bands. NPC learning 6b is paused
+until this tier is done. Spell text is SRD 5.2 / PHB 2024 / Xanathar's, except the three
+marked *other source*, whose text the user supplied. Every row below was checked against
+the source text by the user (2026-12-17); Mental Prison, Power Word Pain and Conjure Minor
+Elementals were corrected from the user's pasted text.
+
+**A. Missing from `spells.json`:**
+
+| Spell | Lvl | Effect (summary) | Reuse / notes |
+|---|---|---|---|
+| Hail of Thorns | 1 | Bonus action, self, conc 1 min. The next ranged weapon hit before it ends: the target and each creature within 5 ft of it make a DEX save, 1d10 piercing, half on success. +1d10/slot. | Ensnaring Strike / smite rider. |
+| Cloud of Daggers | 2 | Action, conc 1 min. 5-ft cube within 60 ft; 4d4 slashing (no save) when a creature enters it for the first time on a turn or starts its turn there. +2d4/slot. | Damage-zone terrain (Spike Growth / Moonbeam). |
+| Steel Wind Strike | 5 | Up to 5 creatures within 30 ft: melee spell attack each, 6d10 force; then teleport next to one target. | Multi-target attack + Misty Step teleport. `main.py` already lists it in a pool. |
+| Synaptic Static | 5 | 20-ft sphere within 120 ft, INT save, 8d6 psychic, half on success. On a fail, −1d6 to attack rolls, ability checks and concentration saves for 1 min, INT save at end of each turn ends it. | Fireball geometry + a Bane-like penalty condition with repeat save. |
+| Yolande's Regal Presence | 5 | Conc 1 min, 10-ft emanation; chosen creatures entering or ending their turn there: WIS save, 4d6 psychic, Prone and pushed 10 ft; half damage only on success. Also when the emanation moves into a creature's space. Once per creature per turn. | Spirit Guardians emanation + push/prone. |
+| Investiture of Flame | 6 | Conc 10 min, self. Fire immunity, cold resistance; a creature that first moves within 5 ft on a turn, or ends its turn there, takes 1d10 fire. Action: 15-ft × 5-ft line, DEX save, 4d8 fire. | Self-buff (Fire Shield) + repeatable line action (Lightning Ring's line shares the code). |
+| Investiture of Wind | 6 | Conc 10 min, self. Fly 60 ft; ranged weapon attacks against you have Disadvantage. Action: 15-ft cube within 60 ft, CON save, 2d10 bludgeoning and pushed 10 ft on a fail. | Fly buff + repeatable area action. |
+| Mental Prison | 6 | Conc 1 min, 60 ft, one creature, INT save (auto-success if immune to Charmed). Success: 5d10 psychic, spell ends. Fail: 5d10 psychic; the target is Restrained and can't see or hear anything beyond the illusion. If it is moved out, makes a melee attack through it, or reaches through it: 10d10 psychic and the spell ends. | Restrained + a blinded-beyond-own-cell effect + a break-out damage hook (forced movement out also triggers it). |
+| Power Word Pain | 7 | One creature in sight: 6d8 force, always. If it has ≤100 HP it is also Charmed for the duration. While Charmed: Speed ≤10 ft, Disadvantage on D20 Tests except CON saves, and casting a spell needs a CON save first (on a fail the spell and its action are wasted, the slot is not). CON save at the end of each of its turns ends it. | Power Word Stun's HP gate + Charmed with a pain rider; Charm immunity blocks the rider, not the damage. Range 60 ft. Duration not in the text: lasts until the CON save succeeds. |
+| Lightning Ring (*other source*) | 8 | Bonus action, 10 min. 10-ft emanation from the caster. When it enters a creature's space, or a creature enters it or ends its turn there: CON save, 3d6 lightning + 3d6 thunder, Deafened 1 min; half damage only on success. Magic action while active: 60-ft × 5-ft line, DEX save, 6d6 lightning, half on success. | Spirit Guardians emanation + repeatable line action. Concentration (user, 2026-12-17). |
+| Detonate (*other source*) | 9 | One creature in sight: CON save, 10d10 fire, half on success. Then every other creature in a 60-ft emanation around the target (not the target): DEX save, 10d10 fire, half on success, with Disadvantage if the spell dropped the target to 0 HP. | Single-target save + centered area; the area's Disadvantage keys off the first part. Target range: the text says only "within range"; use 60 ft. Unattended nonmagical objects in the area take the damage too (out of scope). |
+| Wail of the Banshee (*other source*) | 9 | Up to 10 creatures within 60 ft that can hear. ≤50 HP: dies. >50 HP: CON save, 12d10 psychic and Deafened 1 hour, half damage only on success. | Power Word Kill's HP gate across a multi-target pick (Psychic Scream's targeting). |
+| Psychic Scream | 9 | Up to 10 creatures within 90 ft (INT ≥ 3): INT save, 14d6 psychic and Stunned, half damage only on success. Stunned target repeats the save at the end of each turn. | Multi-target save + Stunned with repeat save. |
+
+**B. Stub in `spells.json`:** Conjure Minor Elementals (4th, SRD 5.2) is `Harm`/`Single`
+with no effect, so casting it does nothing. Text: action, self, V S, conc up to 10 min.
+Spirits fill a 15-ft emanation around the caster. Until the spell ends, any attack the caster
+makes deals an extra 2d8 damage when it hits a creature in the emanation, of acid, cold,
+fire or lightning (caster's choice per attack). The ground in the emanation is Difficult
+Terrain for the caster's enemies. +1d8 per slot level above 4. *Build:* the emanation and
+terrain on Spirit Guardians' moving-emanation code; the damage as an on-hit rider
+(Hunter's Mark / Divine Favor), gated on the target standing in the emanation. Not a save
+aura.
+
+**C. Warlock Mystic Arcanum** (no engine support today):
+- At Warlock levels 11/13/15/17 the Warlock gains one 6th/7th/8th/9th-level arcanum spell.
+  Each is cast once per long rest, at its own level, with no slot and no upcasting. It does
+  not use or restore pact slots (Magical Cunning doesn't touch it).
+- The arcanum spell comes from the subclass's 6b.1 band for that level. Where the band lists
+  more than one spell, `party_gen` picks one at random (seeded) and that one is the arcanum
+  (user, 2026-12-17).
+- Engine: a per-long-rest use counter per arcanum level, like other per-rest features;
+  `availableAttacks`/spell lists offer the arcanum cast while the use is unspent. Bindings,
+  sheet display and the importer (DDB arcanum picks) follow.
+- Tests: one cast per rest, no slot spent, can't upcast, refreshed by a long rest only.
+
 
 
 
@@ -268,6 +348,9 @@ spellcasting-ability melee stat); Absorb Elements should halve damage.
    then Group D fly/ethereal movement; defer Group B illusion-lure AI and
    Group C Mage Hand (both need new NPC behaviors), plus Simulacrum (rides the
    Tier 3 summon framework).
+7. **Tier 6** — Wall of Force (user-promoted 2026-12-16; needed by NPC learning 6b.1).
+8. **Tier 7** — 6b.1 missing spells, Conjure Minor Elementals, Mystic Arcanum
+   (user-promoted 2026-12-17; NPC learning 6b is paused until it's done).
 
 
 

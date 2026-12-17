@@ -1525,9 +1525,9 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   | Bard.Lore | Dissonant Whispers, Hideous Laughter | Hypnotic Pattern | Polymorph | Hold Monster, Synaptic Static | Eyebite, Mass Suggestion | Forcecage | Power Word Stun | Power Word Kill |
   | Bard.Valor | Cloud of Daggers, Hold Person | Fear | Greater Invisibility | Hold Monster | Irresistible Dance | Forcecage, Prismatic Spray | Power Word Stun | Power Word Kill |
   | Cleric.LifeDomain | Healing Word, Bless, Cure Wounds | Mass Healing Word, Spirit Guardians | Aura of Life, Death Ward | Mass Cure Wounds | Heal | Power Word Fortify | Holy Aura | Mass Heal, Power Word Heal |
-  | Cleric.LightDomain | Guiding Bolt, Scorching Ray, | Fireball, Spirit Guardians | Wall of Fire | Flame Strike | Blade Barrier | Fire Storm | Sunburst | — |
+  | Cleric.LightDomain | Guiding Bolt, Scorching Ray | Fireball, Spirit Guardians | Wall of Fire | Flame Strike | Blade Barrier | Fire Storm | Sunburst | — |
   | Cleric.TrickeryDomain | Command, Charm Person | Hypnotic Pattern, Spirit Guardians | Confusion | Dominate Person | Harm, Blade Barrier | Divine Word | Earthquake | Mass Heal |
-  | Cleric.WarDomain | Guiding Bolt, Spiritual Weapon | Spirit Guardians | Fure Sguekd | Hold Monster, Steel Wind Strike | Harm | Fire Storm | — | Mass Heal |
+  | Cleric.WarDomain | Guiding Bolt, Spiritual Weapon | Spirit Guardians | Fire Shield | Hold Monster, Steel Wind Strike | Harm | Fire Storm | — | Mass Heal |
   | Cleric.GraveDomain | Healing Word, Inflict Wounds | Vampiric Touch | Blight | Contagion | Heal, Harm | Power Word Fortify, Divine Word | Sunburst | Mass Heal, Power Word Heal |
   | Druid.CircleOfMoon | Moonbeam, Healing Word | Call Lightning | Ice Storm | Insect Plague | Sunbeam, Heal | Fire Storm, Reverse Gravity | Earthquake | Storm of Vengeance |
   | Druid.CircleOfLand | Entangle, Spike Growth | Sleet Storm | Ice Storm, Blight | Insect Plague | Wall of Thorns | Reverse Gravity, Fire Storm | Earthquake | Storm of Vengeance |
@@ -1543,39 +1543,48 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
 
 
 
-  *Pact casters* (1→1st–2nd, 5→3rd, 7→4th, 9→5th; Mystic Arcanum is not in the build pools,
-  so nothing above 9):
+  *Pact casters* (1→1st–2nd, 5→3rd, 7→4th, 9→5th; 11→6th, 13→7th, 15→8th, 17→9th):
+  
+  *From level 11, the 6th–9th level picks are Mystic Arcanum: one free cast each per long rest. Where a band lists two spells, `party_gen` picks one at random (seeded) as that level's arcanum (user, 2026-12-17). Engine work: `SPELL_IMPLEMENTATION_PLAN.md` Tier 7.*
 
-  | Subclass | 1 | 5 | 7 | 9 |
-  |---|---|---|---|---|
-  | Warlock.Fiend | Burning Hands, Hex, Command | Fireball | Wall of Fire | Hold Monster |
-  | Warlock.Archfey | Faerie Fire, Hold Person | Hypnotic Pattern | Banishment | Hold Monster, Dominate Person |
-  | Warlock.GreatOldOne | Dissonant Whispers, Hideous Laughter | Hunger of Hadar | Banishment | Hold Monster |
-  | Warlock.Celestial | Cure Wounds, Guiding Bolt | Hunger of Hadar | Blight | Flame Strike (Celestial expanded list; not in the build pool, goes on the sheet as a signature) |
+  | Subclass | 1 | 5 | 7 | 9 | 11 | 13 | 15 | 17 |
+  |---|---|---|---|---|---|---|---|---|
+  | Warlock.Fiend | Burning Hands, Hex, Command | Fireball | Wall of Fire | Hold Monster | Investiture of Flame, Summon Fiend | Forcecage, Power Word Pain | Power Word Stun | Power Word Kill |
+  | Warlock.Archfey | Sleep, Hold Person | Plant Growth | Banishment | Hold Monster, Dominate Person | Mental Prison | Finger of Death, Power Word Pain | Befuddlement | Wail of the Banshee |
+  | Warlock.GreatOldOne | Dissonant Whispers, Hideous Laughter | Hunger of Hadar | Summon Aberration | Hold Monster | Investiture of Wind | Finger of Death, Power Word Pain | Lightning Ring | Psychic Scream, Weird |
+  | Warlock.Celestial | Cure Wounds, Guiding Bolt | Fireball | Wall of Fire | Summon Celestial | Mental Prison | Finger of Death, Power Word Pain | Dominate Monster | Detonate |
+
+  At 14th level, the Great Old One's Summon Aberration does not cost Concentration.
 
   *Half casters* (1→1st, 5→2nd, 9→3rd, 13→4th, 17→5th):
 
   | Subclass | 1 | 5 | 9 | 13 | 17 |
   |---|---|---|---|---|---|
-  | Paladin.OathOfDevotion | Shield of Faith, Bless | Aid | Beacon of Hope | Banishment | — |
-  | Paladin.OathOfGlory | Divine Smite, Heroism | Shining Smite | Haste | Banishment | — |
-  | Paladin.OathOfAncients | Ensnaring Strike | Moonbeam | Plant Growth | Ice Storm | — |
+  | Paladin.OathOfDevotion | Shield of Faith, Divine Smite | Aid | Beacon of Hope | Banishment | Flame Strike |
+  | Paladin.OathOfGlory | Divine Smite, Heroism | Shining Smite | Haste | Banishment | Yolande's Regal Presence |
+  | Paladin.OathOfAncients | Divine Smite, Ensnaring Strike | Moonbeam | Plant Growth | Ice Storm | — |
   | Paladin.OathOfVengeance | Hunter's Mark, Divine Smite | Hold Person | Haste | Banishment | Hold Monster |
-  | Ranger.BeastMaster | Hunter's Mark | Spike Growth | Conjure Animals | — | — |
-  | Ranger.FeyWanderer | Hunter's Mark, Charm Person | Summon Fey | Conjure Animals | — | — |
-  | Ranger.GloomStalker | Hunter's Mark | Spike Growth | Fear | Greater Invisibility | — |
-  | Ranger.Hunter | Hunter's Mark | Spike Growth | Conjure Animals | Conjure Woodland Beings | — |
+  | Ranger.BeastMaster | Hunter's Mark, Hail of Thorns | Spike Growth | Conjure Animals | Summon Elemental | Steel Wind Strike |
+  | Ranger.FeyWanderer | Hunter's Mark, Hail of Thorns | Spike Growth | Summon Fey | Summon Elemental | Steel Wind Strike |
+  | Ranger.GloomStalker | Hunter's Mark, Hail of Thorns | Spike Growth | Fear | Summon Elemental | Steel Wind Strike |
+  | Ranger.Hunter | Hunter's Mark, Hail of Thorns | Spike Growth | Conjure Animals | Conjure Woodland Beings | Steel Wind Strike |
 
   *Third casters* (3→1st, 7→2nd, 13→3rd, 19→4th):
 
   | Subclass | 3 | 7 | 13 | 19 |
   |---|---|---|---|---|
-  | Fighter.EldritchKnight | Shield | Shatter | Haste, Fireball | Banishment |
-  | Rogue.ArcaneTrickster | Sleep | Hold Person | Hypnotic Pattern | Phantasmal Killer |
+  | Fighter.EldritchKnight | Booming Blade, Shield, Jump | Invisibility | Haste, Counterspell, Vampiric Touch | Conjure Minor Elementals |
+  | Rogue.ArcaneTrickster | Booming Blade, Shield, Mind Sliver | Cloud of Daggers | Sleet Storm, Counterspell | Greater Invisibility |
 
   Check at review: Hex, Hunter's Mark, Shield, Counterspell and Summon Fey have no effect
   fields in `spells.json`, but they work through riders, reactions and summons, so they stay.
   Beacon of Hope, Plant Growth and Conjure Animals need a check that the planners use them.
+- **6b.1 table review (2026-12-17, user).** Tables updated by the user. Off-list picks (e.g.
+  Fireball for Celestial, Flame Strike for Devotion) stay: they are on the standard class lists
+  and go on the sheet as signatures. Thirteen picks are missing from `spells.json`, Conjure
+  Minor Elementals is a stub, and Mystic Arcanum has no engine support. All of that is
+  `SPELL_IMPLEMENTATION_PLAN.md` Tier 7. **6b is paused until Tier 7 (and Tier 6, Wall of
+  Force) is done.**
 - **Open for the user (before freezing 6b):** review the 6b.1 tables and design above.
 
 ### Step 7 — Reinforcement learning (PPO)
