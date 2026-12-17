@@ -827,7 +827,9 @@ def draw_combat_panel(app):
         txt(_atk_hint, lx, y, COL_INITIATIVE_CUR)
         y += 14
     elif app._armed_slot(pending.Spell):
-        if getattr(app._pending_spell(), "name", "") == "Move Earth":
+        if app._picking("strike_landing"):
+            hint = "Click a green square to land (Enter: auto)"
+        elif getattr(app._pending_spell(), "name", "") == "Move Earth":
             hint = ("Click the destination"
                     if app.spell_anchor_cell is not None
                     else "Click the area to move")
@@ -839,7 +841,8 @@ def draw_combat_panel(app):
             hint = "Click a map location"
         else:
             hint = "Click a target"
-        txt(f"→ {hint} to cast spell", lx, y, (190, 150, 255))
+        txt(f"→ {hint}" if app._picking("strike_landing") else f"→ {hint} to cast spell",
+            lx, y, (190, 150, 255))
         y += 14
     elif app._armed(pending.Shove):
         txt("→ Click a target to shove", lx, y, (190, 190, 150))

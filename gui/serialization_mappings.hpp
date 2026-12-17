@@ -106,7 +106,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
 #define RPG_SPELL_FIELDS_B \
     affects_creature_mask, weapon_rider, no_damage_on_save, granted, fixed_save_dc, engulfs, \
     creates_force_wall, destroys_force_wall, \
-    min_target_int, requires_hearing, burst_radius_ft, burst_save_ability
+    min_target_int, requires_hearing, burst_radius_ft, burst_save_ability, \
+    burst_drop_disadvantage, melee_spell_attack, strike_teleport_ft
 
 inline void to_json(nlohmann::json& nlohmann_json_j, const Spell& nlohmann_json_t) {
     NLOHMANN_JSON_EXPAND(NLOHMANN_JSON_PASTE(NLOHMANN_JSON_TO, RPG_SPELL_FIELDS_A))

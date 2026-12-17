@@ -997,6 +997,13 @@ def _spell_to_dict(s) -> dict:
     if s.burst_radius_ft:
         out["burst_radius_ft"] = s.burst_radius_ft
         out["burst_save_ability"] = s.burst_save_ability.name
+    if s.burst_drop_disadvantage:
+        out["burst_drop_disadvantage"] = True
+    # T7.2 Steel Wind Strike: melee spell attacks, then the closing teleport.
+    if s.melee_spell_attack:
+        out["melee_spell_attack"] = True
+    if s.strike_teleport_ft:
+        out["strike_teleport_ft"] = s.strike_teleport_ft
     if s.weapon_rider.num_dice > 0:
         out["weapon_rider"] = {"type": s.weapon_rider.type.name, "num_dice": s.weapon_rider.num_dice,
                                "die_size": s.weapon_rider.die_size}
@@ -1138,6 +1145,10 @@ def _dict_to_spell(d: dict):
     s.burst_radius_ft = int(d.get("burst_radius_ft", 0))
     s.burst_save_ability = getattr(rpg.SaveAbility, d.get("burst_save_ability") or "SaveDex",
                                    rpg.SaveAbility.SaveDex)
+    s.burst_drop_disadvantage = bool(d.get("burst_drop_disadvantage", False))
+    # T7.2 Steel Wind Strike.
+    s.melee_spell_attack = bool(d.get("melee_spell_attack", False))
+    s.strike_teleport_ft = int(d.get("strike_teleport_ft", 0))
     rider = d.get("weapon_rider")
     if isinstance(rider, dict):
         r = rpg.MagicDamageRoll()

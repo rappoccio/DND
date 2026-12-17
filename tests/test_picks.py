@@ -1647,6 +1647,38 @@ def test_chromatic_orb_done_casts_the_chain():
     print("✅ test_chromatic_orb_done_casts_the_chain")
 
 
+def test_steel_wind_strike_lands_where_tapped():
+    """Steel Wind Strike (T7.2): its targets, Done, then a `cell` landing pick that also
+    carries Done (the engine's pick). A tapped cell next to the target is where Aria lands,
+    and only then is the slot spent."""
+    app, kira, _ = _aria_turn()
+    aria = _caster(app, rpg.CharacterClass.Wizard, 17, ["Steel Wind Strike"])
+    before = _slots(app, aria, 5)
+    _choose(app, kira, "spell_action")
+    _answer(app, kira, "Steel Wind Strike")                 # the slot level
+    pick = _until_pick(app, kira)
+    assert pick.title == "Steel Wind Strike: choose a target (1 of 5)", pick.title
+    skarn = _idx(app, "Skarn")
+    _tap(app, kira, _pos(app, skarn))
+    more = _pick(app)
+    assert more is not None and net_picks.DONE_ID in [o.id for o in more.options], more
+    assert app.prompts.submit(more.id, Response(option=net_picks.DONE_ID), kira.id).ok
+    _frame(app)
+    land = _pick(app)
+    assert land is not None and (land.kind, land.title) == \
+        ("cell", "Steel Wind Strike: choose where to land"), app.prompts.live
+    assert [o.id for o in land.options] == [net_picks.DONE_ID], land.options
+    assert app._picking("strike_landing") and _slots(app, aria, 5) == before, "nothing spent yet"
+    sc, sr = _pos(app, skarn)
+    cell = next((c, r) for c in range(sc - 1, sc + 2) for r in range(sr - 1, sr + 2)
+                if app.combat.is_strike_landing_cell(app.bm, aria, [skarn], rpg.Cell(c, r), 5))
+    _tap(app, kira, cell)
+    assert not app._picking("strike_landing") and app._armed_slot(pending.Spell) == ""
+    assert _pos(app, aria) == cell, (_pos(app, aria), cell)
+    assert _slots(app, aria, 5) == before - 1, "the cast did not spend its slot"
+    print("✅ test_steel_wind_strike_lands_where_tapped")
+
+
 def test_a_summon_placed_over_the_bus():
     """Summon Beast: the form menu, then a `cell`. Kira's Cancel on the placement disarms
     the whole summon (mutant: the cancel leaving the creature set); a second cast places the
@@ -1849,7 +1881,7 @@ def test_wish_is_one_choice_prompt_over_the_bus():
     assert (browser.kind, browser.expects, browser.render) == \
         ("action", "choice", SPELL_BROWSER_RENDER), browser
     assert [o.label for o in browser.options] == expected, len(browser.options)
-    assert len(expected) == 406 and "Wish" not in expected, len(expected)
+    assert len(expected) == 408 and "Wish" not in expected, len(expected)
     assert browser.to_wire()["options"][0].keys() == {"id", "label", "enabled"}
     nine, three = _slots(app, aria, 9), _slots(app, aria, 3)
     _choose_label(app, kira, browser, "Fireball")
@@ -1934,7 +1966,7 @@ def test_greater_divine_intervention_offers_wish():
     _choose_label(app, kira, di, "Wish")
     assert app.action_used and not app.combat.can_use_divine_intervention(app.bm, aria)
     wish = _until_title(app, kira, "Wish — duplicate a spell")
-    assert len(wish.options) == 406, len(wish.options)
+    assert len(wish.options) == 408, len(wish.options)
     _choose_label(app, kira, wish, "Fireball")
     _until_pick(app, kira)
     _tap(app, kira, _pos(app, _idx(app, "Skarn")))
@@ -2196,6 +2228,7 @@ if __name__ == "__main__":
         test_knock_picks_an_edge_door()
         test_dispel_on_nothing_keeps_the_pick()
         test_chromatic_orb_done_casts_the_chain()
+        test_steel_wind_strike_lands_where_tapped()
         test_a_summon_placed_over_the_bus()
         test_mantle_of_majesty_from_the_offer()
         test_mantle_command_does_not_inherit_a_forcecage_box()

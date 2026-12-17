@@ -221,6 +221,18 @@ namespace rpg {
       // dropped the target to 0 Hit Points. 0 = no burst. Total Cover from the target blocks it.
       int           burst_radius_ft{0};
       SaveAbility_t burst_save_ability{SaveDex};
+      // Detonate only: the burst's saves are at Disadvantage when the spell dropped the target to
+      // 0 HP. Hail of Thorns (T7.2) shares the burst without it.
+      bool          burst_drop_disadvantage{false};
+
+      // T7.2 Steel Wind Strike: the spell's attack rolls are melee spell attacks, so a nearby enemy
+      // imposes no Disadvantage on them (the "threatened" rule is for ranged attacks).
+      bool melee_spell_attack{false};
+      // T7.2 Steel Wind Strike: after the spell resolves, the caster teleports to an unoccupied space
+      // it can see within this many feet of one of the spell's targets (hit or missed). The cell is
+      // SpellAction.teleport_col/row when that is valid, else the engine picks the one nearest the
+      // caster. 0 = no teleport.
+      int  strike_teleport_ft{0};
 
       // Divine Intervention D3 — Planar Binding: on a failed Charisma save the targeted
       // creature is bound to the caster's service (transferred to the caster's team). The

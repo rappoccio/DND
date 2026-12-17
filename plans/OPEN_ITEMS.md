@@ -221,3 +221,10 @@ since both touch the RNG stream and so the determinism golden.
   the text (Web, Slow, the illusions, …) need checking against the spell text too. Ice Storm,
   Hunger of Hadar, Sleet Storm and Synaptic Static are right. Also check how the engine turns
   `radius` into cells, so a 20-ft Sphere covers what the rules say. Found in T7.1, 2026-12-17.
+- **[code] Touch melee spell attacks take the "threatened" Disadvantage.** `executeSpell`
+  (`gui/combat_spells.cpp`) imposes Disadvantage on a spell attack when the caster is next to
+  an enemy and the spell's range is above 0. That rule is for ranged attacks, but Shocking Grasp
+  and Inflict Wounds (range 5) are melee spell attacks, so they get it too. T7.2 added
+  `Spell.melee_spell_attack`, which turns it off; it is set only on Steel Wind Strike so far.
+  Setting it on the touch spells is the fix. It changes the RNG stream, so the determinism
+  golden too. Found in T7.2, 2026-12-17.

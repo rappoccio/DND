@@ -1117,6 +1117,14 @@ public:
     bool shadowyDodgeTeleport(BattleMap& bm, int idx, Cell dest);
     // Shared teleport-space test: within range_cells of idx, unoccupied, legal, and seen (not its own).
     [[nodiscard]] bool isSeenTeleportSpace(const BattleMap& bm, int idx, Cell dest, int range_cells) const;
+    // Steel Wind Strike (T7.2): a cell idx may land on after the strikes — a seen teleport space
+    // (isSeenTeleportSpace, no range from idx) whose footprint is within within_ft of one of
+    // `targets` (hit or missed, alive or not, but not removed from play).
+    [[nodiscard]] bool isStrikeLandingCell(const BattleMap& bm, int idx, const std::vector<int>& targets,
+                                           Cell dest, int within_ft) const;
+    // The automated pick: the landing cell nearest idx's current space ({-1,-1} when none).
+    [[nodiscard]] Cell strikeLandingCell(const BattleMap& bm, int idx, const std::vector<int>& targets,
+                                         int within_ft) const;
 
     // Beguiling Defenses (Archfey Warlock L10) — OnHit defender reaction. After a creature the warlock
     // can see hits it, the warlock may reduce the damage by half AND force the attacker to make a WIS

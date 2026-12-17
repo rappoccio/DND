@@ -2352,6 +2352,13 @@ void bindTypes(py::module_& m) {
              "(burst_save_ability) against the spell's damage, half on a success. 0 = no burst.")
         .def_readwrite("burst_save_ability", &Spell::burst_save_ability,
              "T7.1 Detonate: the burst's saving throw ability.")
+        .def_readwrite("burst_drop_disadvantage", &Spell::burst_drop_disadvantage,
+             "Detonate: the burst saves at Disadvantage when the spell dropped the target to 0 HP.")
+        .def_readwrite("melee_spell_attack", &Spell::melee_spell_attack,
+             "T7.2: the spell's attack rolls are melee spell attacks (no Disadvantage from a nearby enemy).")
+        .def_readwrite("strike_teleport_ft", &Spell::strike_teleport_ft,
+             "T7.2 Steel Wind Strike: after the spell the caster teleports to a free cell it can see\n"
+             "within this many feet of one of its targets. 0 = no teleport.")
         .def_readwrite("ends_conditions", &Spell::ends_conditions,
              "Restorative Heal: condition names ended on each healed target (e.g. Power\n"
              "Word Heal ends Charmed/Frightened/Paralyzed/Poisoned/Stunned).")
@@ -2459,6 +2466,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("force_square", &SpellAction::force_square,
              "Wall of Force square box: a 20x20-ft ring round a 10x10-ft inside whose top-left cell is\n"
              "(aoe_col, aoe_row). Takes precedence over force_dome.")
+        .def_readwrite("teleport_col", &SpellAction::teleport_col,
+             "Steel Wind Strike: the landing cell's column after the strikes (-1 = engine picks).")
+        .def_readwrite("teleport_row", &SpellAction::teleport_row,
+             "Steel Wind Strike: the landing cell's row after the strikes (-1 = engine picks).")
         .def_readwrite("enlarge", &SpellAction::enlarge,
              "Enlarge/Reduce mode: False = Reduce (CON save); True = Enlarge (Enlarged condition;\n"
              "no save on the caster or an ally).")
@@ -2540,6 +2551,10 @@ void bindTypes(py::module_& m) {
         .def_readonly("wasted_by_pain",             &SpellResult::wasted_by_pain,
              "Power Word Pain: the Pained caster failed its CON save; the spell and its action are\n"
              "wasted, the slot is not.")
+        .def_readonly("teleport_col",               &SpellResult::teleport_col,
+             "Steel Wind Strike: the column the caster teleported to (-1 = none).")
+        .def_readonly("teleport_row",               &SpellResult::teleport_row,
+             "Steel Wind Strike: the row the caster teleported to (-1 = none).")
         .def("__repr__", [](const SpellResult& r){
             if (!r.valid) return std::string("<SpellResult invalid>");
             return "<SpellResult '" + r.spell_name + "' "

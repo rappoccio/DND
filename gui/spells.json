@@ -11075,6 +11075,7 @@
     "duration": 1,
     "burst_radius_ft": 60,
     "burst_save_ability": "SaveDex",
+    "burst_drop_disadvantage": true,
     "magic_damage_types": [
       {
         "type": "Fire",
@@ -11089,6 +11090,67 @@
     "requires_los": true,
     "check_los_on_center": true,
     "school": "evocation"
+  },
+  {
+    "name": "Hail of Thorns",
+    "description": "As you hit the target, a rain of thorns sprouts from your ranged weapon or ammunition. The target and each creature within 5 feet of it make a Dexterity saving throw, taking 1d10 Piercing damage on a failed save or half as much damage on a successful one. Using a Higher-Level Spell Slot. The damage increases by 1d10 for each spell slot level above 1. (Cast here directly on the target, like the other smite spells: no weapon hit is required.)",
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "casting_time": "BonusAction",
+    "range": 150,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "burst_radius_ft": 5,
+    "burst_save_ability": "SaveDex",
+    "magic_damage_types": [],
+    "physical_damage_types": [
+      {
+        "type": "Piercing",
+        "num_dice": 1,
+        "die_size": 10
+      }
+    ],
+    "level": 1,
+    "upcast_dice_bonus": 1,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "conjuration"
+  },
+  {
+    "name": "Steel Wind Strike",
+    "description": "You flourish the weapon used in the casting and then vanish to strike like the wind. Choose up to five creatures you can see within range. Make a melee spell attack against each target. On a hit, a target takes 6d10 Force damage. You then teleport to an unoccupied space you can see within 5 feet of one of the targets you hit or missed.",
+    "type": "Harm",
+    "geometry": "Multiple",
+    "attack_type": "AttackRoll",
+    "save_ability": "SaveDex",
+    "range": 30,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "melee_spell_attack": true,
+    "strike_teleport_ft": 5,
+    "magic_damage_types": [
+      {
+        "type": "Force",
+        "num_dice": 6,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 5,
+    "upcast_dice_bonus": 0,
+    "num_targets": 5,
+    "targets_per_upcast_level": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "conjuration"
   },
   {
     "name": "Power Word Pain",

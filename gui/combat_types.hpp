@@ -229,6 +229,10 @@ struct SpellAction {
     // Wall of Force square box (user, 2026-12-17): a 20x20-ft ring of force cells round a 10x10-ft inside whose
     // top-left cell is (aoe_col, aoe_row). Takes precedence over force_dome.
     bool     force_square = false;
+    // T7.2 Steel Wind Strike (Spell::strike_teleport_ft): where the caster lands after the strikes.
+    // -1 = let the engine pick; an invalid cell falls back to the engine's pick too.
+    int      teleport_col = -1;
+    int      teleport_row = -1;
     // Enlarge/Reduce mode (MORE_SPECIES_PLAN.md MS2): false = Reduce (the stored spell, CON save),
     // true = Enlarge (applies Enlarged; no save when the target is the caster or an ally).
     bool     enlarge = false;
@@ -504,6 +508,9 @@ struct SpellResult {
     // Power Word Pain (T7.1, S4): the Pained caster failed its CON save, so the spell and the action
     // are wasted (valid stays true so the caller charges the action) but no slot or use is spent.
     bool wasted_by_pain                    = false;
+    // T7.2 Steel Wind Strike: the cell the caster teleported to after the strikes (-1 = none).
+    int  teleport_col                      = -1;
+    int  teleport_row                      = -1;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

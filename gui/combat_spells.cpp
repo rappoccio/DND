@@ -331,7 +331,8 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
 
     // Apply engagement disadvantage for ranged spells. Spell Sniper (general feat) — Firing
     // in Melee: a nearby enemy imposes no Disadvantage on the caster's spell attack rolls.
-    if (sp.range > 0 && isThreatened(bm, action.caster_idx)) {
+    // A melee spell attack (Steel Wind Strike) is not a ranged attack: no Disadvantage here.
+    if (sp.range > 0 && !sp.melee_spell_attack && isThreatened(bm, action.caster_idx)) {
         if (caster_stats.hasFeat("Spell Sniper"))
             log_("Spell Sniper: no Disadvantage casting a spell in melee");
         else {
@@ -3225,7 +3226,8 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         const int ptgt = primary.target_idx;
         const auto& live = bm.placedAgents();
         if (ptgt >= 0 && ptgt < static_cast<int>(live.size())) {
-            const bool dropped = primary.hp_before > 0 && primary.hp_after <= 0;
+            const bool dropped = sp.burst_drop_disadvantage &&
+                                 primary.hp_before > 0 && primary.hp_after <= 0;
             const Cell porigin = live[static_cast<std::size_t>(ptgt)].origin;
             const int  psize   = live[static_cast<std::size_t>(ptgt)].agent->getSize();
             const int  burst_dc = rules::spellSaveDcFor(caster_pa, sp);
@@ -3240,6 +3242,9 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 for (const auto& ri : sp.magic_damage_rolls)
                     burst_base.push_back(rollSpellTypeDamage(caster_stats, ri.type, ri.num_dice,
                                                              ri.die_size, burst_dice, true) + ri.bonus);
+                // Hail of Thorns (T7.2): Piercing. Entries after the magic ones, in the same vector.
+                for (const auto& ri : sp.physical_damage_rolls)
+                    burst_base.push_back(rollDamageDice(ri.num_dice, ri.die_size, burst_dice, false, nullptr) + ri.bonus);
             }
             for (int i = 0; i < static_cast<int>(live.size()); ++i) {
                 if (i == ptgt) continue;
@@ -3293,6 +3298,13 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     if (btr.saved) part /= 2;
                     dmg += part;
                 }
+                for (std::size_t r = 0; r < sp.physical_damage_rolls.size(); ++r) {
+                    const float mult = os.physical_damage_multipliers[sp.physical_damage_rolls[r].type];
+                    int part = static_cast<int>(static_cast<float>(
+                        burst_base[sp.magic_damage_rolls.size() + r]) * mult);
+                    if (btr.saved) part /= 2;
+                    dmg += part;
+                }
                 if (bab == SaveDex) dmg = applyDexSaveForHalf(bm, i, btr.saved, dmg, true);   // Evasion
                 dmg = spellDamageWards(bm, action.caster_idx, i, os, std::max(0, dmg));
                 bm.setAgentStats(i, os);   // a ward may have spent itself
@@ -3323,6 +3335,27 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 btr.target_down = btr.hp_after <= 0;
                 result.target_results.push_back(btr);
             }
+        }
+    }
+
+    // ── Steel Wind Strike (T7.2): the closing teleport ───────────────────────
+    // "You then teleport to an unoccupied space you can see within 5 feet of one of the targets you
+    // hit or missed." The caller's cell when it is a legal landing, else the one nearest the caster.
+    if (sp.strike_teleport_ft > 0 && !targets.empty() &&
+        bm.getAgentStats(action.caster_idx).hp_cur > 0) {
+        Cell dest{action.teleport_col, action.teleport_row};
+        if (dest.col >= 0 &&
+            !isStrikeLandingCell(bm, action.caster_idx, targets, dest, sp.strike_teleport_ft)) {
+            log_("{}: ({}, {}) is not a legal landing — picking one", sp.name, dest.col, dest.row);
+            dest = Cell{-1, -1};
+        }
+        if (dest.col < 0) dest = strikeLandingCell(bm, action.caster_idx, targets, sp.strike_teleport_ft);
+        if (dest.col >= 0 && teleportAgent(bm, action.caster_idx, dest.col, dest.row)) {
+            result.teleport_col = dest.col;
+            result.teleport_row = dest.row;
+            log_("{} teleports to ({}, {})", agentName(bm, action.caster_idx), dest.col, dest.row);
+        } else {
+            log_("{}: no free space to land in — {} stays put", sp.name, agentName(bm, action.caster_idx));
         }
     }
 
@@ -6168,6 +6201,48 @@ SpellResult CombatEngine::callLightningBolt(BattleMap& bm, int caster_idx, int c
     a.aoe_row    = row;
     a.rebolt     = true;
     return resolveCast(bm, a);
+}
+
+bool CombatEngine::isStrikeLandingCell(const BattleMap& bm, int idx, const std::vector<int>& targets,
+                                       Cell dest, int within_ft) const
+{
+    const auto& agents = bm.placedAgents();
+    if (idx < 0 || idx >= static_cast<int>(agents.size())) return false;
+    const int sz = agents[static_cast<std::size_t>(idx)].agent->getSize();
+    bool near = false;
+    for (int t : targets) {
+        if (t < 0 || t >= static_cast<int>(agents.size()) || t == idx || bm.isAgentRemovedFromPlay(t)) continue;
+        const PlacedAgent& tp = agents[static_cast<std::size_t>(t)];
+        if (footprintDistance(dest, sz, tp.origin, tp.agent->getSize()) * 5 <= within_ft) { near = true; break; }
+    }
+    return near && isSeenTeleportSpace(bm, idx, dest, bm.gridCols() + bm.gridRows());
+}
+
+Cell CombatEngine::strikeLandingCell(const BattleMap& bm, int idx, const std::vector<int>& targets,
+                                     int within_ft) const
+{
+    const auto& agents = bm.placedAgents();
+    if (idx < 0 || idx >= static_cast<int>(agents.size())) return Cell{-1, -1};
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int sz    = me.agent->getSize();
+    const int reach = within_ft / 5;
+    Cell best{-1, -1};
+    int  best_d = 1 << 30;
+    for (int t : targets) {
+        if (t < 0 || t >= static_cast<int>(agents.size()) || t == idx) continue;
+        const PlacedAgent& tp = agents[static_cast<std::size_t>(t)];
+        const int tsz = tp.agent->getSize();
+        for (int r = tp.origin.row - reach - sz + 1; r <= tp.origin.row + tsz - 1 + reach; ++r)
+            for (int c = tp.origin.col - reach - sz + 1; c <= tp.origin.col + tsz - 1 + reach; ++c) {
+                const Cell d{c, r};
+                const int dist = footprintDistance(me.origin, sz, d, sz);
+                if (dist >= best_d) continue;
+                if (!isStrikeLandingCell(bm, idx, targets, d, within_ft)) continue;
+                best = d;
+                best_d = dist;
+            }
+    }
+    return best;
 }
 
 } // namespace rpg

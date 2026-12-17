@@ -276,6 +276,92 @@ def draw_chromatic_chain(app, cpx: int):
                                      c[1] - label.get_height() // 2))
 
 
+def strike_landing_cells(app):
+    """Steel Wind Strike's legal landing cells for the armed cast: every free space the caster
+    can see within the spell's reach of one of its targets (the engine's test, cell by cell)."""
+    ps = app._armed(pending.Spell)
+    caster_idx = app._current_agent_idx()
+    if ps is None or caster_idx < 0 or not ps.targets:
+        return []
+    agents = app.bm.placed_agents
+    sp = app.combat.get_agent_spells(app.bm, caster_idx)[ps.idx]
+    ft = getattr(sp, "strike_teleport_ft", 0)
+    if ft <= 0:
+        return []
+    size, reach = agents[caster_idx].size, ft // 5
+    targets = list(ps.targets)
+    seen, out = set(), []
+    for t in targets:
+        if not 0 <= t < len(agents):
+            continue
+        o, tsz = agents[t].origin, agents[t].size
+        for r in range(o.row - reach - size + 1, o.row + tsz + reach):
+            for c in range(o.col - reach - size + 1, o.col + tsz + reach):
+                if (c, r) in seen:
+                    continue
+                seen.add((c, r))
+                if app.combat.is_strike_landing_cell(app.bm, caster_idx, targets, rpg.Cell(c, r), ft):
+                    out.append((c, r))
+    return out
+
+
+def draw_strike_landing(app, cpx: int):
+    """While Steel Wind Strike's landing is picked: a white ring on each target, every legal
+    landing cell shaded green (the one under the pointer brighter), and a hint by the pointer."""
+    if not (app._picking("strike_landing") and app._armed(pending.Spell)):
+        return
+    agents = app.bm.placed_agents
+    ps = app._armed(pending.Spell)
+    ring = max(8, cpx // 3)
+    for t in ps.targets:
+        if 0 <= t < len(agents):
+            pt = agents[t]
+            sx, sy = app._cell_to_screen(pt.origin.col, pt.origin.row)
+            half = pt.size * cpx // 2
+            pygame.draw.circle(app.screen, (255, 255, 255), (sx + half, sy + half), ring, 2)
+
+    cells = strike_landing_cells(app)
+    mx, my = pygame.mouse.get_pos()
+    hover = app._screen_to_cell(mx, my) if mx < app._panel_x() else None
+    hover_xy = (hover.col, hover.row) if hover is not None else None
+    fill = pygame.Surface((cpx, cpx), pygame.SRCALPHA)
+    fill.fill((60, 210, 100, 120))
+    hot = pygame.Surface((cpx, cpx), pygame.SRCALPHA)
+    hot.fill((60, 210, 100, 200))
+    for (c, r) in cells:
+        sx, sy = app._cell_to_screen(c, r)
+        app.screen.blit(hot if (c, r) == hover_xy else fill, (sx, sy))
+        pygame.draw.rect(app.screen, (40, 170, 80), pygame.Rect(sx, sy, cpx, cpx), 2)
+
+    if hover_xy is None or not getattr(app, "font_sm", None):
+        return
+    if hover_xy in cells:
+        text = "Land here"
+    elif cells:
+        text = "Can't land here: pick a green square"
+    else:
+        text = "No free square: Enter to strike and stay"
+    lines = [text, "Enter: engine picks   Esc: cancel"]
+    surfs = [app.font_sm.render(s, True, (240, 240, 240)) for s in lines]
+    pad = 5
+    box_w = max(s.get_width() for s in surfs) + pad * 2
+    box_h = sum(s.get_height() for s in surfs) + pad * 2
+    bx, by = mx + 14, my - box_h - 6
+    if bx + box_w > app._panel_x():
+        bx = app._panel_x() - box_w - 2
+    if by < 0:
+        by = my + 18
+    box = pygame.Surface((box_w, box_h), pygame.SRCALPHA)
+    box.fill((20, 20, 26, 230))
+    app.screen.blit(box, (bx, by))
+    pygame.draw.rect(app.screen, (90, 220, 120), pygame.Rect(bx, by, box_w, box_h), 2,
+                     border_radius=4)
+    y = by + pad
+    for s in surfs:
+        app.screen.blit(s, (bx + pad, y))
+        y += s.get_height()
+
+
 def draw_mantle_overlay(app, cpx: int):
     """Overlay a numbered ring on each chosen Mantle of Inspiration recipient while picking."""
     if not app._picking("mantle"):
@@ -1771,6 +1857,7 @@ def draw_agents(app):
     # ── Spell AoE preview (above agents, below drag ghost) ───────────
     draw_spell_aoe_preview(app, cpx)
     draw_chromatic_chain(app, cpx)
+    draw_strike_landing(app, cpx)
     draw_mantle_overlay(app, cpx)
     draw_cleave_picker(app, cpx)
 

@@ -776,6 +776,21 @@ def resolve_spell_cast(app, target_idx: int | None):
             return
         # else: we have all targets, fall through to execute
 
+    # Steel Wind Strike (T7.2): the targets are in; ask where the caster lands before casting.
+    # The landing pick sits over the spell arm; its click (or Enter, for the engine's pick) calls
+    # back here with target_idx None, which casts on the collected targets.
+    landing = (-1, -1)
+    if getattr(sp, "strike_teleport_ft", 0) > 0 and multi_target:
+        if app.pending_strike_landing is None:
+            app._arm_pick("strike_landing")
+            app._combat_log_add(
+                f"{sp.name}: click where to land (a free space within "
+                f"{sp.strike_teleport_ft} ft of a target), Enter to let the engine pick, "
+                f"Esc to cancel.")
+            return
+        landing = app.pending_strike_landing
+        app.pending_strike_landing = None
+
     action = rpg.SpellAction()
     action.caster_idx     = caster_idx
     action.spell_idx      = ps.idx
@@ -791,6 +806,7 @@ def resolve_spell_cast(app, target_idx: int | None):
     action.enlarge        = app.cast_setup.enlarge     # Enlarge/Reduce mode (MS2)
     # Chromatic Orb's player-chosen leap chain (empty for every other spell / an un-chained cast).
     action.chromatic_leap_targets = list(app.pending_chromatic_chain)
+    action.teleport_col, action.teleport_row = landing   # Steel Wind Strike (-1 = engine picks)
     action.overchannel   = app.overchannel_armed  # Evoker L14 (engine ignores if ineligible)
     action.enhanced_necromancy = app.enhanced_necromancy_armed  # Grave L17 (paid only if eligible)
     apply_dispel_selection(app, action)  # Dispel Magic picker (no-op when nothing was picked)
@@ -1687,6 +1703,41 @@ def wall_anchor_in_range(app, cell) -> bool:
     origin = app.bm.placed_agents[caster_idx].origin
     dist_cells = math.hypot(cell.col - origin.col, cell.row - origin.row)
     return dist_cells * 5.0 <= sp.range + 1e-6
+
+
+def strike_landing_click(app, cell) -> bool:
+    """Steel Wind Strike's landing pick: a legal cell casts the spell, anything else is
+    explained and the pick stays armed. Returns True when the cell was taken."""
+    ps = app._armed(pending.Spell)
+    caster_idx = app._current_agent_idx()
+    if ps is None or caster_idx < 0 or cell is None:
+        return False
+    sp = app.combat.get_agent_spells(app.bm, caster_idx)[ps.idx]
+    if not app.combat.is_strike_landing_cell(app.bm, caster_idx, list(ps.targets),
+                                             rpg.Cell(cell.col, cell.row), sp.strike_teleport_ft):
+        app._combat_log_add(f"Can't land there — pick a free space you can see within "
+                            f"{sp.strike_teleport_ft} ft of a target, or Enter.")
+        return False
+    app._drop_pick("strike_landing")
+    app.pending_strike_landing = (cell.col, cell.row)
+    resolve_spell_cast(app, None)
+    return True
+
+
+def strike_landing_auto(app):
+    """Enter on the landing pick: cast, and let the engine choose where the caster lands."""
+    app._drop_pick("strike_landing")
+    app.pending_strike_landing = (-1, -1)
+    resolve_spell_cast(app, None)
+
+
+def cancel_strike_landing(app):
+    """Esc on the landing pick: the whole cast is cancelled (nothing was spent)."""
+    app._drop_pick("strike_landing")
+    app.pending_strike_landing = None
+    app._disarm(pending.Spell)
+    app.spell_hover_cell = None
+    app._combat_log_add("Steel Wind Strike cancelled.")
 
 
 def is_chromatic_pending(app) -> bool:

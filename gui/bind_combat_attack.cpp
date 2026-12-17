@@ -119,6 +119,12 @@ void bindCombatAttack(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("idx"),
              "Shadowy Dodge's automated pick: the nearest legal cell out of every enemy's reach or sight;\n"
              "Cell(-1, -1) when none, or when the Ranger already stands in one.")
+        .def("is_strike_landing_cell", &CombatEngine::isStrikeLandingCell,
+             py::arg("battle_map"), py::arg("idx"), py::arg("targets"), py::arg("dest"), py::arg("within_ft"),
+             "Steel Wind Strike: a free cell idx can see, within within_ft of one of targets.")
+        .def("strike_landing_cell", &CombatEngine::strikeLandingCell,
+             py::arg("battle_map"), py::arg("idx"), py::arg("targets"), py::arg("within_ft"),
+             "Steel Wind Strike's automated landing: the legal cell nearest idx; Cell(-1, -1) when none.")
         .def("can_deflect_attacks", &CombatEngine::canDeflectAttacks,
              py::arg("battle_map"), py::arg("defender_idx"),
              "True iff defender_idx (Monk L3+, reaction free, not incapacitated, alive) may use Deflect\n"

@@ -386,6 +386,16 @@ def _spell_title(app) -> str:
     }[shape]
 
 
+def _strike_cancel(app) -> None:
+    import app_spells
+    app_spells.cancel_strike_landing(app)
+
+
+def _strike_auto(app) -> None:
+    import app_spells
+    app_spells.strike_landing_auto(app)
+
+
 def _chromatic_title(app) -> str:
     return f"Chromatic Orb: choose the next leap ({len(app.pending_chromatic_chain)} chosen)"
 
@@ -485,6 +495,9 @@ ARMS: tuple[Arm, ...] = (
         None, actor=lambda app: app._lair_actor),
     Arm("attack", pending.Attack, TARGET, _attack_title, cancel_attack),
     Arm("summon", pending.Summon, CELL, _summon_title, cancel_summon),
+    Arm("strike_landing", PICK, CELL, _t("Steel Wind Strike: choose where to land"),
+        lambda app: _strike_cancel(app),
+        done=lambda app: True, finish=lambda app: _strike_auto(app)),
     Arm("chromatic", PICK, TARGET, _chromatic_title,
         lambda app: app._cancel_chromatic_chain(),
         done=lambda app: True, finish=lambda app: app._finalize_chromatic_cast()),
@@ -559,6 +572,8 @@ WIRED = frozenset({
     "swap_duplicity",
     # M5e.1 — the spell pipeline, and the two riders a player's own spell can arm
     "spell", "chromatic", "summon",
+    # T7.2 — Steel Wind Strike's landing cell ("done" lets the engine pick)
+    "strike_landing",
     "beguiling", "bewitching_misty",
 })
 

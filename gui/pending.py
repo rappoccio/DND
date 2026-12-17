@@ -53,6 +53,7 @@ from dataclasses import dataclass, field
 #   legendary_spell      _legendary_spell_pick          a legendary spell's target; data = "creature" | "cell"
 #   lair                 _lair_pick                     a lair action; data = "doors" | "apparition" | "shadow"
 #   chromatic            pending_chromatic_active       Chromatic Orb: the leap chain, over its spell arm
+#   strike_landing       (new, T7.2)                    Steel Wind Strike: landing cell, over its spell arm
 #   heal_light           pending_heal_light             Healing Light: target
 #   lay_on_hands         pending_lay_on_hands           Lay on Hands: target
 #   bastion_of_law       pending_bastion_of_law         Bastion of Law: ward target

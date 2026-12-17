@@ -773,6 +773,9 @@ class App:
         # Chromatic Orb leap chain (the "chromatic" pick): the primary target and the hops chosen.
         self.pending_chromatic_primary = -1
         self.pending_chromatic_chain   = []
+        # Steel Wind Strike's landing (the "strike_landing" pick): None until chosen, then
+        # (col, row), or (-1, -1) for the engine's pick. Consumed by _resolve_spell_cast.
+        self.pending_strike_landing = None
         self._summon_conc_chosen       = False # Summon Fey's Concentration question already answered
         self.summon_hover_cell         = None  # cell under mouse while choosing a summon spot
         # Wish: spells duplicated by Wish are injected into the caster's own spell list (the engine
@@ -3292,6 +3295,9 @@ class App:
             features.confirm_friendly_harm(self, hit, lambda h=hit: self._resolve_combat_attack(h))
         elif self._armed(pending.Summon):
             self._resolve_summon(cell)
+        elif self._picking("strike_landing") and self._armed(pending.Spell):
+            # Steel Wind Strike: the cell the caster teleports to after the strikes.
+            app_spells.strike_landing_click(self, cell)
         elif self._picking("chromatic") and self._armed(pending.Spell):
             # Collecting Chromatic Orb's leap chain: each click adds a hop.
             app_spells.chromatic_add_leap(self, hit)
@@ -9710,6 +9716,15 @@ class App:
                 if event.key == pygame.K_ESCAPE and (self._picking("invoke_duplicity") or
                         self._picking("move_duplicity") or self._picking("swap_duplicity")):
                     net_picks.cancel_duplicity(self)
+                    continue
+                # Steel Wind Strike's landing pick: Enter lets the engine pick, Esc cancels the cast.
+                if self._picking("strike_landing") and self._armed_slot(pending.Spell) \
+                        and event.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                    app_spells.strike_landing_auto(self)
+                    continue
+                if self._picking("strike_landing") and self._armed_slot(pending.Spell) \
+                        and event.key == pygame.K_ESCAPE:
+                    app_spells.cancel_strike_landing(self)
                     continue
                 # Enter casts Chromatic Orb with the leap chain collected so far (may be empty —
                 # the orb still leaps to the nearest foe on a match). Esc cancels the whole cast.
