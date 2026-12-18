@@ -221,13 +221,34 @@ def show_agent_menu(app, hit, pos):
         def _spell_slots_menu(h=hit, pos=pos):
             st = app.combat.get_agent_stats(app.bm, h)
             smax, scur = list(st.spell_slots_max), list(st.spell_slots_remaining)
+            def _arcana(s):
+                # Mystic Arcanum (T7.6): the unlocked arcanum grants, each one use per Long Rest.
+                return [g for g in s.granted_spells
+                        if g.source == "arcanum" and s.is_arcanum_spell(g.name)]
             def _set_all(full, hh=h):
                 s = app.combat.get_agent_stats(app.bm, hh)
                 s.spell_slots_remaining = (list(s.spell_slots_max) if full
                                            else [0] * len(s.spell_slots_max))
+                grants = list(s.granted_spells)    # a bound vector copies: assign it back whole
+                for g in grants:
+                    if g.source == "arcanum" and s.is_arcanum_spell(g.name):
+                        g.free_used = 0 if full else max(1, g.uses)
+                s.granted_spells = grants
                 app.combat.set_agent_stats(app.bm, hh, s)
                 app._combat_log_add(f"{app._agent_name(hh)}: all spell slots "
-                                    f"{'restored' if full else 'expended'}.")
+                                    f"{'restored' if full else 'expended'}"
+                                    f"{' (Mystic Arcanum too)' if _arcana(s) else ''}.")
+            def _toggle_arcanum(name, hh=h):
+                s = app.combat.get_agent_stats(app.bm, hh)
+                grants = list(s.granted_spells)
+                for g in grants:
+                    if g.source == "arcanum" and g.name == name:
+                        g.free_used = 0 if g.free_used >= max(1, g.uses) else max(1, g.uses)
+                        state = "restored" if g.free_used == 0 else "expended"
+                s.granted_spells = grants
+                app.combat.set_agent_stats(app.bm, hh, s)
+                app._sync_item_spells(hh)
+                app._combat_log_add(f"{app._agent_name(hh)}: Mystic Arcanum {name} {state}.")
             def _level_menu(lvl, hh=h, p=pos, parent=None):
                 def _set(n, h2=hh):
                     s = app.combat.get_agent_stats(app.bm, h2)
@@ -245,6 +266,12 @@ def show_agent_menu(app, hit, pos):
             opts = [(f"Level {lvl}: {scur[lvl - 1]}/{smax[lvl - 1]} ▸",
                      (lambda lv=lvl: _level_menu(lv, parent=app.prompts.answering)))
                     for lvl in range(1, len(smax) + 1) if smax[lvl - 1] > 0]
+            for g in _arcana(st):
+                lvl = (app.all_spells[app.spell_name_to_idx[g.name]].get("level", "?")
+                       if g.name in app.spell_name_to_idx else "?")
+                spent = g.free_used >= max(1, g.uses)
+                opts.append((f"Arcanum {lvl}: {g.name} {'○ — restore' if spent else '● — expend'}",
+                             (lambda n=g.name: _toggle_arcanum(n))))
             opts += [("Restore all", lambda: _set_all(True)),
                      ("Expend all",  lambda: _set_all(False))]
             app._ask_dm("action", f"{app._agent_name(h)}: spell slots", opts,

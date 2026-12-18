@@ -252,13 +252,15 @@ def start_cast_spell(app, slot: str):
             # Granted spell (SPECIES_PLAN.md D3): its free casts per Long Rest come first, at
             # the spell's base level and with no slot; the slot rows follow as usual.
             free_left = stats.granted_free_left(sp.name)
+            arcanum = stats.is_arcanum_spell(sp.name)   # T7.6: its one use, never a slot
             if free_left > 0:
                 def _pick_free(s=slot, si_=si, lvl=sp_level):
                     _activate(s, si_, lvl, use_grant=True)
-                level_options.append((f"free ×{free_left}", _pick_free))
+                level_options.append(("Mystic Arcanum (1/Long Rest)" if arcanum
+                                      else f"free ×{free_left}", _pick_free))
             # A granted spell is listed for its free cast even after this turn's slot spell,
             # so its slot rows still honour the one-slot-spell-per-turn rule.
-            slots_ok = free_left == 0 or stats.can_cast_leveled_spell()
+            slots_ok = not arcanum and (free_left == 0 or stats.can_cast_leveled_spell())
             for lvl in range(sp_level, 10):
                 remaining = stats.spell_slots_remaining[lvl - 1]
                 if remaining > 0 and slots_ok:
@@ -512,7 +514,8 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
                             render="picker",
                             on_cancel=lambda: net_picks.cancel_summon(app))
             return
-        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast)
+        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast,
+                                     use_grant=app.cast_setup.use_grant)
         items = [(f"✨ {form}",
                   lambda b=block, n=sp_.name: app._choose_summon_form(n, b))
                  for form, block in spirit_forms.items()]
@@ -528,7 +531,8 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     if group_opts:
         # A group of bestiary creatures, kind and count set by the slot (Create Undead): armed
         # first, then the option picker; each creature is then placed with its own click.
-        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast)
+        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast,
+                                     use_grant=app.cast_setup.use_grant)
         items = [(f"✨ {n} × {m}",
                   lambda m=m, n=n, nm=sp_.name: choose_summon_group(app, nm, m, n))
                  for m, n in group_opts if m in app.mob_stats_json]
@@ -542,7 +546,8 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     if bestiary_forms:
         # A fixed bestiary creature picked from a list (Find Familiar): armed first, then the
         # form picker; a cancelled picker disarms, as for the scaling spirits above.
-        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast)
+        app.pending = pending.Summon(s, si_, slot_level_, free_cast=free_cast,
+                                     use_grant=app.cast_setup.use_grant)
         items = [(f"✨ {form}", lambda m=form, n=sp_.name: app._choose_summon_monster(n, m))
                  for form in bestiary_forms if form in app.mob_stats_json]
         app._ask_actor(idx, "action",
@@ -552,7 +557,8 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
         app._combat_log_add(f"Casting {sp_.name} — choose a form.")
         return
     if monster:
-        app.pending = pending.Summon(s, si_, slot_level_, monster=monster, free_cast=free_cast)
+        app.pending = pending.Summon(s, si_, slot_level_, monster=monster, free_cast=free_cast,
+                                     use_grant=app.cast_setup.use_grant)
         app._combat_log_add(
             f"Casting {sp_.name} — click an empty cell within range to place the {monster}.")
         return
@@ -1885,6 +1891,9 @@ def armed_metamagic_options(app, caster_idx: int) -> list:
     a second option rides along only under Sorcery Incarnate; Seeking (the one option that
     stacks with another, SRD p.66) fills a free slot without needing Sorcery Incarnate."""
     opts = []
+    # Armed by another caster (the toggle records who): nothing rides on this one's casts.
+    if caster_idx != getattr(app, "armed_metamagic_owner", -1):
+        return opts
     if app.armed_metamagic != rpg.MetamagicOption.NONE:
         opts.append(app.armed_metamagic)
     if (app.armed_metamagic2 != rpg.MetamagicOption.NONE and

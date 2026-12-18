@@ -1037,11 +1037,24 @@ namespace rpg {
       // syncSpeciesSpells(); other sources may add their own.
       std::vector<GrantedSpell> granted_spells{};
 
-      // The unlocked grant for `spell` (character level ≥ unlock_level), else nullptr.
+      // A grant is unlocked at its character level, or at its class level for a grant with
+      // unlock_class (T7.6 Mystic Arcanum: Warlock level 11/13/15/17).
+      [[nodiscard]] bool grantUnlocked(const GrantedSpell& g) const noexcept {
+          return g.unlock_class >= 0
+              ? classLevel(static_cast<CharacterClass>(g.unlock_class)) >= g.unlock_level
+              : char_level >= g.unlock_level;
+      }
+      // The unlocked grant for `spell` (see grantUnlocked), else nullptr.
       [[nodiscard]] const GrantedSpell* grantedSpell(std::string_view spell) const noexcept {
           for (const auto& g : granted_spells)
-              if (g.name == spell && char_level >= g.unlock_level) return &g;
+              if (g.name == spell && grantUnlocked(g)) return &g;
           return nullptr;
+      }
+      // T7.6: `spell` is an unlocked Mystic Arcanum (cast once per Long Rest, never with a slot).
+      [[nodiscard]] bool isArcanumSpell(std::string_view spell) const noexcept {
+          for (const auto& g : granted_spells)
+              if (g.name == spell && g.source == "arcanum" && grantUnlocked(g)) return true;
+          return false;
       }
       [[nodiscard]] int grantedFreeMax(const GrantedSpell& g) const noexcept {
           return g.uses < 0 ? std::max(1, prof_bonus) : g.uses;
@@ -1052,7 +1065,7 @@ namespace rpg {
       [[nodiscard]] int grantedFreeLeft(std::string_view spell) const noexcept {
           int left = 0;
           for (const auto& g : granted_spells)
-              if (g.name == spell && char_level >= g.unlock_level)
+              if (g.name == spell && grantUnlocked(g))
                   left += std::max(0, grantedFreeMax(g) - g.free_used);
           return left;
       }
@@ -1060,7 +1073,7 @@ namespace rpg {
       // spent) when none is left.
       bool spendGrantedFree(std::string_view spell) noexcept {
           for (auto& g : granted_spells)
-              if (g.name == spell && char_level >= g.unlock_level
+              if (g.name == spell && grantUnlocked(g)
                   && g.free_used < grantedFreeMax(g)) { ++g.free_used; return true; }
           return false;
       }
@@ -1071,7 +1084,7 @@ namespace rpg {
       [[nodiscard]] std::vector<std::string> unlockedGrantedSpellNames() const {
           std::vector<std::string> out;
           for (const auto& g : granted_spells)
-              if (char_level >= g.unlock_level) out.push_back(g.name);
+              if (grantUnlocked(g)) out.push_back(g.name);
           return out;
       }
       // Rebuild the species' entries from kSpeciesSpellTable for the current species and

@@ -259,10 +259,35 @@ def draw_species(rng: random.Random) -> tuple[str, str]:
     return sp, (rng.choice(SPECIES[sp]) if SPECIES[sp] else "")
 
 
+# Mystic Arcanum (SPELL_IMPLEMENTATION_PLAN.md T7.6, S6): spell level -> Warlock level.
+ARCANUM_LEVELS = {6: 11, 7: 13, 8: 15, 9: 17}
+WARLOCK_CLASS_ORDINAL = 12          # rpg.CharacterClass.Warlock (this module imports no engine)
+
+
+def arcanum_grants(sub_key: str, level: int, rng: random.Random) -> list[dict]:
+    """The Mystic Arcanum ``granted_spells`` entries of a Warlock subclass at class ``level``:
+    one spell per unlocked spell level, picked from the subclass's band by ``rng`` (one draw
+    per band, so a band of one still keeps the stream in step)."""
+    bands = subclasses().get(sub_key, {}).get("arcanum") or {}
+    out = []
+    for sl, unlock in sorted(ARCANUM_LEVELS.items()):
+        band = [n for n in bands.get(str(sl), []) if n in data().spells]
+        if not band:
+            continue
+        pick = rng.choice(band)
+        if level >= unlock:
+            out.append({"name": pick, "source": "arcanum", "unlock_level": unlock,
+                        "uses": 1, "free_used": 0, "ability": -1,
+                        "unlock_class": WARLOCK_CLASS_ORDINAL})
+    return out
+
+
 def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
-             species: str | None = None, species_option: str = "") -> dict:
+             species: str | None = None, species_option: str = "",
+             arcanum_rng: random.Random | None = None) -> dict:
     """One PC as a save-format agent record (PC side, unplaced). ``species`` is one of
-    ``SPECIES`` (None = no species)."""
+    ``SPECIES`` (None = no species). ``arcanum_rng`` picks a Warlock's Mystic Arcanum where a
+    band lists more than one spell (None = a stream seeded by subclass and level)."""
     if species is not None and species not in SPECIES:
         raise ValueError(f"species {species!r} not in SPECIES")
     if species and SPECIES[species] and species_option not in SPECIES[species]:
@@ -363,6 +388,10 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
     if cls_name == "Warlock":
         n_inv = cls["invocations"][level - 1]
         rec["agent_eldritch_invocations"] = list(b.get("invocations", []))[:n_inv]
+        rng = arcanum_rng or random.Random(f"arcanum:{sub_key}:{level}")
+        grants = arcanum_grants(sub_key, level, rng)
+        if grants:
+            stats["granted_spells"] = grants
     # Signature spells that are on the sheet, or granted by a subclass / class feature.
     granted = set(spell_names)
     rec["signature_spells"] = [n for n in sig_spells
@@ -416,13 +445,15 @@ def generate_party(seed: int, *, level: int | None = None) -> tuple[list[dict], 
     lv = level if level is not None else draw_level(rng)
     kind, roles = draw_roles(rng)
     srng = random.Random(f"species:{seed}")     # its own stream: the draws above are unchanged
+    arng = random.Random(f"arcanum:{seed}")     # Mystic Arcanum picks (T7.6), likewise apart
     taken: set = set()
     party = []
     for role in roles:
         key = pick_subclass(rng, role, taken)
         taken.add(key)
         sp, opt = draw_species(srng)
-        party.append(build_pc(key, role, lv, species=sp, species_option=opt))
+        party.append(build_pc(key, role, lv, species=sp, species_option=opt,
+                              arcanum_rng=arng))
     meta = {"generated": True, "seed": int(seed), "template": kind, "roles": roles,
             "level": lv, "builds": [p["pc_build"]["subclass"] for p in party],
             "species": [[p["stats"]["species"], p["stats"]["species_option"]] for p in party]}

@@ -321,6 +321,34 @@ def collect_spells(data, spell_catalog):
     return keep
 
 
+# Mystic Arcanum (SPELL_IMPLEMENTATION_PLAN.md T7.6): spell level -> the Warlock level it needs.
+ARCANUM_LEVELS = {6: 11, 7: 13, 8: 15, 9: 17}
+WARLOCK_CLASS_ORDINAL = 12          # rpg.CharacterClass.Warlock
+
+
+def collect_arcanum(data, spell_catalog, warlock_level):
+    """A Warlock's Mystic Arcanum picks as ``granted_spells`` entries: the first catalogued
+    6th–9th-level spell D&D Beyond lists for each spell level the Warlock level unlocks. A Warlock
+    has no slot above 5th, so every such spell on the sheet is an arcanum. Returns the entries
+    and the names they cover (dropped from the ordinary spell list)."""
+    by_level = {}
+    for bucket in ([s for cs in data.get("classSpells", []) for s in cs.get("spells", [])]
+                   + [s for b in (data.get("spells") or {}).values() if isinstance(b, list)
+                      for s in b]):
+        d = bucket.get("definition") or {}
+        lvl, nm = d.get("level"), d.get("name")
+        if lvl in ARCANUM_LEVELS and nm in spell_catalog and warlock_level >= ARCANUM_LEVELS[lvl]:
+            if lvl in by_level and by_level[lvl] != nm:
+                warn(f"two level-{lvl} spells for one Mystic Arcanum — keeping {by_level[lvl]}, "
+                     f"dropping {nm}")
+                continue
+            by_level[lvl] = nm
+    grants = [{"name": nm, "source": "arcanum", "unlock_level": ARCANUM_LEVELS[lvl], "uses": 1,
+               "free_used": 0, "ability": -1, "unlock_class": WARLOCK_CLASS_ORDINAL}
+              for lvl, nm in sorted(by_level.items())]
+    return grants, {g["name"] for g in grants}
+
+
 def _catalog_lookup(name, weapon_catalog):
     """Exact then case-insensitive lookup; returns a fresh dict with defaults, or None."""
     src = weapon_catalog.get(name)
@@ -618,6 +646,13 @@ def build_agent(data, catalogs, faction=0):
     # speed, the HP (Dwarven Toughness) and the damage adjustments; the loader re-derives
     # Darkvision, resistances, save advantages and granted spells from species + option.
     stats.update(map_species(data))
+    if cls_name == "Warlock":
+        arcana, arcana_names = collect_arcanum(data, spell_catalog, char_level)
+        if arcana:
+            # The loader lists granted spells itself; on the spell list too, they'd be cast
+            # with a slot the Warlock doesn't have.
+            stats.setdefault("granted_spells", []).extend(arcana)
+            spell_indices = [n for n in spell_indices if n not in arcana_names]
     stats["hp_cur"] = stats["hp_max"]
     stats.update(saves)
     stats.update(damage_adjustments(mods))

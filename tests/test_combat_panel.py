@@ -1020,6 +1020,7 @@ def build_output():
     # drawn over the button, so both belong in the capture. Seeking is the independent
     # toggle (it stacks rather than radio-selecting), so arming it alongside a
     # radio-selected option covers both branches of the armed test in one block.
+    app.armed_metamagic_owner = cyra_mm       # what the toggle records
     app.armed_metamagic = rpg.MetamagicOption.Heightened
     app.armed_seeking = True
     out += cap.capture("67 two metamagic options armed — Cyra (bucket 7d: the tick)")

@@ -990,6 +990,7 @@ def test_the_metamagic_tick_is_the_armed_state():
                       if a.id.startswith("metamagic_") and a.label.startswith("✓"))
 
     assert _ticked() == []
+    app.armed_metamagic_owner = cyra          # what the toggle records
     app.armed_metamagic = rpg.MetamagicOption.Heightened
     app.armed_seeking = True
     assert _ticked() == ["metamagic_heightened", "metamagic_seeking"], _ticked()

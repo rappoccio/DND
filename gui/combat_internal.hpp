@@ -75,6 +75,8 @@ inline int npcCastSlotLevel(const BattleMap& bm, int agent_idx, int spell_idx) n
     // An enspelled item pays for its own spell at base level (ENSPELLED D6), so it takes no slot.
     if (st.is_npc || sp.level <= 0 || !sp.resource_name.empty() || sp.item_source != Spell::NoItem)
         return 0;
+    // A Mystic Arcanum (T7.6) spends its once-per-Long-Rest use, never a slot.
+    if (st.isArcanumSpell(sp.name)) return 0;
     for (int lvl = sp.level; lvl <= 9; ++lvl)
         if (st.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0) return lvl;
     return 0;

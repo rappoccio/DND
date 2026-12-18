@@ -227,6 +227,46 @@ def test_spell_slots_menu_sets_remaining():
     print("✅ test_spell_slots_menu_sets_remaining passed")
 
 
+def test_spell_slots_menu_restores_mystic_arcanum():
+    """T7.6 live check: a Warlock's Spell Slots… lists each unlocked Mystic Arcanum; its row
+    toggles the one use, and Restore all / Expend all cover the arcana too."""
+    app = _app()
+    pos = (100, 100)
+    s = app.combat.get_agent_stats(app.bm, 0)
+    s.set_class_level(rpg.CharacterClass.Warlock, 13)
+    grants = []
+    for name, unlock in (("Mental Prison", 11), ("Finger of Death", 13), ("Befuddlement", 15)):
+        g = rpg.GrantedSpell()
+        g.name, g.source, g.unlock_level, g.uses = name, "arcanum", unlock, 1
+        g.unlock_class = int(rpg.CharacterClass.Warlock)
+        grants.append(g)
+    grants[0].free_used = 1                                    # Mental Prison already cast
+    s.granted_spells = grants
+    s.spell_slots_remaining = list(s.spell_slots_max)
+    app.combat.set_agent_stats(app.bm, 0, s)
+    left = lambda n: app.combat.get_agent_stats(app.bm, 0).granted_free_left(n)
+
+    def _open_slots():
+        board.show_agent_menu(app, 0, pos)
+        assert app.prompts.choose_label("Spell Slots…").ok
+        return [o.label for o in app.prompts.live.options]
+
+    labels = _open_slots()
+    arc = [l for l in labels if l.startswith("Arcanum")]
+    assert arc == ["Arcanum 6: Mental Prison ○ — restore",
+                   "Arcanum 7: Finger of Death ● — expend"], labels   # 8th not unlocked at 13
+    assert app.prompts.choose_label("Arcanum 6: Mental Prison ○ — restore").ok
+    assert left("Mental Prison") == 1
+    _open_slots()
+    assert app.prompts.choose_label("Expend all").ok
+    assert (left("Mental Prison"), left("Finger of Death")) == (0, 0)
+    assert not any(app.combat.get_agent_stats(app.bm, 0).spell_slots_remaining)
+    _open_slots()
+    assert app.prompts.choose_label("Restore all").ok
+    assert (left("Mental Prison"), left("Finger of Death")) == (1, 1)
+    print("✅ test_spell_slots_menu_restores_mystic_arcanum passed")
+
+
 def _as(app, cls, level, **fields):
     """Re-class the probe in place: class, level, subclass fields, then a full resource table."""
     s = app.combat.get_agent_stats(app.bm, 0)
@@ -529,6 +569,7 @@ def main():
              test_every_solo_builder_builds_its_prompt,
              test_board_menus_build_with_every_submenu,
              test_spell_slots_menu_sets_remaining,
+             test_spell_slots_menu_restores_mystic_arcanum,
              test_conditions_menu_toggles,
              test_panel_feature_menus_build_choose_and_cancel,
              test_on_deck_row_deploys_its_group_on_click,

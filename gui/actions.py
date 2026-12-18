@@ -524,7 +524,7 @@ class ActionMenu:
                 for a in out]
 
     @staticmethod
-    def _metamagic(app, stats) -> list[Action]:
+    def _metamagic(app, stats, agent_idx: int) -> list[Action]:
         """§7's tail: the Sorcerer's arm-toggles, drawn after everything else.
 
         Not a Bonus Action, not an Action, not gated on the band — arming a qualifier
@@ -552,9 +552,10 @@ class ActionMenu:
             cost = rpg.CombatEngine.metamagic_sp_cost(mm_val)
             if not metamagic_offered(mm_val, learned, sp_have, cost):
                 continue
-            armed = (app.armed_seeking if mm_val == rpg.MetamagicOption.Seeking
-                     else (app.armed_metamagic == mm_val
-                           or (incarnate and app.armed_metamagic2 == mm_val)))
+            armed = (getattr(app, "armed_metamagic_owner", -1) == agent_idx and
+                     (app.armed_seeking if mm_val == rpg.MetamagicOption.Seeking
+                      else (app.armed_metamagic == mm_val
+                            or (incarnate and app.armed_metamagic2 == mm_val))))
             out.append(Action(METAMAGIC_ID_BY_VALUE[int(mm_val)],
                               f"{'✓ ' if armed else ''}✨ {mm_name} ({cost} SP)",
                               GROUP_BONUS))
@@ -762,7 +763,7 @@ class ActionMenu:
         # `if not _is_incapacitated and not self.bonus_used:`, whatever an individual
         # feature's action cost actually is. Checkpoint 03 is the record of that.
         if app.bonus_used:
-            return ActionMenu._priced(out + ActionMenu._metamagic(app, stats))
+            return ActionMenu._priced(out + ActionMenu._metamagic(app, stats, agent_idx))
 
         cls = stats.character_class
         lvl = stats.char_level
@@ -1275,7 +1276,7 @@ class ActionMenu:
                               if app._find_familiar_idx(agent_idx) >= 0
                               else "😈 Pact Familiar", GROUP_BONUS))
 
-        return ActionMenu._priced(out + ActionMenu._metamagic(app, stats))
+        return ActionMenu._priced(out + ActionMenu._metamagic(app, stats, agent_idx))
 
     # ── §9 — visibility + drops ────────────────────────────────────────────────
     @staticmethod

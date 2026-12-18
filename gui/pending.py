@@ -137,6 +137,7 @@ class Summon:
     no_conc: bool = False                       # Fey Wanderer L11: Summon Fey without Concentration
     remaining: int = 1                          # creatures still to place (group summons: Create Undead)
     paid: bool = False                          # slot + action already spent (a group's later creatures)
+    use_grant: bool = False                     # a granted spell's free use (Mystic Arcanum): no slot
 
 
 # ── State beside `app.pending`, which outlives a single arm ──────────────────────────────

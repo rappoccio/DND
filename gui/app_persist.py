@@ -470,7 +470,7 @@ def save_agents(app, path: str | None = None, exclude_indices=None, raw: bool = 
                 # carries their free casts spent and any other source's entries.
                 "granted_spells": [{k: getattr(g, k) for k in
                                     ("name", "source", "unlock_level", "uses",
-                                     "free_used", "ability")}
+                                     "free_used", "ability", "unlock_class")}
                                    for g in s.granted_spells],
                 "vampiric_bite_used": s.vampiric_bite_used,
                 # SP4: Skillful pick, Orc pools, Heroic Inspiration

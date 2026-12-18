@@ -611,6 +611,9 @@ class App:
         self.armed_metamagic2 = rpg.MetamagicOption.NONE
         self.armed_seeking = False
         self.pending_metamagic_transmute_type = -1
+        # The Sorcerer who armed the options above: only that caster's casts read them, so a
+        # Twinned Spell Wyll armed doesn't ask Shadowheart for two Guiding Bolt targets.
+        self.armed_metamagic_owner = -1
 
         # ── Drag-and-drop state ───────────────────────────────────────────
         self.drag_idx     = -1         # index of agent being dragged
@@ -9208,6 +9211,12 @@ class App:
             # been spent below its cost is no longer clickable either.
             name = METAMAGIC_NAME_BY_VALUE.get(int(opt), "Metamagic")
             cost = rpg.CombatEngine.metamagic_sp_cost(opt)
+            # Another caster's armed options don't carry over to this one.
+            if self.armed_metamagic_owner != self._current_agent_idx():
+                self.armed_metamagic = rpg.MetamagicOption.NONE
+                self.armed_metamagic2 = rpg.MetamagicOption.NONE
+                self.armed_seeking = False
+                self.armed_metamagic_owner = self._current_agent_idx()
             incarnate = app_spells.sorcery_incarnate_active(self, self._current_agent_idx())
             if not incarnate:
                 self.armed_metamagic2 = rpg.MetamagicOption.NONE

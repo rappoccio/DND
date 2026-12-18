@@ -347,6 +347,10 @@ struct GrantedSpell {
     int uses{0};             // 0 = cantrip (at will); > 0 = free casts per Long Rest; -1 = PB
     int free_used{0};        // free casts spent since the last Long Rest
     int ability{-1};         // SaveAbility_t ordinal its casts use; -1 = the caster's own
+    // T7.6 Mystic Arcanum (S6): a CharacterClass ordinal whose *class* level unlock_level
+    // counts instead of the character level; -1 = the character level. An "arcanum" entry
+    // (Warlock 11/13/15/17) is cast only through its free use: no slot, no upcasting.
+    int unlock_class{-1};
 };
 
 // What a species (and option) grants. option "" = every option of the species.

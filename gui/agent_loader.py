@@ -183,6 +183,7 @@ def dict_to_stats(stats_dict):
         g.name, g.source = str(d.get("name", "")), str(d.get("source", ""))
         g.unlock_level, g.uses = int(d.get("unlock_level", 1)), int(d.get("uses", 0))
         g.free_used, g.ability = int(d.get("free_used", 0)), int(d.get("ability", -1))
+        g.unlock_class = int(d.get("unlock_class", -1))    # T7.6 Mystic Arcanum: Warlock level
         grants.append(g)
     stats.granted_spells = grants
     stats.vampiric_bite_used = int(stats_dict.get("vampiric_bite_used", 0))

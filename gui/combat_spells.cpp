@@ -922,6 +922,24 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     const Agent::Stats& caster_stats0 = caster_pa.agent->getStats();
     const GrantedSpell* sp_grant = sp.item_source == Spell::NoItem ? caster_stats0.grantedSpell(sp.name)
                                                                 : nullptr;
+    // T7.6 Mystic Arcanum (S6): cast only through its once-per-Long-Rest use, at its own level.
+    // An upcast is refused, and so is a slot cast when the caster has a slot of that level (a
+    // multiclass caster); with no slot the request becomes the arcanum use.
+    if (sp_grant && sp_grant->source == "arcanum" && sp.level > 0 && !action.use_grant &&
+        !action.free_cast && !action.rebolt) {
+        if (action.slot_level > 0 && action.slot_level != sp.level) {
+            log_("{} can't upcast {} — a Mystic Arcanum is cast at its own level",
+                 agentName(bm, action.caster_idx), sp.name);
+            return result;
+        }
+        if (action.slot_level == sp.level &&
+            caster_stats0.spell_slots_remaining[static_cast<std::size_t>(sp.level - 1)] > 0) {
+            log_("{} can't cast {} with a slot — a Mystic Arcanum is cast without one",
+                 agentName(bm, action.caster_idx), sp.name);
+            return result;
+        }
+        action.use_grant = true;
+    }
     if (sp_grant && sp.level > 0 && !caster_stats0.is_npc && !action.use_grant && !action.free_cast) {
         const int want = action.slot_level > 0 ? action.slot_level : sp.level;
         const bool has_slot = want >= 1 && want <= 9 &&
@@ -4083,9 +4101,14 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
 
         if (action.use_grant) {
             // Granted spell (D3): one of its free casts per Long Rest, no slot.
+            const bool arcanum = stats.isArcanumSpell(spell_mut.name);
             stats.spendGrantedFree(spell_mut.name);
-            log_("{} casts {} without a slot ({} free left)", agentName(bm, action.caster_idx),
-                 spell_mut.name, stats.grantedFreeLeft(spell_mut.name));
+            if (arcanum)
+                log_("{} casts {} as a Mystic Arcanum (no slot; back on a Long Rest)",
+                     agentName(bm, action.caster_idx), spell_mut.name);
+            else
+                log_("{} casts {} without a slot ({} free left)", agentName(bm, action.caster_idx),
+                     spell_mut.name, stats.grantedFreeLeft(spell_mut.name));
         } else if (from_item) {
             // Enspelled item: spend the item's use or charges (E2). The state lives on the item, so
             // it travels with it (D0).
@@ -4254,6 +4277,8 @@ std::vector<int> CombatEngine::castableSpellIndices(
             result.push_back(static_cast<int>(i));
             continue;
         }
+        // T7.6: a spent Mystic Arcanum waits for a Long Rest; a slot never casts it.
+        if (stats.isArcanumSpell(spell.name)) continue;
 
         // Check leveled spell per-turn rule (the caster's own turn only)
         if (own_turn && !stats.canCastLeveledSpell()) {

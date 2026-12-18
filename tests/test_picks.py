@@ -95,6 +95,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import pygame
 import rpg_battle_map as rpg
+import app_spells
 
 import pending
 from net import offer as net_offer, picks as net_picks, view as net_view
@@ -1768,6 +1769,12 @@ def test_twinned_from_the_offer_makes_two_picks():
     _choose(app, kira, "spell_action")
     pick = _until_pick(app, kira)
     assert pick.title == "Fire Bolt: choose a target (1 of 2)", pick.title
+    # Live play 2026-12-18: Wyll armed Twinned and Shadowheart (no Sorcerer) was asked for
+    # two Guiding Bolt targets. The armed options belong to the caster who armed them.
+    assert app.armed_metamagic_owner == aria
+    other = next(i for i in range(len(app.bm.placed_agents)) if i != aria)
+    assert app_spells.armed_metamagic_options(app, other) == [], "Twinned leaked to another caster"
+    assert app_spells.armed_metamagic_options(app, aria) == [rpg.MetamagicOption.Twinned]
     print("✅ test_twinned_from_the_offer_makes_two_picks")
 
 

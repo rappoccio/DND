@@ -273,6 +273,13 @@ def resolve_summon(app, cell):
         pass  # a later creature of a group summon: the slot and the action went with the first
     elif app.cast_setup.fey_reinforcements:
         app.combat.spend_resource(app.bm, caster_idx, "Fey Reinforcements", 1)
+    elif summon.use_grant:
+        # A granted spell's free use (Mystic Arcanum's Summon Fiend, T7.6): no slot. The summon
+        # resolves here, not in execute_spell, so it spends the use itself.
+        cstats.spend_granted_free(sp.name)
+        app.combat.set_agent_stats(app.bm, caster_idx, cstats)
+        app._combat_log_add(f"{caster.name} casts {sp.name} without a slot"
+                            f"{' (Mystic Arcanum)' if cstats.is_arcanum_spell(sp.name) else ''}.")
     elif not cstats.is_npc and slot_level >= 1 and not summon.free_cast:
         slots = list(cstats.spell_slots_remaining)
         if slots[slot_level - 1] > 0:
@@ -307,7 +314,8 @@ def resolve_summon(app, cell):
         app._consume_cast_slot(slot, caster_idx)
         # Wild Magic Surge: a summon spell cast with a spell slot triggers a surge (not a free
         # Wish-duplicated summon — no slot was spent).
-        if slot_level >= 1 and not cstats.is_npc and not free_summon and not fey_free:
+        if (slot_level >= 1 and not cstats.is_npc and not free_summon and not fey_free
+                and not summon.use_grant):
             features.maybe_wild_magic_surge(app, caster_idx)
     if left > 0:
         # A group summon: re-arm for the next creature, already paid for.

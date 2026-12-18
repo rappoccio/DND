@@ -340,7 +340,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("free_used", &GrantedSpell::free_used,
              "Free casts spent since the last Long Rest")
         .def_readwrite("ability", &GrantedSpell::ability,
-             "SaveAbility ordinal its casts use; -1 = the caster's own");
+             "SaveAbility ordinal its casts use; -1 = the caster's own")
+        .def_readwrite("unlock_class", &GrantedSpell::unlock_class,
+             "CharacterClass ordinal whose class level unlock_level counts; -1 = character level "
+             "(T7.6 Mystic Arcanum: Warlock 11/13/15/17)");
     m.def("species_names", [] {
         std::vector<std::string> out;
         for (const auto& d : kSpeciesTable) out.emplace_back(d.name);
@@ -957,6 +960,9 @@ void bindTypes(py::module_& m) {
         .def("is_granted_spell", [](const Agent::Stats& s, const std::string& n) {
                  return s.grantedSpell(n) != nullptr; }, py::arg("spell"),
              "True when `spell` is granted and unlocked at this character level.")
+        .def("is_arcanum_spell", [](const Agent::Stats& s, const std::string& n) {
+                 return s.isArcanumSpell(n); }, py::arg("spell"),
+             "True when `spell` is an unlocked Mystic Arcanum (T7.6): once per Long Rest, no slot.")
         .def("unlocked_granted_spell_names", &Agent::Stats::unlockedGrantedSpellNames,
              "Names of the unlocked granted spells, in list order.")
         .def("spend_granted_free", [](Agent::Stats& s, const std::string& n) {

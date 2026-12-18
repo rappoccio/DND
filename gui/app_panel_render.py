@@ -626,6 +626,15 @@ def draw_combat_panel(app):
                     for line in lines:
                         txt(line, lx, y, (160, 120, 200), app.font_sm)
                         y += 14
+            # Mystic Arcanum (T7.6): each unlocked arcanum, filled until its Long Rest use is spent.
+            arcana = [g for g in stats.granted_spells
+                      if g.source == "arcanum" and stats.is_arcanum_spell(g.name)]
+            for g in arcana:
+                lvl = (app.all_spells[app.spell_name_to_idx[g.name]].get("level", "?")
+                       if g.name in app.spell_name_to_idx else "?")
+                mark = "●" if g.free_used < max(1, g.uses) else "○"
+                txt(f"Arcanum {lvl}: {g.name} {mark}", lx, y, (160, 120, 200), app.font_sm)
+                y += 14
 
         # Enspelled items (E4): what each carried item can still cast, PC or NPC alike.
         y = draw_item_spells_panel(app, cur_idx, lx, y, txt)
