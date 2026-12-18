@@ -1554,13 +1554,57 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   | Warlock.GreatOldOne | Dissonant Whispers, Hideous Laughter | Hunger of Hadar | Summon Aberration | Hold Monster | Investiture of Wind | Finger of Death, Power Word Pain | Lightning Ring | Psychic Scream, Weird |
   | Warlock.Celestial | Cure Wounds, Guiding Bolt | Fireball | Wall of Fire | Summon Celestial | Mental Prison | Finger of Death, Power Word Pain | Dominate Monster | Detonate |
 
-  At 14th level, the Great Old One's Summon Aberration does not cost Concentration.
+  At 14th level, Create Thrall lets the Great Old One cast Summon Aberration without Concentration
+  (1 minute, temp HP, a Psychic rider on the Hexed target): see
+  `plans/WARLOCK_BLADE_FEATURES_HANDOFF.md` B3.
   
   
   *Pact of the Blade melee fighters* (1→1st–2nd, 5→3rd, 7→4th, 9→5th; 11→6th, 13→7th, 15→8th, 17→9th):
   
 
-To be done. 
+  *Invocations (user, 2026-12-18): the Blade chain plus Devil's Sight and Witch Sight, the same
+  for every patron. A number in brackets is the level the invocation is gained, where that
+  falls inside a band.*
+
+  | Band | 1 | 5 | 7 | 9 | 11 | 13 | 15 | 17 |
+  |---|---|---|---|---|---|---|---|---|
+  | Invocations | Pact of the Blade, Devil's Sight (2) | Thirsting Blade, Eldritch Smite | — | Lifedrinker | Devouring Blade (12) | — | Witch Sight | — |
+
+  *Spells and subclass features by patron (user, 2026-12-18; columns checked against spell and feature levels):*
+
+  | Subclass | 1 | 5 | 7 | 9 | 11 | 13 | 15 | 17 |
+  |---|---|---|---|---|---|---|---|---|
+  | Warlock.Fiend (Blade) | Hex, Blade Ward, Darkness, Command | Eldritch Smite | - | Lifedrinker, Hold Monster | Summon Fiend | Forcecage, Hurl Through Hell | Power Word Stun | Power Word Kill |
+  | Warlock.Archfey (Blade) | Hex, Blade Ward, Darkness, Taunting Step | Eldritch Smite, Dreadful Step | - | Lifedrinker, Hold Monster | Eyebite | Forcecage | Power Word Stun | Power Word Kill |
+  | Warlock.GreatOldOne (Blade) | Hex, Blade Ward, Darkness, Hideous Laughter | Eldritch Smite, Clairvoyant Combatant | Summon Aberration | Lifedrinker, Hold Monster | Eyebite | Forcecage, Create Thrall | Power Word Stun | Power Word Kill |
+  | Warlock.Celestial (Blade) | Hex, Blade Ward, Darkness, Healing Light | Eldritch Smite | - | Lifedrinker, Hold Monster | Eyebite | Forcecage, Searing Vengeance | Power Word Stun | Power Word Kill |
+
+  *Gaps:* the 2024 Warlock knows 3 invocations at 2, 5 at 5, 6 at 7, 7 at 9, 8 at 12, 9 at 15
+  and 10 at 18. These picks fill 2, 4, 4, 5, 6, 7 and 7 of them, leaving 1–3 slots open at
+  each band. Nothing new is gained at 7, 13 or 17.
+
+  *Engine gaps (2026-12-18):* everything else in the table is in `spells.json` or in code.
+  These are missing or wrong (rules text from the user, 2026-12-18):
+  - **Hurl Through Hell (Fiend 14)**, not implemented. Once per turn, on a hit with an attack
+    roll: CHA save vs spell DC. On a fail the target vanishes, takes 8d10 Psychic (none if it is
+    a Fiend), and is Incapacitated until the end of the warlock's next turn. Then it returns to
+    its space or the nearest unoccupied one. 1/Long Rest, or spend a Pact slot (no action) to
+    restore the use.
+  - **Create Thrall (Great Old One 14)**, not implemented. It replaces the note above ("does not
+    cost Concentration"), which is only part of it. When casting Summon Aberration, the warlock
+    may drop Concentration; the duration becomes 1 minute, and the Aberration gets temp HP equal
+    to Warlock level + CHA mod. The first time each turn the Aberration hits a Hexed creature,
+    it deals extra Psychic damage equal to Hex's bonus damage.
+  - **Eldritch Hex (Great Old One 10)**, not implemented. Hex is always prepared; the Hexed
+    target also has Disadvantage on saves of the Hex's chosen ability.
+  - **Clairvoyant Combatant (Great Old One 6) duration is wrong.** The engine
+    (`combat_warlock.cpp`, `activateClairvoyantCombatant`) ends the mark at the start of the
+    warlock's next turn. The rules say it lasts for the Awakened Mind bond, which is minutes
+    equal to the Warlock level, so in practice the whole fight. Awakened Mind (level 3) itself
+    needs no combat code; the engine's Bonus Action stands in for forming the bond. Range
+    stays 60 ft (user, 2026-12-18).
+  - Work for all four, plus NPC use of the Blade features: `plans/WARLOCK_BLADE_FEATURES_HANDOFF.md`.
+  Fiend, Archfey and Celestial have no pick at 7 (4th level), so the band-5 picks carry on.
   
 
   *Half casters* (1→1st, 5→2nd, 9→3rd, 13→4th, 17→5th):
