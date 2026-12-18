@@ -268,6 +268,12 @@ namespace rpg {
       // Euclidean circle: Investiture of Flame's 5-ft aura is the 3x3 around the caster (user,
       // 2026-12-18).
       bool square_area{false};
+      // Mental Prison (T7.5): a successful save still takes the full damage (not half); the save only
+      // decides whether the conditions land.
+      bool full_damage_on_save{false};
+      // Mental Prison (T7.5): a creature that can't be Charmed (charmImmune) succeeds on the save
+      // automatically.
+      bool charm_immune_auto_saves{false};
 
       // Divine Intervention D3 — Planar Binding: on a failed Charisma save the targeted
       // creature is bound to the caster's service (transferred to the caster's team). The

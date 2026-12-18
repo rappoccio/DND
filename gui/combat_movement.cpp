@@ -221,6 +221,7 @@ bool CombatEngine::moveAgent(BattleMap& bm, int idx, Cell newOrigin, MovementTyp
     else                            mv_.clearLastWalk(idx);
 
     if (newOrigin != oldOrigin) detonateBoomingBlade(bm, idx);
+    (void)mentalPrisonBreakout(bm, idx);   // T7.5: left the Mental Prison's cell
 
     // NPC turn playback: record the route actually taken (no-op unless an automated turn is
     // recording) so the GUI can slide the token along it instead of teleporting.
@@ -311,6 +312,7 @@ bool CombatEngine::jumpAgent(BattleMap& bm, int idx, Cell newOrigin, bool is_run
     mv_.clearLastWalk(idx);   // Charger (D9): a jump is not a walk
 
     if (newOrigin != oldOrigin) detonateBoomingBlade(bm, idx);
+    (void)mentalPrisonBreakout(bm, idx);   // T7.5: left the Mental Prison's cell
 
     // Check for spell effects along the jump path
     std::vector<Cell> pathCells = getCellsAlongPath(oldOrigin, newOrigin);
@@ -353,6 +355,57 @@ void CombatEngine::detonateBoomingBlade(BattleMap& bm, int idx) noexcept
             ids.push_back(c.condition_id);
     for (int id : ids)
         (void)triggerDelayedEffect(bm, id);
+}
+
+int CombatEngine::mentalPrisonBreakout(BattleMap& bm, int idx, bool melee_attack) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    if (idx < 0 || idx >= static_cast<int>(agents.size())) return 0;
+    const ActiveAgentCondition* found = nullptr;
+    for (const auto& c : conditions_.all())
+        if (c.agent_idx == idx && c.condition_name == "MentalPrison") { found = &c; break; }
+    if (!found) return 0;
+    const ActiveAgentCondition prison = *found;   // a copy: ending the spell erases the original
+    const Cell at = agents[static_cast<std::size_t>(idx)].origin;
+    const bool moved = at.col != prison.prison_col || at.row != prison.prison_row || at.z != prison.prison_z;
+    if (!moved && !melee_attack) return 0;
+    log_("{} {} the Mental Prison", agentName(bm, idx), moved ? "is moved out of" : "attacks through");
+
+    // The spell ends: the caster's concentration on it, then whatever of it is left on the prisoner
+    // (Restrained, Blinded, Deafened, the marker), so it ends even without concentration.
+    const int caster = prison.caster_idx;
+    if (caster >= 0 && caster < static_cast<int>(agents.size())) {
+        const auto& spells = bm.getAgentSpells(caster);
+        const bool known = prison.spell_idx >= 0 && prison.spell_idx < static_cast<int>(spells.size());
+        const std::string name = known ? spells[static_cast<std::size_t>(prison.spell_idx)].name
+                                       : std::string("Mental Prison");
+        const Agent::Conditions cc = bm.getAgentConditions(caster);
+        if (cc.concentrating && cc.concentrating_on == name) (void)dropConcentration(bm, caster);
+    }
+    std::vector<int> ids;
+    for (const auto& c : conditions_.all())
+        if (c.agent_idx == idx && c.caster_idx == prison.caster_idx && c.spell_idx == prison.spell_idx)
+            ids.push_back(c.condition_id);
+    for (int id : ids) removeAgentCondition(bm, id);
+
+    // 10d10 Psychic, no save, through the stored-damage resolver.
+    ActiveAgentCondition burst = prison;
+    burst.delay_dice          = 10;
+    burst.delay_die_size      = 10;
+    burst.delay_flat_bonus    = 0;
+    burst.delay_damage_type   = MagicDamage_t::Psychic;
+    burst.delay_requires_save = false;
+    burst.delay_drop_to_zero  = false;
+    burst.delay_label         = "Mental Prison";
+    return resolveDelayedEffect(bm, burst);
+}
+
+void CombatEngine::checkMentalPrisons(BattleMap& bm) noexcept
+{
+    std::vector<int> prisoners;
+    for (const auto& c : conditions_.all())
+        if (c.condition_name == "MentalPrison") prisoners.push_back(c.agent_idx);
+    for (int p : prisoners) (void)mentalPrisonBreakout(bm, p);
 }
 
 bool CombatEngine::teleportAgent(BattleMap& bm, int idx, int target_col, int target_row) noexcept
@@ -409,6 +462,7 @@ bool CombatEngine::teleportAgent(BattleMap& bm, int idx, int target_col, int tar
         return false;
     ctx_.rec_->effect("teleport", -1, idx, {}, 0, RecCell{rec_from.col, rec_from.row},
                       RecCell{targetCell.col, targetCell.row});   // the encounter record (Step 5d)
+    (void)mentalPrisonBreakout(bm, idx);   // T7.5: teleported out of a Mental Prison
 
     // Check for spell effects at the destination
     for (const auto& effect : bm.activeSpellEffects()) {

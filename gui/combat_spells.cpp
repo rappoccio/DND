@@ -576,7 +576,11 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     // Sleep (SRD 5.2): "Creatures that don't sleep, such as elves, or that have Immunity to the
     // Exhaustion condition automatically succeed on saves against this spell." The save is recorded
     // as a success with an "automatic success" note, the mirror of an automatic failure.
-    const bool auto_success = !auto_fail && rules::isSleepSpell(sp) && rules::sleepImmune(tgt_stats);
+    const bool sleep_auto_success = !auto_fail && rules::isSleepSpell(sp) && rules::sleepImmune(tgt_stats);
+    // Mental Prison (T7.5): a creature that can't be Charmed succeeds automatically.
+    const bool charm_auto_success = !auto_fail && !sleep_auto_success && sp.charm_immune_auto_saves &&
+                                    charmImmune(bm, tgt_idx);
+    const bool auto_success = sleep_auto_success || charm_auto_success;
 
     // Barbarian Danger Sense (L2+): Advantage on DEX saves unless Incapacitated
     if (sp.save_ability == SaveDex && !target_cond.incapacitated &&
@@ -657,7 +661,10 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     } else if (auto_success) {
         save_d20 = 20;
         ctx_.rec_->replaced(0, 20, "automatic success");
-        log_("{} doesn't sleep: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
+        if (charm_auto_success)
+            log_("{} can't be Charmed: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
+        else
+            log_("{} doesn't sleep: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
     } else {
         save_d20 = d20TestFor(bm, tgt_idx, target_adv, target_dis);   // adv+dis cancel; Luck
     }
@@ -835,6 +842,18 @@ SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action)
         for (int t : action.target_indices) noteTimeStopTouch(bm, action.caster_idx, t);
         for (const auto& tr : r.target_results) noteTimeStopTouch(bm, action.caster_idx, tr.target_idx);
     }
+    // Mental Prison (T7.5): a melee spell attack from inside breaks out; and any prisoner the spell
+    // pushed, pulled or teleported out of its cell does too.
+    if (r.valid && !r.wasted_by_pain) {
+        const auto& spells = bm.getAgentSpells(action.caster_idx);
+        if (action.spell_idx >= 0 && action.spell_idx < static_cast<int>(spells.size())) {
+            const Spell& sp = actionSpell(spells, action);
+            if (sp.type == Spell::Harm && sp.attack_type == Spell::AttackRoll &&
+                (sp.melee_spell_attack || sp.range <= 5))
+                (void)mentalPrisonBreakout(bm, action.caster_idx, /*melee_attack=*/true);
+        }
+    }
+    checkMentalPrisons(bm);
     return r;
 }
 
@@ -2283,14 +2302,14 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     const auto& roll_info = sp.magic_damage_rolls[r];
                     float multiplier = effectiveMagicDamageMult(caster_stats, tgt_stats, roll_info.type, true, &bm, tgt_idx);
                     int modified_damage = static_cast<int>(static_cast<float>(shared_magic_base[r]) * multiplier);
-                    if (tr.saved) modified_damage /= 2;
+                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
                     dmg += modified_damage;
                 }
                 for (std::size_t r = 0; r < sp.physical_damage_rolls.size(); ++r) {
                     const auto& roll_info = sp.physical_damage_rolls[r];
                     float multiplier = tgt_stats.physical_damage_multipliers[roll_info.type];
                     int modified_damage = static_cast<int>(static_cast<float>(shared_phys_base[r]) * multiplier);
-                    if (tr.saved) modified_damage /= 2;
+                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
                     dmg += modified_damage;
                 }
 
@@ -2326,7 +2345,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     float multiplier = effectiveMagicDamageMult(caster_stats, tgt_stats, roll_info.type, true, &bm, tgt_idx);
                     int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
                     // Then apply half damage on successful save
-                    if (tr.saved) modified_damage /= 2;
+                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
                     dmg += modified_damage;
                 }
                 for (const auto& roll_info : sp.physical_damage_rolls) {
@@ -2336,7 +2355,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                     float multiplier = tgt_stats.physical_damage_multipliers[roll_info.type];
                     int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
                     // Then apply half damage on successful save
-                    if (tr.saved) modified_damage /= 2;
+                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
                     dmg += modified_damage;
                 }
 

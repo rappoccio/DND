@@ -1352,6 +1352,10 @@ def log_spell_results(app, result, cast_name: str, caster_idx: int = -1, spell_i
     spell = None
     if caster_idx >= 0 and spell_idx >= 0 and caster_idx < len(agents) and spell_idx < len(agents[caster_idx].spells):
         spell = agents[caster_idx].spells[spell_idx]
+        # A repeat action (T7.4) resolves as the spell's sub_action: label its save, not the parent's.
+        subs = list(getattr(spell, "sub_action", []))
+        if subs and result.spell_name == subs[0].name:
+            spell = subs[0]
 
     for tr in result.target_results:
         tgt_name = agents[tr.target_idx].name if 0 <= tr.target_idx < len(agents) else "?"
@@ -1400,7 +1404,7 @@ def log_spell_results(app, result, cast_name: str, caster_idx: int = -1, spell_i
                 dmg_str = f"{tr.total_healing} heal" if tr.total_healing else f"{tr.total_damage} dmg"
                 # The engine already halved tr.total_damage on a successful save (and applied
                 # that halved amount to HP) — just label it, don't halve a second time.
-                if tr.saved and tr.total_damage > 0:
+                if tr.saved and tr.total_damage > 0 and not getattr(spell, "full_damage_on_save", False):
                     dmg_str = f"{tr.total_damage} dmg (half)"
 
                 # Check for damage modifiers (immunity > vulnerability > resistance > normal)
@@ -1485,7 +1489,7 @@ def pending_spell(app):
         return None
     spells = app.combat.get_agent_spells(app.bm, caster_idx)
     if 0 <= ps.idx < len(spells):
-        return spells[ps.idx]
+        return armed_spell(app, caster_idx, ps.idx)   # a repeat action aims as its sub_action (T7.4)
     return None
 
 

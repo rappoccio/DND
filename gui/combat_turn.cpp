@@ -206,6 +206,8 @@ TurnStartResult CombatEngine::beginTurn(BattleMap& bm, int agent_idx) noexcept
     const auto& agents = bm.placedAgents();
     if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size())
         return result;
+    // Mental Prison (T7.5): a backstop for a prisoner moved out of its cell by a path no hook saw.
+    checkMentalPrisons(bm);
 
     // New turn: advance the counter used for persistent-zone "once per turn" dedup.
     ++ctx_.turnCounter_;
@@ -1302,6 +1304,7 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
     const auto& agents = bm.placedAgents();
     if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size())
         return;
+    checkMentalPrisons(bm);   // Mental Prison (T7.5) backstop, as in beginTurn
     // Encounter record (Step 5d): end-of-turn upkeep is one Free segment, and the turn closes.
     RecTurnCloser rec_close{*ctx_.rec_};
     ctx_.rec_->beginSegment("Free", agent_idx, "End of turn");

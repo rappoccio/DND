@@ -11493,5 +11493,68 @@
         }
       ]
     }
+  },
+  {
+    "name": "Mental Prison",
+    "description": "You attempt to bind a creature you can see within range in an illusory cell. The target makes an Intelligence saving throw (it succeeds automatically if it can't be Charmed). On a successful save, it takes 5d10 Psychic damage and the spell ends. On a failed save, it takes 5d10 Psychic damage and is trapped: it has the Restrained, Blinded and Deafened conditions for the duration. If it is moved out of its space, or makes a melee attack, it takes 10d10 Psychic damage and the spell ends.",
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveInt",
+    "range": 60,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 5,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 6,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": true,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "illusion",
+    "full_damage_on_save": true,
+    "charm_immune_auto_saves": true,
+    "conditions": [
+      {
+        "condition_name": "MentalPrison",
+        "condition_duration": 0,
+        "requires_save": true,
+        "save_ability": "SaveInt",
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      },
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 0,
+        "requires_save": true,
+        "save_ability": "SaveInt",
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      },
+      {
+        "condition_name": "Blinded",
+        "condition_duration": 0,
+        "requires_save": true,
+        "save_ability": "SaveInt",
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      },
+      {
+        "condition_name": "Deafened",
+        "condition_duration": 0,
+        "requires_save": true,
+        "save_ability": "SaveInt",
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ]
   }
 ]

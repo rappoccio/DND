@@ -575,6 +575,15 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "Returns false if destination is blocked, out of bounds, or agent index invalid.\n"
              "On successful teleport, checks for spell effects at destination and applies them,\n"
              "and an Emanation anchored to the teleporter (Spirit Guardians) goes with them.")
+        .def("mental_prison_breakout",
+             &CombatEngine::mentalPrisonBreakout,
+             py::arg("battle_map"), py::arg("idx"), py::arg("melee_attack") = false,
+             "Mental Prison (T7.5): a prisoner out of its cell, or one that just made a melee attack,\n"
+             "takes 10d10 Psychic and the spell ends. Returns the damage (0: no break-out).")
+        .def("check_mental_prisons",
+             &CombatEngine::checkMentalPrisons,
+             py::arg("battle_map"),
+             "Mental Prison (T7.5): every prisoner no longer in its cell breaks out.")
         .def("recenter_anchored_effects",
              &CombatEngine::recenterAnchoredEffects,
              py::arg("battle_map"), py::arg("idx"),

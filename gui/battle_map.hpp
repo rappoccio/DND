@@ -385,6 +385,14 @@ struct ActiveAgentCondition {
     // Grasping Shot's Restrained ends on a STR (Athletics) check vs save_dc (escapeGraspingShot)
     // or when the same archer uses Grasping Shot again.
     int   arcane_shot = 0;
+
+    // ── Mental Prison (T7.5, S5) ─────────────────────────────────────────────────
+    // The "MentalPrison" marker condition holds the cell the target stood in when the spell took
+    // hold. Leaving it by any means (walk, forced movement, teleport), or making a melee attack,
+    // deals 10d10 Psychic and ends the spell (CombatEngine::mentalPrisonBreakout).
+    int   prison_col = -1;
+    int   prison_row = -1;
+    int   prison_z   = 0;
 };
 
 // ── A placed agent on the map ──────────────────────────────────────────────

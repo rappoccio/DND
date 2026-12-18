@@ -5483,6 +5483,12 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             log_("Holy Aura: {} is Blinded until the end of its next turn", agentName(bm, action.attacker_idx));
     }
 
+    // Mental Prison (T7.5): a melee attack from inside breaks out (after the swing resolves); a push
+    // or pull rider above may have moved a prisoner out of its cell.
+    if (r.valid && s.w.type == WeaponType::Melee)
+        (void)mentalPrisonBreakout(bm, action.attacker_idx, /*melee_attack=*/true);
+    checkMentalPrisons(bm);
+
     // NPC turn playback: applyAttackResult is THE phase-B finalizer for every weapon swing (including
     // OAs fired mid-turn), so record the outcome here — a no-op unless an automated turn is recording.
     if (r.valid)

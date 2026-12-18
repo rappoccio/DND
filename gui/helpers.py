@@ -1020,6 +1020,10 @@ def _spell_to_dict(s) -> dict:
         out["push_from_area_center"] = True
     if s.square_area:
         out["square_area"] = True
+    if s.full_damage_on_save:
+        out["full_damage_on_save"] = True
+    if s.charm_immune_auto_saves:
+        out["charm_immune_auto_saves"] = True
     if s.weapon_rider.num_dice > 0:
         out["weapon_rider"] = {"type": s.weapon_rider.type.name, "num_dice": s.weapon_rider.num_dice,
                                "die_size": s.weapon_rider.die_size}
@@ -1177,6 +1181,8 @@ def _dict_to_spell(d: dict):
     s.sub_action = [_dict_to_spell(sub)] if isinstance(sub, dict) else []
     s.push_from_area_center = bool(d.get("push_from_area_center", False))
     s.square_area = bool(d.get("square_area", False))
+    s.full_damage_on_save = bool(d.get("full_damage_on_save", False))
+    s.charm_immune_auto_saves = bool(d.get("charm_immune_auto_saves", False))
     rider = d.get("weapon_rider")
     if isinstance(rider, dict):
         r = rpg.MagicDamageRoll()

@@ -108,6 +108,9 @@ nlohmann::json conditionToJson(const ActiveAgentCondition& c)
         {"banish_sends_home", c.banish_sends_home},
         {"banish_prev_untouchable", c.banish_prev_untouchable},
         {"arcane_shot", c.arcane_shot},
+        {"prison_col", c.prison_col},
+        {"prison_row", c.prison_row},
+        {"prison_z", c.prison_z},
     };
 }
 
@@ -154,6 +157,9 @@ ActiveAgentCondition conditionFromJson(const nlohmann::json& j)
     c.banish_sends_home       = j.value("banish_sends_home", c.banish_sends_home);
     c.banish_prev_untouchable = j.value("banish_prev_untouchable", c.banish_prev_untouchable);
     c.arcane_shot             = j.value("arcane_shot", c.arcane_shot);
+    c.prison_col              = j.value("prison_col", c.prison_col);
+    c.prison_row              = j.value("prison_row", c.prison_row);
+    c.prison_z                = j.value("prison_z", c.prison_z);
     return c;
 }
 
@@ -1439,6 +1445,15 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                 pc.charmed_by = cond.caster_idx;
                 bm.setAgentConditions(cond.agent_idx, pc);
                 log_("{} is wracked by pain (Charmed; Speed 10 ft at most)", agentName(bm, cond.agent_idx));
+            } else if (cond.condition_name == "MentalPrison") {
+                // Mental Prison (T7.5, S5): the marker only remembers the cell; Restrained, Blinded and
+                // Deafened ride beside it as their own conditions from the same spell.
+                const Cell at = agents[static_cast<std::size_t>(cond.agent_idx)].origin;
+                cond.prison_col = at.col;
+                cond.prison_row = at.row;
+                cond.prison_z   = at.z;
+                log_("{} is trapped in a Mental Prison (moving out or a melee attack: 10d10 Psychic)",
+                     agentName(bm, cond.agent_idx));
             } else if (cond.condition_name == "BladeWarded") {
                 // Blade Ward — attack rolls against this creature take a fresh -1d4. Flag lives on
                 // Stats so rollToHit/rollSpellAttack see it. Cleared via clearSpellConditionEffect.

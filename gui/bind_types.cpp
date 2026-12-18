@@ -2385,6 +2385,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("sub_action", &Spell::sub_action,
              "T7.4: at most one Spell, the Magic action the caster may take while it concentrates on\n"
              "this spell (SpellAction.rebolt): Lightning Ring's line, the Investitures' line / cube.")
+        .def_readwrite("full_damage_on_save", &Spell::full_damage_on_save,
+             "T7.5 Mental Prison: a successful save still takes the full damage, not half.")
+        .def_readwrite("charm_immune_auto_saves", &Spell::charm_immune_auto_saves,
+             "T7.5 Mental Prison: a creature that can't be Charmed succeeds on the save automatically.")
         .def_readwrite("square_area", &Spell::square_area,
              "T7.4: a Sphere / Emanation drawn as a square block (Chebyshev radius), not a circle:\n"
              "Investiture of Flame's 5-ft aura is the 3x3 around the caster.")
@@ -3006,6 +3010,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("on_damage",       &ActiveAgentCondition::on_damage)
         .def_readwrite("fail_into",       &ActiveAgentCondition::fail_into)
         .def_readwrite("ends_at_caster_turn_end", &ActiveAgentCondition::ends_at_caster_turn_end)
+        // Mental Prison (T7.5): the cell the prisoner must not leave.
+        .def_readwrite("prison_col", &ActiveAgentCondition::prison_col)
+        .def_readwrite("prison_row", &ActiveAgentCondition::prison_row)
+        .def_readwrite("prison_z",   &ActiveAgentCondition::prison_z)
         // ── Delayed / stored effect (Quivering Palm, Delayed Blast Fireball, …) ──
         .def_readwrite("delayed_trigger",      &ActiveAgentCondition::delayed_trigger)
         .def_readwrite("delay_dice",           &ActiveAgentCondition::delay_dice)

@@ -245,6 +245,14 @@ public:
     // moveAgent/jumpAgent after a successful move.
     void detonateBoomingBlade(BattleMap& bm, int idx) noexcept;
 
+    // Mental Prison (T7.5, S5): a prisoner no longer in its cell (walked, pushed, pulled, teleported),
+    // or one that has just made a melee attack (`melee_attack`), takes 10d10 Psychic and the spell
+    // ends. No-op for a creature not in a Mental Prison. Returns the damage dealt.
+    int mentalPrisonBreakout(BattleMap& bm, int idx, bool melee_attack = false) noexcept;
+    // Every prisoner out of its cell breaks out. Forced movement has many call sites, so this sweep
+    // runs after each attack, spell, move and at turn boundaries instead.
+    void checkMentalPrisons(BattleMap& bm) noexcept;
+
     // Teleport an agent to a new location (checks that destination is not blocked by terrain).
     // Returns true if successful, false if destination is blocked or out of bounds.
     bool teleportAgent(BattleMap& bm, int idx, int target_col, int target_row) noexcept;
