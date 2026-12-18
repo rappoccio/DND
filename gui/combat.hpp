@@ -2676,6 +2676,19 @@ public:
     // the start-of-turn death-save site. Returns true if it triggered (skip the normal death save).
     bool triggerSearingVengeance(BattleMap& bm, int idx) noexcept;
 
+    // Fiend Warlock L14 — Hurl Through Hell. canHurlThroughHell: warlock_idx is a Fiend Warlock 14+
+    // that hasn't tried it this turn (any turn), has the use or a Pact slot to restore it, and
+    // target_idx is another creature, up and not already Banished. applyHurlThroughHell (after an
+    // attack-roll hit that set conditions.hurl_through_hell_available): the target makes a CHA save
+    // (rollFixedDcSave) vs the warlock's spell save DC. On a failure the use is spent (else a Pact slot,
+    // no action), the target takes 8d10 Psychic (none if it is a Fiend; added to `result`) and is
+    // Banished (Untouchable + Incapacitated) until the end of the warlock's next turn, then returns to
+    // its space or the nearest free one. A target the damage drops stays put. A passed save spends
+    // nothing. Either way the once-per-turn try is used. Returns the Psychic damage dealt on a
+    // failure (>= 0), -2 on a passed save, -1 if not allowed.
+    [[nodiscard]] bool canHurlThroughHell(const BattleMap& bm, int warlock_idx, int target_idx) const noexcept;
+    int applyHurlThroughHell(BattleMap& bm, int warlock_idx, int target_idx, AttackResult& result) noexcept;
+
     // Great Old One Warlock L6 — Clairvoyant Combatant: as a Bonus Action, a GOO warlock makes telepathic
     // contact with one creature it can see within 60 ft, forcing a WIS save (vs the warlock's CHA spell
     // save DC). On a failure the warlock has Advantage on attack rolls against that creature, and the

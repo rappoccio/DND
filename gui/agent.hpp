@@ -1710,6 +1710,8 @@ namespace rpg {
       bool divine_smite_used{false};        // Paladin: Divine Smite already used this turn (bonus action, once per turn)
       bool eldritch_smite_available{false}; // Warlock (Eldritch Smite, inv 15): a pact-weapon hit can expend a pact slot this attack
       bool eldritch_smite_used{false};      // Warlock: Eldritch Smite already used this turn (once per turn)
+      bool hurl_through_hell_available{false}; // Fiend Warlock L14: this attack-roll hit may Hurl Through Hell (applyHurlThroughHell)
+      int  hurl_through_hell_turn{-1};      // Hurl Through Hell: ctx_.turnCounter_ of the turn it was last tried (once per turn, any turn)
       bool lifedrinker_used{false};         // Warlock (Lifedrinker, inv 16): bonus necrotic + temp HP already applied this turn (once per turn)
       bool war_magic_used{false};           // Eldritch Knight: War Magic substitution already used this Attack action (once per Attack action; reset when a fresh action-attack sequence seeds — Action Surge permits another)
       int  eldritch_strike_by{-1};          // Eldritch Knight L10: this creature (the target of an EK weapon hit) has disadvantage on its next save vs a spell cast by agent index eldritch_strike_by; -1 = none. One-shot: consumed at the save site (RAW window simplified — see known_limitations)
@@ -1914,6 +1916,7 @@ namespace rpg {
       conditions_.divine_smite_available       = false;
       conditions_.divine_smite_used            = false;
       conditions_.eldritch_smite_available     = false;
+      conditions_.hurl_through_hell_available  = false;
       conditions_.eldritch_smite_used          = false;
       conditions_.lifedrinker_used             = false;
       conditions_.war_magic_used               = false;

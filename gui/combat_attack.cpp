@@ -4100,6 +4100,14 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         }
     }
 
+    // ── Fiend Warlock L14 — Hurl Through Hell eligibility (on an attack-roll hit) ──
+    // Once per turn (any turn) on a hit, if the use is left or a Pact slot can restore it, and the
+    // target is still up and not already banished. Applied out of band via applyHurlThroughHell
+    // (GUI offer, after Eldritch Smite on the same hit).
+    updated_atk_cond.hurl_through_hell_available = canHurlThroughHell(bm, action.attacker_idx, action.target_idx) &&
+                                                   r.hit && !r.target_down;
+    bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
+
     // ── Eldritch Knight — Eldritch Strike (on a weapon hit) ───────────────
     // L10+ EK: hitting a creature with a weapon gives it disadvantage on its next saving throw
     // against a spell the EK casts. Tag the target with the EK's index; the save site (executeSpell)

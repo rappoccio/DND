@@ -619,6 +619,15 @@ void Agent::Stats::applyClassResources(CharacterClass cls, int level) {
         resources["Clairvoyant Combatant"] = cc;
       }
 
+      // Hurl Through Hell (Fiend L14): once per Long Rest, on an attack-roll hit, a CHA save or the
+      // target is hurled through the Lower Planes. When the use is spent, a Pact Magic slot restores it
+      // (handled in applyHurlThroughHell). A passed save spends nothing.
+      if (warlock_subclass == FiendPath && level >= 14) {
+        Resource hth("Hurl Through Hell", 1);  // current=max=1, available now
+        hth.long_rest_regen = 1;
+        resources["Hurl Through Hell"] = hth;
+      }
+
       // Healing Light (Celestial L3): pool of d6 healing
       if (warlock_subclass == CelestialPath && level >= 3) {
         Resource hl("Healing Light", 1 + level, 1 + level);

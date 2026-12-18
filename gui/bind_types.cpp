@@ -1281,6 +1281,10 @@ void bindTypes(py::module_& m) {
         .def_readwrite("divine_smite_used", &Agent::Conditions::divine_smite_used)
         .def_readwrite("eldritch_smite_available", &Agent::Conditions::eldritch_smite_available)
         .def_readwrite("eldritch_smite_used", &Agent::Conditions::eldritch_smite_used)
+        .def_readwrite("hurl_through_hell_available", &Agent::Conditions::hurl_through_hell_available,
+             "Fiend Warlock L14: this attack-roll hit may Hurl Through Hell")
+        .def_readwrite("hurl_through_hell_turn", &Agent::Conditions::hurl_through_hell_turn,
+             "Hurl Through Hell: the turn counter of the last try (once per turn)")
         .def_readwrite("lifedrinker_used", &Agent::Conditions::lifedrinker_used)
         .def_readwrite("war_magic_used", &Agent::Conditions::war_magic_used)
         .def_readwrite("eldritch_strike_by", &Agent::Conditions::eldritch_strike_by)

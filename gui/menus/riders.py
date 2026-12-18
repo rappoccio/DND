@@ -733,6 +733,56 @@ def offer_eldritch_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, a
                    on_cancel=lambda: _apply(None))   # dismissing = Skip, so the chained prompts still follow
 
 
+def offer_hurl_through_hell(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+                            chained=False, on_done=None):
+    """Fiend Warlock L14 Hurl Through Hell, after an attack-roll hit (conditions.
+    hurl_through_hell_available): the target makes a CHA save or takes 8d10 Psychic and is gone
+    until the end of the warlock's next turn. Resolved in C++ via apply_hurl_through_hell. Chained
+    after Eldritch Smite on the same hit (pending_mastery_offer); skipped silently if an earlier
+    rider already dropped the target. chained=True: a preceding rider already logged the HIT line.
+    on_done runs a pending weapon-Mastery prompt after this one."""
+    def _finish():
+        app._flush_combat_log()
+        app._sync_spell_effect_cache()
+        app._mark_fog_dirty()
+        if on_done:
+            on_done()
+        else:
+            app._update_attack_overlay()
+
+    def _apply(go):
+        if not chained:
+            app._combat_log_add(atk_msg)
+        if go:
+            dmg = app.combat.apply_hurl_through_hell(app.bm, atk_idx, target_idx, result)
+            if dmg == -2:
+                app._spawn_flash(target_idx, "Saved", FLASH_GOOD)
+            elif dmg >= 0:
+                app._spawn_flash(target_idx, "Hurled", FLASH_BAD)
+        else:
+            c = app.combat.get_agent_conditions(app.bm, atk_idx)
+            c.hurl_through_hell_available = False    # declined: this hit's offer is gone
+            app.combat.set_agent_conditions(app.bm, atk_idx, c)
+        _finish()
+
+    if not app.combat.can_hurl_through_hell(app.bm, atk_idx, target_idx):
+        if not chained:
+            app._combat_log_add(atk_msg)
+        _finish()
+        return
+    stats = app.combat.get_agent_stats(app.bm, atk_idx)
+    use = stats.get_resource("Hurl Through Hell")
+    cost = "use" if use is not None and use.current > 0 else f"Pact slot L{stats.pact_slot_level()}"
+    dc = app.combat.spell_save_dc(app.bm, atk_idx)
+    options = [
+        (f"Hurl Through Hell (CHA save DC {dc}; on a fail 8d10 Psychic + gone; {cost})",
+         lambda: _apply(True)),
+        ("Skip Hurl Through Hell", lambda: _apply(False)),
+    ]
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Hurl Through Hell", options,
+                   on_cancel=lambda: _apply(False))
+
+
 def offer_guided_strike(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg):
     """After a miss, offer War Domain Guided Strike (+10) via an eligible War Cleric. The +10 and
     any resulting hit/damage are applied in C++ via apply_guided_strike_effect."""

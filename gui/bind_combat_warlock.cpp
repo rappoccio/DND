@@ -80,5 +80,19 @@ void bindCombatWarlock(py::class_<CombatEngine>& engine) {
              "and target HP, and knock a Huge-or-smaller target Prone. Spends the slot + bonus action,\n"
              "sets the leveled-spell + once-per-turn interlocks. Returns Force dealt, or -1 if not\n"
              "allowed (no pact slot/bonus action, already smited, leveled spell already cast).")
+        .def("can_hurl_through_hell",
+             &CombatEngine::canHurlThroughHell,
+             py::arg("battle_map"), py::arg("warlock_idx"), py::arg("target_idx"),
+             "Fiend Warlock L14 Hurl Through Hell: not tried this turn, the use or a Pact slot left,\n"
+             "and target_idx another creature that is up and not already Banished.")
+        .def("apply_hurl_through_hell",
+             &CombatEngine::applyHurlThroughHell,
+             py::arg("battle_map"), py::arg("warlock_idx"), py::arg("target_idx"), py::arg("result"),
+             "Fiend Warlock L14 Hurl Through Hell, after an attack-roll hit\n"
+             "(conditions.hurl_through_hell_available). The target makes a CHA save vs the warlock's\n"
+             "spell save DC. On a failure: spend the use (else a Pact slot), 8d10 Psychic (none to a\n"
+             "Fiend; added to result), and Banished until the end of the warlock's next turn. A passed\n"
+             "save spends nothing. Once per turn. Returns the damage on a failure, -2 on a passed\n"
+             "save, -1 if not allowed.")
         ;
 }

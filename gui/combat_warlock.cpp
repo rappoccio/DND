@@ -100,6 +100,103 @@ int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int 
     return smite_damage;
 }
 
+bool CombatEngine::canHurlThroughHell(const BattleMap& bm, int warlock_idx, int target_idx) const noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (warlock_idx < 0 || warlock_idx >= n || target_idx < 0 || target_idx >= n) return false;
+    if (warlock_idx == target_idx) return false;
+    const Agent::Stats& s = agents[static_cast<std::size_t>(warlock_idx)].agent->getStats();
+    if (s.lacksClass(CharacterClass::Warlock) || s.warlock_subclass != FiendPath ||
+        s.classLevel(CharacterClass::Warlock) < 14) return false;
+    if (bm.getAgentConditions(warlock_idx).hurl_through_hell_turn == ctx_.turnCounter_) return false;
+    const auto it = s.resources.find("Hurl Through Hell");
+    const bool has_use = it != s.resources.end() && it->second.current > 0;
+    const int psl = s.pact_slot_level();
+    const bool has_slot = psl >= 1 && s.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] > 0;
+    if (!has_use && !has_slot) return false;
+    const PlacedAgent& tp = agents[static_cast<std::size_t>(target_idx)];
+    if (tp.removed_from_play || tp.agent->getStats().hp_cur <= 0) return false;
+    for (const auto& ac : conditions_.all())
+        if (ac.agent_idx == target_idx && ac.condition_name == "Banished") return false;
+    return true;
+}
+
+int CombatEngine::applyHurlThroughHell(BattleMap& bm, int warlock_idx, int target_idx,
+                                       AttackResult& result) noexcept
+{
+    if (!canHurlThroughHell(bm, warlock_idx, target_idx)) return -1;
+    Agent::Conditions wc = bm.getAgentConditions(warlock_idx);
+    if (!wc.hurl_through_hell_available) return -1;
+    // The try uses this turn's chance, whatever the save.
+    wc.hurl_through_hell_available = false;
+    wc.hurl_through_hell_turn      = ctx_.turnCounter_;
+    bm.setAgentConditions(warlock_idx, wc);
+
+    Agent::Stats ws = bm.getAgentStats(warlock_idx);
+    const int dc = rules::spellSaveDcFromAbility(ws, SaveCha);
+    log_("{} tries to Hurl {} Through Hell (CHA save, DC {})",
+         agentName(bm, warlock_idx), agentName(bm, target_idx), dc);
+    if (rollFixedDcSave(bm, target_idx, SaveCha, dc, "Hurl Through Hell")) {
+        log_("{} resists; Hurl Through Hell is not spent", agentName(bm, target_idx));
+        return -2;
+    }
+
+    // A failed save spends the use, or a Pact Magic slot to restore it (no action required).
+    Resource* use = ws.getResource("Hurl Through Hell");
+    if (use && use->current > 0) {
+        use->spend(1);
+    } else {
+        const int psl = ws.pact_slot_level();
+        ws.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] -= 1;
+        log_("{} spends a Pact Magic slot to restore Hurl Through Hell", agentName(bm, warlock_idx));
+    }
+    bm.setAgentStats(warlock_idx, ws);
+
+    // 8d10 Psychic, none to a Fiend.
+    Agent::Stats ts = bm.getAgentStats(target_idx);
+    int dmg = 0;
+    if (ts.is_fiend) {
+        log_("{} is a Fiend: the Lower Planes do it no harm", agentName(bm, target_idx));
+    } else {
+        RecRollScope rec_roll(*ctx_.rec_, "damage", warlock_idx, target_idx, "Hurl Through Hell");   // Step 5d
+        int raw = 0;
+        for (int i = 0; i < 8; ++i) raw += roll(10);
+        dmg = static_cast<int>(static_cast<float>(raw) *
+                               ts.magic_damage_multipliers[static_cast<std::size_t>(Psychic)]);
+        rec_roll.total(dmg);
+        const int overflow = std::max(0, dmg - ts.temp_hp);
+        ts.temp_hp = std::max(0, ts.temp_hp - dmg);
+        ts.hp_cur  = std::clamp(ts.hp_cur - overflow, 0, ts.hp_max);
+        bm.setAgentStats(target_idx, ts);
+        result.damage_breakdown.push_back({"hurl through hell", dmg});
+        result.total_damage += dmg;
+        result.magic_damage_types.push_back(Psychic);
+        result.hp_after    = ts.hp_cur;
+        result.target_down = ts.hp_cur <= 0;
+        log_("Hurl Through Hell: {} takes {} Psychic", agentName(bm, target_idx), dmg);
+        if (dmg > 0) {
+            checkConcentrationOnDamage(bm, target_idx, dmg);
+            processDamageTaken(bm, target_idx, dmg);
+        }
+    }
+
+    if (bm.getAgentStats(target_idx).hp_cur <= 0) {
+        const Agent::Conditions tc = bm.getAgentConditions(target_idx);
+        if (!tc.unconscious && !tc.dead) applyUnconscious(bm, target_idx);
+        return dmg;
+    }
+
+    // Gone until the end of the warlock's next turn: the duration ticks at the warlock's turn starts
+    // (2 → 1 at its next turn) and endTurn removes it as that turn ends (ends_at_caster_turn_end).
+    const int id = banish(bm, target_idx, warlock_idx, 2);
+    for (auto& ac : conditions_.mutableAll())
+        if (ac.condition_id == id) ac.ends_at_caster_turn_end = true;
+    log_("{} hurtles through the Lower Planes, Incapacitated until the end of {}'s next turn",
+         agentName(bm, target_idx), agentName(bm, warlock_idx));
+    return dmg;
+}
+
 bool CombatEngine::applyOneWithShadows(BattleMap& bm, int idx) noexcept
 {
     const auto& agents = bm.placedAgents();

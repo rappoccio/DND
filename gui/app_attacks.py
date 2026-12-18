@@ -719,6 +719,7 @@ def finish_attack(app):
     has_charge_attack = False
     has_divine_smite = False
     has_eldritch_smite = False
+    has_hurl_through_hell = False
     has_reckless_reroll = False
     has_heroic_reroll = False
     has_riposte = False
@@ -771,6 +772,10 @@ def finish_attack(app):
             has_divine_smite = True
         elif result.hit and atk_cond and atk_cond.eldritch_smite_available:
             has_eldritch_smite = True
+        # Hurl Through Hell (Fiend L14): on its own here; after a class rider it chains through
+        # pending_mastery_offer (which also carries any Mastery / Charge / Shield Bash after it).
+        elif result.hit and atk_cond and atk_cond.hurl_through_hell_available:
+            has_hurl_through_hell = True
         elif result.hit and atk_cond and atk_cond.maneuver_available:
             has_maneuver = True
         # Goliath Giant Ancestry (SPECIES_PLAN.md D9): Fire's Burn / Frost's Chill / Hill's Tumble.
@@ -945,6 +950,12 @@ def finish_attack(app):
             riders.offer_divine_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=mastery_offer)
         elif has_eldritch_smite:
             riders.offer_eldritch_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=mastery_offer)
+        elif has_hurl_through_hell:
+            # mastery_offer starts with the Hurl Through Hell prompt (and chains any Mastery after it).
+            riders.offer_hurl_through_hell(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+                                           on_done=pending_mastery_offer(app, atk_idx, target_idx, atk_name,
+                                                                         tgt_name, result, atk_msg,
+                                                                         action.weapon_idx, include_hurl=False))
         elif has_peerless_aim:
             riders.offer_peerless_aim(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_guided_strike:
@@ -1074,7 +1085,7 @@ def finish_attack(app):
 
 
 def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx,
-                          include_shield_bash=True, include_charge=True):
+                          include_shield_bash=True, include_charge=True, include_hurl=True):
     """If a weapon-Mastery on-hit rider (Push/Topple/Cleave) is still pending on this hit, return a
     zero-arg callable that presents it as a CHAINED rider (suppressing the duplicate HIT-line log,
     since the preceding rider already logged the final damage). A weapon grants at most one Mastery,
@@ -1099,8 +1110,13 @@ def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, 
     # Charger Charge Attack (D9) comes before both.
     if include_charge and c.charge_attack_available:
         then = rest
-        return lambda: riders.offer_charge_attack(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+        rest = lambda: riders.offer_charge_attack(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
                                                   chained=True, on_done=then)
+    # Hurl Through Hell (Fiend Warlock L14) comes first of all: after Eldritch Smite on the same hit.
+    if include_hurl and c.hurl_through_hell_available:
+        after = rest
+        rest = lambda: riders.offer_hurl_through_hell(app, atk_idx, target_idx, atk_name, tgt_name, result,
+                                                      atk_msg, chained=True, on_done=after)
     return rest
 
 
