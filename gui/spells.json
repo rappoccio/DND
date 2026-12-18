@@ -5143,7 +5143,7 @@
     "range": 0,
     "radius": 0,
     "width": 5,
-    "length": 30,
+    "length": 100,
     "duration": 1,
     "magic_damage_types": [
       {
