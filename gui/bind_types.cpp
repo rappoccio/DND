@@ -2359,6 +2359,18 @@ void bindTypes(py::module_& m) {
         .def_readwrite("strike_teleport_ft", &Spell::strike_teleport_ft,
              "T7.2 Steel Wind Strike: after the spell the caster teleports to a free cell it can see\n"
              "within this many feet of one of its targets. 0 = no teleport.")
+        .def_readwrite("zone_skips_cast", &Spell::zone_skips_cast,
+             "T7.3: the area hits nobody when cast; only its enter / turn / sweep triggers do.")
+        .def_readwrite("zone_conditions", &Spell::zone_conditions,
+             "T7.3: a failed save against a zone tick applies the spell's conditions\n"
+             "(Prone, Push away from the caster, or any other by name).")
+        .def_readwrite("zone_once_per_turn", &Spell::zone_once_per_turn,
+             "T7.3: the end-of-turn trigger is once per creature per turn, like enter / start of turn.")
+        .def_readwrite("emanation_hit_dice", &Spell::emanation_hit_dice,
+             "T7.3 Conjure Minor Elementals: extra dice on the caster's attack hits against a creature\n"
+             "inside the caster's Emanation (Acid/Cold/Fire/Lightning, the target's worst). 0 = none.")
+        .def_readwrite("emanation_hit_die", &Spell::emanation_hit_die,
+             "T7.3 Conjure Minor Elementals: the die size of emanation_hit_dice.")
         .def_readwrite("ends_conditions", &Spell::ends_conditions,
              "Restorative Heal: condition names ended on each healed target (e.g. Power\n"
              "Word Heal ends Charmed/Frightened/Paralyzed/Poisoned/Stunned).")

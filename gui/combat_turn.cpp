@@ -1317,7 +1317,9 @@ void CombatEngine::endTurn(BattleMap& bm, int agent_idx) noexcept
             for (int r = agent.origin.row; r < agent.origin.row + agent.agent->getSize() && !in_effect; ++r) {
                 auto it = std::find(effect.cells.begin(), effect.cells.end(), Cell{c, r});
                 if (it != effect.cells.end()) {
-                    applySpellEffect(bm, effect, agent_idx);
+                    // T7.3: "once per creature per turn" shares the enter trigger's bookkeeping.
+                    if (effect.spell.zone_once_per_turn) applyZoneIfNewThisTurn(bm, effect, agent_idx);
+                    else                                 applySpellEffect(bm, effect, agent_idx);
                     in_effect = true;
                 }
             }

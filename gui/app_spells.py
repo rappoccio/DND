@@ -1211,7 +1211,11 @@ def finish_cast(app):
             app._advance_turn()
         return
     if ctx.get("aoe") and not result.target_results:
-        app._combat_log_add(f"{cast_name}: {result.spell_name} — no targets in area")
+        # T7.3: a zone that hits nobody at cast (Yolande, Lightning Ring, CME) is still placed.
+        if cast_spell.zone_skips_cast:
+            app._combat_log_add(f"{cast_name}: {result.spell_name} — area placed")
+        else:
+            app._combat_log_add(f"{cast_name}: {result.spell_name} — no targets in area")
     else:
         log_spell_results(app, result, cast_name, caster_idx, ctx["spell_idx"])
     # Animal Shapes / Shapechange (SP5): the forms go on once the cast has landed.

@@ -3517,6 +3517,18 @@ private:
     // Apply a persistent spell effect (damage) to a target agent.
     void applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effect, int target_idx) noexcept;
 
+    // T7.3: a failed save against a zone_conditions zone's tick applies the spell's conditions:
+    // Prone (applyProne), "Push" push_ft away from the caster, any other by name for its duration.
+    void applyZoneConditions(BattleMap& bm, const ActiveSpellEffect& effect, int target_idx) noexcept;
+
+    // T7.3 Conjure Minor Elementals: when `attacker` holds an anchored Emanation whose spell has
+    // emanation_hit_dice and `target` stands in it, roll the extra dice (+upcast_dice_bonus per
+    // slot above the spell's level) as Acid, Cold, Fire or Lightning, whichever the target takes
+    // the most damage from (dice doubled on a critical), and return it after that multiplier (type in
+    // type_out). 0 = no rider.
+    int emanationHitDamage(BattleMap& bm, int attacker, int target, bool critical,
+                           MagicDamage_t& type_out) noexcept;
+
     // Re-center persistent Sphere effects anchored to this agent (moving Emanation).
     void recomputeAnchoredEffects(BattleMap& bm, int agent_idx) noexcept;
 

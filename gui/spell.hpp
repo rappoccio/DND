@@ -234,6 +234,24 @@ namespace rpg {
       // caster. 0 = no teleport.
       int  strike_teleport_ft{0};
 
+      // T7.3 zones (Yolande's Regal Presence, Lightning Ring, Cloud of Daggers, Conjure Minor
+      // Elementals). zone_skips_cast: the area hits nobody when the spell is cast; only its
+      // triggers (enter, start/end of turn, the Emanation moving onto someone) do.
+      bool zone_skips_cast{false};
+      // zone_conditions: a failed save against the zone's tick applies the spell's `conditions`
+      // (Prone via applyProne, "Push" push_ft away from the caster, any other by name). Off for
+      // older zones, whose conditions land only at cast.
+      bool zone_conditions{false};
+      // zone_once_per_turn: the end-of-turn trigger shares the once-per-turn rule with the enter
+      // and start-of-turn triggers ("once per creature per turn").
+      bool zone_once_per_turn{false};
+      // Conjure Minor Elementals: while the caster's anchored Emanation of this spell is active,
+      // the caster's weapon and spell attack hits on a creature inside it deal an extra
+      // emanation_hit_dice d emanation_hit_die (+upcast_dice_bonus per slot above the spell's
+      // level) of Acid, Cold, Fire or Lightning, the one the target takes the most damage from.
+      int  emanation_hit_dice{0};
+      int  emanation_hit_die{8};
+
       // Divine Intervention D3 — Planar Binding: on a failed Charisma save the targeted
       // creature is bound to the caster's service (transferred to the caster's team). The
       // engine does nothing with this flag; it only routes the GUI's single-target click to

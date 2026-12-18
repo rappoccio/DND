@@ -4576,6 +4576,24 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         }
     }
 
+    // ── Conjure Minor Elementals (T7.3) — AUTOMATIC ───────────────────────
+    // A hit on a creature inside the attacker's own Emanation: +2d8 of the element the target
+    // takes the most from. Every attack, no once-per-turn limit.
+    if (r.hit) {
+        MagicDamage_t et = MagicDamage_t::Acid;
+        const int ed = emanationHitDamage(bm, action.attacker_idx, action.target_idx, r.critical, et);
+        if (ed > 0) {
+            r.total_damage += ed;
+            r.damage_breakdown.push_back({"conjure minor elementals", ed});
+            r.magic_damage_types.push_back(et);
+            int overflow = std::max(0, ed - tgt_stats.temp_hp);
+            tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - ed);
+            tgt_stats.hp_cur = std::clamp(tgt_stats.hp_cur - overflow, 0, tgt_stats.hp_max);
+            r.hp_after = tgt_stats.hp_cur;
+            r.target_down = (r.hp_after <= 0);
+        }
+    }
+
     // ── Weapon damage riders (RAVENLOFT M5 / M8) ──────────────────────────
     // The holder's own rider (the Helm of Brilliance's flaming weapon: held weapons only) and an
     // ally's aura rider (Crusader's Mantle: weapons and Unarmed Strikes). They stack. Each adds its

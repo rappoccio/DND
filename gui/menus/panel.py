@@ -251,16 +251,16 @@ def init_combat_panel(app):
                                      (90, 140, 190), (120, 170, 220), app.font_md)
     app.btn_cbt_turn_undead = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Turn Undead",
-                                     (190, 190, 220), (220, 220, 250), app.font_md)
+                                     (95, 90, 150), (125, 120, 180), app.font_md)
     app.btn_cbt_divine_intervention = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Divine Intervention",
-                                     (235, 215, 130), (255, 235, 160), app.font_md)
+                                     (150, 115, 30), (180, 145, 50), app.font_md)
     app.btn_cbt_radiance = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Radiance of the Dawn",
-                                     (230, 200, 90), (255, 225, 120), app.font_md)
+                                     (170, 120, 10), (200, 150, 30), app.font_md)
     app.btn_cbt_preserve_life = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Preserve Life",
-                                     (120, 200, 130), (150, 230, 160), app.font_md)
+                                     (45, 125, 60), (70, 155, 85), app.font_md)
     app.btn_cbt_invoke_duplicity = Button(pygame.Rect(px, dummy_y, W, B),
                                      "Invoke Duplicity",
                                      (170, 130, 200), (200, 160, 230), app.font_md)

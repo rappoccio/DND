@@ -1726,16 +1726,16 @@
   },
   {
     "name": "Conjure Minor Elementals",
-    "description": "You conjure spirits from the Elemental Planes that flit around you in a 15-foot Emanation for the duration. Until the spell ends, any attack you make deals an extra 2d8 damage when you hit a creature in the Emanation. This damage is Acid, Cold, Fire, or Lightning (your choice when you make the attack). In addition, the ground in the Emanation is Difficult Terrain for your enemies.",
+    "description": "You conjure spirits from the Elemental Planes that flit around you in a 15-foot Emanation for the duration. Until the spell ends, any attack you make deals an extra 2d8 damage when you hit a creature in the Emanation. This damage is Acid, Cold, Fire, or Lightning (your choice when you make the attack). In addition, the ground in the Emanation is Difficult Terrain for your enemies. Using a Higher-Level Spell Slot. The damage increases by 1d8 for each spell slot level above 4. (Here the element is the one the target takes the most damage from.)",
     "type": "Harm",
-    "geometry": "Single",
+    "geometry": "Sphere",
     "attack_type": "Automatic",
     "save_ability": "SaveDex",
     "range": 0,
-    "radius": 0,
+    "radius": 15,
     "width": 0,
     "length": 0,
-    "duration": 1,
+    "duration": 100,
     "magic_damage_types": [],
     "physical_damage_types": [],
     "level": 4,
@@ -1753,7 +1753,14 @@
       255
     ],
     "hatch_pattern": "||",
-    "school": "conjuration"
+    "school": "conjuration",
+    "moves_with_caster": true,
+    "selective_targeting": true,
+    "effects_on_begin_turn": false,
+    "effects_on_enter": false,
+    "zone_skips_cast": true,
+    "emanation_hit_dice": 2,
+    "emanation_hit_die": 8
   },
   {
     "name": "Conjure Woodland Beings",
@@ -11188,6 +11195,143 @@
         "save_dc_ability": "SaveSpellcasterMod",
         "save_repeat_turns": 1,
         "save_at_end_of_turn": true
+      }
+    ]
+  },
+  {
+    "name": "Cloud of Daggers",
+    "description": "You fill the air with spinning daggers in a 5-foot Cube centered on a point within range. Each creature in that area takes 4d4 Slashing damage. A creature also takes this damage if it enters the Cube or ends its turn there. A creature takes this damage only once per turn. Using a Higher-Level Spell Slot. The damage increases by 2d4 for each spell slot level above 2.",
+    "type": "Harm",
+    "geometry": "Square",
+    "attack_type": "Automatic",
+    "save_ability": "SaveDex",
+    "range": 60,
+    "radius": 0,
+    "width": 5,
+    "length": 5,
+    "duration": 10,
+    "magic_damage_types": [],
+    "physical_damage_types": [
+      {
+        "type": "Slashing",
+        "num_dice": 4,
+        "die_size": 4
+      }
+    ],
+    "level": 2,
+    "upcast_dice_bonus": 2,
+    "requires_concentration": true,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "conjuration",
+    "effects_on_begin_turn": false,
+    "effects_on_end_turn": true,
+    "effects_on_enter": true,
+    "zone_once_per_turn": true,
+    "terrain_color": [
+      200,
+      200,
+      210
+    ],
+    "hatch_pattern": "xx"
+  },
+  {
+    "name": "Yolande's Regal Presence",
+    "description": "You surround yourself with unearthly majesty in a 10-foot Emanation. Whenever the Emanation enters the space of a creature you can see and whenever a creature you can see enters the Emanation or ends its turn there, you can force that creature to make a Wisdom saving throw. On a failed save, the target takes 4d6 Psychic damage and has the Prone condition, and you can push it up to 10 feet away. On a successful save, the target takes half as much damage only. A creature makes this save only once per turn.",
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 0,
+    "radius": 10,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 4,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 5,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": true,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "moves_with_caster": true,
+    "selective_targeting": true,
+    "effects_on_begin_turn": false,
+    "effects_on_end_turn": true,
+    "effects_on_enter": true,
+    "zone_skips_cast": true,
+    "zone_conditions": true,
+    "zone_once_per_turn": true,
+    "conditions": [
+      {
+        "condition_name": "Prone",
+        "requires_save": true,
+        "save_ability": "SaveWis",
+        "save_repeat_turns": -1
+      },
+      {
+        "condition_name": "Push",
+        "push_ft": 10,
+        "requires_save": true,
+        "save_ability": "SaveWis",
+        "save_repeat_turns": -1
+      }
+    ]
+  },
+  {
+    "name": "Lightning Ring",
+    "description": "A ring of crackling lightning surrounds you in a 10-foot Emanation for the duration. When the Emanation enters a creature's space, or a creature enters the Emanation or ends its turn there, it makes a Constitution saving throw, taking 3d6 Lightning and 3d6 Thunder damage and having the Deafened condition for 1 minute on a failed save, or half as much damage only on a successful one. While the spell lasts you can take a Magic action to loose a 60-foot-long, 5-foot-wide Line of lightning (Dexterity save, 6d6 Lightning, half on a success). (Your allies are spared. The Line comes in T7.4.)",
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "casting_time": "BonusAction",
+    "range": 0,
+    "radius": 10,
+    "width": 0,
+    "length": 0,
+    "duration": 100,
+    "magic_damage_types": [
+      {
+        "type": "Lightning",
+        "num_dice": 3,
+        "die_size": 6
+      },
+      {
+        "type": "Thunder",
+        "num_dice": 3,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 8,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": true,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "moves_with_caster": true,
+    "selective_targeting": true,
+    "effects_on_begin_turn": false,
+    "effects_on_end_turn": true,
+    "effects_on_enter": true,
+    "zone_skips_cast": true,
+    "zone_conditions": true,
+    "zone_once_per_turn": true,
+    "conditions": [
+      {
+        "condition_name": "Deafened",
+        "requires_save": true,
+        "save_ability": "SaveCon",
+        "condition_duration": 10,
+        "save_repeat_turns": -1
       }
     ]
   }

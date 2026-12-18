@@ -1570,6 +1570,10 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // that affects "each creature (other than you)" (Entangle).
     if (moving_sphere || sp.excludes_caster)
         std::erase(targets, action.caster_idx);
+    // T7.3: a zone that hits nobody when cast (Cloud of Daggers, Yolande's Regal Presence,
+    // Lightning Ring, Conjure Minor Elementals); its triggers do the work from here on.
+    if (sp.zone_skips_cast)
+        targets.clear();
 
     // Check if caster is charmed and any target is the charmer
     if (caster_pa.agent->getConditions().charmed) {
@@ -2709,6 +2713,18 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - pod);
                 tgt_stats.hp_cur  = std::max(0, tgt_stats.hp_cur - overflow);
                 tr.total_damage += pod;
+            }
+        }
+
+        // T7.3 Conjure Minor Elementals: a spell-attack hit on a creature in the caster's Emanation.
+        if (sp.attack_type == Spell::AttackRoll && tr.hit && sp.type == Spell::Harm) {
+            MagicDamage_t et = MagicDamage_t::Acid;
+            const int ed = emanationHitDamage(bm, action.caster_idx, tgt_idx, tr.critical, et);
+            if (ed > 0) {
+                int overflow = std::max(0, ed - tgt_stats.temp_hp);
+                tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - ed);
+                tgt_stats.hp_cur  = std::max(0, tgt_stats.hp_cur - overflow);
+                tr.total_damage += ed;
             }
         }
 
@@ -4324,12 +4340,9 @@ void CombatEngine::applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effe
 
         int dc = 0;
         if (effect.caster_idx >= 0 && static_cast<std::size_t>(effect.caster_idx) < agents.size()) {
-            const PlacedAgent& epa = agents[static_cast<std::size_t>(effect.caster_idx)];
-            const ItemSpells*  eis = rules::itemSpellsFor(epa, sp);   // an item's spell_dc (ENSPELLED D1)
-            dc = (eis && eis->spell_dc > 0)
-                     ? eis->spell_dc
-                     : rules::spellSaveDcFromAbility(epa.agent->getStats(), sp.save_ability)
-                           + epa.agent->getStats().spell_dc_bonus;
+            // The cast's own DC: an item's spell_dc (ENSPELLED D1), else 8 + PB + the caster's
+            // spellcasting modifier + bonuses. (It used the caster's score in the SAVE's ability.)
+            dc = rules::spellSaveDcFor(agents[static_cast<std::size_t>(effect.caster_idx)], sp);
         }
         const int smod = auto_fail ? 0 : saveModFor(bm, target_idx, sp.save_ability);
         saved = !auto_fail && (save_d20 + smod >= dc);
@@ -4392,6 +4405,95 @@ void CombatEngine::applySpellEffect(BattleMap& bm, const ActiveSpellEffect& effe
             if (!tc.unconscious && !tc.dead) applyUnconscious(bm, target_idx);
         }
     }
+
+    // T7.3: a failed save against the tick applies the spell's conditions (Yolande's Prone and
+    // 10-ft push, Lightning Ring's Deafened). Older zones keep theirs to the cast.
+    if (sp.zone_conditions && do_save && !saved && sp.type == Spell::Harm &&
+        bm.getAgentStats(target_idx).hp_cur > 0)
+        applyZoneConditions(bm, effect, target_idx);
+}
+
+void CombatEngine::applyZoneConditions(BattleMap& bm, const ActiveSpellEffect& effect, int target_idx) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const Spell& sp = effect.spell;
+    const bool caster_ok = effect.caster_idx >= 0 &&
+                           static_cast<std::size_t>(effect.caster_idx) < agents.size();
+    for (const AttackCondition& c : sp.conditions) {
+        if (!c.requires_save) continue;
+        if (c.condition_name == "Push") {
+            if (!caster_ok || c.push_ft <= 0) continue;
+            const PlacedAgent& cpa = agents[static_cast<std::size_t>(effect.caster_idx)];
+            const int moved = bm.forceMoveAgent(target_idx, cpa.origin, c.push_ft, false,
+                                                cpa.agent->getSize());
+            if (moved > 0)
+                log_("{} is pushed {} ft by {}", agentName(bm, target_idx), moved * 5, sp.name);
+            continue;
+        }
+        if (conditionImmune(bm, target_idx, c.condition_name)) continue;
+        if (c.condition_name == "Prone") {
+            if (!bm.getAgentConditions(target_idx).prone) {
+                applyProne(bm, target_idx, effect.caster_idx);
+                log_("{} is knocked Prone by {}", agentName(bm, target_idx), sp.name);
+            }
+            continue;
+        }
+        ActiveAgentCondition cond;
+        cond.agent_idx         = target_idx;
+        cond.caster_idx        = effect.caster_idx;
+        cond.spell_idx         = effect.spell_idx;
+        cond.cast_level        = effect.cast_level;
+        cond.condition_name    = c.condition_name;
+        cond.save_ability      = c.save_ability;
+        cond.on_damage         = c.on_damage;
+        cond.turns_remaining   = c.condition_duration > 0 ? c.condition_duration : sp.duration;
+        cond.save_dc           = caster_ok ? rules::spellSaveDcFor(agents[static_cast<std::size_t>(effect.caster_idx)], sp) : 10;
+        cond.save_repeat_turns = c.save_repeat_turns;
+        cond.save_at_end_of_turn = c.save_at_end_of_turn;
+        cond.next_save_turn    = c.save_repeat_turns < 0 ? -1 : 0;
+        (void)addAgentCondition(bm, cond);
+        log_("{} is {} by {}", agentName(bm, target_idx), c.condition_name, sp.name);
+    }
+}
+
+int CombatEngine::emanationHitDamage(BattleMap& bm, int attacker, int target, bool critical,
+                                     MagicDamage_t& type_out) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const auto n = static_cast<int>(agents.size());
+    if (attacker < 0 || attacker >= n || target < 0 || target >= n || attacker == target) return 0;
+    const PlacedAgent& tpa = agents[static_cast<std::size_t>(target)];
+    for (const ActiveSpellEffect& eff : bm.activeSpellEffects()) {
+        const Spell& sp = eff.spell;
+        if (sp.emanation_hit_dice <= 0 || eff.caster_idx != attacker ||
+            eff.anchor_agent_idx != attacker || !footprintOverlapsCells(tpa, eff.cells))
+            continue;
+        const Agent::Stats as = bm.getAgentStats(attacker);
+        const Agent::Stats ts = bm.getAgentStats(target);
+        // The element the target takes the most from (user, 2026-12-17: no per-attack prompt).
+        MagicDamage_t best = MagicDamage_t::Acid;
+        float best_mult = -1.0f;
+        for (MagicDamage_t t : {MagicDamage_t::Acid, MagicDamage_t::Cold, MagicDamage_t::Fire,
+                                MagicDamage_t::Lightning}) {
+            const float m = effectiveMagicDamageMult(as, ts, t, true, &bm, target);
+            if (m > best_mult) { best_mult = m; best = t; }
+        }
+        int dice = sp.emanation_hit_dice +
+                   std::max(0, eff.cast_level - sp.level) * sp.upcast_dice_bonus;
+        if (critical) dice *= 2;
+        RecRollScope rec(*ctx_.rec_, "damage", attacker, target, sp.name);   // Step 5d
+        std::vector<int> rolled;
+        const int raw = rollSpellTypeDamage(as, best, dice, sp.emanation_hit_die, rolled, true);
+        const int dmg = static_cast<int>(static_cast<float>(raw) * best_mult);
+        rec.total(dmg);
+        type_out = best;
+        const char* tname = best == MagicDamage_t::Acid ? "Acid" : best == MagicDamage_t::Cold ? "Cold"
+                          : best == MagicDamage_t::Fire ? "Fire" : "Lightning";
+        log_("{}: +{} {} ({}d{}) to {} in the Emanation", sp.name, dmg, tname,
+             dice, sp.emanation_hit_die, agentName(bm, target));
+        return dmg;
+    }
+    return 0;
 }
 
 bool CombatEngine::zoneSparesTarget(const BattleMap& bm, const ActiveSpellEffect& effect,

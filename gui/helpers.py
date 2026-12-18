@@ -1004,6 +1004,13 @@ def _spell_to_dict(s) -> dict:
         out["melee_spell_attack"] = True
     if s.strike_teleport_ft:
         out["strike_teleport_ft"] = s.strike_teleport_ft
+    # T7.3 zones / Conjure Minor Elementals.
+    for _f in ("zone_skips_cast", "zone_conditions", "zone_once_per_turn"):
+        if getattr(s, _f):
+            out[_f] = True
+    if s.emanation_hit_dice:
+        out["emanation_hit_dice"] = s.emanation_hit_dice
+        out["emanation_hit_die"] = s.emanation_hit_die
     if s.weapon_rider.num_dice > 0:
         out["weapon_rider"] = {"type": s.weapon_rider.type.name, "num_dice": s.weapon_rider.num_dice,
                                "die_size": s.weapon_rider.die_size}
@@ -1149,6 +1156,12 @@ def _dict_to_spell(d: dict):
     # T7.2 Steel Wind Strike.
     s.melee_spell_attack = bool(d.get("melee_spell_attack", False))
     s.strike_teleport_ft = int(d.get("strike_teleport_ft", 0))
+    # T7.3 zones / Conjure Minor Elementals.
+    s.zone_skips_cast = bool(d.get("zone_skips_cast", False))
+    s.zone_conditions = bool(d.get("zone_conditions", False))
+    s.zone_once_per_turn = bool(d.get("zone_once_per_turn", False))
+    s.emanation_hit_dice = int(d.get("emanation_hit_dice", 0))
+    s.emanation_hit_die = int(d.get("emanation_hit_die", 8))
     rider = d.get("weapon_rider")
     if isinstance(rider, dict):
         r = rpg.MagicDamageRoll()

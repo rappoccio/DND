@@ -527,6 +527,7 @@ test_scripts = [
     # Spell Tiers 6–7 T7.2: Hail of Thorns (direct-cast 5-ft DEX burst), Steel Wind Strike (five
     # melee spell attacks, then a teleport next to a target).
     "test_spells_t7_2.py",
+    "test_spells_t7_3.py",
 
     # Dispel Magic (SPELLS_TO_WIRE Phase 4: auto-end level<=slot, else DC 10+level check; clears concentration)
     "test_dispel_magic.py",
