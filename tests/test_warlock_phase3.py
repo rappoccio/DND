@@ -620,6 +620,29 @@ def test_eldritch_smite_requires_pact_weapon():
     print("✅ test_eldritch_smite_requires_pact_weapon passed")
 
 
+def test_eldritch_smite_crit_doubles_dice():
+    """BT1: Eldritch Smite's dice double on a Critical Hit. A pact-weapon hit on a Paralyzed target
+    within 5 ft auto-crits: an L5 (3rd-level pact slot) smite rolls 8d8 instead of 4d8."""
+    bm = setup_battle_map()
+    engine = setup_combat_engine()
+    logger = rpg.MessageLogger()
+    engine.set_logger(logger)
+    atk = add_agent_to_battle(engine, bm, create_test_agent("Warlock", 5, 5))
+    tgt = add_agent_to_battle(engine, bm, create_test_agent("Dummy", 6, 5), hp=500)
+    engine.set_agent_stats(bm, atk, _warlock_stats(5, cha=18, invocations=[13, 15]))
+    engine.set_agent_weapons(bm, atk, _pact_blade())
+    c = engine.get_agent_conditions(bm, tgt); c.paralyzed = True; engine.set_agent_conditions(bm, tgt, c)
+    engine.begin_turn(bm, atk)
+    result = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+    assert result.hit and result.critical, "a melee hit on a Paralyzed target should crit"
+    logger.flush()
+    force = engine.apply_eldritch_smite_effect(bm, atk, tgt, 3, result)
+    assert 8 <= force <= 64, f"critical L3-slot Eldritch Smite should be 8d8 (8-64), got {force}"
+    lines = [ln for ln in logger.flush() if "Eldritch Smite" in ln]
+    assert lines and "(8d8)" in lines[0] and "critical" in lines[0], f"log should show 8d8 on a crit: {lines}"
+    print("✅ test_eldritch_smite_crit_doubles_dice passed")
+
+
 def test_lifedrinker():
     """Lifedrinker (16, L9+): a pact-weapon hit deals extra Necrotic = max(1, CHA mod) and grants the
     Warlock that many temp HP, once per turn. With CHA 20 (+5): 1(die) + 5(CHA dmg) + 5(necrotic) = 11,
@@ -722,6 +745,7 @@ if __name__ == '__main__':
     test_thirsting_blade_extra_attack()
     test_eldritch_smite()
     test_eldritch_smite_requires_pact_weapon()
+    test_eldritch_smite_crit_doubles_dice()
     test_lifedrinker()
     test_pact_of_chain_invocation_storage()
     test_pact_familiar_summon_link_and_dismiss()

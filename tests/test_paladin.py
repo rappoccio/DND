@@ -419,6 +419,37 @@ def test_divine_smite_blocked_without_bonus_action():
     print("✅ test_divine_smite_blocked_without_bonus_action passed")
 
 
+def test_divine_smite_crit_doubles_dice():
+    """BT1: the smite is part of the attack, so a Critical Hit doubles its dice. A melee hit on a
+    Paralyzed target within 5 ft auto-crits: a 1st-level slot rolls 4d8 instead of 2d8."""
+    bm, engine, pal, tgt = _smite_setup(level=5, slots=[1, 0, 0, 0, 0, 0, 0, 0, 0])
+    logger = rpg.MessageLogger()
+    engine.set_logger(logger)
+    c = engine.get_agent_conditions(bm, tgt); c.paralyzed = True; engine.set_agent_conditions(bm, tgt, c)
+    r = _land_smite_hit(engine, bm, pal, tgt)
+    assert r is not None and r.hit and r.critical, "a melee hit on a Paralyzed target should crit"
+    logger.flush()
+    dmg = engine.apply_divine_smite_effect(bm, pal, tgt, 1, r)
+    assert 4 <= dmg <= 32, f"critical 1st-level smite should be 4d8 (4-32), got {dmg}"
+    lines = [ln for ln in logger.flush() if "Divine Smite" in ln]
+    assert lines and "(4d8)" in lines[0] and "critical" in lines[0], f"log should show 4d8 on a crit: {lines}"
+
+    # Not a crit: still 2d8.
+    bm, engine, pal, tgt = _smite_setup(level=5, slots=[1, 0, 0, 0, 0, 0, 0, 0, 0])
+    logger = rpg.MessageLogger()
+    engine.set_logger(logger)
+    r = _land_smite_hit(engine, bm, pal, tgt)
+    while r is not None and r.critical:   # a natural 20 here would muddy the check: try again
+        bm, engine, pal, tgt = _smite_setup(level=5, slots=[1, 0, 0, 0, 0, 0, 0, 0, 0])
+        engine.set_logger(logger)
+        r = _land_smite_hit(engine, bm, pal, tgt)
+    logger.flush()
+    engine.apply_divine_smite_effect(bm, pal, tgt, 1, r)
+    lines = [ln for ln in logger.flush() if "Divine Smite" in ln]
+    assert lines and "(2d8)" in lines[0] and "critical" not in lines[0], f"log should show 2d8: {lines}"
+    print("✅ test_divine_smite_crit_doubles_dice passed")
+
+
 def test_divine_smite_ranged_excluded():
     """Divine Smite requires a melee/unarmed hit — a ranged hit does not qualify."""
     bm, engine, pal, tgt = _smite_setup(level=5, slots=[2, 0, 0, 0, 0, 0, 0, 0, 0], ranged=True)
@@ -799,6 +830,7 @@ if __name__ == "__main__":
     test_divine_smite_once_per_turn()
     test_divine_smite_blocked_without_slot()
     test_divine_smite_blocked_without_bonus_action()
+    test_divine_smite_crit_doubles_dice()
     test_divine_smite_ranged_excluded()
     test_divine_smite_leveled_spell_interlock()
     test_divine_smite_resets_next_turn()

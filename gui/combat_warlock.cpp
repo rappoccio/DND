@@ -49,8 +49,9 @@ int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int 
 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
 
-    // (slot_level + 1)d8 Force damage.
-    const int dice = slot_level + 1;
+    // (slot_level + 1)d8 Force damage, doubled on a Critical Hit: the smite is part of the attack (BT1).
+    const bool crit = result.critical && !result.crit_canceled;
+    const int dice = crit ? (slot_level + 1) * 2 : slot_level + 1;
     int raw = 0;
     for (int i = 0; i < dice; ++i) raw += roll(8);
 
@@ -76,8 +77,9 @@ int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int 
     atk_cond.eldritch_smite_available = false;
     bm.setAgentConditions(attacker_idx, atk_cond);
 
-    log_("{} uses Eldritch Smite (level {} pact slot): +{} Force damage",
-         agentName(bm, attacker_idx), slot_level, smite_damage);
+    log_("{} uses Eldritch Smite (level {} pact slot): +{} Force damage ({}d8){}",
+         agentName(bm, attacker_idx), slot_level, smite_damage, dice,
+         crit ? " (critical: dice doubled)" : "");
 
     // Knock a Huge-or-smaller target Prone. getSize() is the grid footprint in cells
     // (Medium/Small=1, Large=2, Huge=3, Gargantuan=4), so Huge-or-smaller is <= 3 — the same

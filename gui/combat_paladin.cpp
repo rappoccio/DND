@@ -53,6 +53,9 @@ int CombatEngine::applyDivineSmiteEffect(BattleMap& bm, int attacker_idx, int ta
     // +1d8 if the target is an Undead or a Fiend.
     int dice = 1 + std::min(slot_level, 5);
     if (tgt_stats.is_undead || tgt_stats.is_fiend) dice += 1;
+    // The smite's damage is part of the attack, so a Critical Hit doubles its dice (BT1).
+    const bool crit = result.critical && !result.crit_canceled;
+    if (crit) dice *= 2;
     int raw = 0;
     for (int i = 0; i < dice; ++i) raw += roll(8);
 
@@ -78,9 +81,10 @@ int CombatEngine::applyDivineSmiteEffect(BattleMap& bm, int attacker_idx, int ta
     atk_cond.divine_smite_available = false;
     bm.setAgentConditions(attacker_idx, atk_cond);
 
-    log_("{} casts Divine Smite (level {} slot): +{} Radiant damage{}",
-         agentName(bm, attacker_idx), slot_level, smite_damage,
-         (tgt_stats.is_undead || tgt_stats.is_fiend) ? " (+1d8 vs Undead/Fiend)" : "");
+    log_("{} casts Divine Smite (level {} slot): +{} Radiant damage ({}d8){}{}",
+         agentName(bm, attacker_idx), slot_level, smite_damage, dice,
+         (tgt_stats.is_undead || tgt_stats.is_fiend) ? " (+1d8 vs Undead/Fiend)" : "",
+         crit ? " (critical: dice doubled)" : "");
 
     // The extra damage can break concentration and trigger on-damage conditions.
     if (smite_damage > 0) {
