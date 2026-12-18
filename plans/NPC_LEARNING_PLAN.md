@@ -1491,9 +1491,9 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
     winning. Nothing asks whether a spell is a good use of a high slot.
   - Some pool spells aren't wired at all, in `spells.json` or in code, and would do nothing if
     cast: Wall of Force, Confusion, Slow, Stinking Cloud, Compulsion, Guardian of Faith, Aura of
-    Life, and Antimagic Field (deferred). They are left out of the table below. Wall of Force is
-    to be implemented (user, 2026-12-16; `plans/SPELL_IMPLEMENTATION_PLAN.md` Tier 6). Once it
-    is, it goes into the Wizard bands at 9. Holy Aura, Globe of Invulnerability, Time Stop and
+    Life, and Antimagic Field (deferred). They are left out of the table below. Wall of Force was
+    implemented in `plans/SPELL_IMPLEMENTATION_PLAN.md` Tier 6 (WF1–WF2) and is now in the
+    Wizard bands at 9 (T7.7, 2026-12-18). Holy Aura, Globe of Invulnerability, Time Stop and
     Arcane Hand are wired in code or as summons, and could still be added at review. `Radiance of the Dawn` (a Light Domain signature) is a Channel Divinity,
     not in `spells.json`, and stays a feature.
 - **6b.1 design (draft for review).**
@@ -1537,9 +1537,9 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   | Sorcerer.WildMagic | Scorching Ray, Shatter | Fireball | Ice Storm | Cone of Cold | Chain Lightning, Circle of Death | Delayed Blast Fireball | Incendiary Cloud | Meteor Swarm |
   | Sorcerer.Aberrant | Dissonant Whispers, Mind Sliver | Hunger of Hadar | Black Tentacles, Summon Aberration | Hold Monster | Eyebite | Reverse Gravity | Power Word Stun | Power Word Kill |
   | Sorcerer.Clockwork | Aid, Chromatic Orb | Haste | Summon Construct | Hold Monster | Eyebite | Reverse Gravity | Power Word Stun | Power Word Kill |
-  | Wizard.Abjurer | Shield, Hold Person (+ Counterspell at 5) | Hypnotic Pattern | Black Tentacles, Banishment | Hold Monster | Flesh to Stone | Forcecage | Maze, Power Word Stun | Weird, Power Word Kill |
-  | Wizard.Diviner | Hold Person, Chromatic Orb | Hypnotic Pattern | Black Tentacles | Hold Monster | Eyebite | Forcecage | Power Word Stun, Maze | Weird, Power Word Kill |
-  | Wizard.Evoker | Scorching Ray, Chromatic Orb | Fireball | Vitriolic Sphere | Cone of Cold | Chain Lightning, Disintegrate, Freezing Sphere | Delayed Blast Fireball, Finger of Death | Incendiary Cloud, Sunburst | Meteor Swarm, Power Word Kill |
+  | Wizard.Abjurer | Shield, Hold Person (+ Counterspell at 5) | Hypnotic Pattern | Black Tentacles, Banishment | Hold Monster, Wall of Force | Flesh to Stone | Forcecage | Maze, Power Word Stun | Weird, Power Word Kill |
+  | Wizard.Diviner | Hold Person, Chromatic Orb | Hypnotic Pattern | Black Tentacles | Hold Monster, Wall of Force | Eyebite | Forcecage | Power Word Stun, Maze | Weird, Power Word Kill |
+  | Wizard.Evoker | Scorching Ray, Chromatic Orb | Fireball | Vitriolic Sphere | Cone of Cold, Wall of Force | Chain Lightning, Disintegrate, Freezing Sphere | Delayed Blast Fireball, Finger of Death | Incendiary Cloud, Sunburst | Meteor Swarm, Power Word Kill |
 
 
 
@@ -1555,6 +1555,13 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   | Warlock.Celestial | Cure Wounds, Guiding Bolt | Fireball | Wall of Fire | Summon Celestial | Mental Prison | Finger of Death, Power Word Pain | Dominate Monster | Detonate |
 
   At 14th level, the Great Old One's Summon Aberration does not cost Concentration.
+  
+  
+  *Pact of the Blade melee fighters* (1→1st–2nd, 5→3rd, 7→4th, 9→5th; 11→6th, 13→7th, 15→8th, 17→9th):
+  
+
+To be done. 
+  
 
   *Half casters* (1→1st, 5→2nd, 9→3rd, 13→4th, 17→5th):
 
@@ -1583,8 +1590,8 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   Fireball for Celestial, Flame Strike for Devotion) stay: they are on the standard class lists
   and go on the sheet as signatures. Thirteen picks are missing from `spells.json`, Conjure
   Minor Elementals is a stub, and Mystic Arcanum has no engine support. All of that is
-  `SPELL_IMPLEMENTATION_PLAN.md` Tier 7. **6b is paused until Tier 7 (and Tier 6, Wall of
-  Force) is done.**
+  `SPELL_IMPLEMENTATION_PLAN.md` Tier 7. ~~6b is paused until Tier 7 (and Tier 6, Wall of
+  Force) is done.~~ Tiers 6 and 7 are done (T7.7, 2026-12-18); 6b can resume.
 - **Open for the user (before freezing 6b):** review the 6b.1 tables and design above.
 
 ### Step 7 — Reinforcement learning (PPO)

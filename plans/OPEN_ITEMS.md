@@ -230,6 +230,13 @@ since both touch the RNG stream and so the determinism golden.
   shape changes every Sphere, so it needs a decision. Found in T7.4, 2026-12-17. Investiture of
   Flame now opts out with `square_area` (3x3, user 2026-12-18); every other Sphere is unchanged.
 - [fixed 2026-12-18] ~~**Unseen carved rooms join initiative.**~~ The carver saves a door cell as floor of the room on one side, so a shut door seen from the other side counted as seeing that room and its On Deck mobs joined combat. `_agents_in_revealed_rooms` (`gui/main.py`) now skips door cells, as the drawn-map flood already did; test `test_carved_room_door_cell_does_not_wake_it`.
+- [fixed 2026-12-18] ~~**[data] Lightning Bolt's Line is 30 ft; the rules say 100 ft.**~~
+  `spells.json` `length` is now 100 (348/0, golden unchanged). Found at the T7.7 close-out.
+- **[code] NPC choice of the T7 aura spells is unchecked.** Yolande's Regal Presence, Lightning
+  Ring and Conjure Minor Elementals were live-checked by hand; whether the planners cast them
+  well is open. Belongs with NPC learning 6b. Found in T7.3, 2026-12-17.
+- **[code] Cloud of Daggers' Cube can't be moved.** The 2024 text lets the caster teleport the
+  Cube up to 30 ft as a Magic action; not built. Found in T7.3, 2026-12-17.
 - **[code] Touch melee spell attacks take the "threatened" Disadvantage.** `executeSpell`
   (`gui/combat_spells.cpp`) imposes Disadvantage on a spell attack when the caster is next to
   an enemy and the spell's range is above 0. That rule is for ranged attacks, but Shocking Grasp

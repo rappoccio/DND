@@ -712,7 +712,7 @@ failing test first (`tests/test_picks.py`):
 
 ### Deferred — War Domain spells
 - **Crusader's Mantle**: needs ally-buff aura for +1d4 Radiant
-- **Steel Wind Strike**: needs multi-target teleport/attack
+- ~~**Steel Wind Strike**: needs multi-target teleport/attack~~ — done in Tier 7 T7.2 (2026-12-17)
 - **War God's Blessing**: underlying spells (Shield of Faith, Spiritual Weapon) are hollow
 
 ---
