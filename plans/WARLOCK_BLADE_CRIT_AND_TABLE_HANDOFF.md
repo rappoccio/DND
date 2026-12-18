@@ -77,16 +77,76 @@ open.
 - The 6b.1 design (`signatures.spells` as a band map, a scored preference in Level 4) is still a
   draft. Don't build it here unless the user says to.
 
-**Questions for the user (Step 0; no code until answered, per the freeze-the-plan rule):**
-1. Is Blade a new role build (e.g. `Warlock.BLADE`, melee), or does it replace one of the
-   existing four? How often should a generated warlock be Blade rather than a caster?
-2. Does each patron's Blade row replace its pact-caster row, or do both coexist, chosen by the
-   role?
-3. Spells by band: put every band at or below the level on the sheet, as `party_gen` does today,
-   or wait for the 6b.1 band-map design?
-4. Kit: which weapon (the table names none), what armor, and what ability order? Thirsting Blade's
-   second swing comes from `class_resources` once 13 and 14 are known.
-5. Turn script for a Blade warlock: Hex, then melee? The current scripts are caster-oriented.
+**Step 0 answers (user, 2026-12-18):**
+- **D1 Role.** Blade is a new role build (`Warlock.BLADE`), not a replacement for MT/ST/CC/SUP.
+- **D2 Coexist.** Each patron keeps its pact-caster row; the Blade row is added beside it and
+  chosen through the role.
+- **D3 Spells now.** Every band at or below the PC's level goes on the sheet, as `party_gen`
+  does today. Don't wait for the 6b.1 band-map design.
+- **D4 Kit.** Weapon: a Greataxe, bonded as the pact weapon (`pact_weapon=True`, CHA to hit and
+  damage). Armor: Leather. Two-handed, so no shield.
+- **D5 Turn script, by Warlock level** ("Attack" = the Attack action with the pact weapon; Thirsting
+  Blade's second swing, Eldritch Smite, Clairvoyant Combatant and Hurl Through Hell follow the B5
+  policies inside it):
+
+  | Level | Script |
+  |---|---|
+  | 1 | 80%: Hex (Bonus Action), then Attack. 20%: one of the other spells on the table's list. |
+  | 5 | 90%: Attack, with Eldritch Smite and Clairvoyant Combatant when appropriate (the B5 rules). 10%: one of the other spells from levels 1–4. |
+  | 7 | As 5, but a Great Old One always casts Summon Aberration (when none of its own is out). |
+  | 9 | 90%: as 5. Lifedrinker when available and the warlock has lost HP. Cast the 5th-level spells (Hold Monster) whenever possible. |
+  | 11 | As 9. |
+  | 13 | Fiend: always cast Summon Fiend first, then the level 9 script. Hurl Through Hell when available. |
+  | 15 | Power Word Stun on the enemy with the highest HP, then the level 9 script. |
+  | 17 | The level 9 script until an enemy is below 100 HP, then Power Word Kill on it. |
+
+**What D5 needs that doesn't exist yet:**
+- **Probabilistic steps.** The `scripts` schema (`pc_templates.json` `_scripts_doc`) takes the first
+  step whose conditions hold; it has no "X% of the time". Add a seeded per-turn draw: a step field
+  such as `"chance": 0.8`, or a weighted pair of branches. Record the draw as a random choice for
+  the 5d encounter records (`RecRollScope "choice"`, as Maneuver pick does).
+- **Per-level scripts.** Scripts are keyed by subclass today, with no level bands. D5 changes by
+  level (1/5/7/9/11/13/15/17), so `Warlock.<Patron>.BLADE` needs level-banded steps, or one
+  ordered list whose steps carry a `min_level` condition.
+- **Highest-HP target.** `"target": "toughest"` may already mean this; check. "Below 100 HP" for
+  PWK is a `target_hp_below_abs` style condition; today `target_hp_below` is a fraction.
+- **Create Thrall below 14.** `auto_summon_aberration` (B5 P4) runs at GOO 14+ only. D5 wants it
+  from 7. Below 14 the cast takes Concentration and drops Hex.
+- **Lifedrinker is not SRD 5.2 in the engine.** `combat_attack.cpp` ~4924 applies it
+  automatically as +CHA-mod Necrotic plus that many temp HP. SRD 5.2: once per turn on a
+  pact-weapon hit, an extra 1d6 Necrotic, Psychic or Radiant (your choice), and you **can**
+  expend a Hit Point Die to heal (roll + CON mod, min 1). D5's "when the warlock has lost HP" is
+  that Hit Die choice. So fix the feature to SRD 5.2 first, with a GUI offer and an NPC policy
+  (spend a Hit Die when hurt), then script it.
+
+**Follow-up answers (user, 2026-12-18). Step 0 is FROZEN with these:**
+- **D6 Percentages.** Build the seeded per-turn draw with the 80/20 and 90/10 values as given.
+  They are starting values, to be tuned in training.
+- **D7 Summon Aberration from 7.** A Great Old One Blade warlock casts it from level 7. Below 14 it
+  takes Concentration and ends Hex; from 14 it is Create Thrall (no Concentration), as B5 P4. Extend
+  `auto_summon_aberration` (or the script step) to cover 7–13.
+- **D8 Lifedrinker, fixed to SRD 5.2 within this task.** Once per turn on a pact-weapon hit: an
+  extra 1d6 Necrotic, Psychic or Radiant. The project doesn't track Hit Point Dice, so instead of
+  "expend a Hit Point Die" the warlock may heal the **average Warlock hit die (d8 → 5) + CON
+  modifier, minimum 1**. The temp-HP version in `combat_attack.cpp` ~4924 goes.
+  - *Assumed (confirm when you build it):* NPCs pick Necrotic. PCs get a GUI offer (damage type,
+    heal yes/no), like the other on-hit offers. With no Hit Dice pool, the heal is limited only by
+    once per turn. The NPC heals when it is below max HP (D5 level 9).
+- **D9 Party slot and frequency.** A Blade warlock fills the **ST** slot. One generated warlock in
+  three is Blade.
+- **D10 Ability order.** CHA, DEX, CON, WIS, STR, INT.
+- **D11 Concentration clashes.** Accepted: Summon Aberration below 14, Summon Fiend, Hold Monster
+  and Darkness all end Hex when cast.
+- **D12 The 20% / 10% draw.** Uniform among the spells it can cast right now, Hex excluded.
+
+**Suggested steps.** Build, run the suite, commit and live-check one step at a time, as usual:
+- **BT1:** Task 1 (smite crits).
+- **BT2:** Lifedrinker to SRD 5.2 (D8): engine, GUI offer, NPC policy, tests.
+- **BT3:** `Warlock.BLADE` build and role wiring (D1–D4, D9, D10). This covers the invocations by
+  band, the Greataxe pact weapon, Leather, every band's spells on the sheet, and a `party_gen` test.
+- **BT4:** script schema: chance draws, level bands, the highest-HP and absolute-HP target
+  conditions. Then the D5 scripts per patron, and D7.
+- **BT5:** the re-measure below.
 
 **After the build lands.**
 - Add a `party_gen` test that a Blade warlock of each patron gets the invocations, a bonded pact
