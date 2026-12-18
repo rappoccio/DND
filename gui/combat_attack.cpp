@@ -4583,6 +4583,45 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         }
     }
 
+    // ── Create Thrall (Great Old One Warlock L14) — AUTOMATIC ─────────────
+    // "The first time each turn the Aberration hits a creature under the effect of your Hex, the
+    // Aberration deals extra Psychic damage to the target equal to the bonus damage of that spell."
+    // The attacker is a Summon Aberration spirit whose summoner is a GOO 14+ concentrating on Hex
+    // with this target marked. Once per turn, any turn (thrall_psychic_turn vs the turn counter).
+    if (r.hit && updated_atk_cond.thrall_psychic_turn != ctx_.turnCounter_) {
+        const PlacedAgent& apa = agents[static_cast<std::size_t>(action.attacker_idx)];
+        const int sum = apa.summoner_idx;
+        if (apa.summon_spell == "Summon Aberration" && sum >= 0 &&
+            sum < static_cast<int>(agents.size()) && !agents[static_cast<std::size_t>(sum)].removed_from_play) {
+            const Agent::Stats ss = bm.getAgentStats(sum);
+            const Agent::Conditions sc = bm.getAgentConditions(sum);
+            if (ss.hasClass(CharacterClass::Warlock) && ss.warlock_subclass == GreatOldOnePath &&
+                ss.classLevel(CharacterClass::Warlock) >= 14 &&
+                sc.concentrating && sc.concentrating_on == "Hex" &&
+                ss.hunters_mark_target == action.target_idx && ss.hunters_mark_dice > 0) {
+                RecRollScope rec_ct(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Create Thrall");   // Step 5d
+                int raw = 0;
+                for (int i = 0; i < ss.hunters_mark_dice; ++i) raw += roll(ss.hunters_mark_die_size);
+                const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(Psychic)];
+                const int ct = static_cast<int>(static_cast<float>(raw) * mult);
+                rec_ct.total(ct);                  // E20: after the target's multiplier
+                updated_atk_cond.thrall_psychic_turn = ctx_.turnCounter_;
+                bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
+                r.total_damage += ct;
+                r.damage_breakdown.push_back({"create thrall", ct});
+                r.magic_damage_types.push_back(Psychic);
+                r.magic_damage_dealt[static_cast<std::size_t>(Psychic)] += ct;
+                int overflow = std::max(0, ct - tgt_stats.temp_hp);
+                tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - ct);
+                tgt_stats.hp_cur  = std::clamp(tgt_stats.hp_cur - overflow, 0, tgt_stats.hp_max);
+                r.hp_after    = tgt_stats.hp_cur;
+                r.target_down = (r.hp_after <= 0);
+                log_("Create Thrall: {} deals +{} Psychic to the Hexed {}",
+                     agentName(bm, action.attacker_idx), ct, agentName(bm, action.target_idx));
+            }
+        }
+    }
+
     // ── Conjure Minor Elementals (T7.3) — AUTOMATIC ───────────────────────
     // A hit on a creature inside the attacker's own Emanation: +2d8 of the element the target
     // takes the most from. Every attack, no once-per-turn limit.

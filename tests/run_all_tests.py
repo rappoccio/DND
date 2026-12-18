@@ -588,6 +588,7 @@ test_scripts = [
     "test_short_rest_heal.py",
     "test_warlock_patrons.py",
     "test_eldritch_hex.py",
+    "test_create_thrall.py",
     "test_weapon_mastery_roundtrip.py",
 
     # Power Word Kill / Stun HP gates + Mass Heal / Power Word Fortify HP pool

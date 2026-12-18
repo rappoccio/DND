@@ -1662,6 +1662,7 @@ namespace rpg {
       int  howled_by{-1};                   // Lupin Howl (D8): index of the howling Lupin (-1 = none). Disadvantage on attack rolls and saves; ends at the start of that Lupin's next turn (mirrors grave_cursed_by)
       int  grave_cursed_by{-1};             // Grave Domain Path to the Grave: index of the cursing cleric (-1 = not cursed). Disadvantage on attack rolls and saves; ends at the start of that cleric's next turn
       int  pull_of_death_turn{-1};          // Grave Domain Pull of Death: ctx_.turnCounter_ of the turn it was last used (once per turn, any turn)
+      int  thrall_psychic_turn{-1};         // Create Thrall (GOO Warlock L14): ctx_.turnCounter_ of the turn this Aberration last dealt its Hex Psychic rider (once per turn, any turn)
       bool fanatical_focus_used{false};     // Zealot Fanatical Focus reroll already used this Rage
       bool brutal_strike_available{false};  // Brutal Strike can be used this attack
       bool hamstrung{false};                // Hamstring Blow effect: speed -15ft (expires start of next turn)

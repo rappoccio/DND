@@ -132,6 +132,12 @@ def is_eldritch_hex_caster(stats) -> bool:
             and stats.class_level(rpg.CharacterClass.Warlock) >= 10)
 
 
+def is_create_thrall_caster(stats) -> bool:
+    """A Great Old One Warlock L14+: Summon Aberration may skip Concentration (Create Thrall)."""
+    return (stats.warlock_subclass == rpg.WarlockSubclass.GreatOldOne
+            and stats.class_level(rpg.CharacterClass.Warlock) >= 14)
+
+
 BREATH_WEAPON_POOL = "Breath Weapon"
 
 
@@ -505,9 +511,11 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     monster      = SUMMON_SPELL_TO_MONSTER.get(sp_.name)
     if spirit_forms:
         # Fey Wanderer L11 Fey Reinforcements: any Summon Fey may be cast without
-        # Concentration (1 minute). Ask first, then come back here for the form.
-        if (sp_.name == "Summon Fey" and app._fey_reinforcements_level(idx)
-                and not app._summon_conc_chosen):
+        # Concentration (1 minute). Great Old One L14 Create Thrall: the same for Summon
+        # Aberration. Ask first, then come back here for the form.
+        no_conc_offer = ((sp_.name == "Summon Fey" and app._fey_reinforcements_level(idx))
+                         or (sp_.name == "Summon Aberration" and is_create_thrall_caster(stats)))
+        if no_conc_offer and not app._summon_conc_chosen:
             def _on_conc(no_conc, s=s, si_=si_, slot_level_=slot_level_, idx=idx):
                 # Re-enter this branch past the question; the form prompt it opens
                 # leaves the placement armed, and the choice rides along with it.
@@ -519,7 +527,7 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
                     app._summon_conc_chosen = False
                 if app._armed(pending.Summon):
                     app.pending.no_conc = no_conc
-            app._ask_actor(idx, "action", "Summon Fey: Concentration?",
+            app._ask_actor(idx, "action", f"{sp_.name}: Concentration?",
                             [("Concentration (1 hour)", lambda: _on_conc(False)),
                              ("No Concentration (1 minute)", lambda: _on_conc(True))],
                             render="picker",

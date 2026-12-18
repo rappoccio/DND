@@ -1214,6 +1214,8 @@ void bindTypes(py::module_& m) {
         .def_readwrite("untouchable", &Agent::Conditions::untouchable)
         .def_readwrite("zealot_divine_fury_used", &Agent::Conditions::zealot_divine_fury_used)
         .def_readwrite("pull_of_death_turn", &Agent::Conditions::pull_of_death_turn)
+        .def_readwrite("thrall_psychic_turn", &Agent::Conditions::thrall_psychic_turn,
+             "Create Thrall: the turn counter of this Aberration's last Hex Psychic rider (once per turn)")
         .def_readwrite("grave_cursed_by", &Agent::Conditions::grave_cursed_by)
         .def_readwrite("celestial_revelation_dmg_used", &Agent::Conditions::celestial_revelation_dmg_used,
              "Aasimar Celestial Revelation: this turn's extra damage already dealt.")

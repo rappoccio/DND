@@ -323,6 +323,12 @@ def resolve_summon(app, cell):
                                      free_cast=free_summon, remaining=left, paid=True)
         app._combat_log_add(f"{sp.name} — click a cell for the next {monster} ({left} left).")
 
+def create_thrall_temp_hp(caster_stats) -> int:
+    """Create Thrall's Temporary HP: Warlock level + CHA modifier, at least 1."""
+    lvl = caster_stats.class_level(rpg.CharacterClass.Warlock)
+    return max(1, lvl + (caster_stats.cha - 10) // 2)
+
+
 def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int, cell,
                   no_conc: bool = False) -> int:
     """Spawn `monster` (a summons.json spirit `block` when `spirit` is given, else a bestiary
@@ -412,9 +418,16 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
     app.bm.set_agent_faction(new_idx, app.bm.get_agent_faction(caster_idx))
 
     if no_conc:
-        # Fey Reinforcements: no Concentration, and the spell lasts 1 minute (10 rounds).
+        # Fey Reinforcements / Create Thrall: no Concentration, and the spell lasts 1 minute.
         app.bm.set_agent_summon_rounds_left(new_idx, 10)
         app._combat_log_add(f"{sp.name} cast without Concentration (lasts 1 minute).")
+        if sp.name == "Summon Aberration":
+            # Create Thrall (GOO Warlock L14): Temporary HP = Warlock level + CHA modifier.
+            thp = create_thrall_temp_hp(app.combat.get_agent_stats(app.bm, caster_idx))
+            ts = app.combat.get_agent_stats(app.bm, new_idx)
+            ts.temp_hp = max(ts.temp_hp, thp)
+            app.combat.set_agent_stats(app.bm, new_idx, ts)
+            app._combat_log_add(f"Create Thrall: {monster} gains {thp} Temporary HP.")
     elif sp.requires_concentration:
         # A new concentration spell replaces the caster's previous one (which dismisses
         # any creature the earlier spell had summoned).
