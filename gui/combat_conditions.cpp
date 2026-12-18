@@ -1507,6 +1507,30 @@ int CombatEngine::addAgentCondition(BattleMap& bm, ActiveAgentCondition cond) no
                     st.expeditious_retreat = true;
                     bm.setAgentStats(cond.agent_idx, st);
                 }
+            } else if (cond.condition_name == "InvestitureFlame") {
+                // Investiture of Flame (T7.4): Immunity to Fire, Resistance to Cold. Keep what each
+                // replaced (only when the spell improves it) so the teardown restores it exactly.
+                Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+                if (st.investiture_fire_saved < 0.0f && st.magic_damage_multipliers[Fire] > 0.0f) {
+                    st.investiture_fire_saved = st.magic_damage_multipliers[Fire];
+                    st.magic_damage_multipliers[Fire] = 0.0f;
+                }
+                if (st.investiture_cold_saved < 0.0f && st.magic_damage_multipliers[Cold] > 0.5f) {
+                    st.investiture_cold_saved = st.magic_damage_multipliers[Cold];
+                    st.magic_damage_multipliers[Cold] = 0.5f;
+                }
+                bm.setAgentStats(cond.agent_idx, st);
+            } else if (cond.condition_name == "InvestitureWind") {
+                // Investiture of Wind (T7.4): Fly Speed 60 ft, and ranged weapon attacks against the
+                // creature have Disadvantage. The fly budget this turn grows by what the spell adds.
+                Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+                st.ranged_attackers_disadvantage = true;
+                if (st.investiture_fly_saved < 0 && st.speed_fly < 60) {
+                    st.investiture_fly_saved = st.speed_fly;
+                    st.speed_fly_remaining += 60 - st.speed_fly;
+                    st.speed_fly = 60;
+                }
+                bm.setAgentStats(cond.agent_idx, st);
             } else if (cond.condition_name == "Blurred") {
                 // Blur — attack rolls against the target have Disadvantage.
                 Agent::Stats st = bm.getAgentStats(cond.agent_idx);

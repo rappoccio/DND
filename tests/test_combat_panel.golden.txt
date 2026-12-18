@@ -137,6 +137,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -309,6 +310,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -480,6 +482,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -652,6 +655,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -828,6 +832,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -1002,6 +1007,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -1173,6 +1179,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -1345,6 +1352,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -1514,6 +1522,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -1692,6 +1701,7 @@ btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -1866,6 +1876,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -2041,6 +2052,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -2217,6 +2229,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -2390,6 +2403,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -2563,6 +2577,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -2738,6 +2753,7 @@ btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -2909,6 +2925,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -3082,6 +3099,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -3260,6 +3278,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -3440,6 +3459,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -3615,6 +3635,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -3790,6 +3811,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -3965,6 +3987,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -4139,6 +4162,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -4311,6 +4335,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -4482,6 +4507,7 @@ btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -4655,6 +4681,7 @@ btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -4828,6 +4855,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -5002,6 +5030,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -5176,6 +5205,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -5357,6 +5387,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -5539,6 +5570,7 @@ btn  | -           | btn_cbt_quivering_palm | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -5715,6 +5747,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -5894,6 +5927,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -6074,6 +6108,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -6258,6 +6293,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -6429,6 +6465,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -6601,6 +6638,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -6774,6 +6812,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -6947,6 +6986,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -7127,6 +7167,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -7306,6 +7347,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -7486,6 +7528,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -7661,6 +7704,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -7837,6 +7881,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -8010,6 +8055,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -8188,6 +8234,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -8361,6 +8408,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -8534,6 +8582,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -8709,6 +8758,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -8886,6 +8936,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -9060,6 +9111,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -9241,6 +9293,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -9422,6 +9475,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -9594,6 +9648,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -9769,6 +9824,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -9940,6 +9996,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -10113,6 +10170,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -10287,6 +10345,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -10461,6 +10520,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -10633,6 +10693,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -10805,6 +10866,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -10977,6 +11039,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -11151,6 +11214,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -11323,6 +11387,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -11492,6 +11557,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -11669,6 +11735,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -11846,6 +11913,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -12024,6 +12092,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -12202,6 +12271,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -12375,6 +12445,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -12547,6 +12618,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -12719,6 +12791,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no
@@ -12876,6 +12949,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_second_wind | - | - | no
@@ -13055,6 +13129,7 @@ btn  | -           | btn_cbt_radiance | - | - | no
 btn  | -           | btn_cbt_rage | - | - | no
 btn  | -           | btn_cbt_rage_of_the_gods | - | - | no
 btn  | -           | btn_cbt_regain_slot | - | - | no
+btn  | -           | btn_cbt_repeat_action | - | - | no
 btn  | -           | btn_cbt_revelation_in_flesh | - | - | no
 btn  | -           | btn_cbt_sacred_weapon | - | - | no
 btn  | -           | btn_cbt_shadow_arts_darkness | - | - | no

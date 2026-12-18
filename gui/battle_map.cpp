@@ -1777,7 +1777,10 @@ std::vector<Cell> BattleMap::aoeCells(Cell center, const Spell& spell,
         for (int c = 0; c < cols_; ++c)
             for (int rr = 0; rr < rows_; ++rr) {
                 const double dx = c - ax, dy = rr - ay;
-                if (std::sqrt(dx * dx + dy * dy) <= r) cells.push_back(Cell{c, rr});
+                // square_area (T7.4): the Chebyshev block, so a 5-ft area is 3x3.
+                const bool in = spell.square_area ? std::max(std::abs(dx), std::abs(dy)) <= r
+                                                  : std::sqrt(dx * dx + dy * dy) <= r;
+                if (in) cells.push_back(Cell{c, rr});
             }
         break;
     }

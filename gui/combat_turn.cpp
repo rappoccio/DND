@@ -1966,7 +1966,8 @@ std::vector<int> CombatEngine::npcCastableSpells(const BattleMap& bm, int agent_
 {
     std::vector<int> out = availableCastableSpells(bm, agent_idx);
     // While its storm lasts, Call Lightning is re-bolted (npcTryCallLightningBolt), never cast again.
-    if (const int cl = callLightningSpellIdx(bm, agent_idx); cl >= 0) std::erase(out, cl);
+    // Likewise a spell whose sub_action is on offer (T7.4, npcTryRepeatAction).
+    if (const int cl = repeatActionSpellIdx(bm, agent_idx); cl >= 0) std::erase(out, cl);
     if (hasBonusAction(bm, agent_idx)) return out;
     const auto spells = bm.getAgentSpells(agent_idx);
     std::erase_if(out, [&](int si) {

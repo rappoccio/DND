@@ -187,14 +187,17 @@ inline bool footprintOverlapsCells(const PlacedAgent& pa, const std::vector<Cell
 // Cells of a Sphere of the given foot-radius centered on (center_col, center_row).
 // Matches the integer-radius disc used by the persistent-effect builder, so a moving
 // Sphere's footprint is identical whether it's first placed or later re-centered.
-inline std::vector<Cell> sphereCellsAround(int center_col, int center_row, int radius_ft)
+inline std::vector<Cell> sphereCellsAround(int center_col, int center_row, int radius_ft,
+                                           bool square = false)
 {
+    // square (Spell::square_area, T7.4 Investiture of Flame): every cell within the radius by
+    // Chebyshev distance, so a 5-ft area is the 3x3 block. Otherwise a Euclidean circle.
     std::vector<Cell> cells;
     const int radius_cells = (radius_ft + 4) / 5;  // feet -> cells (5 ft/cell)
     for (int c = center_col - radius_cells; c <= center_col + radius_cells; ++c)
         for (int r = center_row - radius_cells; r <= center_row + radius_cells; ++r) {
             const int dc = c - center_col, dr = r - center_row;
-            if (dc * dc + dr * dr <= radius_cells * radius_cells)
+            if (square || dc * dc + dr * dr <= radius_cells * radius_cells)
                 cells.push_back(Cell{c, r});
         }
     return cells;

@@ -90,6 +90,11 @@ def dict_to_stats(stats_dict):
     stats.immune_charm = bool(stats_dict.get("immune_charm", False))
     stats.mind_blank_psychic_saved = float(stats_dict.get("mind_blank_psychic_saved", 1.0))
     stats.regenerate_saved = int(stats_dict.get("regenerate_saved", -1))
+    # T7.4 Investitures (restore values + Investiture of Wind's ranged Disadvantage).
+    stats.investiture_fire_saved = float(stats_dict.get("investiture_fire_saved", -1.0))
+    stats.investiture_cold_saved = float(stats_dict.get("investiture_cold_saved", -1.0))
+    stats.investiture_fly_saved = int(stats_dict.get("investiture_fly_saved", -1))
+    stats.ranged_attackers_disadvantage = bool(stats_dict.get("ranged_attackers_disadvantage", False))
     stats.divine_intervention_lock = int(stats_dict.get("divine_intervention_lock", 0))
     stats.sleight_of_hand_prof = bool(stats_dict.get("sleight_of_hand_prof", False))
     stats.sleight_of_hand_expertise = bool(stats_dict.get("sleight_of_hand_expertise", False))

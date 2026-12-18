@@ -160,7 +160,8 @@ def draw_spell_aoe_preview(app, cpx: int):
     spells = app.combat.get_agent_spells(app.bm, caster_idx)
     if not (0 <= ps.idx < len(spells)):
         return
-    sp    = spells[ps.idx]
+    from app_spells import armed_spell   # a repeat action previews its sub_action (T7.4)
+    sp    = armed_spell(app, caster_idx, ps.idx)
     if app._pending_spell_is_wall():
         # Oriented wall: before the anchor is set there is nothing to preview
         # (the hovered cell is the candidate start point). Once anchored, the

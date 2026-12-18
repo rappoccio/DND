@@ -8265,7 +8265,7 @@ class App:
 
     # The rows that can arm a `pending.Spell` (F-M5e-5). The Bonus Action ones are here
     # too: the chain order that lets the attack take the spell's click is the same.
-    _ARMS_A_SPELL = frozenset({"spell_action", "spell_bonus", "divine_intervention",
+    _ARMS_A_SPELL = frozenset({"spell_action", "repeat_action", "spell_bonus", "divine_intervention",
                                "mantle_majesty", "wild_magic_bonus_cast"})
 
     def _attack_unswung(self) -> bool:
@@ -8447,6 +8447,8 @@ class App:
                 self.action_used = True
             if action_id == "spell_action":
                 self._start_cast_spell("action")
+            if action_id == "repeat_action":   # T7.4: Lightning Ring's line, an Investiture's action
+                app_spells.start_repeat_action(self, self._current_agent_idx())
         # Long Jump costs a Bonus Action (and movement) — available regardless of the
         # Action, but only while the bonus action is unspent.
         if action_id == "long_jump":

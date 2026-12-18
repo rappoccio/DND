@@ -2034,10 +2034,21 @@ public:
     // concentrates on the storm (-1 otherwise). callLightningBolt: a bolt at (col,row) as a resolved
     // SpellAction with rebolt set (no slot, no Counterspell window; the caller charges the Action).
     [[nodiscard]] int callLightningSpellIdx(const BattleMap& bm, int caster_idx) const;
+    // T7.4 repeatable actions, the generalized re-bolt. actionSpell: the Spell a SpellAction resolves as
+    // (a rebolt on a spell with a sub_action resolves as the sub_action). repeatActionSpellIdx: the
+    // caster's spell that offers a repeat action right now (Call Lightning's storm, or the spell with a
+    // sub_action it concentrates on), -1 if none. repeatActionCast: that action aimed at (col,row), as a
+    // resolved SpellAction with rebolt set (no slot, no Counterspell window; the caller charges the Action).
+    [[nodiscard]] static const Spell& actionSpell(const std::vector<Spell>& spells, const SpellAction& a) noexcept;
+    [[nodiscard]] int repeatActionSpellIdx(const BattleMap& bm, int caster_idx) const;
+    SpellResult repeatActionCast(BattleMap& bm, int caster_idx, int col, int row);
     SpellResult callLightningBolt(BattleMap& bm, int caster_idx, int col, int row);
     // Automated: on a fresh turn, a caster concentrating on Call Lightning calls a bolt as its Action
     // where it catches the most enemies and no living ally (itself included). True if it bolted.
     bool npcTryCallLightningBolt(BattleMap& bm, int idx);
+    // Automated (T7.4): the same for a spell with a sub_action (Lightning Ring, the Investitures): the
+    // Action, aimed where it catches the most enemies and no living ally. True if it acted.
+    bool npcTryRepeatAction(BattleMap& bm, int idx);
 
     // Psi Warrior Telekinetic Movement: spend the once-per-rest "Telekinetic Movement" use to push a
     // creature up to 30 ft straight away from the Psi Warrior. Returns feet moved, or -1 if unavailable.

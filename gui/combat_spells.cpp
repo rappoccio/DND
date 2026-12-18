@@ -261,7 +261,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
 
     const auto& spells = bm.getAgentSpells(action.caster_idx);
     if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return th;
-    const Spell& sp = spells[static_cast<std::size_t>(action.spell_idx)];
+    const Spell& sp = actionSpell(spells, action);
 
     // Apply advantage/disadvantage from caster conditions
     ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this roll's sources start here
@@ -478,7 +478,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
 
     const auto& spells = bm.getAgentSpells(action.caster_idx);
     if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return ss;
-    const Spell& sp = spells[static_cast<std::size_t>(action.spell_idx)];
+    const Spell& sp = actionSpell(spells, action);
 
     const PlacedAgent& target_pa         = agents[static_cast<std::size_t>(tgt_idx)];
     const Agent::Stats& tgt_stats        = target_pa.agent->getStats();
@@ -920,7 +920,35 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     }
     // Call Lightning re-bolt (5c.5): not a new cast. Only from the storm the caster concentrates on,
     // within 60 ft of its cloud, at the storm's own slot level; no slot, no Metamagic, no grant.
-    if (action.rebolt) {
+    // T7.4: a spell with a sub_action (Lightning Ring's line, the Investitures' line / cube) takes that
+    // Magic action instead, resolved as the sub_action Spell at the spell's own level, on the same terms.
+    if (action.rebolt && !sp.sub_action.empty()) {
+        const Agent::Conditions& cc = caster_pa.agent->getConditions();
+        if (!cc.concentrating || cc.concentrating_on != sp.name) {
+            log_("{} isn't concentrating on {}", agentName(bm, action.caster_idx), sp.name);
+            return result;
+        }
+        const std::string parent = sp.name;
+        const int lvl = sp.level;
+        sp = Spell(sp.sub_action.front());
+        sp.level = lvl;
+        sp.requires_concentration = false;
+        // A placed area (Investiture of Wind's cube) must be centred within the action's range.
+        if (sp.range > 0 && sp.geometry != Spell::Line && sp.geometry != Spell::Cone &&
+            sp.geometry != Spell::Single && sp.geometry != Spell::Multiple &&
+            std::max(std::abs(action.aoe_col - caster_pa.origin.col),
+                     std::abs(action.aoe_row - caster_pa.origin.row)) * 5 > sp.range) {
+            log_("{} can't use {} there: beyond {} ft", agentName(bm, action.caster_idx), sp.name, sp.range);
+            return result;
+        }
+        action.slot_level = lvl;
+        action.free_cast  = true;
+        action.use_grant  = false;
+        action.metamagic  = MetamagicNone;
+        action.metamagic2 = MetamagicNone;
+        action.overchannel = false;
+        log_("{} uses {} ({})", agentName(bm, action.caster_idx), sp.name, parent);
+    } else if (action.rebolt) {
         const Agent::Conditions& cc = caster_pa.agent->getConditions();
         if (sp.name != "Call Lightning" || !cc.concentrating || cc.concentrating_on != sp.name ||
             cc.call_lightning_slot <= 0) {
@@ -3082,7 +3110,14 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                         if (action.caster_idx >= 0 && action.caster_idx < static_cast<int>(spell_agents.size())) {
                             const auto& caster = spell_agents[action.caster_idx];
                             log_("[PUSH] Caster at ({},{}), target at ({},{})", caster.origin.col, caster.origin.row, spell_agents[tgt_idx].origin.col, spell_agents[tgt_idx].origin.row);
-                            int cells_moved = bm.forceMoveAgent(tgt_idx, caster.origin, spell_cond.push_ft);
+                            // Investiture of Wind (T7.4): away from the cube's centre, Large or smaller only.
+                            const bool from_center = sp.push_from_area_center;
+                            const bool too_big = from_center && spell_agents[tgt_idx].agent->getSize() > 2;
+                            // A creature on the centre itself has no "away": push it away from the caster.
+                            const Cell centre{center_col, center_row, spell_agents[tgt_idx].origin.z};
+                            const Cell push_from = from_center && !(centre == spell_agents[tgt_idx].origin)
+                                                   ? centre : caster.origin;
+                            int cells_moved = too_big ? 0 : bm.forceMoveAgent(tgt_idx, push_from, spell_cond.push_ft);
                             log_("[PUSH] forceMoveAgent returned {} cells moved", cells_moved);
                             tr.push_ft_applied = cells_moved * 5;
                             if (cells_moved > 0) {
@@ -3472,6 +3507,23 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         bm.setAgentConditions(action.caster_idx, cond);
     }
 
+    // T7.4 self_conditions (Investiture of Flame): put on the caster, tied to this spell so they end
+    // with its concentration (dropConcentration) or its duration. Not for a sub-action.
+    if (result.valid && !action.rebolt && !sp.self_conditions.empty() &&
+        (!sp.requires_concentration || should_concentrate)) {
+        for (const std::string& name : sp.self_conditions) {
+            ActiveAgentCondition c;
+            c.agent_idx         = action.caster_idx;
+            c.caster_idx        = action.caster_idx;
+            c.spell_idx         = action.spell_idx;
+            c.condition_name    = name;
+            c.turns_remaining   = std::max(1, sp.duration);
+            c.save_repeat_turns = -1;
+            c.next_save_turn    = -1;
+            (void)addAgentCondition(bm, c);
+        }
+    }
+
     // Shillelagh (SP2, D4): imbue the caster's Club or Quarterstaff for 1 minute (a recast restarts
     // it). rules::shillelaghOn applies the spellcasting ability, the die and the Force option.
     if (result.valid && sp.name == "Shillelagh") {
@@ -3602,7 +3654,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         // Calculate cells based on spell geometry
         if (sp.geometry == Spell::Sphere) {
             // For a moving Sphere, center_col/center_row are the caster's origin.
-            effect_cells = sphereCellsAround(center_col, center_row, sp.radius);
+            effect_cells = sphereCellsAround(center_col, center_row, sp.radius, sp.square_area);
         } else if (sp.geometry == Spell::Rectangle) {
             // Oriented wall from the aim point toward the endpoint, clamped to
             // spell.length (falls back to a centered box when unaimed).
@@ -4568,18 +4620,19 @@ void CombatEngine::recomputeAnchoredEffects(BattleMap& bm, int agent_idx) noexce
     // pruning has to be redone too: walking behind a pillar shrinks the zone, stepping back
     // out restores it. Same origin for the spell, terrain and light footprints below.
     const AreaOrigin area_origin{origin, size};
-    auto emanationCells = [&](int radius_ft) {
+    auto emanationCells = [&](int radius_ft, bool square = false) {
         return bm.pruneBlockedCells(area_origin,
-                                    sphereCellsAround(origin.col, origin.row, radius_ft));
+                                    sphereCellsAround(origin.col, origin.row, radius_ft, square));
     };
 
-    std::vector<std::pair<int, int>> to_update;  // (effect_id, radius_ft)
+    struct EmanationUpdate { int id; int radius_ft; bool square; };
+    std::vector<EmanationUpdate> to_update;
     for (const auto& eff : bm.activeSpellEffects())
         if (eff.anchor_agent_idx == agent_idx)
-            to_update.emplace_back(eff.effect_id, eff.spell.radius);
+            to_update.push_back({eff.effect_id, eff.spell.radius, eff.spell.square_area});
 
-    for (const auto& [id, radius] : to_update)
-        bm.setSpellEffectCells(id, emanationCells(radius));
+    for (const auto& u : to_update)
+        bm.setSpellEffectCells(u.id, emanationCells(u.radius_ft, u.square));
 
     // The Emanation's difficult-terrain footprint (e.g. Spirit Guardians' halved Speed) is a
     // separate anchored terrain effect — re-center it on the caster too.
@@ -5397,6 +5450,26 @@ void CombatEngine::clearSpellConditionEffect(BattleMap& bm, const ActiveAgentCon
             st.expeditious_retreat = false;
             bm.setAgentStats(cond.agent_idx, st);
         }
+        return;
+    }
+    if (n == "InvestitureFlame") {   // T7.4: put back what the spell replaced
+        Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+        if (st.investiture_fire_saved >= 0.0f) st.magic_damage_multipliers[Fire] = st.investiture_fire_saved;
+        if (st.investiture_cold_saved >= 0.0f) st.magic_damage_multipliers[Cold] = st.investiture_cold_saved;
+        st.investiture_fire_saved = -1.0f;
+        st.investiture_cold_saved = -1.0f;
+        bm.setAgentStats(cond.agent_idx, st);
+        return;
+    }
+    if (n == "InvestitureWind") {
+        Agent::Stats st = bm.getAgentStats(cond.agent_idx);
+        st.ranged_attackers_disadvantage = false;
+        if (st.investiture_fly_saved >= 0) {
+            st.speed_fly           = st.investiture_fly_saved;
+            st.speed_fly_remaining = std::min(st.speed_fly_remaining, st.speed_fly);
+        }
+        st.investiture_fly_saved = -1;
+        bm.setAgentStats(cond.agent_idx, st);
         return;
     }
     if (n == "Blurred") {
@@ -6280,6 +6353,39 @@ void CombatEngine::castCounterspell(BattleMap& bm, int reactor, int /*target_cas
 // ─────────────────────────────────────────────────────────────────────────────
 //  Call Lightning re-bolt (NPC_LEARNING_PLAN.md 5c.5, C15)
 // ─────────────────────────────────────────────────────────────────────────────
+
+const Spell& CombatEngine::actionSpell(const std::vector<Spell>& spells, const SpellAction& a) noexcept
+{
+    const Spell& sp = spells[static_cast<std::size_t>(a.spell_idx)];
+    return a.rebolt && !sp.sub_action.empty() ? sp.sub_action.front() : sp;
+}
+
+int CombatEngine::repeatActionSpellIdx(const BattleMap& bm, int caster_idx) const
+{
+    if (const int cl = callLightningSpellIdx(bm, caster_idx); cl >= 0) return cl;
+    if (caster_idx < 0 || caster_idx >= static_cast<int>(bm.placedAgents().size())) return -1;
+    const Agent::Conditions c = bm.getAgentConditions(caster_idx);
+    if (!c.concentrating || c.concentrating_on.empty()) return -1;
+    const auto& spells = bm.getAgentSpells(caster_idx);
+    for (int i = 0; i < static_cast<int>(spells.size()); ++i) {
+        const Spell& sp = spells[static_cast<std::size_t>(i)];
+        if (sp.name == c.concentrating_on && !sp.sub_action.empty()) return i;
+    }
+    return -1;
+}
+
+SpellResult CombatEngine::repeatActionCast(BattleMap& bm, int caster_idx, int col, int row)
+{
+    const int si = repeatActionSpellIdx(bm, caster_idx);
+    if (si < 0) return SpellResult{};
+    SpellAction a;
+    a.caster_idx = caster_idx;
+    a.spell_idx  = si;
+    a.aoe_col    = col;
+    a.aoe_row    = row;
+    a.rebolt     = true;
+    return resolveCast(bm, a);
+}
 
 int CombatEngine::callLightningSpellIdx(const BattleMap& bm, int caster_idx) const
 {

@@ -71,7 +71,7 @@ WIRED = frozenset({
     # M5d.4 — multi-picks
     "mantle", "invoke_duplicity", "move_duplicity", "swap_duplicity",
     # M5e.1 — the spell pipeline
-    "spell_action", "spell_bonus", "mantle_majesty", "wild_magic_bonus_cast",
+    "spell_action", "repeat_action", "spell_bonus", "mantle_majesty", "wild_magic_bonus_cast",
     # M5e.2 — its spell list is a bus prompt now (E-5)
     "divine_intervention",
     # Ranger R3 — a slotless Summon Fey through the same pipeline
@@ -102,6 +102,7 @@ CLASS: dict[str, str] = {
     "hide": I,
     "prone": I,
     "spell_action": S,
+    "repeat_action": S,
     "long_jump": X,
     "standup": I,
     "use_portent": C_I,

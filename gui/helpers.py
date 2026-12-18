@@ -1011,6 +1011,15 @@ def _spell_to_dict(s) -> dict:
     if s.emanation_hit_dice:
         out["emanation_hit_dice"] = s.emanation_hit_dice
         out["emanation_hit_die"] = s.emanation_hit_die
+    # T7.4 self-buffs with a repeatable action.
+    if list(s.self_conditions):
+        out["self_conditions"] = list(s.self_conditions)
+    if list(s.sub_action):
+        out["sub_action"] = _spell_to_dict(s.sub_action[0])
+    if s.push_from_area_center:
+        out["push_from_area_center"] = True
+    if s.square_area:
+        out["square_area"] = True
     if s.weapon_rider.num_dice > 0:
         out["weapon_rider"] = {"type": s.weapon_rider.type.name, "num_dice": s.weapon_rider.num_dice,
                                "die_size": s.weapon_rider.die_size}
@@ -1162,6 +1171,12 @@ def _dict_to_spell(d: dict):
     s.zone_once_per_turn = bool(d.get("zone_once_per_turn", False))
     s.emanation_hit_dice = int(d.get("emanation_hit_dice", 0))
     s.emanation_hit_die = int(d.get("emanation_hit_die", 8))
+    # T7.4: conditions on the caster at cast, and the repeatable Magic action (a nested spell dict).
+    s.self_conditions = list(d.get("self_conditions", []))
+    sub = d.get("sub_action")
+    s.sub_action = [_dict_to_spell(sub)] if isinstance(sub, dict) else []
+    s.push_from_area_center = bool(d.get("push_from_area_center", False))
+    s.square_area = bool(d.get("square_area", False))
     rider = d.get("weapon_rider")
     if isinstance(rider, dict):
         r = rpg.MagicDamageRoll()
@@ -1650,6 +1665,8 @@ _EXTRA_SPELL_CLASSES = {
     "Crusader's Mantle":  {"Paladin"},
     "Booming Blade":      {"Sorcerer", "Warlock", "Wizard"},
     "Hunger of Hadar":    {"Warlock"},
+    "Investiture of Flame": {"Druid", "Sorcerer", "Warlock", "Wizard"},
+    "Investiture of Wind":  {"Druid", "Sorcerer", "Warlock", "Wizard"},
     "Mind Sliver":        {"Sorcerer", "Warlock", "Wizard"},
     "Power Word Fortify": {"Bard", "Cleric"},
     "Silvery Barbs":      {"Bard", "Sorcerer", "Wizard"},

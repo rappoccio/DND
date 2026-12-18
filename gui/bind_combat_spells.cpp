@@ -56,6 +56,17 @@ void bindCombatSpells(py::class_<CombatEngine>& engine) {
              "Call Lightning re-bolt (5c.5): a bolt at (col,row), within 60 ft of the storm cloud, at the\n"
              "storm's slot level. No slot, no Counterspell window, concentration kept. The caller charges\n"
              "the Action. Returns the SpellResult (valid False when refused).")
+        .def("repeat_action_spell_idx",
+             &CombatEngine::repeatActionSpellIdx,
+             py::arg("battle_map"), py::arg("caster_idx"),
+             "T7.4: the caster's spell that offers a repeat Magic action right now — Call Lightning's\n"
+             "storm, or the spell with a sub_action it concentrates on (Lightning Ring, the\n"
+             "Investitures); -1 if none.")
+        .def("repeat_action_cast",
+             &CombatEngine::repeatActionCast,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("col"), py::arg("row"),
+             "T7.4: take that repeat action aimed at (col,row). No slot, no Counterspell window,\n"
+             "concentration kept; the caller charges the Action. valid False when refused.")
         .def("set_safe_targets",
              &CombatEngine::setSafeTargets,
              py::arg("caster_idx"), py::arg("targets"),

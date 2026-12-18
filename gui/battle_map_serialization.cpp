@@ -98,6 +98,7 @@ namespace {
     X(blessed) X(baned) X(synaptic_static) X(blade_warded) X(hasted) X(haste_speed_bonus) X(haste_action_available) \
     X(aid_hp_bonus) X(longstrider_bonus) X(expeditious_retreat) \
     X(attackers_disadvantage) X(has_foresight) X(barkskin_ac_bonus) X(enfeebled) \
+    X(investiture_fire_saved) X(investiture_cold_saved) X(investiture_fly_saved) X(ranged_attackers_disadvantage) \
     X(size_damage_dice) X(immune_charm) X(mind_blank_psychic_saved) \
     X(regenerate_saved) X(stealth_prof) X(perception_prof) X(sleight_of_hand_prof) \
     X(sleight_of_hand_expertise) X(athletics_prof) X(athletics_expertise) \

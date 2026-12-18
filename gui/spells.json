@@ -11287,7 +11287,7 @@
   },
   {
     "name": "Lightning Ring",
-    "description": "A ring of crackling lightning surrounds you in a 10-foot Emanation for the duration. When the Emanation enters a creature's space, or a creature enters the Emanation or ends its turn there, it makes a Constitution saving throw, taking 3d6 Lightning and 3d6 Thunder damage and having the Deafened condition for 1 minute on a failed save, or half as much damage only on a successful one. While the spell lasts you can take a Magic action to loose a 60-foot-long, 5-foot-wide Line of lightning (Dexterity save, 6d6 Lightning, half on a success). (Your allies are spared. The Line comes in T7.4.)",
+    "description": "A ring of crackling lightning surrounds you in a 10-foot Emanation for the duration. When the Emanation enters a creature's space, or a creature enters the Emanation or ends its turn there, it makes a Constitution saving throw, taking 3d6 Lightning and 3d6 Thunder damage and having the Deafened condition for 1 minute on a failed save, or half as much damage only on a successful one. While the spell lasts you can take a Magic action to loose a 60-foot-long, 5-foot-wide Line of lightning (Dexterity save, 6d6 Lightning, half on a success). (Your allies are spared by the ring, not by the Line.)",
     "type": "Harm",
     "geometry": "Sphere",
     "attack_type": "Save",
@@ -11325,6 +11325,33 @@
     "zone_skips_cast": true,
     "zone_conditions": true,
     "zone_once_per_turn": true,
+    "sub_action": {
+      "name": "Lightning Ring Line",
+      "description": "A 60-foot-long, 5-foot-wide Line of lightning from you: Dexterity save, 6d6 Lightning, half on a success.",
+      "type": "Harm",
+      "geometry": "Line",
+      "attack_type": "Save",
+      "save_ability": "SaveDex",
+      "range": 0,
+      "radius": 0,
+      "width": 5,
+      "length": 60,
+      "duration": 1,
+      "magic_damage_types": [
+        {
+          "type": "Lightning",
+          "num_dice": 6,
+          "die_size": 6
+        }
+      ],
+      "physical_damage_types": [],
+      "level": 8,
+      "upcast_dice_bonus": 0,
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "evocation"
+    },
     "conditions": [
       {
         "condition_name": "Deafened",
@@ -11334,5 +11361,137 @@
         "save_repeat_turns": -1
       }
     ]
+  },
+  {
+    "name": "Investiture of Flame",
+    "description": "Flames race across your body, shedding Bright Light in a 30-foot radius and Dim Light for an additional 30 feet for the duration. The flames don't harm you. Until the spell ends, you gain the following benefits: You have Immunity to Fire damage and Resistance to Cold damage. Any creature that moves within 5 feet of you for the first time on a turn or ends its turn there takes 1d10 Fire damage. You can take a Magic action to create a Line of fire 15 feet long and 5 feet wide extending from you in a direction you choose. Each creature in the Line makes a Dexterity saving throw, taking 4d8 Fire damage on a failed save, or half as much damage on a successful one. (The light is not modeled.)",
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Automatic",
+    "save_ability": "SaveDex",
+    "casting_time": "Action",
+    "range": 0,
+    "radius": 5,
+    "width": 0,
+    "length": 0,
+    "duration": 100,
+    "magic_damage_types": [
+      {
+        "type": "Fire",
+        "num_dice": 1,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 6,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": true,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "transmutation",
+    "moves_with_caster": true,
+    "excludes_caster": true,
+    "effects_on_begin_turn": false,
+    "effects_on_end_turn": true,
+    "effects_on_enter": true,
+    "zone_skips_cast": true,
+    "zone_once_per_turn": true,
+    "square_area": true,
+    "self_conditions": [
+      "InvestitureFlame"
+    ],
+    "sub_action": {
+      "name": "Flame Line",
+      "description": "A Line of fire 15 feet long and 5 feet wide from you: Dexterity save, 4d8 Fire, half on a success.",
+      "type": "Harm",
+      "geometry": "Line",
+      "attack_type": "Save",
+      "save_ability": "SaveDex",
+      "range": 0,
+      "radius": 0,
+      "width": 5,
+      "length": 15,
+      "duration": 1,
+      "magic_damage_types": [
+        {
+          "type": "Fire",
+          "num_dice": 4,
+          "die_size": 8
+        }
+      ],
+      "physical_damage_types": [],
+      "level": 6,
+      "upcast_dice_bonus": 0,
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "transmutation"
+    }
+  },
+  {
+    "name": "Investiture of Wind",
+    "description": "Until the spell ends, wind whirls around you, and you gain the following benefits: Ranged weapon attacks made against you have Disadvantage on the attack roll. You gain a Fly Speed of 60 feet. If you are still flying when the spell ends, you fall, unless you can somehow prevent it. You can take a Magic action to create a 15-foot Cube of swirling wind centered on a point you can see within 60 feet of you. Each creature in that area makes a Constitution saving throw. A creature takes 2d10 Bludgeoning damage on a failed save, or half as much damage on a successful one. If a Large or smaller creature fails the save, that creature is also pushed up to 10 feet away from the center of the Cube.",
+    "type": "Help",
+    "geometry": "Single",
+    "attack_type": "Automatic",
+    "save_ability": "SaveDex",
+    "casting_time": "Action",
+    "range": 0,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 100,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 6,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": true,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "transmutation",
+    "conditions": [
+      {
+        "condition_name": "InvestitureWind",
+        "requires_save": false,
+        "save_repeat_turns": -1
+      }
+    ],
+    "sub_action": {
+      "name": "Wind Cube",
+      "description": "A 15-foot Cube of swirling wind on a point within 60 feet: Constitution save, 2d10 Bludgeoning, half on a success; on a failure a Large or smaller creature is pushed 10 feet from the Cube's center.",
+      "type": "Harm",
+      "geometry": "Square",
+      "attack_type": "Save",
+      "save_ability": "SaveCon",
+      "range": 60,
+      "radius": 0,
+      "width": 15,
+      "length": 15,
+      "duration": 1,
+      "magic_damage_types": [],
+      "physical_damage_types": [
+        {
+          "type": "Bludgeoning",
+          "num_dice": 2,
+          "die_size": 10
+        }
+      ],
+      "level": 6,
+      "upcast_dice_bonus": 0,
+      "requires_concentration": false,
+      "requires_los": true,
+      "check_los_on_center": true,
+      "school": "transmutation",
+      "push_from_area_center": true,
+      "conditions": [
+        {
+          "condition_name": "Push",
+          "push_ft": 10,
+          "requires_save": true,
+          "save_ability": "SaveCon",
+          "save_repeat_turns": -1
+        }
+      ]
+    }
   }
 ]

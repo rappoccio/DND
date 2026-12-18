@@ -221,6 +221,14 @@ since both touch the RNG stream and so the determinism golden.
   the text (Web, Slow, the illusions, …) need checking against the spell text too. Ice Storm,
   Hunger of Hadar, Sleet Storm and Synaptic Static are right. Also check how the engine turns
   `radius` into cells, so a 20-ft Sphere covers what the rules say. Found in T7.1, 2026-12-17.
+- **[code] A 5-ft Sphere or Emanation misses its diagonal neighbours.** `sphereCellsAround`
+  (`gui/combat_internal.hpp`) and `BattleMap`'s Sphere template keep the cells within a Euclidean
+  radius, so a 5-ft area is a plus of five cells. Investiture of Flame's "within 5 feet of you"
+  aura doesn't reach a creature diagonally adjacent to the caster, though the engine counts that
+  creature as within 5 ft for melee. 10-ft and wider areas do include the diagonals next to the
+  centre. Emanations also ignore the caster's size (measured from its origin cell). Changing the
+  shape changes every Sphere, so it needs a decision. Found in T7.4, 2026-12-17. Investiture of
+  Flame now opts out with `square_area` (3x3, user 2026-12-18); every other Sphere is unchanged.
 - **[code] Touch melee spell attacks take the "threatened" Disadvantage.** `executeSpell`
   (`gui/combat_spells.cpp`) imposes Disadvantage on a spell attack when the caster is next to
   an enemy and the spell's range is above 0. That rule is for ranged attacks, but Shocking Grasp

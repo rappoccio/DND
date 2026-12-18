@@ -836,6 +836,50 @@ bool CombatEngine::npcTryCallLightningBolt(BattleMap& bm, int idx)
     return true;
 }
 
+// T7.4 repeat actions (Lightning Ring's line, the Investitures' line / cube): the Action, while the
+// caster concentrates on the spell, aimed at the enemy whose cell catches the most enemies and no living
+// ally (itself included), within the action's range (a Line aims anywhere) and in sight. Ties keep the
+// first enemy in board order. No such aim: no action, Level 4 plays the turn.
+bool CombatEngine::npcTryRepeatAction(BattleMap& bm, int idx)
+{
+    const int si = repeatActionSpellIdx(bm, idx);
+    if (si < 0 || bm.getAgentConditions(idx).action_used) return false;
+    const Spell parent = bm.getAgentSpells(idx)[static_cast<std::size_t>(si)];
+    if (parent.sub_action.empty()) return false;   // Call Lightning: npcTryCallLightningBolt
+    const Spell sub = parent.sub_action.front();
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const bool placed = sub.geometry != Spell::Line && sub.geometry != Spell::Cone;
+    Cell best{-1, -1};
+    int bestEnemies = 0;
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, idx, j)) continue;
+        const Cell aim = agents[static_cast<std::size_t>(j)].origin;
+        if (placed && sub.range > 0 &&
+            std::max(std::abs(aim.col - me.origin.col), std::abs(aim.row - me.origin.row)) * 5 > sub.range)
+            continue;
+        if (!bm.hasLineOfSight(me.origin, me.agent->getSize(), aim, 1)) continue;
+        int enemies = 0;
+        bool ally = false;
+        for (int t : resolveAoeTargets(bm, sub, idx, aim.col, aim.row)) {
+            if (npcAttackable(bm, idx, t)) { ++enemies; continue; }
+            if ((t == idx || areAllies(bm, idx, t)) && onBoardR(bm, t) && bm.getAgentStats(t).hp_cur > 0) ally = true;
+        }
+        if (ally || enemies <= bestEnemies) continue;
+        best = aim;
+        bestEnemies = enemies;
+    }
+    if (bestEnemies <= 0) return false;
+    recordNpcAnnounce(idx, -1, std::format("{} uses {}!", agentName(bm, idx), sub.name));
+    const SpellResult r = repeatActionCast(bm, idx, best.col, best.row);
+    if (!r.valid) return false;
+    Agent::Conditions after = bm.getAgentConditions(idx);
+    after.action_used = true;
+    bm.setAgentConditions(idx, after);
+    return true;
+}
+
 // Life Domain, Preserve Life (Turn script: "Preserve Life when two or more allies are below half HP"):
 // the Action and a Channel Divinity use, when two or more allies (itself not counted) within its 30 ft
 // are below half HP and can be healed. The pool goes to the lowest HP fraction first, itself included.
@@ -991,6 +1035,7 @@ std::string CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
            npcTryMantleOfInspiration(bm, idx));
     // The Action features: the turn ends after one.
     if (npcTryCallLightningBolt(bm, idx)) return "Call Lightning bolt";
+    if (npcTryRepeatAction(bm, idx)) return "repeat action";
     if (npcTryPreserveLife(bm, idx)) return "Preserve Life";
     if (npcTryBastionOfLaw(bm, idx)) return "Bastion of Law";
     return {};

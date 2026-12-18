@@ -58,6 +58,8 @@ PLAY_STATS = (
     "aid_hp_bonus", "longstrider_bonus", "expeditious_retreat", "attackers_disadvantage",
     "blade_warded", "has_foresight", "barkskin_ac_bonus", "enfeebled", "size_damage_dice",
     "mind_blank_psychic_saved", "regenerate_saved", "divine_intervention_lock",
+    "investiture_fire_saved", "investiture_cold_saved", "investiture_fly_saved",
+    "ranged_attackers_disadvantage",
     "stolen_spell_names", "draconic_affinity_used_this_turn",
     "draconic_affinity_resist_turns", "dragon_wings_active", "trance_of_order_turns",
     "bastion_ward", "revelation_in_flesh_turns", "revelation_prior_fly",

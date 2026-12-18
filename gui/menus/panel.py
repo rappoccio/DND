@@ -130,6 +130,9 @@ def init_combat_panel(app):
     app.btn_cbt_spell_action= Button(pygame.Rect(px, dummy_y, W, B),
                                      "✨ Cast Spell",
                                      COL_BTN_SPELL, COL_BTN_SPELL_HOV, app.font_md)
+    app.btn_cbt_repeat_action = Button(pygame.Rect(px, dummy_y, W, B),
+                                     "⚡ Repeat",
+                                     COL_BTN_SPELL, COL_BTN_SPELL_HOV, app.font_md)
     app.btn_cbt_spell_bonus = Button(pygame.Rect(px, dummy_y, HW, B),
                                      "✨ Spell",
                                      COL_BTN_SPELL, COL_BTN_SPELL_HOV, app.font_md)

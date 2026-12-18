@@ -441,6 +441,14 @@ void bindTypes(py::module_& m) {
         .def_readwrite("longstrider_bonus",       &Agent::Stats::longstrider_bonus)
         .def_readwrite("expeditious_retreat",     &Agent::Stats::expeditious_retreat)
         .def_readwrite("attackers_disadvantage",  &Agent::Stats::attackers_disadvantage)
+        .def_readwrite("investiture_fire_saved",  &Agent::Stats::investiture_fire_saved,
+                       "T7.4 Investiture of Flame: the Fire multiplier it replaced (-1 = inactive).")
+        .def_readwrite("investiture_cold_saved",  &Agent::Stats::investiture_cold_saved,
+                       "T7.4 Investiture of Flame: the Cold multiplier it replaced (-1 = unchanged).")
+        .def_readwrite("investiture_fly_saved",   &Agent::Stats::investiture_fly_saved,
+                       "T7.4 Investiture of Wind: the Fly Speed it replaced (-1 = inactive).")
+        .def_readwrite("ranged_attackers_disadvantage", &Agent::Stats::ranged_attackers_disadvantage,
+                       "T7.4 Investiture of Wind: ranged weapon attacks against it have Disadvantage.")
         .def_readwrite("has_foresight",           &Agent::Stats::has_foresight)
         .def_readwrite("barkskin_ac_bonus",       &Agent::Stats::barkskin_ac_bonus)
         .def_readwrite("enfeebled",               &Agent::Stats::enfeebled)
@@ -2371,6 +2379,18 @@ void bindTypes(py::module_& m) {
              "inside the caster's Emanation (Acid/Cold/Fire/Lightning, the target's worst). 0 = none.")
         .def_readwrite("emanation_hit_die", &Spell::emanation_hit_die,
              "T7.3 Conjure Minor Elementals: the die size of emanation_hit_dice.")
+        .def_readwrite("self_conditions", &Spell::self_conditions,
+             "T7.4: condition names put on the caster at cast, ending with the spell's concentration\n"
+             "(Investiture of Flame's InvestitureFlame).")
+        .def_readwrite("sub_action", &Spell::sub_action,
+             "T7.4: at most one Spell, the Magic action the caster may take while it concentrates on\n"
+             "this spell (SpellAction.rebolt): Lightning Ring's line, the Investitures' line / cube.")
+        .def_readwrite("square_area", &Spell::square_area,
+             "T7.4: a Sphere / Emanation drawn as a square block (Chebyshev radius), not a circle:\n"
+             "Investiture of Flame's 5-ft aura is the 3x3 around the caster.")
+        .def_readwrite("push_from_area_center", &Spell::push_from_area_center,
+             "T7.4 Investiture of Wind: a failed save's Push moves the creature away from the area's\n"
+             "centre (not the caster), and only a Large or smaller creature.")
         .def_readwrite("ends_conditions", &Spell::ends_conditions,
              "Restorative Heal: condition names ended on each healed target (e.g. Power\n"
              "Word Heal ends Charmed/Frightened/Paralyzed/Poisoned/Stunned).")
@@ -2428,7 +2448,9 @@ void bindTypes(py::module_& m) {
              "ignores it, spending no SP. A duplicate of `metamagic` is ignored (never paid twice).")
         .def_readwrite("rebolt",         &SpellAction::rebolt,
              "Call Lightning re-bolt (5c.5): call another bolt from the storm the caster concentrates on.\n"
-             "No slot, no Counterspell window, concentration kept; aim within 60 ft of the cloud.")
+             "No slot, no Counterspell window, concentration kept; aim within 60 ft of the cloud.\n"
+             "T7.4: on a spell with a sub_action (Lightning Ring, the Investitures) it takes that\n"
+             "Magic action instead, resolved as the sub_action Spell.")
         .def_readwrite("careful_targets", &SpellAction::careful_targets,
              "Careful Spell: allies excluded from this spell's area (up to the caster's CHA mod).")
         .def_readwrite("transmuted_damage_type", &SpellAction::transmuted_damage_type,

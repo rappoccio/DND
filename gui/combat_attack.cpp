@@ -3249,6 +3249,13 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         log_("Disadvantage: target is blurred / has Foresight");
     }
 
+    // Investiture of Wind (T7.4): ranged weapon attacks against this creature have Disadvantage.
+    if (is_ranged && tgt_pt.agent->getStats().ranged_attackers_disadvantage) {
+        dis = true;
+        ctx_.rec_->advSource(-1, "Investiture of Wind");
+        log_("Disadvantage: target is wrapped in Investiture of Wind");
+    }
+
     // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
     if (rules::holyAuraOver(bm, action.target_idx)) {
         dis = true;

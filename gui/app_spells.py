@@ -154,7 +154,9 @@ def start_cast_spell(app, slot: str):
                          if is_breath_weapon(_all[i]) == (slot == "breath")]
     # Call Lightning (5c.5): while its storm lasts, the Action can call another bolt — no slot, and
     # not a new cast, so it is listed even when no slot or leveled-spell use is left this turn.
-    bolt_si = app.combat.call_lightning_spell_idx(app.bm, idx) if slot == "action" else -1
+    # T7.4: the same row for a spell with a sub_action it concentrates on (Lightning Ring's line,
+    # the Investitures' line / cube).
+    bolt_si = app.combat.repeat_action_spell_idx(app.bm, idx) if slot == "action" else -1
     if bolt_si >= 0:
         available_indices = [i for i in available_indices if i != bolt_si]
     if not available_indices and bolt_si < 0:
@@ -196,11 +198,8 @@ def start_cast_spell(app, slot: str):
     # pick the slot level, instead of flooding this list with one row per spell per level.
     options = []
     if bolt_si >= 0:
-        def _pick_bolt(s=slot, si_=bolt_si):
-            lvl = app.combat.get_agent_conditions(app.bm, idx).call_lightning_slot
-            _activate(s, si_, lvl)
-            app.cast_setup.rebolt = True
-        options.append(("Call Lightning — call a bolt (no slot)", _pick_bolt))
+        options.append((repeat_action_label(app, idx) + " (no slot)",
+                        lambda: start_repeat_action(app, idx)))
     for si in available_indices:
         # Spells injected by a past Wish or Divine Intervention live in the caster's list only so
         # the engine can cast them by index; they must never reappear as normal slot-castable options.
@@ -844,6 +843,45 @@ def resolve_spell_cast(app, target_idx: int | None):
         app._finish_cast()
 
 
+def repeat_action_label(app, idx):
+    """The name of the repeat action `idx` may take now (T7.4), or "" if none: "Lightning Ring —
+    Lightning Ring Line", "Call Lightning — call a bolt"."""
+    si = app.combat.repeat_action_spell_idx(app.bm, idx)
+    if si < 0:
+        return ""
+    sp = app.combat.get_agent_spells(app.bm, idx)[si]
+    return f"{sp.name} — {sp.sub_action[0].name}" if list(sp.sub_action) else f"{sp.name} — call a bolt"
+
+
+def start_repeat_action(app, idx):
+    """Arm the repeat action (Call Lightning's bolt, a spell's sub_action) as the Action: aimed and
+    previewed as the sub_action, resolved with SpellAction.rebolt (no slot). Shared by the Cast
+    Spell menu row and the action bar's own button."""
+    si = app.combat.repeat_action_spell_idx(app.bm, idx)
+    if si < 0:
+        return
+    spells = app.combat.get_agent_spells(app.bm, idx)
+    stats = app.combat.get_agent_stats(app.bm, idx)
+    sp = spells[si]
+    if list(sp.sub_action):
+        view = list(spells)
+        view[si] = sp.sub_action[0]
+        app._activate_spell("action", si, sp.level, idx, view, stats)
+    else:
+        lvl = app.combat.get_agent_conditions(app.bm, idx).call_lightning_slot
+        app._activate_spell("action", si, lvl, idx, spells, stats)
+    app.cast_setup.rebolt = True
+
+
+def armed_spell(app, caster_idx, si):
+    """The spell an armed cast aims and resolves as: a repeat action's sub_action while the
+    rebolt row is armed (T7.4, Lightning Ring's line / the Investitures), else the spell."""
+    sp = app.combat.get_agent_spells(app.bm, caster_idx)[si]
+    if app.cast_setup.rebolt and list(sp.sub_action):
+        return sp.sub_action[0]
+    return sp
+
+
 def resolve_spell_cast_aoe(app, cell):
     ps = app._armed(pending.Spell)
     caster_idx = app._current_agent_idx()
@@ -851,8 +889,7 @@ def resolve_spell_cast_aoe(app, cell):
     if caster_idx < 0 or not slot:
         return
 
-    spells_orig = app.combat.get_agent_spells(app.bm, caster_idx)
-    sp = spells_orig[ps.idx]
+    sp = armed_spell(app, caster_idx, ps.idx)
 
     # Handle teleportation spells separately
     if getattr(sp, "teleportation_spell", False):
@@ -1599,7 +1636,10 @@ def aoe_cells(app, center_cell, spell) -> list:
         for c in range(cols):
             for r in range(rows):
                 dx, dy = c - ax, r - ay
-                if math.sqrt(dx*dx + dy*dy) <= r_cells:
+                # square_area (Investiture of Flame, T7.4): the Chebyshev block, as the engine draws it.
+                inside = (max(abs(dx), abs(dy)) <= r_cells if getattr(spell, "square_area", False)
+                          else math.sqrt(dx*dx + dy*dy) <= r_cells)
+                if inside:
                     cells.append(rpg.Cell(c, r))
 
     elif geo == rpg.SpellGeometry.Cone:

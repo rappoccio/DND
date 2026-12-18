@@ -746,8 +746,7 @@ CombatEngine::CastStep CombatEngine::stepTopCast(BattleMap& bm)
             c.action.caster_idx < static_cast<int>(agents.size())) {
             const auto& spells = bm.getAgentSpells(c.action.caster_idx);
             if (c.action.spell_idx >= 0 && c.action.spell_idx < static_cast<int>(spells.size()))
-                is_attack_spell = (spells[static_cast<std::size_t>(c.action.spell_idx)].attack_type
-                                   == Spell::AttackRoll);
+                is_attack_spell = (actionSpell(spells, c.action).attack_type == Spell::AttackRoll);
         }
         if (is_attack_spell && canCastShield(bm, single_target)) {
             c.preroll        = rollSpellAttack(bm, c.action, single_target, MetamagicNone);
@@ -808,7 +807,7 @@ CombatEngine::CastStep CombatEngine::stepTopCast(BattleMap& bm)
         if (c.action.caster_idx >= 0 && c.action.caster_idx < static_cast<int>(agents.size())) {
             const auto& spells = bm.getAgentSpells(c.action.caster_idx);
             if (c.action.spell_idx >= 0 && c.action.spell_idx < static_cast<int>(spells.size())) {
-                const Spell& sp = spells[static_cast<std::size_t>(c.action.spell_idx)];
+                const Spell& sp = actionSpell(spells, c.action);
                 if (sp.type == Spell::Harm) instakill_hp = sp.instant_kill_threshold;
                 is_save_spell = (sp.attack_type == Spell::Save) &&
                                 (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple) &&

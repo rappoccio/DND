@@ -108,7 +108,8 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(
     creates_force_wall, destroys_force_wall, \
     min_target_int, requires_hearing, burst_radius_ft, burst_save_ability, \
     burst_drop_disadvantage, melee_spell_attack, strike_teleport_ft, \
-    zone_skips_cast, zone_conditions, zone_once_per_turn, emanation_hit_dice, emanation_hit_die
+    zone_skips_cast, zone_conditions, zone_once_per_turn, emanation_hit_dice, emanation_hit_die, \
+    self_conditions, sub_action, push_from_area_center, square_area
 
 inline void to_json(nlohmann::json& nlohmann_json_j, const Spell& nlohmann_json_t) {
     NLOHMANN_JSON_EXPAND(NLOHMANN_JSON_PASTE(NLOHMANN_JSON_TO, RPG_SPELL_FIELDS_A))

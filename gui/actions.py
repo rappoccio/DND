@@ -470,6 +470,13 @@ class ActionMenu:
         if len(app.combat.get_agent_spells(app.bm, agent_idx)) > 0:
             out.append(Action("spell_action", "✨ Cast Spell", GROUP_ACTION,
                               economy=ECONOMY_ACTION))
+        # T7.4: the repeat action of the spell the creature concentrates on (Lightning Ring's
+        # line, an Investiture's line / cube, Call Lightning's bolt), beside Cast Spell.
+        if app.combat.repeat_action_spell_idx(app.bm, agent_idx) >= 0:
+            from app_spells import repeat_action_label
+            sub = repeat_action_label(app, agent_idx).split(" — ", 1)[-1]
+            out.append(Action("repeat_action", f"⚡ {sub}", GROUP_ACTION,
+                              economy=ECONOMY_ACTION))
         # Sleep: an Action to shake a sleeper within 5 ft awake.
         if app.combat.shake_awake_targets(app.bm, agent_idx):
             out.append(Action("shake_awake", "Shake Awake", GROUP_ACTION,

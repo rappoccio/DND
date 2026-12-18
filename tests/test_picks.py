@@ -1679,6 +1679,24 @@ def test_steel_wind_strike_lands_where_tapped():
     print("✅ test_steel_wind_strike_lands_where_tapped")
 
 
+def test_lightning_ring_line_on_the_action_bar():
+    """T7.4: while Aria concentrates on Lightning Ring, the action bar offers its line beside Cast
+    Spell, and choosing it arms the line as a repeat action (no slot) aimed by a cell pick."""
+    app, kira, _ = _aria_turn()
+    aria = _caster(app, rpg.CharacterClass.Sorcerer, 17, ["Lightning Ring", "Fire Bolt"])
+    assert "repeat_action" not in [o.id for o in _offer(app).options], "no ring, no line"
+    a = rpg.SpellAction(); a.caster_idx = aria; a.spell_idx = 0; a.slot_level = 8
+    assert app.combat.execute_spell(app.bm, a).valid
+    _frame(app)
+    ids = [o.id for o in _offer(app).options]
+    assert ids.index("repeat_action") == ids.index("spell_action") + 1, ids
+    assert app.btn_cbt_repeat_action.text == "⚡ Lightning Ring Line"
+    _choose(app, kira, "repeat_action")
+    _frame(app)
+    assert app._armed_slot(pending.Spell) == "action" and app.cast_setup.rebolt
+    print("✅ test_lightning_ring_line_on_the_action_bar")
+
+
 def test_a_summon_placed_over_the_bus():
     """Summon Beast: the form menu, then a `cell`. Kira's Cancel on the placement disarms
     the whole summon (mutant: the cancel leaving the creature set); a second cast places the
@@ -1881,7 +1899,7 @@ def test_wish_is_one_choice_prompt_over_the_bus():
     assert (browser.kind, browser.expects, browser.render) == \
         ("action", "choice", SPELL_BROWSER_RENDER), browser
     assert [o.label for o in browser.options] == expected, len(browser.options)
-    assert len(expected) == 411 and "Wish" not in expected, len(expected)
+    assert len(expected) == 413 and "Wish" not in expected, len(expected)
     assert browser.to_wire()["options"][0].keys() == {"id", "label", "enabled"}
     nine, three = _slots(app, aria, 9), _slots(app, aria, 3)
     _choose_label(app, kira, browser, "Fireball")
@@ -1966,7 +1984,7 @@ def test_greater_divine_intervention_offers_wish():
     _choose_label(app, kira, di, "Wish")
     assert app.action_used and not app.combat.can_use_divine_intervention(app.bm, aria)
     wish = _until_title(app, kira, "Wish — duplicate a spell")
-    assert len(wish.options) == 411, len(wish.options)
+    assert len(wish.options) == 413, len(wish.options)
     _choose_label(app, kira, wish, "Fireball")
     _until_pick(app, kira)
     _tap(app, kira, _pos(app, _idx(app, "Skarn")))
@@ -2229,6 +2247,7 @@ if __name__ == "__main__":
         test_dispel_on_nothing_keeps_the_pick()
         test_chromatic_orb_done_casts_the_chain()
         test_steel_wind_strike_lands_where_tapped()
+        test_lightning_ring_line_on_the_action_bar()
         test_a_summon_placed_over_the_bus()
         test_mantle_of_majesty_from_the_offer()
         test_mantle_command_does_not_inherit_a_forcecage_box()

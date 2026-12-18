@@ -189,6 +189,12 @@ namespace rpg {
       bool  immune_charm{false};         // Mind Blank: immune to the Charmed condition
       float mind_blank_psychic_saved{1.0f}; // Mind Blank: saved Psychic damage multiplier, restored when the spell ends
       int   regenerate_saved{-1};        // Regenerate: prior regeneration_amount to restore on end (-1 = inactive)
+      // T7.4 Investitures. Each *_saved holds the value the spell replaced, restored when it ends
+      // (-1 = the spell changed nothing there / is inactive).
+      float investiture_fire_saved{-1.0f};   // Investiture of Flame: prior Fire multiplier (now Immunity)
+      float investiture_cold_saved{-1.0f};   // Investiture of Flame: prior Cold multiplier (now Resistance)
+      int   investiture_fly_saved{-1};       // Investiture of Wind: prior Fly Speed (now at least 60 ft)
+      bool  ranged_attackers_disadvantage{false}; // Investiture of Wind: ranged weapon attacks against it have Disadvantage
 
       // ── Skill proficiency flags ────────────────────────────────────────
       bool stealth_prof{false};     // proficiency in Stealth (DEX-based)

@@ -174,13 +174,13 @@ def test_the_class_table_is_the_dispatch():
                    and n.left.id == key and isinstance(n.comparators[0], ast.Name)
                    and n.comparators[0].id == "action_id" for n in ast.walk(node)):
                 dispatched |= set(getattr(actions, node.iter.func.value.id))
-    assert len(dispatched) == 149, len(dispatched)     # Sleep `shake_awake`; Step 5c `brutal_strike` (declared before the roll); GF5 `pole_strike`; SP3 `wind_walk_end`; `legendary_actions`; Lair `lair_actions`; M7.5 added `table`; Grave Domain `path_to_the_grave`; Ranger R1 `horde_breaker`; R2 `sudden_strike` for `dread_ambusher`; R3 `fey_reinforcements`, `misty_wanderer`; R4 `beasts_strike`, `command_companion`; Ravenloft RI6 `use_luck`, `regain_slot`; `move_hunters_mark`; Dhampir `vampiric_bite`; Orc `adrenaline_rush`; Dragonborn `draconic_flight`, `draconic_flight_end`; Goliath `large_form`, `large_form_end`, `clouds_jaunt`; Lupin `howl`; Aasimar `healing_hands`, `celestial_revelation`, `celestial_revelation_end`; Barbarian L14 `rage_of_the_gods`, `travel_along_tree`
+    assert len(dispatched) == 150, len(dispatched)     # T7.4 `repeat_action`; Sleep `shake_awake`; Step 5c `brutal_strike` (declared before the roll); GF5 `pole_strike`; SP3 `wind_walk_end`; `legendary_actions`; Lair `lair_actions`; M7.5 added `table`; Grave Domain `path_to_the_grave`; Ranger R1 `horde_breaker`; R2 `sudden_strike` for `dread_ambusher`; R3 `fey_reinforcements`, `misty_wanderer`; R4 `beasts_strike`, `command_companion`; Ravenloft RI6 `use_luck`, `regain_slot`; `move_hunters_mark`; Dhampir `vampiric_bite`; Orc `adrenaline_rush`; Dragonborn `draconic_flight`, `draconic_flight_end`; Goliath `large_form`, `large_form_end`, `clouds_jaunt`; Lupin `howl`; Aasimar `healing_hands`, `celestial_revelation`, `celestial_revelation_end`; Barbarian L14 `rage_of_the_gods`, `travel_along_tree`
     assert set(net_offer.CLASS) == dispatched, (
         f"missing {sorted(dispatched - set(net_offer.CLASS))}, "
         f"extra {sorted(set(net_offer.CLASS) - dispatched)}")
     counts = collections.Counter(net_offer.CLASS.values())
     assert counts == {"I": 79, "C→I": 9, "A": 23, "A*": 1, "C→A": 8, "X": 15,
-                      "C→X": 1, "S": 6, "DM": 7}, counts
+                      "C→X": 1, "S": 7, "DM": 7}, counts
     assert sorted(i for i, c in net_offer.CLASS.items() if c == "DM") == sorted(_DM_TOOLS)
     assert all(net_offer.CLASS[i] == "I" for i in actions.METAMAGIC_VALUE_BY_ID)
     # M5d: every pick row is wired. M5e.2: every S row, Divine Intervention last.

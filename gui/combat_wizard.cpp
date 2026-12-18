@@ -149,7 +149,7 @@ void CombatEngine::npcArmPortent(BattleMap& bm, const SpellAction& action)
     }
     const auto& spells = bm.getAgentSpells(me);
     if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return;
-    const Spell& sp = spells[static_cast<std::size_t>(action.spell_idx)];
+    const Spell& sp = actionSpell(spells, action);
     if (sp.attack_type != Spell::Save) return;
     bool control = false;
     for (const auto& c : sp.conditions)

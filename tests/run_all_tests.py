@@ -528,6 +528,7 @@ test_scripts = [
     # melee spell attacks, then a teleport next to a target).
     "test_spells_t7_2.py",
     "test_spells_t7_3.py",
+    "test_spells_t7_4.py",
 
     # Dispel Magic (SPELLS_TO_WIRE Phase 4: auto-end level<=slot, else DC 10+level check; clears concentration)
     "test_dispel_magic.py",

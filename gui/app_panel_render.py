@@ -41,7 +41,7 @@ from xp import level_for_xp
 _ACT_ROW_ATTACK = ("atk_action", "unarmed")
 _ACT_ROW_BITE   = ("vampiric_bite",)
 _ACT_ROW_MOVE   = ("dash", "dodge", "disengage", "hide", "standup", "prone")
-_ACT_ROW_SPELL  = ("spell_action",)
+_ACT_ROW_SPELL  = ("spell_action", "repeat_action")
 _ACT_ROW_WAKE   = ("shake_awake",)
 
 # §7's runs: a maximal stretch of converted buttons with no still-fused button between
@@ -219,12 +219,24 @@ def reposition_panel(app):
 
 def draw_item_spells_panel(app, agent_idx: int, lx: int, y: int, txt) -> int:
     """The side panel's 'Item spells' block (E4): one header per item, then its spell
-    lines; an item still waiting on attunement says so instead. Returns the new y."""
+    lines; an item still waiting on attunement says so instead. Returns the new y.
+    Every line wraps to the panel's width, its continuation indented under its text."""
+    from dialogs import _wrap_words
     carried = app._carried_item_spells(agent_idx)
     if not carried:
         return y
+    font = app.font_sm
+    width = PANEL_W - app._PANEL_PAD * 2
+
+    def line(text, indent, colour):
+        nonlocal y
+        pad = font.size(indent + "  ")[0]   # the continuation's indent, the wider of the two
+        for k, part in enumerate(_wrap_words(text, font, max(40, width - pad))):
+            txt(indent + part if k == 0 else indent + "  " + part, lx, y, colour, font)
+            y += 14
+
     y += 4
-    txt("Item spells:", lx, y, (120, 180, 200), app.font_sm)
+    txt("Item spells:", lx, y, (120, 180, 200), font)
     y += 14
     stats = app.combat.get_agent_stats(app.bm, agent_idx)
     for row, s in carried:
@@ -232,23 +244,18 @@ def draw_item_spells_panel(app, agent_idx: int, lx: int, y: int, txt) -> int:
         if is_scroll(row):
             # A spell scroll is one line (SS3); one its holder can't read says so (S5).
             readable = all(can_read_scroll(stats, n) for n in s.spell_names())
-            txt(f"  {name} · {scroll_line(s)}" + ("" if readable else " (can't read)"),
-                lx, y, (170, 200, 220) if readable else (130, 130, 150), app.font_sm)
-            y += 14
+            line(f"{name} · {scroll_line(s)}" + ("" if readable else " (can't read)"), "  ",
+                 (170, 200, 220) if readable else (130, 130, 150))
             continue
         if not s.attuned_or_free():
-            txt(f"  {name} (not attuned)", lx, y, (130, 130, 150), app.font_sm)
-            y += 14
+            line(f"{name} (not attuned)", "  ", (130, 130, 150))
             continue
-        txt(f"  {name}", lx, y, (170, 200, 220), app.font_sm)
-        y += 14
-        for line in item_spells_summary(s):
-            txt(f"    {line}", lx, y, (200, 200, 220), app.font_sm)
-            y += 14
+        line(name, "  ", (170, 200, 220))
+        for spell_line in item_spells_summary(s):
+            line(spell_line, "    ", (200, 200, 220))
     warn = attunement_warning(attuned_count(app.combat, app.bm, agent_idx))
     if warn:
-        txt(warn, lx, y, (230, 170, 90), app.font_sm)
-        y += 14
+        line(warn, "", (230, 170, 90))
     return y
 
 

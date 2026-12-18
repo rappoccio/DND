@@ -252,6 +252,23 @@ namespace rpg {
       int  emanation_hit_dice{0};
       int  emanation_hit_die{8};
 
+      // T7.4 self-buffs with a repeatable action (Investiture of Flame / Wind, Lightning Ring).
+      // self_conditions: tracked conditions put on the caster when the spell is cast, tied to the
+      // spell (they end with its concentration). Investiture of Flame's "InvestitureFlame".
+      std::vector<std::string> self_conditions;
+      // sub_action: at most one entry, the Magic action the caster may take while it concentrates on
+      // this spell (SpellAction::rebolt): Lightning Ring's 60-ft line, the Investitures' line / cube.
+      // No slot, no Counterspell window, costs the Action; the entry is resolved in the spell's place.
+      // Empty for every other spell (Call Lightning re-bolts the spell itself).
+      std::vector<Spell> sub_action;
+      // Investiture of Wind's cube (T7.4): a failed save's Push moves the creature away from the area's
+      // centre, not from the caster, and only a Large or smaller one.
+      bool push_from_area_center{false};
+      // A Sphere / Emanation drawn as a square block of cells (Chebyshev radius) instead of a
+      // Euclidean circle: Investiture of Flame's 5-ft aura is the 3x3 around the caster (user,
+      // 2026-12-18).
+      bool square_area{false};
+
       // Divine Intervention D3 — Planar Binding: on a failed Charisma save the targeted
       // creature is bound to the caster's service (transferred to the caster's team). The
       // engine does nothing with this flag; it only routes the GUI's single-target click to
