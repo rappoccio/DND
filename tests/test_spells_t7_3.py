@@ -206,6 +206,55 @@ def test_cloud_of_daggers_upcast():
     print("✅ test_cloud_of_daggers_upcast passed")
 
 
+def test_cloud_of_daggers_move():
+    """The Magic action teleports the Cube up to 30 ft from where it is: a creature it lands on takes
+    4d4 (once per turn), the one it left takes nothing; 35 ft is refused; no slot, concentration
+    kept; the sub_action's moves_zone survives the dict round-trip."""
+    bm, engine = setup_battle_map(), setup_combat_engine()
+    caster = _place(engine, bm, "Wizard", 1, 5)
+    first = _place(engine, bm, "Goblin", 3, 5, faction=ENEMY)
+    second = _place(engine, bm, "Orc", 9, 5, faction=ENEMY)
+    _make_caster(engine, bm, caster)
+    cod = _spell("Cloud of Daggers")
+    assert list(cod.sub_action) and cod.sub_action[0].moves_zone and cod.sub_action[0].range == 30
+    assert _dict_to_spell(_spell_to_dict(cod)).sub_action[0].moves_zone, "moves_zone lost in round-trip"
+    engine.set_agent_spells(bm, caster, [cod])
+    assert _cast(engine, bm, caster, 0, aim=(3, 5)).valid
+    hp_first = _hp(engine, bm, first)
+
+    engine.end_turn(bm, caster)
+    engine.begin_turn(bm, caster)
+    assert engine.repeat_action_spell_idx(bm, caster) == 0
+    zc = engine.spell_zone_center(bm, caster, 0)
+    assert (zc.col, zc.row) == (3, 5)
+    slots = list(engine.get_agent_stats(bm, caster).spell_slots_remaining)
+    r = engine.repeat_action_cast(bm, caster, 9, 5)
+    assert r.valid and r.spell_name == "Move Cloud of Daggers"
+    assert [(c.col, c.row) for c in bm.active_spell_effects[0].cells] == [(9, 5)]
+    lost = 100 - _hp(engine, bm, second)
+    assert 4 <= lost <= 16, f"4d4 when the Cube moves into its space, lost {lost}"
+    assert _hp(engine, bm, first) == hp_first, "the creature it left takes nothing"
+    assert list(engine.get_agent_stats(bm, caster).spell_slots_remaining) == slots, "no slot"
+    c = engine.get_agent_conditions(bm, caster)
+    assert c.concentrating and c.concentrating_on == "Cloud of Daggers"
+
+    # Once per turn: away and back again this turn does nothing more.
+    hp_second = _hp(engine, bm, second)
+    assert engine.repeat_action_cast(bm, caster, 10, 5).valid
+    assert engine.repeat_action_cast(bm, caster, 9, 5).valid
+    assert _hp(engine, bm, second) == hp_second, "once per turn"
+
+    # 35 ft from the Cube is out of range, though 5 ft from the caster: refused.
+    assert not engine.repeat_action_cast(bm, caster, 2, 5).valid
+    assert [(c.col, c.row) for c in bm.active_spell_effects[0].cells] == [(9, 5)]
+
+    # Concentration gone: no Cube, no move.
+    engine.drop_concentration(bm, caster)
+    assert engine.repeat_action_spell_idx(bm, caster) == -1
+    assert not bm.active_spell_effects
+    print("✅ test_cloud_of_daggers_move passed")
+
+
 # ── Yolande's Regal Presence ─────────────────────────────────────────────────
 
 def _yolande_board():

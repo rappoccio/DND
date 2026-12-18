@@ -846,6 +846,7 @@ bool CombatEngine::npcTryRepeatAction(BattleMap& bm, int idx)
     if (si < 0 || bm.getAgentConditions(idx).action_used) return false;
     const Spell parent = bm.getAgentSpells(idx)[static_cast<std::size_t>(si)];
     if (parent.sub_action.empty()) return false;   // Call Lightning: npcTryCallLightningBolt
+    if (parent.sub_action.front().moves_zone) return false;   // Cloud of Daggers' move: not automated
     const Spell sub = parent.sub_action.front();
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());

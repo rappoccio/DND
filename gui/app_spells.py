@@ -1255,7 +1255,10 @@ def finish_cast(app):
         return
     if ctx.get("aoe") and not result.target_results:
         # T7.3: a zone that hits nobody at cast (Yolande, Lightning Ring, CME) is still placed.
-        if cast_spell.zone_skips_cast:
+        if list(cast_spell.sub_action) and cast_spell.sub_action[0].moves_zone \
+                and result.spell_name == cast_spell.sub_action[0].name:
+            app._combat_log_add(f"{cast_name}: {result.spell_name}")   # the engine logged the move
+        elif cast_spell.zone_skips_cast:
             app._combat_log_add(f"{cast_name}: {result.spell_name} — area placed")
         else:
             app._combat_log_add(f"{cast_name}: {result.spell_name} — no targets in area")

@@ -11200,7 +11200,7 @@
   },
   {
     "name": "Cloud of Daggers",
-    "description": "You fill the air with spinning daggers in a 5-foot Cube centered on a point within range. Each creature in that area takes 4d4 Slashing damage. A creature also takes this damage if it enters the Cube or ends its turn there. A creature takes this damage only once per turn. Using a Higher-Level Spell Slot. The damage increases by 2d4 for each spell slot level above 2.",
+    "description": "You fill the air with spinning daggers in a 5-foot Cube centered on a point within range. Each creature in that area takes 4d4 Slashing damage. A creature also takes this damage if it enters the Cube or ends its turn there or if the Cube moves into its space. A creature takes this damage only once per turn. On your later turns, you can take a Magic action to teleport the Cube up to 30 feet. Using a Higher-Level Spell Slot. The damage increases by 2d4 for each spell slot level above 2.",
     "type": "Harm",
     "geometry": "Square",
     "attack_type": "Automatic",
@@ -11233,7 +11233,25 @@
       200,
       210
     ],
-    "hatch_pattern": "xx"
+    "hatch_pattern": "xx",
+    "sub_action": {
+      "name": "Move Cloud of Daggers",
+      "description": "Magic action: teleport the Cube up to 30 feet. A creature whose space it moves into takes its damage (once per turn).",
+      "type": "Harm",
+      "geometry": "Square",
+      "attack_type": "Automatic",
+      "range": 30,
+      "radius": 0,
+      "width": 5,
+      "length": 5,
+      "duration": 1,
+      "magic_damage_types": [],
+      "physical_damage_types": [],
+      "level": 2,
+      "requires_concentration": false,
+      "requires_los": false,
+      "moves_zone": true
+    }
   },
   {
     "name": "Yolande's Regal Presence",

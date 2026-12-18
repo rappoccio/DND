@@ -965,6 +965,16 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             log_("{} isn't concentrating on {}", agentName(bm, action.caster_idx), sp.name);
             return result;
         }
+        // Cloud of Daggers: the Magic action teleports the Cube; nothing is cast.
+        if (sp.sub_action.front().moves_zone) {
+            const Spell mover = sp.sub_action.front();
+            if (!moveSpellZone(bm, action.caster_idx, action.spell_idx, mover, action.aoe_col, action.aoe_row))
+                return result;
+            result.valid       = true;
+            result.spell_name  = mover.name;
+            result.attack_type = mover.attack_type;
+            return result;
+        }
         const std::string parent = sp.name;
         const int lvl = sp.level;
         sp = Spell(sp.sub_action.front());
@@ -6429,6 +6439,87 @@ SpellResult CombatEngine::repeatActionCast(BattleMap& bm, int caster_idx, int co
     a.aoe_row    = row;
     a.rebolt     = true;
     return resolveCast(bm, a);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Moving a placed zone (Cloud of Daggers' Magic action, moves_zone)
+// ─────────────────────────────────────────────────────────────────────────────
+
+namespace {
+// The caster's static (unanchored) zone from spell_idx, or nullptr.
+const ActiveSpellEffect* findStaticZone(const BattleMap& bm, int caster_idx, int spell_idx)
+{
+    for (const auto& e : bm.activeSpellEffects())
+        if (e.caster_idx == caster_idx && e.spell_idx == spell_idx && e.anchor_agent_idx < 0 && !e.cells.empty())
+            return &e;
+    return nullptr;
+}
+}  // namespace
+
+Cell CombatEngine::spellZoneCenter(const BattleMap& bm, int caster_idx, int spell_idx) const
+{
+    const ActiveSpellEffect* z = findStaticZone(bm, caster_idx, spell_idx);
+    if (!z) return Cell{-1, -1};
+    int c0 = z->cells.front().col, c1 = c0, r0 = z->cells.front().row, r1 = r0;
+    for (const Cell& c : z->cells) {
+        c0 = std::min(c0, c.col); c1 = std::max(c1, c.col);
+        r0 = std::min(r0, c.row); r1 = std::max(r1, c.row);
+    }
+    return Cell{(c0 + c1) / 2, (r0 + r1) / 2};
+}
+
+bool CombatEngine::moveSpellZone(BattleMap& bm, int caster_idx, int spell_idx, const Spell& mover,
+                                 int col, int row)
+{
+    const ActiveSpellEffect* z = findStaticZone(bm, caster_idx, spell_idx);
+    if (!z) {
+        log_("{} has no {} to move", agentName(bm, caster_idx), mover.name);
+        return false;
+    }
+    if (col < 0 || row < 0 || col >= bm.gridCols() || row >= bm.gridRows()) return false;
+    const Cell from = spellZoneCenter(bm, caster_idx, spell_idx);
+    const int dist_ft = std::max(std::abs(col - from.col), std::abs(row - from.row)) * 5;
+    if (dist_ft == 0) return false;
+    if (dist_ft > mover.range) {
+        log_("{} can't move {} there: {} ft away ({} ft at most)", agentName(bm, caster_idx),
+             z->spell.name, dist_ft, mover.range);
+        return false;
+    }
+    const Spell zsp = z->spell;
+    const int effect_id = z->effect_id;
+    const std::vector<Cell> old_cells = z->cells;
+    // Re-trace the area at its new centre, as the cast does (Square: the cells within half its
+    // width / length; Sphere: the radius).
+    std::vector<Cell> cells;
+    if (zsp.geometry == Spell::Square) {
+        const double hw = zsp.width / 10.0, hl = zsp.length / 10.0;
+        for (int c = 0; c < bm.gridCols(); ++c)
+            for (int r = 0; r < bm.gridRows(); ++r)
+                if (std::abs(c - col) <= hw && std::abs(r - row) <= hl) cells.push_back(Cell{c, r});
+    } else {
+        cells = sphereCellsAround(col, row, zsp.radius, zsp.square_area);
+    }
+    const PlacedAgent& caster = bm.placedAgents()[static_cast<std::size_t>(caster_idx)];
+    cells = bm.pruneBlockedCells(
+        BattleMap::areaOrigin(zsp, caster.origin, caster.agent->getSize(), Cell{col, row}), cells);
+    if (cells.empty()) return false;
+    bm.setSpellEffectCells(effect_id, cells);
+    log_("{} teleports {} {} ft", agentName(bm, caster_idx), zsp.name, dist_ft);
+
+    // "If the Cube moves into its space": each creature newly inside, once per turn.
+    const ActiveSpellEffect* eff = nullptr;
+    for (const auto& e : bm.activeSpellEffects())
+        if (e.effect_id == effect_id) { eff = &e; break; }
+    if (!eff || !eff->spell.effects_on_enter) return true;
+    const ActiveSpellEffect moved = *eff;   // a copy: a hit may end the effect under us
+    const auto& agents = bm.placedAgents();
+    for (int j = 0; j < static_cast<int>(agents.size()); ++j) {
+        if (zoneSparesTarget(bm, moved, j)) continue;
+        const PlacedAgent& other = agents[static_cast<std::size_t>(j)];
+        if (footprintOverlapsCells(other, moved.cells) && !footprintOverlapsCells(other, old_cells))
+            applyZoneIfNewThisTurn(bm, moved, j);
+    }
+    return true;
 }
 
 int CombatEngine::callLightningSpellIdx(const BattleMap& bm, int caster_idx) const

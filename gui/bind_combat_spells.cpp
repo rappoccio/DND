@@ -67,6 +67,18 @@ void bindCombatSpells(py::class_<CombatEngine>& engine) {
              py::arg("battle_map"), py::arg("caster_idx"), py::arg("col"), py::arg("row"),
              "T7.4: take that repeat action aimed at (col,row). No slot, no Counterspell window,\n"
              "concentration kept; the caller charges the Action. valid False when refused.")
+        .def("spell_zone_center",
+             &CombatEngine::spellZoneCenter,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("spell_idx"),
+             "Cloud of Daggers: the centre Cell of the caster's placed zone from spell_idx\n"
+             "(col -1 when there is none). Its move (moves_zone) is measured from here.")
+        .def("move_spell_zone",
+             &CombatEngine::moveSpellZone,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("spell_idx"), py::arg("mover"),
+             py::arg("col"), py::arg("row"),
+             "Cloud of Daggers: teleport the caster's zone to centre on (col,row), within mover.range ft of\n"
+             "its centre; creatures it lands on take its effect once per turn. Spends nothing; the cast\n"
+             "path (repeat_action_cast) is the normal entry. False when refused.")
         .def("set_safe_targets",
              &CombatEngine::setSafeTargets,
              py::arg("caster_idx"), py::arg("targets"),

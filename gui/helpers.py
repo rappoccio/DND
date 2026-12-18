@@ -1020,6 +1020,8 @@ def _spell_to_dict(s) -> dict:
         out["push_from_area_center"] = True
     if s.square_area:
         out["square_area"] = True
+    if s.moves_zone:
+        out["moves_zone"] = True
     if s.full_damage_on_save:
         out["full_damage_on_save"] = True
     if s.charm_immune_auto_saves:
@@ -1181,6 +1183,7 @@ def _dict_to_spell(d: dict):
     s.sub_action = [_dict_to_spell(sub)] if isinstance(sub, dict) else []
     s.push_from_area_center = bool(d.get("push_from_area_center", False))
     s.square_area = bool(d.get("square_area", False))
+    s.moves_zone = bool(d.get("moves_zone", False))
     s.full_damage_on_save = bool(d.get("full_damage_on_save", False))
     s.charm_immune_auto_saves = bool(d.get("charm_immune_auto_saves", False))
     rider = d.get("weapon_rider")

@@ -235,8 +235,13 @@ since both touch the RNG stream and so the determinism golden.
 - **[code] NPC choice of the T7 aura spells is unchecked.** Yolande's Regal Presence, Lightning
   Ring and Conjure Minor Elementals were live-checked by hand; whether the planners cast them
   well is open. Belongs with NPC learning 6b. Found in T7.3, 2026-12-17.
-- **[code] Cloud of Daggers' Cube can't be moved.** The 2024 text lets the caster teleport the
-  Cube up to 30 ft as a Magic action; not built. Found in T7.3, 2026-12-17.
+- [fixed 2026-12-18] ~~**[code] Cloud of Daggers' Cube can't be moved.**~~ A `sub_action`
+  "Move Cloud of Daggers" with the new Spell field `moves_zone` (`CombatEngine::moveSpellZone`,
+  `spellZoneCenter`): the Magic action teleports the Cube up to 30 ft from where it is, and a
+  creature it lands on takes the 4d4, once per turn. On the action bar as "⚡ Move Cloud of
+  Daggers"; the range ring is drawn from the Cube. NPCs don't move it (`npcTryRepeatAction`
+  skips it), and "on your later turns" isn't enforced. Tests in `test_spells_t7_3.py` and
+  `test_picks.py`. Live-checked 2026-12-18.
 - **[code] Touch melee spell attacks take the "threatened" Disadvantage.** `executeSpell`
   (`gui/combat_spells.cpp`) imposes Disadvantage on a spell attack when the caster is next to
   an enemy and the spell's range is above 0. That rule is for ranged attacks, but Shocking Grasp

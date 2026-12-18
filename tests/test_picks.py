@@ -1698,6 +1698,30 @@ def test_lightning_ring_line_on_the_action_bar():
     print("✅ test_lightning_ring_line_on_the_action_bar")
 
 
+def test_cloud_of_daggers_move_on_the_action_bar():
+    """While Aria concentrates on Cloud of Daggers, the action bar offers "⚡ Move Cloud of Daggers";
+    a tapped cell 10 ft from the Cube teleports it there for the Action and no slot."""
+    app, kira, _ = _aria_turn()
+    aria = _caster(app, rpg.CharacterClass.Wizard, 5, ["Cloud of Daggers"])
+    cube = _free_cell(app, aria, 3, beyond=1)
+    a = rpg.SpellAction(); a.caster_idx = aria; a.spell_idx = 0; a.slot_level = 2
+    a.aoe_col, a.aoe_row = cube
+    assert app.combat.execute_spell(app.bm, a).valid
+    _frame(app)
+    assert app.btn_cbt_repeat_action.text == "⚡ Move Cloud of Daggers"
+    slots = _slots(app, aria, 2)
+    _choose(app, kira, "repeat_action")
+    _until_pick(app, kira)
+    dest = (cube[0] + 2, cube[1]) if cube[0] + 2 < app.bm.grid_cols else (cube[0] - 2, cube[1])
+    _tap(app, kira, dest)
+    _cast_here(app, kira)
+    cells = [(c.col, c.row) for e in app.bm.active_spell_effects for c in e.cells]
+    assert cells == [dest], (cells, app.combat_log[:4])
+    assert app.combat_log[0].endswith("Move Cloud of Daggers"), app.combat_log[:4]
+    assert app.action_used and _slots(app, aria, 2) == slots
+    print("✅ test_cloud_of_daggers_move_on_the_action_bar")
+
+
 def test_a_summon_placed_over_the_bus():
     """Summon Beast: the form menu, then a `cell`. Kira's Cancel on the placement disarms
     the whole summon (mutant: the cancel leaving the creature set); a second cast places the
@@ -2255,6 +2279,7 @@ if __name__ == "__main__":
         test_chromatic_orb_done_casts_the_chain()
         test_steel_wind_strike_lands_where_tapped()
         test_lightning_ring_line_on_the_action_bar()
+        test_cloud_of_daggers_move_on_the_action_bar()
         test_a_summon_placed_over_the_bus()
         test_mantle_of_majesty_from_the_offer()
         test_mantle_command_does_not_inherit_a_forcecage_box()

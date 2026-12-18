@@ -2050,6 +2050,13 @@ public:
     [[nodiscard]] static const Spell& actionSpell(const std::vector<Spell>& spells, const SpellAction& a) noexcept;
     [[nodiscard]] int repeatActionSpellIdx(const BattleMap& bm, int caster_idx) const;
     SpellResult repeatActionCast(BattleMap& bm, int caster_idx, int col, int row);
+    // Cloud of Daggers' Magic action (a sub_action with moves_zone): the caster's static zone of
+    // spell_idx. spellZoneCenter: its centre cell ({-1,-1} if none). moveSpellZone: teleport it so it
+    // is centred on (col,row), at most mover.range ft (Chebyshev) from its centre, re-traced there;
+    // each creature it lands on (not in it before) takes the zone's effect, once per turn. False,
+    // nothing moved, if there is no zone, the cell is off the map or its own centre, or out of range.
+    [[nodiscard]] Cell spellZoneCenter(const BattleMap& bm, int caster_idx, int spell_idx) const;
+    bool moveSpellZone(BattleMap& bm, int caster_idx, int spell_idx, const Spell& mover, int col, int row);
     SpellResult callLightningBolt(BattleMap& bm, int caster_idx, int col, int row);
     // Automated: on a fresh turn, a caster concentrating on Call Lightning calls a bolt as its Action
     // where it catches the most enemies and no living ally (itself included). True if it bolted.

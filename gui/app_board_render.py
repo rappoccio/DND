@@ -233,9 +233,15 @@ def draw_spell_aoe_preview(app, cpx: int):
         reach_ft = sp.range
     range_cells = reach_ft / 5
     range_px = range_cells * cpx
-    caster_sx, caster_sy = app._cell_to_screen(caster.origin.col, caster.origin.row)
-    caster_center_x = caster_sx + (caster.size * cpx) / 2
-    caster_center_y = caster_sy + (caster.size * cpx) / 2
+    ring_cell, ring_size = caster.origin, caster.size
+    if getattr(sp, "moves_zone", False):
+        # Cloud of Daggers' move: its 30 ft is measured from the Cube, not the caster.
+        zc = app.combat.spell_zone_center(app.bm, caster_idx, ps.idx)
+        if zc.col >= 0:
+            ring_cell, ring_size = zc, 1
+    caster_sx, caster_sy = app._cell_to_screen(ring_cell.col, ring_cell.row)
+    caster_center_x = caster_sx + (ring_size * cpx) / 2
+    caster_center_y = caster_sy + (ring_size * cpx) / 2
     pygame.draw.circle(app.screen, (100, 150, 255, 100),
                       (int(caster_center_x), int(caster_center_y)),
                       int(range_px), 1)

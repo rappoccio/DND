@@ -2398,6 +2398,9 @@ void bindTypes(py::module_& m) {
         .def_readwrite("square_area", &Spell::square_area,
              "T7.4: a Sphere / Emanation drawn as a square block (Chebyshev radius), not a circle:\n"
              "Investiture of Flame's 5-ft aura is the 3x3 around the caster.")
+        .def_readwrite("moves_zone", &Spell::moves_zone,
+             "On a sub_action (Cloud of Daggers): the action teleports the parent spell's zone to the\n"
+             "aimed cell; range is measured from the zone, and a creature it lands on is affected.")
         .def_readwrite("push_from_area_center", &Spell::push_from_area_center,
              "T7.4 Investiture of Wind: a failed save's Push moves the creature away from the area's\n"
              "centre (not the caster), and only a Large or smaller creature.")

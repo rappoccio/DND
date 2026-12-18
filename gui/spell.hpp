@@ -268,6 +268,11 @@ namespace rpg {
       // Euclidean circle: Investiture of Flame's 5-ft aura is the 3x3 around the caster (user,
       // 2026-12-18).
       bool square_area{false};
+      // Cloud of Daggers' Magic action: on a sub_action, it teleports the parent spell's zone (the
+      // caster's ActiveSpellEffect) to the aimed cell instead of resolving as a cast. `range` is then
+      // measured from the zone's current centre, not the caster. A creature the zone lands on takes
+      // the zone's effect, once per turn (CombatEngine::moveSpellZone).
+      bool moves_zone{false};
       // Mental Prison (T7.5): a successful save still takes the full damage (not half); the save only
       // decides whether the conditions land.
       bool full_damage_on_save{false};
