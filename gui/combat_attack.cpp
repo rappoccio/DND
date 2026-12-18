@@ -2878,7 +2878,7 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
     }
 
     // Clairvoyant Combatant (Great Old One Warlock L6): a directed mark from the warlock's bonus-action
-    // telepathic strike. While it persists (until the start of the warlock's next turn): the warlock
+    // telepathic strike. While it persists (the bond, 10 × Warlock level rounds): the warlock
     // (caster_idx) has Advantage attacking the marked creature (agent_idx); the marked creature has
     // Disadvantage attacking the warlock.
     for (const auto& ac : conditions_.all()) {

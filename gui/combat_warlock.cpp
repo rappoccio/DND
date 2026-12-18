@@ -375,16 +375,26 @@ bool CombatEngine::activateClairvoyantCombatant(BattleMap& bm, int warlock_idx, 
          agentName(bm, target_idx), save_dc, save_d20, save_mod, save_total,
          failed ? "FAILED" : "PASSED");
 
+    // One bond at a time: the new telepathic bond replaces the warlock's earlier one, and the earlier
+    // mark lasted only "for the duration of the bond". Collect ids first — removal edits the container.
+    std::vector<int> old_marks;
+    for (const auto& ac : activeAgentConditions())
+        if (ac.condition_name == "ClairvoyantCombatant" && ac.caster_idx == warlock_idx)
+            old_marks.push_back(ac.condition_id);
+    for (int id : old_marks) removeAgentCondition(bm, id);
+
     if (failed) {
-        // Directed mark, ticked on the warlock's turns: expires at the start of the warlock's next turn.
+        // Directed mark for the duration of the Awakened Mind bond: minutes equal to the Warlock level,
+        // i.e. 10 × level rounds, ticked on the warlock's turns. In practice it lasts the whole fight.
+        const int rounds = 10 * stats.classLevel(CharacterClass::Warlock);
         ActiveAgentCondition aac{};
         aac.agent_idx      = target_idx;
         aac.condition_name = "ClairvoyantCombatant";
         aac.caster_idx     = warlock_idx;
-        aac.turns_remaining = 1;  // until the start of the warlock's next turn
+        aac.turns_remaining = rounds;
         (void)addAgentCondition(bm, aac);
-        log_("Clairvoyant Combatant: {} has Advantage vs {} (who has Disadvantage back) until its next turn",
-             agentName(bm, warlock_idx), agentName(bm, target_idx));
+        log_("Clairvoyant Combatant: {} has Advantage vs {} (who has Disadvantage back) for the bond ({} rounds)",
+             agentName(bm, warlock_idx), agentName(bm, target_idx), rounds);
     }
 
     return true;

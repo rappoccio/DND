@@ -2677,10 +2677,12 @@ public:
     // Great Old One Warlock L6 — Clairvoyant Combatant: as a Bonus Action, a GOO warlock makes telepathic
     // contact with one creature it can see within 60 ft, forcing a WIS save (vs the warlock's CHA spell
     // save DC). On a failure the warlock has Advantage on attack rolls against that creature, and the
-    // creature has Disadvantage on attack rolls against the warlock, until the start of the warlock's next
-    // turn (a directed "ClairvoyantCombatant" ActiveAgentCondition, caster=warlock, agent=target). Once per
-    // short/long rest ("Clairvoyant Combatant" resource); when exhausted, a Pact Magic slot may be spent
-    // instead. Returns true if it activated (use surfaced via a GUI bonus-action button).
+    // creature has Disadvantage on attack rolls against the warlock, for the duration of the Awakened Mind
+    // bond: 10 × Warlock level rounds, ticked on the warlock's turns (a directed "ClairvoyantCombatant"
+    // ActiveAgentCondition, caster=warlock, agent=target). One bond at a time: a new activation removes
+    // the warlock's earlier mark. Once per short/long rest ("Clairvoyant Combatant" resource); when
+    // exhausted, a Pact Magic slot may be spent instead. Returns true if it activated (use surfaced via a
+    // GUI bonus-action button).
     bool activateClairvoyantCombatant(BattleMap& bm, int warlock_idx, int target_idx) noexcept;
 
     // Steps of the Fey (Archfey Warlock L3): a Bonus-Action Misty Step (30 ft) cast with no slot,

@@ -9,7 +9,8 @@ Phase 1:
 
 Phase 2a:
   - Great Old One L6 Clairvoyant Combatant (bonus-action telepathic mark; WIS save vs CHA DC;
-    Advantage attacking the target / Disadvantage from it; costs a use OR a Pact Magic slot)
+    Advantage attacking the target / Disadvantage from it; costs a use OR a Pact Magic slot;
+    lasts the bond, 10 x Warlock level rounds; one bond at a time)
 """
 
 import sys
@@ -310,8 +311,44 @@ def test_clairvoyant_combatant_activation_and_mark():
     assert not engine.has_bonus_action(bm, wl), "the bonus action should be spent"
     mark = _cc_condition(engine, wl, foe)
     assert mark is not None, "a failed save should place the ClairvoyantCombatant mark on the foe"
-    assert mark.turns_remaining == 1, "the mark lasts until the start of the warlock's next turn"
+    assert mark.turns_remaining == 10 * 20, "the mark lasts the bond: 10 x Warlock level rounds"
     print("✅ test_clairvoyant_combatant_activation_and_mark passed")
+
+
+def test_clairvoyant_combatant_lasts_the_bond():
+    """The mark survives several warlock turns and expires after 10 x Warlock level rounds
+    (ticked on the warlock's turns)."""
+    level = 6
+    bm, engine, wl, foe = _goo_pair(cha=20, level=level)  # DC 8 + 5 + 3 = 16; foe WIS 1 (-5) always fails
+    assert engine.activate_clairvoyant_combatant(bm, wl, foe)
+    rounds = 10 * level
+    for i in range(1, rounds):
+        engine.tick_agent_conditions_for_caster(bm, wl)
+        mark = _cc_condition(engine, wl, foe)
+        assert mark is not None, f"the mark should survive warlock turn {i} of {rounds}"
+        assert mark.turns_remaining == rounds - i
+    engine.tick_agent_conditions_for_caster(bm, wl)
+    assert _cc_condition(engine, wl, foe) is None, f"the mark should expire after {rounds} rounds"
+    print("✅ test_clairvoyant_combatant_lasts_the_bond passed")
+
+
+def test_clairvoyant_combatant_one_bond_at_a_time():
+    """A second use on another creature moves the mark: the earlier one is removed."""
+    bm, engine, wl, foe = _goo_pair(cha=20, level=20)
+    foe2 = add_agent_to_battle(engine, bm, create_test_agent("Foe2", 5, 6))
+    fs = engine.get_agent_stats(bm, foe2)
+    fs.wis = 1
+    engine.set_agent_stats(bm, foe2, fs)
+    assert engine.activate_clairvoyant_combatant(bm, wl, foe)
+    assert _cc_condition(engine, wl, foe) is not None
+    engine.begin_turn(bm, wl)  # fresh bonus action; the second use spends a Pact slot
+    assert engine.activate_clairvoyant_combatant(bm, wl, foe2)
+    assert _cc_condition(engine, wl, foe2) is not None, "the new bond should mark the second foe"
+    assert _cc_condition(engine, wl, foe) is None, "the earlier mark should be gone (one bond at a time)"
+    marks = [c for c in engine.active_agent_conditions
+             if c.condition_name == "ClairvoyantCombatant" and c.caster_idx == wl]
+    assert len(marks) == 1, f"exactly one mark expected, got {len(marks)}"
+    print("✅ test_clairvoyant_combatant_one_bond_at_a_time passed")
 
 
 def test_clairvoyant_combatant_high_save_no_mark():
@@ -379,6 +416,8 @@ if __name__ == '__main__':
     test_clairvoyant_combatant_resource_grant()
     test_clairvoyant_combatant_gating()
     test_clairvoyant_combatant_activation_and_mark()
+    test_clairvoyant_combatant_lasts_the_bond()
+    test_clairvoyant_combatant_one_bond_at_a_time()
     test_clairvoyant_combatant_high_save_no_mark()
     test_clairvoyant_combatant_pact_slot_fallback()
     test_clairvoyant_combatant_blocked_when_exhausted()

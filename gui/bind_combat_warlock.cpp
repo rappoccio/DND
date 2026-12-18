@@ -48,8 +48,9 @@ void bindCombatWarlock(py::class_<CombatEngine>& engine) {
              "Great Old One Warlock L6 — Clairvoyant Combatant (Bonus Action):\n"
              "Make telepathic contact with one creature you can see within 60 ft, forcing a WIS save\n"
              "(DC 8 + CHA mod + PB). On a failure you have Advantage on attack rolls against it and it\n"
-             "has Disadvantage on attack rolls against you, until the start of your next turn. Once per\n"
-             "short or long rest, or spend a Pact Magic slot to reuse it. Spends a bonus action.\n"
+             "has Disadvantage on attack rolls against you, for the bond (10 x Warlock level rounds).\n"
+             "One bond at a time: a new use removes your earlier mark. Once per short or long rest,\n"
+             "or spend a Pact Magic slot to reuse it. Spends a bonus action.\n"
              "Returns True if it activated.")
         .def("steps_of_the_fey",
              &CombatEngine::stepsOfTheFey,

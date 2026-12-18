@@ -609,7 +609,7 @@ void Agent::Stats::applyClassResources(CharacterClass cls, int level) {
 
       // Clairvoyant Combatant (Great Old One L6): once per short or long rest, a bonus-action telepathic
       // strike that (on a failed WIS save) gives the warlock Advantage vs the target and the target
-      // Disadvantage vs the warlock until the start of the warlock's next turn. When the use is spent, a
+      // Disadvantage vs the warlock for the bond (10 x Warlock level rounds). When the use is spent, a
       // Pact Magic slot may be spent instead (handled in activateClairvoyantCombatant). Recharges on a
       // short or long rest.
       if (warlock_subclass == GreatOldOnePath && level >= 6) {
