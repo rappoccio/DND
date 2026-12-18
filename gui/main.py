@@ -5840,6 +5840,8 @@ class App:
             5: ["Clairvoyance", "Hunger of Hadar"],
             7: ["Confusion", "Summon Aberration"],
             9: ["Modify Memory", "Telekinesis"],
+            # Eldritch Hex (GOO L10): Hex is always prepared (keyed by Warlock level, like the rest).
+            10: ["Hex"],
         },
     }
 

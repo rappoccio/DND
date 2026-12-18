@@ -194,6 +194,8 @@ struct SpellAction {
     // Meaning depends on the spell's curse_kind: vulnerability → encoded damage type
     // (0..NumMagicDamage_t-1 = magic, 100+i = physical); weakness → SaveAbility_t;
     // affliction → 0=Blinded, 1=Deafened, 2=Both. -1 = caller did not specify.
+    // Also Hex's chosen ability (SaveAbility_t 0..5; -1 → the target's weakest save), which
+    // Eldritch Hex (GOO Warlock L10) turns into save Disadvantage; and Antipathy/Sympathy's form.
     int  curse_choice = -1;
     // Overchannel (Evoker Wizard L14): when true, request maximum damage on this cast. The engine
     // honors it only for an Evoker L14+ casting a damaging spell of effective level 1–5; otherwise

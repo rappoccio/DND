@@ -919,8 +919,9 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
         .def("curse_save_disadvantage",
              &CombatEngine::curseSaveDisadvantage,
              py::arg("battle_map"), py::arg("agent_idx"), py::arg("save_ability"),
-             "True when agent_idx is under a Vistani Curse of Weakness imposing Disadvantage on\n"
-             "saving throws tied to the given SaveAbility.")
+             "True when agent_idx has Disadvantage on saving throws tied to the given SaveAbility:\n"
+             "a Vistani Curse of Weakness, Path to the Grave, Lupin Howl, Power Word Pain, or Eldritch\n"
+             "Hex (Hexed by a GOO Warlock L10+ on that ability).")
         .def("save_advantage_for",
              &CombatEngine::saveAdvantageFor,
              py::arg("battle_map"), py::arg("agent_idx"), py::arg("save_ability"),

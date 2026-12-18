@@ -808,7 +808,9 @@ public:
     [[nodiscard]] int applyIndomitableMight(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int total) const noexcept;
 
     // Vistani Curse of Weakness: true when agent_idx is under a curse imposing Disadvantage on
-    // saving throws tied to ability `ab`. Consulted at the combat-relevant save-roll sites.
+    // saving throws tied to ability `ab`. Consulted at the combat-relevant save-roll sites. Also
+    // Path to the Grave, Lupin Howl, Power Word Pain and Eldritch Hex (GOO Warlock L10: the Hexed
+    // creature, on Hex's chosen ability, while its caster concentrates on Hex).
     [[nodiscard]] bool curseSaveDisadvantage(const BattleMap& bm, int agent_idx, SaveAbility_t ab) const noexcept;
 
     // Ability-scoped save Advantage (Phase 0.3): true when agent_idx has Advantage on saving throws

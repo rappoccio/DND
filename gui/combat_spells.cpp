@@ -24,6 +24,7 @@
 #include "rules.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdint>
@@ -3655,9 +3656,32 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         Agent::Stats cs = bm.getAgentStats(action.caster_idx);
         cs.hunters_mark_target    = targets[0];
         cs.hunters_mark_dice      = 1;
+        cs.hex_ability            = -1;
         if (sp.name == "Hex") {
             cs.hunters_mark_die_size    = 6;
             cs.hunters_mark_damage_type = MagicDamage_t::Necrotic;  // 5
+            // Hex's chosen ability rides on SpellAction::curse_choice (the GUI picker, as for
+            // Antipathy/Sympathy). Unspecified (NPCs, RL, tests) → the target's weakest save:
+            // ability mod + proficiency, ties to the lower ability index. Deterministic, no roll.
+            if (action.curse_choice >= SaveStr && action.curse_choice <= SaveCha) {
+                cs.hex_ability = action.curse_choice;
+            } else {
+                const Agent::Stats ts = bm.getAgentStats(targets[0]);
+                const std::array<std::pair<int, bool>, 6> sv{{
+                    {ts.str, ts.save_prof_str}, {ts.dex, ts.save_prof_dex}, {ts.con, ts.save_prof_con},
+                    {ts.intel, ts.save_prof_intel}, {ts.wis, ts.save_prof_wis}, {ts.cha, ts.save_prof_cha}}};
+                int best = 0, best_mod = 1000;
+                for (int a = 0; a < 6; ++a) {
+                    const auto& [score, prof] = sv[static_cast<std::size_t>(a)];
+                    const int m = dndMod(score) + (prof ? ts.prof_bonus : 0);
+                    if (m < best_mod) { best_mod = m; best = a; }
+                }
+                cs.hex_ability = best;
+            }
+            if (cs.hasClass(CharacterClass::Warlock) && cs.warlock_subclass == GreatOldOnePath &&
+                cs.classLevel(CharacterClass::Warlock) >= 10)
+                log_("Eldritch Hex: {} has Disadvantage on {} saving throws while Hexed",
+                     agentName(bm, targets[0]), rules::saveAbbrev(static_cast<SaveAbility_t>(cs.hex_ability)));
         } else {  // Hunter's Mark
             cs.hunters_mark_die_size    = (cs.hasClass(CharacterClass::Ranger) &&
                                            cs.classLevel(CharacterClass::Ranger) >= 20) ? 10 : 6;  // Foe Slayer
@@ -4989,8 +5013,9 @@ DropConcentrationResult CombatEngine::dropConcentration(BattleMap& bm, int agent
     // 4b. Clear the Hunter's Mark / Hex marked-target rider. The mark is only ever set by those
     //     concentration spells, and a creature concentrates on one spell at a time, so dropping
     //     concentration always ends the mark.
-    if (Agent::Stats cs = bm.getAgentStats(agent_idx); cs.hunters_mark_target >= 0) {
+    if (Agent::Stats cs = bm.getAgentStats(agent_idx); cs.hunters_mark_target >= 0 || cs.hex_ability >= 0) {
         cs.hunters_mark_target = -1;
+        cs.hex_ability         = -1;   // Eldritch Hex ends with the spell
         bm.setAgentStats(agent_idx, cs);
     }
 

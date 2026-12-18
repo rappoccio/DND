@@ -773,6 +773,9 @@ void bindTypes(py::module_& m) {
              "Marked-target rider die size (6=d6 Hunter's Mark, 10=d10 Foe Slayer)")
         .def_readwrite("hunters_mark_damage_type", &Agent::Stats::hunters_mark_damage_type,
              "Marked-target rider MagicDamage_t (3=Force HM, 7=Psychic Hex)")
+        .def_readwrite("hex_ability", &Agent::Stats::hex_ability,
+             "Hex's chosen ability (SaveAbility_t 0..5; -1 = none). Eldritch Hex (GOO Warlock L10):\n"
+             "the Hexed creature has Disadvantage on saves of this ability while Hex lasts")
         .def_readwrite("weapon_rider_dice", &Agent::Stats::weapon_rider_dice,
              "RAVENLOFT M5: extra dice on every weapon hit while weapon_rider_turns > 0")
         .def_readwrite("weapon_rider_die_size", &Agent::Stats::weapon_rider_die_size)

@@ -193,6 +193,18 @@ bool CombatEngine::curseSaveDisadvantage(const BattleMap& bm, int agent_idx, Sav
         if (c.agent_idx == agent_idx && c.curse_disadv_ability == static_cast<int>(ab))
             return true;
     }
+    // Eldritch Hex (Great Old One Warlock L10): the Hexed creature has Disadvantage on saves of the
+    // ability chosen for Hex, for as long as its caster concentrates on Hex.
+    const int n = static_cast<int>(bm.placedAgents().size());
+    for (int i = 0; i < n && agent_idx < n; ++i) {
+        if (i == agent_idx) continue;
+        const Agent::Stats& cs = bm.placedAgents()[static_cast<std::size_t>(i)].agent->getStats();
+        if (cs.hunters_mark_target != agent_idx || cs.hex_ability != static_cast<int>(ab)) continue;
+        if (cs.lacksClass(CharacterClass::Warlock) || cs.warlock_subclass != GreatOldOnePath ||
+            cs.classLevel(CharacterClass::Warlock) < 10) continue;
+        const Agent::Conditions cc = bm.getAgentConditions(i);
+        if (cc.concentrating && cc.concentrating_on == "Hex") return true;
+    }
     return false;
 }
 

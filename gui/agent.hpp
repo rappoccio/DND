@@ -735,6 +735,10 @@ namespace rpg {
       int  hunters_mark_dice{1};                                 // # of rider dice (HM 1d6; Foe Slayer L20 keeps 1 die but d10)
       int  hunters_mark_die_size{6};                             // rider die size (6 = d6; 10 once Foe Slayer)
       int  hunters_mark_damage_type{3};                          // MagicDamage_t (3 = Force for HM; 7 = Psychic for Hex)
+      // Hex's chosen ability (a SaveAbility_t, 0..5; -1 = none / Hunter's Mark). Eldritch Hex (Great Old
+      // One Warlock L10): the Hexed creature (hunters_mark_target) has Disadvantage on saves of this
+      // ability while the caster concentrates on Hex. Moves with the mark; cleared on concentration drop.
+      int  hex_ability{-1};
 
       // ── Weapon damage rider from a spell (RAVENLOFT_ITEMS_PLAN.md M5) ────
       // Every weapon hit deals weapon_rider_dice × d(weapon_rider_die_size) extra damage of

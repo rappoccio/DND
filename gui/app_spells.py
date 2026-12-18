@@ -126,6 +126,12 @@ CURSE_CHOICE_SPELLS = {
 }
 
 
+def is_eldritch_hex_caster(stats) -> bool:
+    """A Great Old One Warlock L10+: its Hex's chosen ability gives the target save Disadvantage."""
+    return (stats.warlock_subclass == rpg.WarlockSubclass.GreatOldOne
+            and stats.class_level(rpg.CharacterClass.Warlock) >= 10)
+
+
 BREATH_WEAPON_POOL = "Breath Weapon"
 
 
@@ -387,6 +393,11 @@ def activate_spell(app, s, si_, slot_level_, idx, spells, stats, free_cast=False
     # SpellAction.curse_choice, then continue to Single-target selection (all curses are
     # Single geometry). Mirrors the Chromatic Orb element-choice flow above.
     curse_opts = CURSE_CHOICE_SPELLS.get(sp_.name)
+    # Eldritch Hex (Great Old One Warlock L10): Hex's chosen ability matters (the target has
+    # Disadvantage on its saves), so ask for it through the same picker as Curse of Weakness.
+    # Other Hex casters skip the picker; the engine then defaults to the target's weakest save.
+    if curse_opts is None and sp_.name == "Hex" and is_eldritch_hex_caster(stats):
+        curse_opts = CURSE_WEAKNESS_OPTIONS
     if curse_opts is not None:
         def _on_curse(chosen, s=s, si_=si_, sp_=sp_, slot_level_=slot_level_, curse_opts=curse_opts):
             app.cast_setup.curse_choice = chosen[0] if chosen else -1
