@@ -229,6 +229,7 @@ since both touch the RNG stream and so the determinism golden.
   centre. Emanations also ignore the caster's size (measured from its origin cell). Changing the
   shape changes every Sphere, so it needs a decision. Found in T7.4, 2026-12-17. Investiture of
   Flame now opts out with `square_area` (3x3, user 2026-12-18); every other Sphere is unchanged.
+- [fixed 2026-12-18] ~~**Unseen carved rooms join initiative.**~~ The carver saves a door cell as floor of the room on one side, so a shut door seen from the other side counted as seeing that room and its On Deck mobs joined combat. `_agents_in_revealed_rooms` (`gui/main.py`) now skips door cells, as the drawn-map flood already did; test `test_carved_room_door_cell_does_not_wake_it`.
 - **[code] Touch melee spell attacks take the "threatened" Disadvantage.** `executeSpell`
   (`gui/combat_spells.cpp`) imposes Disadvantage on a spell attack when the caster is next to
   an enemy and the spell's range is above 0. That rule is for ranged attacks, but Shocking Grasp

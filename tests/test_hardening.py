@@ -877,6 +877,42 @@ def test_reserves_wake_by_drawn_room():
     print("✅ test_reserves_wake_by_drawn_room")
 
 
+def test_carved_room_door_cell_does_not_wake_it():
+    """A carved dungeon saves each door cell as a floor cell of the room on one side of it.
+    The party, on the other side, sees the shut door; that must not count as seeing the
+    room behind it. Its reserve stays On Deck until the door opens (user bug, 2026-12-18)."""
+    import shutil
+    import tempfile
+    from constants import PC_FACTION
+    tmp = tempfile.mkdtemp()
+    try:
+        app, _, bm, rpg = _blank_map(tmp)
+        skarn = next(i for i, pt in enumerate(bm.placed_agents) if pt.name == "Skarn")   # (9, 9)
+        bm.set_agent_on_deck(skarn, True)
+        rows, cols = int(bm.grid_rows), int(bm.grid_cols)
+        for r in range(rows):
+            if r != 5:
+                bm.set_terrain_type(rpg.Cell(6, r), rpg.TerrainType.Wall)
+        door = bm.add_door(cells=[rpg.Cell(6, 5)], open=False)
+        # The east room's carved metadata, door cell included, as dungeon_from_png writes it.
+        east = [[c, r] for c in range(7, cols) for r in range(rows)] + [[6, 5]]
+        app._terrain_rooms = [{"cells": east}]
+        bm.set_explored_cells([])
+        bm.reveal_fog_for_faction(PC_FACTION)
+        assert bm.is_explored(rpg.Cell(6, 5)), "the test needs the shut door seen"
+        assert not any(bm.is_explored(rpg.Cell(c, r)) for c in range(7, cols) for r in range(rows))
+        app._deploy_fog_revealed_enemies()
+        assert bm.is_agent_on_deck(skarn), "a shut door seen from outside woke the room behind it"
+
+        bm.open_door(door)
+        bm.reveal_fog_for_faction(PC_FACTION)
+        app._deploy_fog_revealed_enemies()
+        assert not bm.is_agent_on_deck(skarn), "an opened door did not wake the room"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("✅ test_carved_room_door_cell_does_not_wake_it")
+
+
 def test_another_table_keeps_the_code_and_the_phones():
     """JOIN_CODE_PLAN D1/D2/D5: opening a campaign's table adopts its seats in place. The
     join code and every credential survive; a connected player is moved onto the
@@ -953,4 +989,5 @@ if __name__ == "__main__":
     test_room_cells_stop_at_the_room()
     test_reveal_and_fog_a_room()
     test_reserves_wake_by_drawn_room()
+    test_carved_room_door_cell_does_not_wake_it()
     print("\n✅ All hardening tests passed!")

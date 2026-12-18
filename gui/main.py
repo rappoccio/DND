@@ -7836,10 +7836,13 @@ class App:
         room_seen: dict[int, bool] = {}   # memoize each room's explored test
 
         def _room_revealed(ri: int) -> bool:
+            # The carver saves each door cell as floor of the room on one side of it, so a
+            # shut door seen from the other side would wake that room: door cells don't count,
+            # as in the drawn-map flood below. An opened door lets sight onto the floor itself.
             if ri not in room_seen:
                 room_seen[ri] = any(
-                    bm.is_explored(Cell(int(c[0]), int(c[1])))
-                    for c in rooms[ri].get("cells", []))
+                    bm.is_explored(cell) and bm.door_at(cell) < 0
+                    for cell in (Cell(int(c[0]), int(c[1])) for c in rooms[ri].get("cells", [])))
             return room_seen[ri]
 
         # Maps with no carved room metadata (drawn maps: Ravenloft's edge walls and edge
