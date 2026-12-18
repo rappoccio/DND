@@ -590,6 +590,7 @@ test_scripts = [
     "test_eldritch_hex.py",
     "test_create_thrall.py",
     "test_hurl_through_hell.py",
+    "test_npc_warlock_blade.py",      # WARLOCK_BLADE_NPC_HANDOFF.md B5: automated Blade features
     "test_weapon_mastery_roundtrip.py",
 
     # Power Word Kill / Stun HP gates + Mass Heal / Power Word Fortify HP pool

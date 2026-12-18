@@ -3681,7 +3681,7 @@ class App:
             return
         # Fey Wanderer Summon Fey (Ranger R3): a Python-side cast that spends the whole turn.
         fresh, self._npc_fresh_turn = self._npc_fresh_turn, False
-        if fresh and self._auto_summon_fey(idx) >= 0:
+        if fresh and (self._auto_summon_fey(idx) >= 0 or self._auto_summon_aberration(idx) >= 0):
             self._mark_fog_dirty()
             self._flush_combat_log()
             self._advance_turn()
@@ -6737,6 +6737,9 @@ class App:
 
     def _auto_summon_fey(self, idx: int) -> int:
         return app_summons.auto_summon_fey(self, idx)
+
+    def _auto_summon_aberration(self, idx: int) -> int:
+        return app_summons.auto_summon_aberration(self, idx)
 
     def _my_duplicates(self, idx: int) -> list:
         return app_summons.my_duplicates(self, idx)

@@ -225,6 +225,47 @@ def test_goo13_is_not_asked():
     print("✅ test_goo13_is_not_asked passed")
 
 
+def test_automated_create_thrall():
+    """B5 P4: the automated GOO 14 casts Summon Aberration as Create Thrall: a pact slot, no
+    Concentration (Hex keeps it), the Slaad beside the Hexed creature, automated, next in order."""
+    from test_combat_panel import _idx
+    app = _app()
+    wl = _goo(app, "Aria", 14)
+    skarn = _idx(app, "Skarn")
+    s = app.combat.get_agent_stats(app.bm, wl)
+    s.hunters_mark_target = skarn
+    app.combat.set_agent_stats(app.bm, wl, s)
+    c = app.combat.get_agent_conditions(app.bm, wl)
+    c.concentrating, c.concentrating_on = True, "Hex"
+    app.combat.set_agent_conditions(app.bm, wl, c)
+    psl = s.pact_slot_level()
+    slots0 = s.spell_slots_remaining[psl - 1]
+    n = len(app.bm.placed_agents)
+    new = app._auto_summon_aberration(wl)
+    assert new == n
+    pt = app.bm.placed_agents[new]
+    assert pt.name == "Aberrant Spirit (Slaad)" and pt.summon_spell == "Summon Aberration"
+    assert pt.summon_rounds_left == 10, "1 minute"
+    assert app.combat.get_agent_stats(app.bm, new).temp_hp == 14 + 4, "Warlock level + CHA mod"
+    assert app.combat.get_agent_conditions(app.bm, wl).concentrating_on == "Hex", "Hex keeps it"
+    assert app.combat.get_agent_stats(app.bm, wl).spell_slots_remaining[psl - 1] == slots0 - 1
+    assert app.bm.is_agent_npc_automated(new)
+    so, ao = app.bm.placed_agents[skarn].origin, pt.origin
+    assert max(abs(so.col - ao.col), abs(so.row - ao.row)) == 1, "beside the Hexed creature"
+    order = [e.agent_idx for e in app.initiative_order]
+    assert order.index(new) == order.index(wl) + 1
+    assert app._auto_summon_aberration(wl) == -1, "one Aberration at a time"
+    app.bm.set_agent_removed_from_play(new, True)
+    s = app.combat.get_agent_stats(app.bm, wl)
+    slots = list(s.spell_slots_remaining); slots[psl - 1] = 0
+    s.spell_slots_remaining = slots
+    app.combat.set_agent_stats(app.bm, wl, s)
+    assert app._auto_summon_aberration(wl) == -1, "no pact slot left"
+    lvl13 = _goo(app, "Brannor", 13)
+    assert app._auto_summon_aberration(lvl13) == -1, "Create Thrall is GOO 14"
+    print("✅ test_automated_create_thrall passed")
+
+
 if __name__ == "__main__":
     test_rider_once_per_turn_on_the_hexed_target()
     test_rider_only_on_the_hexed_target()
@@ -233,4 +274,5 @@ if __name__ == "__main__":
     test_goo14_casts_without_concentration()
     test_goo14_may_keep_concentration()
     test_goo13_is_not_asked()
+    test_automated_create_thrall()
     print("\n✅ All Create Thrall tests passed!")

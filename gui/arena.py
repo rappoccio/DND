@@ -917,8 +917,9 @@ class _Fight:
         eng.tick_light_effects_for_turn(bm, idx)
         if bm.is_agent_on_deck(idx):
             return True
-        # Fey Wanderer Summon Fey (Ranger R3): a Python-side cast that is the whole turn.
-        if self.app._auto_summon_fey(idx) >= 0:
+        # Fey Wanderer Summon Fey (Ranger R3) / GOO Create Thrall (B5 P4): a Python-side cast that
+        # is the whole turn.
+        if self.app._auto_summon_fey(idx) >= 0 or self.app._auto_summon_aberration(idx) >= 0:
             self._flush()
             self._adopt_spawned(idx)
             return True

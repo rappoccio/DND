@@ -325,6 +325,43 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         }
     }
 
+    // B5 P1: Eldritch Smite on a pact-weapon hit while the Bonus Action is free, when the hit is a
+    // critical, when the smite's average ((slot + 1) × 4.5 Force) would drop the target, or when more
+    // than one pact slot is left (the last one is kept for the turn script's spell).
+    if (bm.getAgentConditions(idx).eldritch_smite_available && r.hit && aliveInPlay(bm, t) &&
+        hasBonusAction(bm, idx)) {
+        const Agent::Stats s = bm.getAgentStats(idx);
+        const int psl = s.pact_slot_level();
+        const int left = psl >= 1 ? s.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] : 0;
+        const Agent::Stats ts = bm.getAgentStats(t);
+        const float mult = ts.magic_damage_multipliers[MagicDamage_t::Force];
+        const bool drops = mult > 0.0f &&
+            static_cast<float>(psl + 1) * 4.5f * mult >= static_cast<float>(ts.hp_cur + ts.temp_hp);
+        const bool crit = r.critical && !r.crit_canceled;
+        if (left > 0 && (crit || drops || left > 1) && applyEldritchSmiteEffect(bm, idx, t, psl, r) >= 0)
+            last_attack_result_ = r;
+    }
+
+    // B5 P3: Hurl Through Hell, after any smite on the same hit, with the free use only (never a Pact
+    // slot to restore it), at a target that still has 25+ HP, passes the CHA save at most 60% of the
+    // time, and is the enemy with the most current HP (the engine's stand-in for "most dangerous").
+    if (bm.getAgentConditions(idx).hurl_through_hell_available && r.hit && aliveInPlay(bm, t) &&
+        resourceLeftR(bm.getAgentStats(idx), "Hurl Through Hell") > 0 && canHurlThroughHell(bm, idx, t)) {
+        const int thp = bm.getAgentStats(t).hp_cur;
+        bool biggest = thp >= 25;
+        for (int j = 0; biggest && j < static_cast<int>(bm.placedAgents().size()); ++j)
+            if (j != idx && j != t && !areAllies(bm, idx, j) && aliveInPlay(bm, j) &&
+                bm.getAgentStats(j).hp_cur > thp)
+                biggest = false;
+        if (biggest) {
+            Spell probe{};
+            probe.save_ability  = SaveCha;
+            probe.fixed_save_dc = rules::spellSaveDcFromAbility(bm.getAgentStats(idx), SaveCha);
+            if (npcSaveChance(bm, idx, t, probe) <= 0.60 && applyHurlThroughHell(bm, idx, t, r) != -1)
+                last_attack_result_ = r;
+        }
+    }
+
     // Whatever this swing offered and the rules above passed over lapses with it.
     Agent::Conditions c = bm.getAgentConditions(idx);
     c.maneuver_available           = false;
@@ -332,6 +369,8 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
     c.brutal_strike_available      = false;
     c.psionic_strike_available     = false;
     c.divine_smite_available       = false;
+    c.eldritch_smite_available     = false;
+    c.hurl_through_hell_available  = false;
     c.stunning_strike_available    = false;
     c.hand_of_harm_available       = false;
     c.open_hand_rider_available    = false;
@@ -1094,6 +1133,39 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
                 (void)spendBonusAction(bm, idx);
                 recordNpcAnnounce(idx, heal, std::format("{} sends Healing Light to {}!", agentName(bm, idx),
                                                          agentName(bm, heal)));
+                return;
+            }
+        }
+    }
+
+    // B5 P2: Great Old One, Clairvoyant Combatant, with the free use only (never a Pact slot) and only
+    // while the warlock holds no live bond. The target: the creature it last attacked, else the nearest
+    // attackable enemy, within 60 ft in sight; skipped when that creature passes the WIS save 75%+ of
+    // the time.
+    if (s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == GreatOldOnePath &&
+        s.classLevel(CharacterClass::Warlock) >= 6 && resourceLeftR(s, "Clairvoyant Combatant") > 0) {
+        bool bonded = false;
+        for (const auto& ac : activeAgentConditions())
+            if (ac.condition_name == "ClairvoyantCombatant" && ac.caster_idx == idx && aliveInPlay(bm, ac.agent_idx))
+                bonded = true;
+        const auto inReach = [&](int j) {
+            return j >= 0 && j < n && j != idx && npcAttackable(bm, idx, j) && cells(j) * 5 <= 60 && sees(j);
+        };
+        int tgt = -1;
+        const Attack last = rx_.attack().action;
+        if (last.attacker_idx == idx && inReach(last.target_idx)) tgt = last.target_idx;
+        if (tgt < 0) {
+            int bestD = std::numeric_limits<int>::max();
+            for (int j = 0; j < n; ++j)
+                if (inReach(j) && cells(j) < bestD) { bestD = cells(j); tgt = j; }
+        }
+        if (!bonded && tgt >= 0) {
+            Spell probe{};
+            probe.save_ability  = SaveWis;
+            probe.fixed_save_dc = rules::spellSaveDcFromAbility(s, SaveCha);
+            if (npcSaveChance(bm, idx, tgt, probe) < 0.75 && activateClairvoyantCombatant(bm, idx, tgt)) {
+                recordNpcAnnounce(idx, tgt, std::format("{} reaches into {}'s mind (Clairvoyant Combatant)!",
+                                                        agentName(bm, idx), agentName(bm, tgt)));
                 return;
             }
         }

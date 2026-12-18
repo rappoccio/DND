@@ -528,6 +528,82 @@ def auto_summon_fey(app, idx: int) -> int:
     app._combat_log_add(f"{me.name} casts Summon Fey ({how}) — a {block.get('name')} appears!")
     return new_idx
 
+def auto_summon_aberration(app, idx: int) -> int:
+    """The automated Great Old One warlock's Create Thrall (B5 P4). Like auto_summon_fey, the
+    arena and the GUI's automated driver call it at the top of the turn, and a cast is the turn.
+
+    Casts when the warlock is a Great Old One of level 14+, has Summon Aberration, has no
+    Aberration of its own out, a living enemy is on the board, and a pact slot is left. It
+    always skips Concentration (Create Thrall: 1 minute plus the Temporary HP), so Hex keeps
+    the warlock's Concentration, and it pays with a pact slot (upcast to the pact slot level).
+    The Slaad spirit lands in the free, visible cell in range nearest the Hexed creature, else
+    the nearest enemy. Returns the new index, or -1."""
+    agents = app.bm.placed_agents
+    if not (0 <= idx < len(agents)):
+        return -1
+    st = app.combat.get_agent_stats(app.bm, idx)
+    if (st.warlock_subclass != rpg.WarlockSubclass.GreatOldOne
+            or st.class_level(rpg.CharacterClass.Warlock) < 14):
+        return -1
+    spells = app.combat.get_agent_spells(app.bm, idx)
+    si = next((i for i, sp in enumerate(spells) if sp.name == "Summon Aberration"), -1)
+    block = SUMMON_SPELL_TO_SPIRIT.get("Summon Aberration", {}).get("Slaad")
+    if si < 0 or block is None:
+        return -1
+    if any(pt.summoner_idx == idx and not pt.removed_from_play
+           and pt.summon_spell == "Summon Aberration" for pt in agents):
+        return -1
+    psl = st.pact_slot_level()
+    slots = list(st.spell_slots_remaining)
+    if psl < 3 or psl > len(slots) or slots[psl - 1] <= 0:
+        return -1
+    me = agents[idx]
+    foes = [(i, pt) for i, pt in enumerate(agents)
+            if i != idx and (pt.faction != me.faction or me.faction == 0)
+            and not pt.removed_from_play
+            and not app.bm.is_agent_on_deck(i) and not pt.conditions.dead and pt.stats.hp_cur > 0]
+    if not foes:
+        return -1
+    hexed = [pt for i, pt in foes if i == st.hunters_mark_target]
+    anchors = hexed or [pt for _, pt in foes]
+    size = app._size_category_to_grid_size(block.get("size", "Medium"))
+    sp = spells[si]
+    rng = max(1, int(sp.range // 5))
+    best, best_d = None, None
+    for r in range(me.origin.row - rng, me.origin.row + rng + 1):
+        for c in range(me.origin.col - rng, me.origin.col + rng + 1):
+            if math.hypot(c - me.origin.col, r - me.origin.row) * 5.0 > sp.range + 1e-6:
+                continue
+            cell = rpg.Cell(c, r)
+            if not app._can_place(cell, size):
+                continue
+            if not app.bm.has_line_of_sight(me.origin, me.size, cell, size):
+                continue
+            d = min(max(abs(c - f.origin.col), abs(r - f.origin.row)) for f in anchors)
+            if best_d is None or d < best_d:
+                best, best_d = cell, d
+    if best is None:
+        return -1
+    new_idx = app._spawn_summon(idx, sp, block.get("name", "Aberrant Spirit"), block, psl,
+                                 best, no_conc=True)
+    if new_idx < 0:
+        return -1
+    app.bm.set_agent_npc_automated(new_idx, True)
+    app.combat.spend_spell_slot(app.bm, idx, psl)
+    if app.combat_active and app.initiative_order:
+        pos = next((p for p, e in enumerate(app.initiative_order) if e.agent_idx == idx), -1)
+        if pos >= 0:
+            base = app.initiative_order[pos]
+            entry = rpg.InitiativeEntry()
+            entry.agent_idx, entry.d20 = new_idx, base.d20
+            entry.modifier, entry.total = base.modifier, base.total
+            app.initiative_order.insert(pos + 1, entry)
+    app.sprites.clear()
+    app._combat_log_add(f"{me.name} casts Summon Aberration (Create Thrall, level {psl} pact slot)"
+                        f" — a {block.get('name')} appears!")
+    return new_idx
+
+
 def my_duplicates(app, idx: int) -> list:
     """Indices of `idx`'s live Invoke Duplicity illusions (tombstoned ones skipped)."""
     return [i for i, pt in enumerate(app.bm.placed_agents)
