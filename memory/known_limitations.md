@@ -1533,3 +1533,21 @@ Deferred at Step 0 (MORE_SPECIES_PLAN.md D14); each is flavour, or table-side:
 - **Hex** (Hexblood): the Disadvantage on one ability's checks is not modelled; the +1d6
   Necrotic rider is.
 - **Light, Disguise Self, Druidcraft** cast, log and spend the use, nothing more.
+
+## Monster data
+
+### Monsters have no habitat, so groups ignore environment [TODO] (2026-12-21, 6b.2)
+`DND2024_MonsterStats.json` has no habitat or environment field, and the SRD 5.2 PDF gives none.
+So `tools/mob_groups.py` can put water creatures on a land map: an example fight had a Giant
+Shark leading a Hunter Shark and a Killer Whale on a dry map, and an Aboleth showed up among
+land minions. 33 monsters swim faster than they walk (Aboleth, sharks, Kraken, Dragon Turtle,
+Merfolk, Merrow, …).
+- **Plan (user, 2026-12-21):** the user supplies habitats from the 2024 Monster Manual by
+  filling the `habitat` column of `tools/monster_habitats.csv`. That's a template with one row
+  per monster (name, source, type, CR). Use the MM terms, separated by semicolons: Arctic,
+  Coastal, Desert, Forest, Grassland, Hill, Mountain, Swamp, Underdark, Underwater, Urban,
+  Planar (optionally with the plane named), Any.
+- **Then:** merge into `meta.habitat`, report names that don't match and blanks, add a
+  `habitats=` filter to `mob_groups.build_group`, and keep Underwater-only creatures out unless
+  the caller asks for water. Recorded as a dated K7 amendment in `NPC_LEARNING_PLAN.md`.
+- Fallback if that stalls: Claude drafts the habitats for the user's review.
