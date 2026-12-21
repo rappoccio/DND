@@ -1,0 +1,16 @@
+{
+  "regions": [
+    {
+      "type": "Wall",
+      "x": 861,
+      "y": 152,
+      "width": 152,
+      "height": 152,
+      "multiplier": 0.0
+    }
+  ],
+  "walls_enabled": false,
+  "doors": [],
+  "ladders": [],
+  "explored": []
+}
