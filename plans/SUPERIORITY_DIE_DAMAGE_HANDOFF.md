@@ -3,6 +3,11 @@
 Found during BT1 (`plans/WARLOCK_BLADE_CRIT_AND_TABLE_HANDOFF.md`, the crit-riders audit). Written
 2026-12-21 at `0242bbc`.
 
+**DONE 2026-12-21, committed `22cfea5` (353/0, golden unchanged).** All six on-hit maneuvers add the
+die per D1–D4. The die takes the attack's first damage type, read from the `AttackResult` (no weapon
+index needed). A target the die drops goes Unconscious and gets no save or effect. Tests are in
+`tests/test_fighter.py`. Still open: Pushing's size limit (below), and a GUI live check.
+
 ## The bug
 
 In the 2024 rules, each of these Battle Master maneuvers adds the expended Superiority Die to the

@@ -145,8 +145,9 @@ open.
   Create Thrall, Hunter's Mark / Hex, Bestial Fury, Colossus Slayer, both Dreadful Strikes, Divine
   Strike, Divine Fury, Frenzy, Giant Ancestry, Surprise Attack, Feinting Attack, Quick Toss, Riposte and
   Arcane Shot now double on a crit. Left undoubled on purpose: Superior Hunter's Prey, Bursting's
-  splash, Grasping. New suite `tests/test_crit_riders.py` (353/0), golden unchanged. Open: Trip,
-  Menacing and Pushing Attack never add their superiority die to the damage.
+  splash, Grasping. New suite `tests/test_crit_riders.py` (353/0), golden unchanged. The gap it
+  found (on-hit maneuvers never added their superiority die to damage) was fixed for all six in
+  `22cfea5` (`plans/SUPERIORITY_DIE_DAMAGE_HANDOFF.md`).
 - **BT2:** Lifedrinker to SRD 5.2 (D8): engine, GUI offer, NPC policy, tests.
   Handoff: `plans/WARLOCK_BLADE_BT2_LIFEDRINKER_HANDOFF.md`. It opens with a Step 0 question about
   auto-crits wiping the in-attack riders.
