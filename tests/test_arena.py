@@ -94,6 +94,70 @@ def test_scenario_placement_and_budget():
     print("✅ test_scenario_placement_and_budget passed")
 
 
+def test_scenario_mobs_are_a_ranked_group():
+    """6b.2: the mobs are one mob_groups group, recorded in the meta (mob_mix kept, empty),
+    and placed in formation: the front rank stands nearer the party than the back rank."""
+    ar = arena.arena()
+    checked = 0
+    for sc in _scenarios(12, start=200):
+        g = sc.meta["group"]
+        assert sc.meta["mob_mix"] == "" and g["group_mode"] in ("melee-heavy", "mixed"), g
+        mobs = [a for a in sc.agents if a["faction"] == arena.NPC_FACTION]
+        assert len(mobs) == len(sc.meta["mobs"]) == len(sc.meta["mob_role"])
+        assert all("formation_rank" in a for a in mobs)
+        bosses = [a for a in mobs if a.get("is_boss")]
+        assert len(bosses) == (0 if g["group_pack"] else 1), (g, [a["name"] for a in mobs])
+        bm, _ = ar.load_board(sc.map, sc.terrain, 0)
+        region = set(arena._largest_region(bm))
+        # Walk distance from the nearest PC, by rank.
+        dist = {}
+        for p in sc.agents:
+            if p["faction"] != arena.PC_FACTION:
+                continue
+            for c, d in arena._bfs_dist(bm, (p["col"], p["row"]), region).items():
+                dist[c] = min(d, dist.get(c, d))
+        by_rank = {}
+        for a in mobs:
+            by_rank.setdefault(a["formation_rank"], []).append(dist[(a["col"], a["row"])])
+        if 0 in by_rank and 2 in by_rank:
+            mean = {r: sum(v) / len(v) for r, v in by_rank.items()}
+            assert mean[0] <= mean[2], (sc.meta["mobs"], by_rank)
+            checked += 1
+    assert checked >= 6, checked
+    print("✅ test_scenario_mobs_are_a_ranked_group passed")
+
+
+def test_band_draw_is_recorded_and_seeded():
+    """6b.1 (K3–K5): a generated PC with a castable band spell draws between it and its default;
+    the decision row keeps the options and probabilities (they sum to 1, the pick is one of them),
+    NPC rows never carry one, and the same scenario and seed draw the same way."""
+    ar = arena.arena()
+    found = 0
+    for s in range(1, 40):
+        sc = arena.scenario_for_split(5, s, "train")
+        if sc.meta["party_source"] != arena.GENERATED:
+            continue
+        out = ar.run_episode(sc, s, record=True)
+        rows = [d for d in ar.last_record["decisions"] if d.get("band_options") is not None]
+        if not rows:
+            continue
+        pcs = {i for i, a in enumerate(sc.agents) if a["faction"] == arena.PC_FACTION}
+        for d in rows:
+            assert d["actor"] in pcs, d
+            assert len(d["band_options"]) == len(d["band_probs"]) >= 2, d
+            assert abs(sum(d["band_probs"]) - 1) < 1e-4, d
+            assert 0 <= d["band_pick"] < len(d["band_options"]), d
+            assert 0 <= d["band_default"] < len(d["band_options"]), d
+        again = ar.run_episode(sc, s, record=True)
+        assert _stable(again) == _stable(out)
+        assert [d for d in ar.last_record["decisions"] if d.get("band_options") is not None] == rows
+        found += 1
+        if found >= 2:
+            break
+    assert found >= 2, "no generated party made a band draw"
+    print("✅ test_band_draw_is_recorded_and_seeded passed")
+
+
 # ── Reactions ────────────────────────────────────────────────────────────────
 def _opt(kind, feature=""):
     return SimpleNamespace(kind=kind, feature=feature)
@@ -323,6 +387,8 @@ if __name__ == "__main__":
     test_scenario_is_a_function_of_its_seed()
     test_split_is_by_content_hash()
     test_scenario_placement_and_budget()
+    test_scenario_mobs_are_a_ranked_group()
+    test_band_draw_is_recorded_and_seeded()
     test_auto_reaction_takes_what_is_offered()
     test_episodes_run_to_a_result()
     test_same_scenario_and_seed_same_outcome()

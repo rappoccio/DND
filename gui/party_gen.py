@@ -27,7 +27,10 @@ species=)`` folds in what the loader takes as already applied (Speed, Dwarven To
 Fairy fly Speed); the loader re-derives the rest.
 
 Signature spells go on the record as ``signature_spells`` (names, including ones a subclass
-or a class feature grants, such as Radiance of the Dawn); they are prepared first. The
+or a class feature grants); they are prepared first. Since 6b.1 (K2) a subclass's signature
+spells are a band map ``{class level: names}``: every band reached is prepared, highest band
+first, and the current band goes on the record as ``band_spells`` (a Warlock's from 11 is the
+Mystic Arcanum it was granted), which the arena's PC policy favours (``arena.band_draw``). The
 subclass's Turn script (``pc_templates.json`` ``scripts``, Step 5c C2) goes on the record as
 ``pc_script``; the arena's automated PCs play it (``arena.script_policy``, C8).
 
@@ -280,6 +283,27 @@ ARCANUM_LEVELS = {6: 11, 7: 13, 8: 15, 9: 17}
 WARLOCK_CLASS_ORDINAL = 12          # rpg.CharacterClass.Warlock (this module imports no engine)
 
 
+def current_band(bands: dict, level: int) -> tuple[int, list]:
+    """(band level, names) of the highest band at or below ``level`` that lists anything;
+    (0, []) below the first band. A band map is ``{class level: names}`` (6b.1, K2)."""
+    reached = [int(k) for k, v in bands.items() if v and int(k) <= level]
+    if not reached:
+        return 0, []
+    top = max(reached)
+    return top, list(bands[str(top)])
+
+
+def signature_bands(sigs: dict, level: int) -> tuple[list, tuple[int, list]]:
+    """A subclass's signature spells at ``level`` (6b.1, K2): its flat cantrips, then every band
+    reached, highest band first so the current band is always prepared; and the current band."""
+    bands = sigs.get("spells") or {}
+    reached = sorted((int(k) for k, v in bands.items() if v and int(k) <= level), reverse=True)
+    names = list(sigs.get("cantrips", []))
+    for k in reached:
+        names += [n for n in bands[str(k)] if n not in names]
+    return names, current_band(bands, level)
+
+
 def blade_picks(sub_key: str, level: int) -> tuple[list, dict, list]:
     """The Blade row of a Warlock subclass at class ``level``: every band at or below it, split
     into (spells of level 0–5, the Mystic Arcanum as ``{spell level: [name]}``, features)."""
@@ -384,11 +408,13 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
     if sc.get("third_caster"):
         caster, kit = "third", t["third_caster"]
     top = max_spell_level(caster, level)
-    sig_spells = list((sc.get("signatures") or {}).get("spells", []))
-    sig_features = list((sc.get("signatures") or {}).get("features", []))
+    sigs = sc.get("signatures") or {}
+    sig_spells, band = signature_bands(sigs, level)
+    sig_features = list(sigs.get("features", []))
     blade_arcanum = None
     if blade:
         sig_spells, blade_arcanum, sig_features = blade_picks(sub_key, level)
+        band = current_band((subclasses()[sub_key].get("blade") or {}).get("bands") or {}, level)
     spell_names: list[str] = []
     if caster:
         n_cantrips = _threshold(kit.get("cantrips", {}), level)
@@ -449,11 +475,20 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
         grants = arcanum_grants(sub_key, level, rng, blade_arcanum)
         if grants:
             stats["granted_spells"] = grants
+            # From 11 the current band is the Mystic Arcanum granted at the highest unlock reached.
+            top_grant = max(grants, key=lambda g: g["unlock_level"])
+            if top_grant["unlock_level"] >= band[0]:
+                band = (top_grant["unlock_level"], [top_grant["name"]])
     # Signature spells that are on the sheet, or granted by a subclass / class feature.
     granted = set(spell_names)
     rec["signature_spells"] = [n for n in sig_spells
                                if n in granted or n not in data().spells]
     rec["signature_features"] = sig_features
+    # 6b.1 (K2/K3): the current band's spells, which the arena's PC policy favours.
+    # Only what the PC can cast: a band can list spells a level above its slots (band 1 is
+    # 1st–2nd level), or more than it prepares (a level-1 Warlock knows 2 of 3).
+    castable = set(spell_names) | {g["name"] for g in stats.get("granted_spells", [])}
+    rec["band_spells"] = [n for n in band[1] if n in castable and data().spells[n]["level"] > 0]
     script_key = f"{sub_key}.{BLADE}" if blade else sub_key
     rec["pc_script"] = copy.deepcopy(data().t.get("scripts", {}).get(script_key, []))
     rec["pc_build"] = {"subclass": sub_key, "role": role}

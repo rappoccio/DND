@@ -41,8 +41,15 @@ def test_role_table_and_catalog_names_resolve():
                                    "Paladin": "PaladinOath", "Bard": "BardCollege"}
                              .get(cls, f"{cls}Subclass")).__members__
         assert sc["enum"] in enum_names, key
-        for name in (sc.get("signatures") or {}).get("spells", []):
-            assert name in cat or name in _features(), f"{key}: signature {name!r} unknown"
+        sigs = sc.get("signatures") or {}
+        bands = sigs.get("spells", {})
+        assert isinstance(bands, dict), f"{key}: signatures.spells is a band map (6b.1, K2)"
+        for name in sigs.get("cantrips", []):
+            assert cat.get(name, {}).get("level") == 0, f"{key}: cantrip {name!r}"
+        for band, names in bands.items():
+            for name in names:
+                assert name in cat, f"{key}: band {band} spell {name!r} unknown"
+                assert cat[name]["level"] > 0, f"{key}: band {band} {name!r} is a cantrip"
     for (key, role) in G.builds():
         b = G.resolved_build(key, role)
         assert f"{key.split('.')[0]}.{role}" in t["builds"]
@@ -133,13 +140,40 @@ def test_every_build_loads_at_each_tier():
 
 def test_signatures_are_prepared_first():
     light = G.build_pc("Cleric.LightDomain", "MT", 5)
-    assert light["signature_spells"][:2] == ["Radiance of the Dawn", "Fireball"]
+    # 6b.1 (K2): every band reached, highest first; the current band is band_spells.
+    assert light["signature_spells"][:4] == ["Fireball", "Spirit Guardians", "Guiding Bolt",
+                                             "Scorching Ray"], light["signature_spells"]
+    assert light["band_spells"] == ["Fireball", "Spirit Guardians"]
+    assert "Radiance of the Dawn" in light["signature_features"]
     assert "Fireball" in light["spell_indices"]
     low = G.build_pc("Cleric.LightDomain", "MT", 3)          # Fireball needs 3rd-level slots
     assert "Fireball" not in low["spell_indices"] and "Fireball" not in low["signature_spells"]
     abj = G.build_pc("Wizard.Abjurer", "DEF", 1)
     assert "Blade Ward" in abj["spell_indices"] and "Shield" in abj["spell_indices"]
     print("✅ test_signatures_are_prepared_first passed")
+
+
+def test_band_spells_are_the_current_band_and_prepared():
+    """6b.1 (K2): band_spells is the highest band reached, and every one of them is castable
+    (prepared, or a Warlock's granted Mystic Arcanum from 11)."""
+    evo = G.build_pc("Wizard.Evoker", "MT", 17)
+    assert evo["band_spells"] == ["Meteor Swarm", "Power Word Kill"]
+    assert G.build_pc("Wizard.Evoker", "MT", 16)["band_spells"] == ["Incendiary Cloud", "Sunburst"]
+    assert G.build_pc("Wizard.Abjurer", "DEF", 5)["band_spells"] == ["Hypnotic Pattern", "Counterspell"]
+    assert G.build_pc("Cleric.LifeDomain", "SUP", 16)["band_spells"] == ["Power Word Fortify"]
+    ek = G.build_pc("Fighter.EldritchKnight", "DEF", 2)
+    assert ek["band_spells"] == []
+    fiend = G.build_pc("Warlock.Fiend", "MT", 13)
+    granted = {g["unlock_level"]: g["name"] for g in fiend["stats"]["granted_spells"]}
+    assert fiend["band_spells"] == [granted[13]] and granted[13] in ("Forcecage", "Power Word Pain")
+    assert G.build_pc("Warlock.Fiend", "MT", 9)["band_spells"] == ["Hold Monster"]
+    for key, role in G.builds():
+        for lv in (1, 5, 9, 13, 17, 20):
+            r = G.build_pc(key, role, lv)
+            have = set(r["spell_indices"]) | {g["name"] for g in r["stats"].get("granted_spells", [])}
+            missing = [n for n in r["band_spells"] if n not in have]
+            assert not missing, (key, role, lv, missing)
+    print("✅ test_band_spells_are_the_current_band_and_prepared passed")
 
 
 # ── Parties ──────────────────────────────────────────────────────────────────
@@ -537,6 +571,7 @@ if __name__ == "__main__":
         test_ability_scores_hp_and_asis()
         test_every_build_loads_at_each_tier()
         test_signatures_are_prepared_first()
+        test_band_spells_are_the_current_band_and_prepared()
         test_party_is_a_function_of_the_seed()
         test_composition_proportions()
         test_arena_draws_generated_parties_eighty_percent()

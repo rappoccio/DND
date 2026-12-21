@@ -13,7 +13,8 @@ read back as one pyarrow dataset per table. Every row carries ``encounter_id`` =
   creatures    the roster: name, side, class / level or CR, archetype, role, start cell, max HP
   turns, segments, rolls, modifiers, replacements, damage, effects
                the C++ recorder's tables (5d.1), keyed by (encounter_id, turn / segment / roll)
-  decisions    one row per automated turn: level, archetype, rung, strategy, the macro taken
+  decisions    one row per automated turn: level, archetype, rung, strategy, the macro taken,
+               and a generated PC's band draw (6b.1, K5: options, probabilities, the pick)
   features     one row per policy call of a recorded ``l4-macro`` arm (5d.5, E6/E18): the
                model's input (``ml.features``, flattened), the candidates' legality and targets,
                and Level 4's label (the candidate index; -1 = Defer). Keyed by (encounter_id,
@@ -37,8 +38,10 @@ import pyarrow as pa
 import pyarrow.dataset as pads
 import pyarrow.parquet as pq
 
-RECORD_VERSION = 3         # 2 (5d.3): encounters gains source, dungeon, run, resumed
+RECORD_VERSION = 4         # 2 (5d.3): encounters gains source, dungeon, run, resumed
                            # 3 (5d.5): the features table
+                           # 4 (6b.1, K5): decisions gains band_options / band_probs /
+                           #   band_pick / band_default, a generated PC's band draw
 _GUI_DIR = os.path.dirname(os.path.abspath(__file__))
 _REPO = os.path.dirname(_GUI_DIR)
 EXPERIMENTS = os.path.join(_REPO, "experiments")
@@ -93,7 +96,12 @@ SCHEMAS: dict[str, pa.Schema] = {
         ("encounter_id", STR), ("turn", I32), ("actor", I32), ("level", I32),
         ("archetype", STR), ("rung", STR), ("strategy", STR), ("macro_kind", STR),
         ("macro_target", I32), ("macro_cell", CELL), ("macro_spell", I32),
-        ("macro_feature", I32), ("macro_text", STR), ("buffs", pa.list_(STR))]),
+        ("macro_feature", I32), ("macro_text", STR), ("buffs", pa.list_(STR)),
+        # 6b.1 (K5): a generated PC's band draw, null when it made none. The options in order
+        # (the default first unless it is itself a band option), each one's probability, the
+        # option drawn and the default's index; a band option reads "Kind: Spell".
+        ("band_options", pa.list_(STR)), ("band_probs", pa.list_(F32)), ("band_pick", I32),
+        ("band_default", I32)]),
     "features": pa.schema([
         ("encounter_id", STR), ("turn", I32), ("call", I32), ("actor", I32),
         ("archetype", I32), ("label", I32), ("want_kind", STR),
@@ -233,6 +241,7 @@ def decision_row(turn: int, idx: int, d) -> dict | None:
            "rung": d.rung.name, "strategy": d.strategy.name, "macro_kind": None,
            "macro_target": None, "macro_cell": None, "macro_spell": None,
            "macro_feature": None, "macro_text": None,
+           "band_options": None, "band_probs": None, "band_pick": None, "band_default": None,
            "buffs": [str(b.name) for b in (getattr(d, "buffs", []) or [])]}
     if getattr(d, "has_macro", False):
         m = d.macro

@@ -102,6 +102,40 @@ def test_groups_unset_is_every_room():
         assert all(r["requested"] for r in results), groups
 
 
+def test_dungeon_mob_groups_option():
+    """6b.2: mob_groups=True fills each room with a themed mob_groups group whose budget
+    ramps along the walk order; only the finale keeps an is_boss creature."""
+    app = App(MAP_PATH, seed=12345)
+    bestiary = eg.Bestiary(data_dir=GUI_DIR)
+    for seed in range(3):
+        rooms, results, _ = eg.build_dungeon(
+            app.bm, rpg, {"rooms": _ROOMS}, bestiary, cr=5,
+            difficulty_start="Easy", difficulty_end="Hard", min_room=1, boss=True,
+            entrance=None, automation_level=4, rng=random.Random(seed), place=False,
+            mob_groups=True, party_size=4)
+        budgets = [r["weights"]["budget"] for r in results]
+        assert budgets == sorted(budgets) and budgets[0] == 4 * 500 and budgets[-1] == 4 * 1100
+        for r in results:
+            assert r["category"] == "group" and r["agents"], r
+            g = r["detail"][0]
+            assert g["group_type"] and g["spent"] <= r["weights"]["budget"], g
+            names = [a["name"] for a in r["agents"]]
+            if g["boss"] and r["is_boss"]:
+                assert [a["name"] for a in r["agents"] if a.get("is_boss")] == [g["boss"]]
+            if not r["is_boss"]:
+                assert not any(a.get("is_boss") for a in r["agents"]), names
+    try:
+        eg.build_dungeon(app.bm, rpg, {"rooms": _ROOMS}, bestiary, cr=5,
+                         difficulty_start="Easy", difficulty_end="Hard", min_room=1,
+                         boss=True, entrance=None, automation_level=4,
+                         rng=random.Random(0), place=False, mob_groups=True,
+                         filter_languages=["Common"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("mob_groups with filter_languages must be refused")
+
+
 if __name__ == "__main__":
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

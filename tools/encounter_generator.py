@@ -774,7 +774,8 @@ def build_dungeon(bm, rpg, terrain: dict, bestiary: Bestiary, *, cr: int,
                   filter_types: str | list[str] | None = None,
                   filter_languages: list[str] | None = None,
                   groups: int | None = None, reserve_entrance: bool = False,
-                  allowed: list[str] | None = None, boss_name: str | None = None
+                  allowed: list[str] | None = None, boss_name: str | None = None,
+                  mob_groups: bool = False, party_size: int = 4
                   ) -> tuple[list[list[tuple[int, int]]], list[dict], str]:
     """Order the rooms, ramp the category weights start->end along the walk order,
     force a boss (category E) into the last room, and build one encounter per room.
@@ -795,7 +796,17 @@ def build_dungeon(bm, rpg, terrain: dict, bestiary: Bestiary, *, cr: int,
     `allowed` limits every draw to those names (the DM's ticked list); None draws from
     the whole bestiary. `boss_name` makes that monster the boss of the boss room in place
     of the toughest-mob pick, and it never appears as an ordinary mob. A boss that does
-    not fit in that room is dropped and its result carries boss_dropped=True."""
+    not fit in that room is dropped and its result carries boss_dropped=True.
+
+    `mob_groups` (6b.2) fills each room with a themed group from tools/mob_groups.py
+    instead of the A-E categories: a boss and minions of one creature type bought with
+    the SRD 5.2 XP budget of a `party_size` party at level `cr`. The budget ramps from
+    difficulty_start to difficulty_end along the walk order (Easy/Medium/Hard read as
+    Low/Moderate/High), and the boss room gets difficulty_end's. `filter_types` limits the
+    type draw; `allowed`, `boss_name` and `filter_languages` are not supported with it.
+    A room's result then has category "group" and its detail is the group's meta."""
+    if mob_groups and (allowed is not None or boss_name or filter_languages):
+        raise ValueError("mob_groups does not support allowed, boss_name or filter_languages")
     allowed_set = None if allowed is None else set(allowed) - {boss_name}
     rooms, order_note = order_dungeon_rooms(bm, rpg, terrain, min_room, entrance, rng=rng)
     n = len(rooms)
@@ -820,7 +831,12 @@ def build_dungeon(bm, rpg, terrain: dict, bestiary: Bestiary, *, cr: int,
             })
             continue
         is_boss = boss and i == n - 1
-        if is_boss:
+        if mob_groups:
+            agents, detail, weights = _group_room(
+                cr, party_size, difficulty_start, difficulty_end, i, n, is_boss,
+                filter_types, automation_level, rng)
+            category = "group"
+        elif is_boss:
             weights = None
             category = "E"
         else:
@@ -828,12 +844,13 @@ def build_dungeon(bm, rpg, terrain: dict, bestiary: Bestiary, *, cr: int,
             cats = [k for k, w in weights.items() if w > 0]
             cat_w = [weights[k] for k in cats]
             category = rng.choices(cats, weights=cat_w, k=1)[0]
-        agents, detail = build_encounter(category, cr, bestiary, rng,
-                                         automation_level=automation_level,
-                                         filter_types=filter_types,
-                                         filter_languages=filter_languages,
-                                         avoid=used_names, allowed=allowed_set,
-                                         boss_name=boss_name if is_boss else None)
+        if not mob_groups:
+            agents, detail = build_encounter(category, cr, bestiary, rng,
+                                             automation_level=automation_level,
+                                             filter_types=filter_types,
+                                             filter_languages=filter_languages,
+                                             avoid=used_names, allowed=allowed_set,
+                                             boss_name=boss_name if is_boss else None)
         placed = place_agents_in_room(agents, floor, rng) if place else agents
         boss_dropped = is_boss and boss_name is not None and not any(
             a.get("is_boss") for a in placed)
@@ -850,6 +867,36 @@ def build_dungeon(bm, rpg, terrain: dict, bestiary: Bestiary, *, cr: int,
             "boss_dropped": boss_dropped,
         })
     return rooms, results, order_note
+
+
+# Dungeon difficulty names → the SRD 5.2 budget columns mob_groups prices against.
+GROUP_DIFFICULTY = {"Easy": "Low", "Medium": "Moderate", "Hard": "High"}
+_MOB_INDEX = None
+
+
+def _group_room(level: int, party_size: int, difficulty_start: str, difficulty_end: str,
+                i: int, n: int, is_boss: bool, filter_types, automation_level: int,
+                rng: random.Random) -> tuple[list[dict], list[dict], dict]:
+    """One room's themed group (build_dungeon's mob_groups option): (agents, detail, budget
+    note). The budget blends linearly from the start difficulty's to the end's."""
+    global _MOB_INDEX
+    import mob_groups as mg                       # mob_groups imports this module
+    import xp
+    if _MOB_INDEX is None:
+        _MOB_INDEX = mg.MobIndex()
+    lo = xp.party_budget(level, GROUP_DIFFICULTY[difficulty_start], party_size)
+    hi = xp.party_budget(level, GROUP_DIFFICULTY[difficulty_end], party_size)
+    t = 1.0 if is_boss or n <= 1 else i / (n - 1)
+    budget = round(lo + (hi - lo) * t)
+    types = [filter_types] if isinstance(filter_types, str) else filter_types
+    g = mg.build_group(_MOB_INDEX, budget, rng, types=types or None)
+    if g is None:
+        return [], [], {"budget": budget}
+    agents = mg.group_agents(g, _MOB_INDEX, automation_level=automation_level)
+    if not is_boss:                   # is_boss marks the dungeon's finale (its golden ring)
+        for a in agents:
+            a.pop("is_boss", None)
+    return agents, [g.meta()], {"budget": budget}
 
 
 # ── Placement ───────────────────────────────────────────────────────────────
@@ -937,6 +984,8 @@ def _fmt_weights(w: dict[str, int] | None) -> str:
     """Render a room's ramped category weights (or the boss marker) for logging."""
     if w is None:
         return "boss=E"
+    if "budget" in w:                     # a mob_groups room
+        return f"{w['budget']}XP"
     return ":".join(str(w.get(k, 0)) for k in ("A", "B", "C", "D", "E"))
 
 
@@ -979,7 +1028,9 @@ def cmd_dungeon(args: argparse.Namespace) -> int:
         min_room=args.min_room, boss=args.boss, entrance=entrance,
         automation_level=args.automation_level, rng=rng, place=not args.dry_run,
         filter_types=args.type if hasattr(args, 'type') and args.type else None,
-        filter_languages=args.languages if hasattr(args, 'languages') and args.languages else None)
+        filter_languages=args.languages if hasattr(args, 'languages') and args.languages else None,
+        mob_groups=getattr(args, "mob_groups", False),
+        party_size=getattr(args, "party_size", 4))
 
     print(f"Grid {bm.grid_cols}x{bm.grid_rows}: detected {len(rooms)} room(s) "
           f"(min {args.min_room} floor cells).")
@@ -1309,6 +1360,14 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--languages", nargs="+", default=None, metavar="LANG",
                    help="restrict mobs to those speaking at least one of these languages; "
                         "omit for any languages (e.g. --languages Common Goblin)")
+    d.add_argument("--mob-groups", action="store_true",
+                   help="fill each room with a themed group (tools/mob_groups.py: a boss and "
+                        "minions of one creature type) bought with the SRD 5.2 XP budget of a "
+                        "party of --party-size at level --cr, ramping Easy/Medium/Hard as "
+                        "Low/Moderate/High, instead of the A-E categories; not with "
+                        "--languages")
+    d.add_argument("--party-size", type=int, default=4, metavar="N",
+                   help="party size for --mob-groups budgets (default: 4)")
     d.set_defaults(func=cmd_dungeon, boss=True)
 
     # Append the full argument listing (both sub-commands) to the top-level help.

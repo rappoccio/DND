@@ -19,6 +19,9 @@ A bare batch name is looked up under ``experiments/``; a GUI fight's batch is a 
     Zombie DEX save d20(9)+1 = 10 vs DC 14 → fail
     --verbose:  +5[STR 3, prof 2] +1d4(3)[Bless]
 
+A generated PC's band draw (6b.1, K5) ends its turn's line with each option's probability:
+``«band draw: Attack 0.25 · Control: Hold Monster 0.75 → Control: Hold Monster»``.
+
 Like every project tool, run it in the container.
 """
 
@@ -104,8 +107,13 @@ class Encounter:
             else:
                 self.hp_loose[dmg["segment"]].append(dmg)
         self.effects = defaultdict(list)
+        self.loose_effects = defaultdict(list)  # turn → effects in no segment (-1: before turns)
+        seg_ids = {s["segment"] for s in data["segments"]}
         for e in data["effects"]:
-            self.effects[e["segment"]].append(e)
+            if e["segment"] in seg_ids:
+                self.effects[e["segment"]].append(e)
+            else:
+                self.loose_effects[e["turn"] if e["turn"] >= 0 else -1].append(e)
         self.seg_rolls = defaultdict(list)     # segment → its top-level rolls
         for r in self.rolls:
             if r["parent"] < 0 or r["parent"] not in roll_ids:
@@ -375,11 +383,17 @@ class Text:
     def turn(self, t: dict) -> str:
         e = self.e
         parts = [x for x in (self.segment(s) for s in e.turn_segs.get(t["turn"], [])) if x]
+        parts += [self.effect(f) for f in e.loose_effects.get(t["turn"], [])]
         line = f"{e.name(t['actor'])}: " + ("; ".join(parts) if parts else "(nothing)")
         d = e.decisions.get(t["turn"])
         if self.verbose and d:
             why = d["macro_text"] or d["strategy"]
             line += f"   «L{d['level']} {d['archetype']}/{d['rung']}: {why}»"
+        if d and d.get("band_options") is not None:     # 6b.1 K5: a generated PC's band draw
+            opts = d["band_options"]
+            line += ("   «band draw: " + " · ".join(f"{o} {p:.2f}" for o, p in
+                                                    zip(opts, d["band_probs"]))
+                     + f" → {opts[d['band_pick']]}»")
         if t["driver"] == "human":
             line += "   (human)"
         return line
@@ -401,9 +415,10 @@ class Text:
         if init:
             init.sort(key=lambda r: -r["total"])
             out.append("Initiative: " + ", ".join(self.roll(r) for r in init))
-        others = [r for r in pre if r["kind"] != "initiative"]
+        others = [self.roll(r) for r in pre if r["kind"] != "initiative"]
+        others += [self.effect(f) for f in e.loose_effects.get(-1, [])]
         if others:
-            out.append("Before the fight: " + "; ".join(self.roll(r) for r in others))
+            out.append("Before the fight: " + "; ".join(others))
         cur = None
         for t in e.turns:
             if t["round"] != cur:
@@ -448,9 +463,11 @@ def to_json(enc: Encounter) -> dict:
         if t["turn"] in e.decisions:
             o["decision"] = e.decisions[t["turn"]]
         o["segments"] = [seg(s) for s in e.turn_segs.get(t["turn"], [])]
+        o["effects"] = e.loose_effects.get(t["turn"], [])      # effects in no segment
         rounds.setdefault(t["round"], []).append(o)
     pre = [roll(r) for r in e.rolls if r["turn"] < 0 and r["parent"] < 0]
     return {"encounter": e.enc, "creatures": e.d["creatures"], "before_turns": pre,
+            "before_effects": e.loose_effects.get(-1, []),
             "rounds": [{"round": k, "turns": v} for k, v in sorted(rounds.items())]}
 
 

@@ -5,6 +5,14 @@
     "Symbol",
     "Divine Word",
     "Wall of Force",
+    "Forcecage",
+    "Maze",
+    "Banishment",
+    "Dominate Monster",
+    "Dominate Person",
+    "Flesh to Stone",
+    "Irresistible Dance",
+    "Polymorph",
     "Hideous Laughter",
     "Staggering Smite",
     "Eyebite",
@@ -14,7 +22,9 @@
     "Command",
     "Ensnaring Strike",
     "Hypnotic Pattern",
+    "Mass Suggestion",
     "Fear",
+    "Charm Person",
     "Sleep",
     "Black Tentacles",
     "Grasping Vine",
@@ -27,6 +37,12 @@
     "Grease"
   ],
   "heal_threshold_fraction": 0.5,
+  "pc_band_draw": {
+    "_doc": "6b.1 (K3): generated PCs only. A current-band spell scores bonus, the PC's default choice 0; the pick is a softmax at temperature. heal_below: a band heal needs an ally under this share of its HP.",
+    "bonus": 1.1,
+    "temperature": 1.0,
+    "heal_below": 0.5
+  },
   "classification_ignore_spells": [
     "Speak with Animals",
     "Elementalism",

@@ -1676,6 +1676,76 @@ Changes after freezing need a dated amendment with a reason. This step touches n
 | K9 | **Measures.** 6b.1: the slot-level table above, before and after, plus `audit_sample.py`. 6b.2/6b.3: `audit_sample.py` reads as plausible encounters, NPC win rate per template, parity. |
 | K10 | **Pace.** One sub-step at a time: implement → suite → user check → commit on request → next. Nothing is pushed. |
 
+**As built: 6b.1 (2026-12-21, after the 6b.2 wiring; both uncommitted).**
+- **Data (K2).** `pc_templates.json` `signatures.spells` is a band map `{class level: names}` for
+  all 34 caster subclasses, from the tables above. `signatures.cantrips` is the flat cantrip list
+  (Blade Ward for Dance, Valor and Abjurer as before; Mind Sliver for Aberrant; Booming Blade for
+  Eldritch Knight and Arcane Trickster, plus Mind Sliver for the latter). Abjurer's Counterspell is
+  in band 5; Holy Aura is left out, so Life's band 13 carries on to 17. Radiance of the Dawn moved to
+  Light's signature features. Warlock bands stop at 9: from 11 the Mystic Arcanum (unchanged) is
+  the band. Blade rows were already band maps (BT3) and are unchanged.
+- **`party_gen`.** Every band reached is prepared first, highest band first, after the cantrips.
+  The record gains `band_spells`: the highest band reached, kept to what the PC can cast (on its
+  sheet, or a granted arcanum; band 1 lists 2nd-level spells a level-1 PC can't cast, and a
+  level-1 Warlock prepares 2 of its 3). From Warlock 11 it is the arcanum granted at the highest
+  unlock reached. `signature_spells` now lists every band reached.
+- **The draw (K3, K4), in `arena.band_draw`.** Generated PCs only, in the arena's PC policy
+  (`script_policy`), which is what drives them; NPCs and the tracked party keep Level 4. The
+  options are the PC's default (its script step, else Level 4's choice, or a Defer) and each band
+  spell it can cast now, grouped by (macro kind, spell). Band options score `bonus`, the default 0
+  (a default that is itself a band spell scores `bonus`); the pick is a softmax at `temperature`
+  from one engine roll of 1–10000, recorded as a "choice" roll. A drawn band option plays the
+  candidate with the most enemies caught (area), the most hurt ally (heal), the strongest ally
+  (buff), else the toughest enemy, at the spell's own level where it can. A band heal needs an
+  ally under `heal_below` of its HP; a concentration spell is skipped while concentrating. No
+  roll is made when the default is the only option. Config: `npc_automation_config.json`
+  `pc_band_draw` = bonus 1.1, temperature 1.0, heal_below 0.5.
+- **Tuning (once).** Bonus 1.1 ≈ ln 3, so one band option against the default wins 3 in 4. Measured:
+  the band option is drawn in **74.8%** of draws (300 episodes) and **73.8%** (1000), so it stands.
+  Draws happen in about 7% of PC-and-NPC decisions (3510 of 51828); a PC often has no band spell
+  legal (slots spent, nothing in reach, concentrating).
+- **Propensities (K5).** `decisions` gains `band_options` (list, "Kind: Spell" or the default's
+  kind), `band_probs`, `band_pick` and `band_default`, null when no draw was made;
+  `RECORD_VERSION` 4. `print_encounter` ends the turn's line with `«band draw: … → …»`.
+- **Golden (K6).** The determinism golden uses no generated PCs and did not change.
+- **Measures** (arena, seed 1, train split, 16 jobs, 1000 recorded episodes each: `6b1_before` at
+  the 6b.2 wiring, `6b1_after`; `analysis/slot_table.py`, new). Leveled casts by real PCs:
+
+  | PC level | before: casts / 4th–5th / 6th–9th / slot 6+ | after |
+  |---|---|---|
+  | 1–4 | 940 / 0 / 0 / 0 | 1172 / 0 / 0 / 0 |
+  | 5–8 | 2143 / 0 / 0 / 0 | 2227 / 103 / 0 / 0 |
+  | 9–12 | 900 / 22 / 1 / 14 | 1011 / 157 / 102 / 102 |
+  | 13–16 | 1154 / 23 / 24 / 75 | 1185 / 59 / 253 / 282 |
+  | 17–20 | 1992 / 7 / 68 / 193 | 2219 / 180 / 469 / 587 |
+
+  At 17–20 Power Word Kill is now the third most cast spell (146); Healing Word, Call Lightning,
+  Hex and Fireball are still common. Most drawn band picks: Sunburst, Steel Wind Strike, Power Word
+  Kill, Guiding Bolt, Dissonant Whispers, Chromatic Orb, Ice Storm, Storm of Vengeance.
+  Outcomes barely move: NPCs win 26.5% → 25.5% (generated parties 25.8 → 24.5).
+  Parity (300 each): `level4` NPCs 26.0%, `l4-macro` 23.7%, 264/300 paired fights the same.
+  `audit_sample.py 6b1_before` / `6b1_after` are in `ml_runs/6b1/` (gitignored): the after rows
+  show Eyebite, Heal, Hold Monster, Meteor Swarm, Power Word Kill, Storm of Vengeance, Detonate.
+- **Open.** 34 band spells were never a draw option in `6b1_after`, so the bonus never reaches
+  them. Most have no macro candidate at all: the summons (Summon Aberration / Celestial / Construct
+  / Dragon / Elemental / Fey / Fiend, Conjure Elemental, Conjure Minor Elementals), control spells
+  missing from `control_priority` (Banishment, Befuddlement, Confusion, Dominate Person / Monster,
+  Flesh to Stone, Forcecage, Irresistible Dance, Mass Suggestion, Maze, Polymorph, Charm Person,
+  Plant Growth), and buffs no kind offers (Aura of Life, Death Ward, Heroism, Shield of Faith,
+  Jump). Reactions and riders (Counterspell, Shield, Divine Smite, Hail of Thorns) and the bonus
+  action marks (Hex, Hunter's Mark, Spiritual Weapon) are cast outside the macro choice anyway.
+  Not in K3's scope.
+- **Control list (2026-12-21, user).** Forcecage, Maze, Banishment, Dominate Monster, Dominate
+  Person, Flesh to Stone, Irresistible Dance and Polymorph were added to `control_priority` after
+  Wall of Force, Mass Suggestion after Hypnotic Pattern, Charm Person after Fear. This changes Level
+  4 for every creature that knows them, NPCs included. Befuddlement was typed `Heal` in
+  `spells.json`; it is a damage spell, now `Harm`, so it is a Blast candidate. Confusion and Plant
+  Growth stay out: neither has any effect in the data or the engine. Re-measured (`6b1_ctrl`, 1000
+  episodes): all of them are now draw options; the band option wins 74.1% of draws; 6th–9th-level
+  casts 113 / 293 / 462 at PC 9–12 / 13–16 / 17–20. Still never offered: the summons, Aura of Life,
+  Death Ward, Heroism, Shield of Faith, Jump, Confusion, Plant Growth, and the reactions, riders and
+  bonus-action marks.
+
 **K7 amendment (2026-12-21, user).** The groups are built by `tools/mob_groups.py` (library + CLI),
 which the arena, the dungeon generator and a "make me some fights" CLI can all call. Everything is
 priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target CR.
@@ -1706,9 +1776,41 @@ priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target 
 - **Scenario meta:** records the group's type, mode, pack flag, boss, borrowed members and roles.
   `mob_mix` stays, empty, so older batches still parse.
 - **Built 2026-12-21:** `tools/mob_groups.py` + `tests/test_mob_groups.py`; `XP_BUDGET` /
-  `DIFFICULTIES` moved to `gui/xp.py` (the arena re-exports them). **Not yet wired:** arena
-  `generate_scenario` (placement by rank, meta; regenerates the golden, K6) and the dungeon
-  generator.
+  `DIFFICULTIES` moved to `gui/xp.py` (the arena re-exports them).
+
+**As built: 6b.2 wiring (2026-12-21, on 2295b98).**
+- **Arena.** `generate_scenario` draws its mobs with `build_group` + `group_agents`; `MobPool`,
+  `MOB_MIXES` and `MOB_COUNTS` are gone. `_place_ranked` places the group in formation: it takes
+  the cells nearest the mob anchor (twice the group's footprint, whole rings), then the front rank
+  claims the cells nearest the party, the back rank the farthest, and the boss fills in near the
+  anchor. Scenario meta gains `group` (`group.meta()`); `mob_mix` stays, empty. Agents keep
+  `formation_rank`, and the boss carries `is_boss`. A budget nothing fits raises.
+- **Dungeon generator.** `build_dungeon(..., mob_groups=True, party_size=4)` and
+  `encounter_generator.py dungeon --mob-groups [--party-size N]`: one group per room, priced at
+  level `--cr`, the budget ramping from the start difficulty to the end one (Easy/Medium/Hard read
+  as Low/Moderate/High); the boss room gets the end budget, and only its boss keeps `is_boss`.
+  `--type` limits the type draw; the mob picker's list, a named boss and `--languages` are refused
+  with it. Off by default, so the GUI wizard is unchanged.
+- **Found along the way.** (1) `print_encounter` dropped effects recorded outside any segment
+  (a heal before the first turn); they now print on the turn's line or "Before the fight", and the
+  JSON has `before_effects` and a turn-level `effects`. (2) `test_arena_macro_policies` assumed no
+  Defer in scenario 3; with the new casters Level 4 wants "approach, then blast" AoE turns whose
+  candidates are all out of reach, so the chain's rungs now count as allowed, with policy picks
+  still the majority. This is the known ~8% Defer gap, not new.
+- **Golden.** The determinism golden doesn't use arena scenarios and did not change.
+- **Measures** (arena, seed 1, train split, 16 jobs; `ml_runs/6b2/`, gitignored):
+  - Parity (300 each): `level4` NPCs win **26.3%** (PCs 69.0, draws 4.7), `l4-macro` **26.3%**
+    (69.3 / 4.3), **264/300** paired fights end the same (BT5: 286). The drop is the Defer gap
+    above: more groups now field AoE casters. `random-macro` wins 2.0%.
+  - First look (400): PCs 65.8%, NPCs **29.2%**, draws 5.0% (BT5: 77.5 / 18.8 / 3.8). By
+    difficulty, NPCs win 7.6% / 27.7% / 47.1% (BT5: 5.6 / 16.6 / 31.2). Groups average 6.7
+    creatures and spend 85% of the budget. Melee-heavy groups win 23.9%, mixed 34.9%. By type
+    (n 11–48): Plant 54%, Humanoid 40%, Giant 39%, Monstrosity 37%, Construct 35%, Dragon 33%,
+    Beast 27%, Fey 25%, Aberration 23%, Fiend 21%, Celestial 14%, Elemental 14%, Undead 10%,
+    Ooze 9%. Only 5 of 400 were boss-less packs.
+  - `audit_sample.py 6b2_audit` (200 recorded, 20 shown): the rows read as encounters (ogres and
+    an ettin with a stone giant; demons; a dragon flight; a beholder with spectators and ropers;
+    oozes with a borrowed priest).
 
 ### Step 7 — Reinforcement learning (PPO)
 - **Amended 2026-12-16 (user): an arms race.** This replaces "`pc_mode=Heuristic` first"

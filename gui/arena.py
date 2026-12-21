@@ -3,8 +3,9 @@
 
     run_episode(scenario, seed, npc_policy, pc_mode) -> outcome dict (+ an optional trace)
 
-A **scenario** is a party (saved PCs) against a mob mix drawn from the bestiary by the SRD
-5.2 XP budget, placed on a map from ``maps/``. Train and held-out scenarios are split by a
+A **scenario** is a party (saved PCs) against a themed mob group (``tools/mob_groups.py``:
+a boss and minions of one creature type, 6b.2) bought with the SRD 5.2 XP budget, placed
+on a map from ``maps/`` in formation, front rank nearest the party. Train and held-out scenarios are split by a
 hash of the scenario's content, never by the combat seed, so a held-out fight is one the
 policy has never seen under any seed.
 
@@ -51,6 +52,7 @@ for _p in (_GUI_DIR, os.path.join(_REPO, "tools")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import mob_groups                    # noqa: E402
 import party_gen                     # noqa: E402
 import rpg_battle_map as rpg          # noqa: E402
 import sim_trace                      # noqa: E402
@@ -83,17 +85,6 @@ MAX_PARKS_PER_TURN = 64               # a reaction loop this long is an engine b
 # tools/mob_groups.py); the names stay here for the arena's callers.
 XP_BUDGET = xp.XP_BUDGET
 DIFFICULTIES = xp.DIFFICULTIES
-
-# Mob mixes by role (melee / ranged / caster, the engine's NpcRole split; Step 4 refines it
-# into archetypes). A slot's role is drawn from the mix's weights.
-MOB_MIXES = {
-    "melee":  {"melee": 1.0},
-    "ranged": {"ranged": 0.7, "melee": 0.3},
-    "caster": {"caster": 0.6, "melee": 0.4},
-    "mixed":  {"melee": 0.4, "ranged": 0.3, "caster": 0.3},
-}
-MOB_COUNTS = (1, 2, 3, 4, 5, 6, 8)
-MOB_COUNT_WEIGHTS = (1, 2, 3, 3, 2, 2, 1)
 
 # Placement: the mob group's anchor sits this many cells' walk from the party's.
 ANCHOR_DIST = (6, 12)
@@ -188,58 +179,6 @@ _char_level = sim_trace.char_level
 party_makeup = sim_trace.party_makeup
 
 
-def _mob_role(rec: dict, has_ranged) -> str:
-    if rec.get("spell_indices"):
-        return "caster"
-    return "ranged" if has_ranged(rec) else "melee"
-
-
-def _weighted(rng: random.Random, weights: dict) -> str:
-    keys = sorted(weights)
-    return rng.choices(keys, weights=[weights[k] for k in keys])[0]
-
-
-class MobPool:
-    """The bestiary as fightable candidates: name -> (xp, role), sorted for determinism."""
-
-    def __init__(self):
-        from encounter_generator import Bestiary, make_agent
-        self._make_agent = make_agent
-        self.bestiary = Bestiary(_GUI_DIR)
-        self.entries = []                         # (xp, name, role)
-        for name in sorted(self.bestiary.mobs):
-            rec = self.bestiary.mobs[name]
-            if not rec.get("stats"):
-                continue
-            if not (rec.get("weapons") or rec.get("spell_indices")):
-                continue
-            mxp = xp.cr_to_xp((rec.get("meta") or {}).get("cr"))
-            if mxp <= 0:
-                continue
-            self.entries.append((mxp, name, _mob_role(rec, self.bestiary.has_ranged)))
-        self.entries.sort()
-
-    def pick(self, rng: random.Random, xp_cap: float, role: str) -> str | None:
-        """A monster worth at most ``xp_cap``, preferring the top of what fits (at least
-        40% of the cap) and the requested role; any role if that role has nothing."""
-        fits = [e for e in self.entries if e[0] <= xp_cap]
-        if not fits:
-            return None
-        for want in (role, None):
-            pool = [e for e in fits if want is None or e[2] == want]
-            if not pool:
-                continue
-            top = [e for e in pool if e[0] >= 0.4 * xp_cap] or \
-                  [e for e in pool if e[0] == pool[-1][0]]
-            return rng.choice(top)[1]
-        return None
-
-    def agent(self, name: str) -> dict:
-        a = self._make_agent(self.bestiary.mobs[name], 0, NPC_FACTION, 4)
-        a["on_deck"] = False
-        return a
-
-
 def _passable(bm, c: int, r: int, size: int) -> bool:
     if c < 0 or r < 0 or c + size > bm.grid_cols or r + size > bm.grid_rows:
         return False
@@ -296,6 +235,44 @@ def _place_group(bm, agents: list, anchor, region: set, occupied: set) -> list:
     return placed
 
 
+def _place_ranked(bm, agents: list, anchor, region: set, occupied: set,
+                  toward: dict) -> list:
+    """Place a mob group in formation around ``anchor``. ``toward`` is each cell's walk
+    distance from the enemy (the party's anchor). The group takes the cells nearest the
+    anchor, twice its footprint (whole rings); inside them the front rank (melee) takes the
+    cells nearest the enemy, the back rank (ranged, casters) the farthest, and the middle
+    rank (the boss) what is nearest the anchor. A creature that fits nowhere in the cluster
+    takes the nearest free cell beyond it, as ``_place_group`` would; one that fits nowhere
+    at all is dropped. Returns the agents placed, in their given order."""
+    order = sorted(_bfs_dist(bm, anchor, region).items(), key=lambda kv: (kv[1], kv[0]))
+    d_anchor = dict(order)
+    need = sum(int(a.get("size", 1)) ** 2 for a in agents)
+    k = min(len(order), 2 * need)
+    cut = order[k - 1][1] if k else -1
+    cluster = [c for c, d in order if d <= cut]
+    rest = [c for c, d in order if d > cut]
+    front, middle, back = mob_groups.FRONT, mob_groups.MIDDLE, mob_groups.BACK
+    prefs = {front: sorted(cluster, key=lambda c: (toward.get(c, 0), d_anchor[c], c)),
+             back: sorted(cluster, key=lambda c: (-toward.get(c, 0), d_anchor[c], c)),
+             middle: cluster}
+    # Front claims its cells first, then back, then the middle fills in.
+    turn = {front: 0, back: 1, middle: 2}
+    placed = {}
+    for i in sorted(range(len(agents)),
+                    key=lambda i: (turn.get(agents[i].get("formation_rank", front), 0), i)):
+        a = agents[i]
+        size = int(a.get("size", 1))
+        for c, r in prefs.get(a.get("formation_rank", front), cluster) + rest:
+            foot = {(c + dc, r + dr) for dc in range(size) for dr in range(size)}
+            if foot & occupied or not _passable(bm, c, r, size):
+                continue
+            a["col"], a["row"] = c, r
+            occupied |= foot
+            placed[i] = a
+            break
+    return [placed[i] for i in sorted(placed)]
+
+
 # ── The loader: a headless App, used only to build boards ───────────────────
 
 class Arena:
@@ -317,7 +294,7 @@ class Arena:
         self.app = App(base, seed=0)
         self.app.autosave_enabled = False
         rpg.set_battlemap_verbose(False)          # no per-board / per-turn console chatter
-        self._mobs: MobPool | None = None
+        self._mobs: mob_groups.MobIndex | None = None
         self._parties: dict[str, list] = {}
         self.last_record: dict | None = None
 
@@ -325,9 +302,9 @@ class Arena:
         shutil.rmtree(self._tmp, ignore_errors=True)
 
     @property
-    def mobs(self) -> MobPool:
+    def mobs(self) -> mob_groups.MobIndex:
         if self._mobs is None:
-            self._mobs = MobPool()
+            self._mobs = mob_groups.MobIndex()
         return self._mobs
 
     def _party(self, source: str) -> list:
@@ -377,19 +354,12 @@ class Arena:
         level = round(sum(_char_level(p) for p in party) / len(party))
         difficulty = rng.choice(DIFFICULTIES)
         budget = XP_BUDGET[level][DIFFICULTIES.index(difficulty)] * len(party)
-        mix = rng.choice(sorted(MOB_MIXES))
-        count = rng.choices(MOB_COUNTS, weights=MOB_COUNT_WEIGHTS)[0]
-
-        mobs, remaining = [], float(budget)
-        for slot in range(count):
-            name = self.mobs.pick(rng, remaining / (count - slot), _weighted(rng, MOB_MIXES[mix]))
-            if name is None:
-                break
-            mobs.append(name)
-            remaining -= xp.cr_to_xp(self.mobs.bestiary.mobs[name]["meta"]["cr"])
-        if not mobs:                       # the budget buys nothing at its per-slot share
-            name = self.mobs.pick(rng, budget, "melee")
-            mobs = [name] if name else []
+        group = mob_groups.build_group(self.mobs, budget, rng)
+        if group is None:
+            raise ValueError(f"no mob group fits a {budget} XP budget")
+        mobs = mob_groups.group_agents(group, self.mobs, faction=NPC_FACTION)
+        for a in mobs:
+            a["on_deck"] = False
 
         bm, _ = self.load_board(map_path, terrain, 0)
         region_list = _largest_region(bm)
@@ -407,14 +377,12 @@ class Arena:
             p["faction"] = PC_FACTION
             p["on_deck"] = False
         party = _place_group(bm, party, pc_anchor, region, occupied)
-        mob_agents = _place_group(bm, [self.mobs.agent(n) for n in mobs], mob_anchor,
-                                  region, occupied)
+        mob_agents = _place_ranked(bm, mobs, mob_anchor, region, occupied, dist)
         _unique_names(party + mob_agents)
-        spent = sum(xp.cr_to_xp(self.mobs.bestiary.mobs[a["base_name"]]["meta"]["cr"])
-                    for a in mob_agents)
-        roles = {n: r for _, n, r in self.mobs.entries}
-        mob_cr = [str(self.mobs.bestiary.mobs[a["base_name"]]["meta"]["cr"]) for a in mob_agents]
-        mob_role = [roles.get(a["base_name"]) for a in mob_agents]
+        index = self.mobs
+        spent = sum(index.mobs[a["base_name"]].xp for a in mob_agents)
+        mob_cr = [str(index.bestiary.mobs[a["base_name"]]["meta"]["cr"]) for a in mob_agents]
+        mob_role = [index.mobs[a["base_name"]].role for a in mob_agents]
         for a in mob_agents:
             a.pop("base_name", None)
         for a in party:
@@ -422,9 +390,11 @@ class Arena:
         meta = {"scenario_seed": int(scenario_seed), "party_source": source,
                 "party": party_makeup(party),
                 "party_level": level, "difficulty": difficulty, "xp_budget": budget,
-                "xp_spent": spent, "mob_mix": mix, "mobs": [a["name"] for a in mob_agents],
+                # 6b.2: mob_mix stays, empty, so older batches and readers still parse;
+                # "group" is how mob_groups drew the mobs (budget/spent are before placement).
+                "xp_spent": spent, "mob_mix": "", "mobs": [a["name"] for a in mob_agents],
                 # 5d.2: the creatures table's CR and role (meta is not in the scenario hash)
-                "mob_cr": mob_cr, "mob_role": mob_role}
+                "mob_cr": mob_cr, "mob_role": mob_role, "group": group.meta()}
         if generated:
             meta["generated_party"] = generated
         return Scenario(map=map_path, terrain=terrain, agents=party + mob_agents, meta=meta)
@@ -482,14 +452,20 @@ class Arena:
         agents = copy.deepcopy(scenario.agents)
         # Heuristic PCs with a Turn script (generated parties, Step 5c C8) play it through the
         # policy seam at Level 5, Level 4 where it has nothing. PCs without one stay plain Level 4.
-        scripts = {}
+        # 6b.1 (K3/K4): a generated PC's current band (``band_spells``) gets the band draw too.
+        scripts, bands = {}, {}
         if pc_rank is None:
-            scripts = {i: list(a["pc_script"]) for i, a in enumerate(agents)
-                       if int(a.get("faction", 0)) == PC_FACTION and a.get("pc_script")}
+            pcs = [(i, a) for i, a in enumerate(agents) if int(a.get("faction", 0)) == PC_FACTION]
+            scripts = {i: list(a.get("pc_script") or []) for i, a in pcs
+                       if a.get("pc_script") or a.get("band_spells")}
+            bands = {i: list(a["band_spells"]) for i, a in pcs if a.get("band_spells")}
+        band_draws: dict = {}
         pc_policy_name = ("level4" if pc_rank is None else
                           os.path.basename(pc_model) if pc_model else "policy")
         if scripts:
-            pc_rank = script_policy(eng, bm, scripts, round_of=lambda: fight.round_num if fight else 0)
+            pc_rank = script_policy(eng, bm, scripts, round_of=lambda: fight.round_num if fight else 0,
+                                    bands=bands, draws=band_draws,
+                                    turn_of=lambda: fight.turns - 1 if fight else -1)
             pc_policy_name = "level4+script"
         if pc_rank is not None:
             eng.set_npc_policy(_side_dispatch(bm, npc_rank, pc_rank))
@@ -510,6 +486,7 @@ class Arena:
         self.load_agents(agents)
         t_loaded = time.perf_counter()
         fight = _Fight(self.app, eng, bm, round_cap)
+        fight.band_draws = band_draws
         self.last_record = None
         if record:
             eng.record_start(bm)
@@ -606,7 +583,8 @@ def l4_label_policy(eng, bm, rows: list, turn_of=lambda: -1):
 MACRO_POLICIES = {"l4-macro": l4_macro_policy, "random-macro": random_macro_policy}
 
 
-def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
+def script_policy(eng, bm, scripts: dict, round_of=lambda: 0, *, bands: dict | None = None,
+                  draws: dict | None = None, turn_of=lambda: -1):
     """Each generated PC plays its subclass's Turn script (Step 5c, C2 / C8). ``scripts``: agent
     index -> the ``pc_script`` steps, in order (``pc_templates.json`` ``scripts`` documents them).
     Each turn the first step that has a legal matching candidate whose conditions hold is taken;
@@ -616,7 +594,11 @@ def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
 
     BT4: a step's ``chance`` and ``pick: random`` draw from the engine's seeded RNG, each recorded
     as a "choice" roll for the encounter record (5d). A turn's chance draws are made once per
-    (round, step) and kept, so a second decision in the same turn sees the same outcome."""
+    (round, step) and kept, so a second decision in the same turn sees the same outcome.
+
+    6b.1 (K3/K4): ``bands`` maps a PC's index to its current band (``band_spells``). That choice
+    (the script's, else Level 4's) then goes through ``band_draw`` against the band spells it
+    could cast, and ``draws[turn]`` keeps the draw's options and probabilities (K5)."""
     kinds = {name: getattr(rpg.NpcMacroKind, name) for name in
              ("Attack", "Kite", "AoE", "Control", "Heal", "Support", "Hide", "Dash", "Disengage",
               "Dodge", "Flee", "Buff", "Blast")}
@@ -641,10 +623,133 @@ def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
                 return drawn[key]
             pick = _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, r, draw)
             if pick >= 0:
-                return [pick]
+                return _banded(idx, actions, pick)
         want = eng.npc_heuristic_macro_action(bm, idx)
-        return [i for i, a in enumerate(actions) if same_macro(a, want)][:1]
+        return _banded(idx, actions, next((i for i, a in enumerate(actions)
+                                           if same_macro(a, want)), -1))
+
+    def _banded(idx, actions, pick):
+        band = (bands or {}).get(idx)
+        if band:
+            pick, info = band_draw(eng, bm, idx, actions, pick, band, direct)
+            if info is not None and draws is not None:
+                draws[int(turn_of())] = {"actor": int(idx), **info}
+        return [pick] if pick >= 0 else []
     return rank
+
+
+# ── 6b.1: the band draw (K3/K4/K5) ──────────────────────────────────────────
+
+BAND_DRAW_DEFAULTS = {"bonus": 1.1, "temperature": 1.0, "heal_below": 0.5}
+DRAW_SIDES = 10000                    # the draw's resolution: one engine roll of 1..DRAW_SIDES
+_BAND_CFG: dict | None = None
+
+
+def band_draw_config() -> dict:
+    """``pc_band_draw`` in ``npc_automation_config.json`` over the defaults (read once)."""
+    global _BAND_CFG
+    if _BAND_CFG is None:
+        cfg = dict(BAND_DRAW_DEFAULTS)
+        try:
+            with open(os.path.join(_GUI_DIR, "npc_automation_config.json")) as f:
+                cfg.update(json.load(f).get("pc_band_draw") or {})
+        except (OSError, ValueError):
+            pass
+        _BAND_CFG = cfg
+    return _BAND_CFG
+
+
+def band_draw(eng, bm, idx: int, actions, default: int, band: list, direct, cfg=None):
+    """(candidate index or -1, draw info or None): K3's seeded softmax for a generated PC.
+
+    The options are the PC's default choice (``default``: the script's or Level 4's; -1 is a
+    Defer) and each band spell it can cast now, grouped by (macro kind, spell). A band option
+    scores ``bonus`` and anything else 0, so a band spell is favoured over the default both as
+    the kind of turn and as the spell within it. The draw is a softmax at ``temperature``, from
+    one engine roll recorded as a "choice". A band option's candidate is then picked by rule:
+    the most enemies caught for an area spell, the most hurt ally for a heal, the strongest ally
+    for a buff, the toughest enemy otherwise, at the spell's own level where it can. A band heal
+    is an option only for an ally under ``heal_below`` of its HP, and a concentration spell never
+    while the PC concentrates. No draw is made (None) when the default is the only option."""
+    import math
+    cfg = cfg or band_draw_config()
+    agents = bm.placed_agents
+    me = agents[idx]
+    spells = me.spells
+    concentrating = bool(me.conditions.concentrating)
+    band = set(band)
+
+    def spell_of(a):
+        si = int(a.spell_idx)
+        return spells[si] if 0 <= si < len(spells) else None
+
+    def key_of(a):
+        sp = spell_of(a)
+        return (a.kind.name, sp.name if sp is not None else None)
+
+    options: dict = {}
+    for i, a in enumerate(actions):
+        sp = spell_of(a)
+        if not a.legal or sp is None or sp.name not in band:
+            continue
+        if concentrating and sp.requires_concentration:
+            continue
+        if a.kind == rpg.NpcMacroKind.Heal:
+            t = int(a.target_agent)
+            tgt = agents[t] if 0 <= t < len(agents) else None
+            if tgt is None or tgt.stats.hp_cur >= float(cfg["heal_below"]) * max(1, tgt.stats.hp_max):
+                continue
+        options.setdefault(key_of(a), []).append(i)
+    dkey = key_of(actions[default]) if default >= 0 else ("Defer", None)
+    if not options or list(options) == [dkey]:
+        return default, None
+    keys = list(options)
+    if dkey not in options:
+        keys.insert(0, dkey)
+    temp = max(1e-6, float(cfg["temperature"]))
+    scores = [(float(cfg["bonus"]) if k in options else 0.0) / temp for k in keys]
+    top = max(scores)
+    w = [math.exp(x - top) for x in scores]
+    probs = [x / sum(w) for x in w]
+    u = _script_draw(eng, idx, DRAW_SIDES, "Band draw") / DRAW_SIDES
+    acc, pick = 0.0, len(keys) - 1
+    for k, p in enumerate(probs):
+        acc += p
+        if u <= acc:
+            pick = k
+            break
+    chosen = keys[pick]
+    cand = default if chosen == dkey else _band_candidate(eng, bm, idx, actions,
+                                                          options[chosen], direct)
+    labels = [f"{k[0]}: {k[1]}" if k[1] else k[0] for k in keys]
+    return cand, {"band_options": labels, "band_probs": [round(p, 6) for p in probs],
+                  "band_pick": pick, "band_default": keys.index(dkey)}
+
+
+def _band_candidate(eng, bm, idx: int, actions, cands: list, direct) -> int:
+    """The candidate a chosen band option plays (see ``band_draw``)."""
+    agents = bm.placed_agents
+    me = agents[idx]
+    own = [i for i in cands if int(actions[i].slot_level) == 0]
+    cands = own or sorted(cands, key=lambda i: (int(actions[i].slot_level), i))
+    a0 = actions[cands[0]]
+    sp = me.spells[int(a0.spell_idx)]
+
+    def tgt(i):
+        t = int(actions[i].target_agent)
+        return agents[t] if 0 <= t < len(agents) else None
+    if sp.geometry not in direct:
+        return max(cands, key=lambda i: (eng.npc_area_net_enemies(bm, sp, idx,
+                                                                 actions[i].target_cell), -i))
+    if a0.kind == rpg.NpcMacroKind.Heal:
+        return min(cands, key=lambda i: (tgt(i).stats.hp_cur / max(1, tgt(i).stats.hp_max)
+                                         if tgt(i) else 1.0, i))
+    if a0.kind in (rpg.NpcMacroKind.Support, rpg.NpcMacroKind.Buff):
+        allies = [i for i in cands if tgt(i) is not None and int(actions[i].target_agent) != idx]
+        pool = allies or cands
+        return max(pool, key=lambda i: (tgt(i).stats.num_attacks if tgt(i) else 0,
+                                        tgt(i).stats.hp_max if tgt(i) else 0, -i))
+    return max(cands, key=lambda i: (tgt(i).stats.hp_cur if tgt(i) else 0, -i))
 
 
 def _script_draw(eng, idx, sides, label) -> int:
@@ -863,6 +968,7 @@ class _Fight:
         self._nagents = len(bm.placed_agents)
         self.recording = False             # Step 5d: the engine records; keep rounds + decisions
         self.decisions: list[dict] = []
+        self.band_draws: dict = {}           # 6b.1: turn -> the acting PC's band draw
 
     # logging: the engine's logger, drained into the trace (no console, no files)
     def _flush(self):
@@ -986,6 +1092,9 @@ class _Fight:
         row = _decision_row(self.turns - 1, idx, d)
         if row is None:
             return
+        drawn = self.band_draws.get(row["turn"])        # 6b.1 K5: the PC's band draw, if any
+        if drawn is not None and drawn["actor"] == idx:
+            row.update({k: v for k, v in drawn.items() if k != "actor"})
         if self.decisions and self.decisions[-1]["turn"] == row["turn"]:
             self.decisions[-1] = row
         else:

@@ -86,11 +86,12 @@ def test_batch_prints():
             # JSON: every roll, damage row and effect exactly once.
             j = json.loads(_print([d, "-e", eid, "--json"]))
             assert j["encounter"]["encounter_id"] == eid
-            rolls, hp, effects = [], [], []
+            rolls, hp, effects = [], [], list(j["before_effects"])
             _walk_rolls(j["before_turns"], rolls)
             for rnd in j["rounds"]:
                 for t in rnd["turns"]:
                     _walk_segs(t["segments"], rolls, hp, effects)
+                    effects += t["effects"]          # effects outside any segment
             assert sorted(rolls) == sorted(r["roll"] for r in data["rolls"]), k
             assert len(hp) == len(data["damage"]), (k, len(hp), len(data["damage"]))
             assert len(effects) == len(data["effects"]), (k, len(effects), len(data["effects"]))
