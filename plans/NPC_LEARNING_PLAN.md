@@ -1812,6 +1812,82 @@ priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target 
     an ettin with a stone giant; demons; a dragon flight; a beholder with spectators and ropers;
     oozes with a borrowed priest).
 
+**As built: 6b.3 (2026-12-21, on 92772c4; handoff `plans/NPC_6B3_HANDOFF.md`).**
+- **Route.** All data. `tools/derive_breath_weapons.py` gained two override keys, applied by
+  `--write` whatever the action notes say: `features` (a spell dict filled from
+  `FEATURE_DEFAULTS`, minted or refreshed in `spells.json`, put on `spell_indices`, with
+  `recharge` → `npc_spell_recharge` or `per_day` → `npc_spell_groups`; no `spell` = reuse one
+  minted elsewhere) and `weapon_riders` (conditions / mastery written onto a bestiary weapon
+  slot; a mastery turns on `weapon_mastery`). The 34 entries are in
+  `tools/monster_breath_overrides.json`, each with a `comment_6b3`. The tool now writes each JSON
+  in its stored style (`spells.json` keeps `\u` escapes), so a run diffs only what it changes.
+  New feature names are run-together CamelCase, so `mob_groups` roles don't move.
+- **Rule of thumb.** An action that replaces part of a multiattack is a recharge 5–6 action, so
+  Level 4 doesn't spend every turn on it instead of the multiattack.
+- **What each got.**
+
+  | Monster | Got |
+  |---|---|
+  | Adult / Ancient White Dragon | `BreathColdConeHigh` (60 ft, 15d6) / `BreathColdConeEnormous` (90 ft, 18d6), recharge 5 |
+  | Adult / Ancient Deep Dragon | `DeepDragonNightmareBreath` (30 ft, 11d6) / `AncientDeepDragonNightmareBreath` (90 ft, 8d10) psychic cones, INT, Frightened 1 min, recharge 5 |
+  | Rusted Wyrm | `RustedWyrmStreamBreath` 60 ft fire cone 13d6, recharge 5 (Burning deferred) |
+  | Performer Legend | `PerformerLegendMajesticSong` 20 ft sphere, 4d10 psychic + Charmed to end of its next turn, recharge 5 (assumed) |
+  | Spy Master | `SpyMasterSmokeBomb` 20 ft sphere, 8d6 poison + Blinded, 1/day (assumed) |
+  | Elemental Cataclysm | `CataclysmClingingFlame`, `CataclysmRagingStorm` (60 ft emanations that spare it), `CataclysmFreezingWaves` (90 ft cone, Prone + Speed 0), each recharge 6 |
+  | Salamander Inferno Master | `SalamanderInfernoBlast` 30 ft sphere 10d6 fire, recharge 5 |
+  | Erinyes | `ErinyesEntanglingRope` 120 ft, 4d6 force + Restrained, recharge 4 |
+  | Horned Devil | `HornedDevilInfernalTail` 10 ft, 3d6 necrotic + Infernal Wound (3d6 a turn, CON save ends), recharge 5 |
+  | Kraken | `KrakenLightningStrike` 120 ft, 6d10 lightning, recharge 5 |
+  | Gulthias Blight | `GulthiasBlightLifeDrain` 30 ft, 4d6 necrotic + Restrained taking 4d6 a turn, recharge 5 |
+  | Blob of Annihilation | `BlobRestrainingGlobe` 600 ft, 4d8 acid + Restrained, recharge 5 |
+  | Marilith | `MarilithConstrict` 5 ft, 2d10+4 + Restrained, recharge 5 |
+  | Aboleth | `AbolethDominateMind` Charmed (new save when damaged), 2/day; Tentacle grapples (escape 14) |
+  | Beholder, Death Tyrant | ten `EyeRay…` actions, 120 ft, each recharge 5: Charm, Paralyzing, Fear, Slowing, Enervation, Telekinetic, Sleep, Petrification (Restrained → Petrified), Disintegration 8d8, Death 10d10 |
+  | Nalfeshnee | `NalfeshneeTeleport` (120 ft) and `NalfeshneeHorrorNimbus` (15 ft Frightened emanation, recharge 5) |
+  | Chuul, Purple Worm, Remorhaz, Roc | weapon grapples on hit (escape 13 / 19 / 17 / 19) |
+  | Goristro | first attack pushes 20 ft; Topple mastery for Prone (a CON save the book doesn't have) |
+  | Pirate Admiral, Queen Forfallen | first attack Poisoned (Poisoned chosen over Charmed for the Admiral) |
+  | Warrior Commander | Sap and Slow masteries |
+  | Vampire | nothing new (grapple + Bite drain were there) |
+  | Stone Golem | nothing: its Slow needs the Slow spell, which has no effect in the engine |
+  | Spore of Moander | nothing: Consume is a swallow |
+  | Bandit Crime Lord, Beast of Malar, Baba Lysaga's Creeping Hut | nothing in the notes to add |
+  | Haunting Revenant | nothing: it has **no weapons at all** and no notes (data gap) |
+
+- **`control_priority`.** `AbolethDominateMind` after Dominate Person; `EyeRayParalyzing`,
+  `EyeRayPetrification`, `EyeRaySleep`, `EyeRayTelekinetic` after Hold Monster;
+  `NalfeshneeHorrorNimbus` after Fear. Condition-only features are cast only from that list.
+  Because Control comes before Blast in Level 4, the beholders fire their control rays first and
+  the damage rays only when those are recharging.
+- **Deferred.** `plans/NPC_6B3_DEFERRED.md`: burning and exhaustion riders, restrained-while-
+  grappled, the Chuul's poison, swallow/engulf/consume, Fling, three random eye rays, the
+  Cataclysm's choice of one event and Swallowing Earth, the Blob's pull, Slow (no effect for
+  anyone), Maneuver; plus the Haunting Revenant data gap.
+- **Tests.** `test_picks.py`: Wish's list counts every level ≤ 8 catalog entry, monster features
+  included, 414 → 444. `test_multiattack_recipes` golden: one new line, the Purple Worm grapples.
+  Determinism golden and `test_mob_groups` unchanged. Suite 354/0.
+- **Grapples recorded.** Weapon grapples wrote no `condition_on` row (`resolveGrapple`). Now
+  `BattleMap::setAgentConditions` records Grappled on (source: the grappler) and off wherever the
+  flag changes; `test_grapple_is_recorded`.
+- **Bugs filed** in `OPEN_ITEMS.md` §5: Haunting Revenant has no weapons; Slow has no effect.
+- **Found along the way.** A smoke probe (`tools/debug/_6b3_probe.py`, untracked) puts each
+  changed monster alone against a party: all 19 casters fire their features; weapon riders show
+  in the combat log (grapples, pushes).
+- **Measures** (arena, seed 1, train split, 16 jobs; `ml_runs/6b3/`, gitignored; before =
+  `6b1_ctrl`, 1000 episodes at 92772c4):
+  - 1000 episodes: PCs 70.0%, NPCs **25.4%**, draws 4.6% (before 70.6 / 25.3 / 4.1). By group
+    type, NPC wins before → after: Dragon 41 → 45%, Aberration 17 → 19%, Undead 14 → 16%,
+    Fiend 25 → 24%; the rest within 2 points.
+  - Of the 34, 30 appeared in the batch, 16 of those with features; **14 cast them** (Beholder
+    136 casts in 18 appearances, Death Tyrant 91 in 10, Erinyes 37, Aboleth 35, Nalfeshnee 19,
+    Rusted Wyrm 16, Adult Deep Dragon 14, Performer Legend 12, Gulthias Blight 10 …). Salamander
+    Inferno Master (4 appearances) and Spy Master (1) never found a target without allies in
+    the area. Haunting Revenant appeared 23 times, unable to attack.
+  - Parity (300 each): `level4` NPCs **26.0%**, `l4-macro` **25.3%**, **264/300** paired fights
+    the same (6b.2: 26.3 / 26.3, 264).
+  - `audit_sample.py 6b3_after -n 20` (`ml_runs/6b3/audit_after.md`): dragons breathe, a Death
+    Tyrant fires Paralyzing, Petrification and Sleep rays.
+
 ### Step 7 — Reinforcement learning (PPO)
 - **Amended 2026-12-16 (user): an arms race.** This replaces "`pc_mode=Heuristic` first"
   below. Expect several rounds.

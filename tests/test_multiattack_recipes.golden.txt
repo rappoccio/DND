@@ -130,6 +130,7 @@ Analysis: Purple Worm → Test Dummy with Melee (Piercing): 95% to hit; if it hi
 [ATTACK START] Test Dummy - unconscious=false, hp=100000
 To-hit: d20 5 +14(hit) = 19 vs AC 10 → HIT
 Damage: 2d12 [6+1]=7 Piercing +9(dmg) = 16
+Purple Worm grapples Test Dummy on the hit (escape DC 19)
 Analysis: Purple Worm → Test Dummy with Melee (Piercing): 95% to hit; if it hits, 0% to drop the target
 [ATTACK START] Test Dummy - unconscious=false, hp=99984
 To-hit: d20 8 +14(hit) = 22 vs AC 10 → HIT

@@ -19,6 +19,19 @@ Outliers that don't fit the tier grid (Tarrasque's 150ft cone, Colossus's 300ft
 line, multi-element Hellfire, mis-parsed sizes) and mechanically-special actions
 are handled by tools/monster_breath_overrides.json.
 
+An override entry may also carry, independently of the Action Notes (6b.3):
+  * "features": monster actions the notes don't flag with "recharge" (named
+    breaths, eye rays, ropes, songs). Each is {"name", "spell": {...}, and
+    optionally "recharge": N or "per_day": N}; without "spell" it names a spell
+    another entry mints (the Death Tyrant reuses the Beholder's eye rays). The spell dict is filled with
+    FEATURE_DEFAULTS and minted (or refreshed) in spells.json; the name goes on
+    spell_indices, a recharge into npc_spell_recharge, a per_day into
+    npc_spell_groups. No recharge and no per_day means at will.
+  * "weapon_riders": {"main_hand"|"off_hand"|"ranged": {"conditions": [...],
+    "mastery": "<WeaponMastery>"}}: on-hit riders written onto the bestiary
+    weapon (conditions replace the slot's list; a mastery also turns on the
+    monster's weapon_mastery).
+
 Usage:
     python3 tools/derive_breath_weapons.py            # dry run: print a report
     python3 tools/derive_breath_weapons.py --write    # apply to spells.json + bestiary
@@ -157,6 +170,26 @@ def make_catalog_spell(name, element, geom, tier, save, num_dice, radius, length
         sp["radius"] = int(radius)
     return sp
 
+# Defaults for a feature spell (override "features"): a level-0 save action that
+# spends no slot. A recharge feature also gets the breath convention: one use,
+# refilled by the beginTurn d6 roll against the monster's npc_spell_recharge.
+FEATURE_DEFAULTS = {
+    "type": "Harm", "geometry": "Single", "attack_type": "Save", "save_ability": "SaveDex",
+    "range": 0, "radius": 0, "width": 0, "length": 0, "duration": 1,
+    "magic_damage_types": [], "physical_damage_types": [], "level": 0,
+    "upcast_dice_bonus": 0, "requires_concentration": False, "requires_los": True,
+    "check_los_on_center": True, "school": "evocation",
+}
+
+def make_feature_spell(mon, feat):
+    sp = dict(FEATURE_DEFAULTS)
+    sp.update(feat["spell"])
+    sp["name"] = feat["name"]
+    sp.setdefault("description", feat.get("comment") or f"{mon}: {feat['name']}")
+    if feat.get("recharge"):
+        sp.update({"uses_max": 1, "uses_remaining": 1, "recharge_min": 0})
+    return sp
+
 # ── main derivation ──────────────────────────────────────────────────────────
 def derive():
     bestiary = json.load(open(BESTIARY, encoding="utf-8"))
@@ -259,31 +292,82 @@ def derive():
             assignments.setdefault(m["mon"], []).append((name, m["rmin"]))
             report["assigned"].append((m["mon"], name, m["rmin"], m["why"]))
 
+    # ── features (6b.3): actions the notes don't flag with "recharge" ──
+    groups = {}                # monster -> {per_day: [names]}
+    weapon_riders = {}         # monster -> {slot: {conditions, mastery}}
+    report["feature"] = []
+    feature_spells = {}        # name -> spell dict, minted or refreshed in place
+    for mon, ov in overrides.items():
+        if mon not in bestiary:
+            report["unparsed"].append((mon, "override names a monster not in the bestiary"))
+            continue
+        for feat in ov.get("features", []):
+            name = feat["name"]
+            if "spell" in feat:      # without one, the feature names a spell minted elsewhere
+                feature_spells[name] = make_feature_spell(mon, feat)
+            rmin = int(feat.get("recharge") or 0)
+            assignments.setdefault(mon, []).append((name, rmin))
+            if feat.get("per_day"):
+                groups.setdefault(mon, {}).setdefault(str(int(feat["per_day"])), []).append(name)
+            use = (f"recharge {rmin}-6" if rmin else
+                   f"{feat['per_day']}/day" if feat.get("per_day") else "at will")
+            report["feature"].append((mon, name, use))
+        if ov.get("weapon_riders"):
+            weapon_riders[mon] = ov["weapon_riders"]
+    report["feature_spells"] = feature_spells
+    report["groups"] = groups
+    report["weapon_riders"] = weapon_riders
+
     # Sanity: any forced override-catalog reference must resolve to a real spell.
     for mon, lst in assignments.items():
         for name, _ in lst:
-            if name not in by_name and name not in new_catalog:
+            if name not in by_name and name not in new_catalog and name not in feature_spells:
                 report["unparsed"].append((mon, f"override-catalog '{name}' not minted by any bucket"))
 
     return bestiary, spells, by_name, new_catalog, assignments, report
 
 
-def apply_changes(bestiary, spells, by_name, new_catalog, assignments):
+def apply_changes(bestiary, spells, by_name, new_catalog, assignments, report):
     # Append new catalog spells (idempotent).
     for name, sp in sorted(new_catalog.items()):
         if name not in by_name:
+            spells.append(sp)
+    # Feature spells are refreshed in place, so editing an override and re-running updates them.
+    for name, sp in sorted(report["feature_spells"].items()):
+        if name in by_name:
+            spells[spells.index(by_name[name])] = sp
+        else:
             spells.append(sp)
     # Attach to monsters.
     for mon, lst in assignments.items():
         rec = bestiary[mon]
         idx = rec.setdefault("spell_indices", [])
-        rch = rec.setdefault("npc_spell_recharge", {})
         for name, rmin in lst:
             if name not in idx:
                 idx.append(name)
-            rch[name] = rmin
-    json.dump(spells, open(SPELLS, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
-    json.dump(bestiary, open(BESTIARY, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
+            if rmin:
+                rec.setdefault("npc_spell_recharge", {})[name] = rmin
+    for mon, g in report["groups"].items():
+        rg = bestiary[mon].setdefault("npc_spell_groups", {})
+        for k, names in g.items():
+            lst = rg.setdefault(k, [])
+            lst.extend(n for n in names if n not in lst)
+    for mon, slots in report["weapon_riders"].items():
+        rec = bestiary[mon]
+        for slot, spec in slots.items():
+            w = rec["weapons"][slot]
+            if not isinstance(w, dict):
+                raise SystemExit(f"{mon}: weapon slot {slot} is empty")
+            if "conditions" in spec:
+                w["conditions"] = spec["conditions"]
+            if "mastery" in spec:
+                w["mastery"] = spec["mastery"]
+                rec["stats"]["weapon_mastery"] = 1
+    # Match each file's stored style (spells.json keeps \u escapes) so a run diffs only what it changed.
+    with open(SPELLS, "w", encoding="utf-8") as f:
+        json.dump(spells, f, indent=2, ensure_ascii=True); f.write("\n")
+    with open(BESTIARY, "w", encoding="utf-8") as f:
+        json.dump(bestiary, f, indent=2, ensure_ascii=False); f.write("\n")
 
 
 def main():
@@ -310,6 +394,15 @@ def main():
     for mon, name, rmin in report["cast"]:
         print(f"  {mon:28} -> {name:34} recharge {rmin}-6")
 
+    print(f"\n=== {len(report['feature'])} features (override 'features') ===")
+    for mon, name, use in report["feature"]:
+        print(f"  {mon:28} -> {name:34} {use}")
+    print(f"\n=== {len(report['weapon_riders'])} monsters with weapon riders ===")
+    for mon, slots in report["weapon_riders"].items():
+        for slot, spec in slots.items():
+            conds = ", ".join(c["condition_name"] for c in spec.get("conditions", []))
+            print(f"  {mon:28} {slot:9} {conds} {spec.get('mastery', '')}")
+
     print(f"\n=== {len(report['skipped'])} skipped (deferred / weapon-level) ===")
     for mon, why, cl in report["skipped"]:
         print(f"  {mon:28} {why}")
@@ -321,7 +414,7 @@ def main():
         print(f"  {mon:28} {cl}")
 
     if write:
-        apply_changes(bestiary, spells, by_name, new_catalog, assignments)
+        apply_changes(bestiary, spells, by_name, new_catalog, assignments, report)
         print(f"\nWROTE {SPELLS} and {BESTIARY}")
     else:
         print("\n(dry run — pass --write to apply)")

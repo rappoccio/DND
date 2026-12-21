@@ -1046,8 +1046,16 @@ Agent::Conditions BattleMap::getAgentConditions(int idx) const noexcept
 void BattleMap::setAgentConditions(int idx, const Agent::Conditions& c) noexcept
 {
     if (idx < 0 || idx >= static_cast<int>(placedAgents_.size())) return;
-    if (rec_observer_ && rec_observer_->on() && c.dead && !placedAgents_[idx].agent->getConditions().dead)
-        rec_observer_->effect("death", -1, idx);   // the encounter record (Step 5d)
+    if (rec_observer_ && rec_observer_->on()) {   // the encounter record (Step 5d)
+        const Agent::Conditions& was = placedAgents_[idx].agent->getConditions();
+        if (c.dead && !was.dead) rec_observer_->effect("death", -1, idx);
+        // Grapples are a flag, not an active condition, and every grapple path (weapon riders,
+        // the Grapple action, escapes, moving out of reach, the grappler going down) ends here.
+        if (c.grappled && !was.grappled)
+            rec_observer_->effect("condition_on", c.grappler_idx, idx, "Grappled");
+        else if (!c.grappled && was.grappled)
+            rec_observer_->effect("condition_off", was.grappler_idx, idx, "Grappled");
+    }
     placedAgents_[idx].agent->setConditions(c);
 }
 

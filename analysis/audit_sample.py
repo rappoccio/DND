@@ -27,7 +27,7 @@ import records
 DEFAULT_BATCH = "bc_l4macro_6k_b7c"
 DEFAULT_SEED = 20261216
 
-BREATH = re.compile(r"^Breath([A-Z][a-z]+)(Cone|Line|Emanation|Sphere)(Low|Medium|High)?$")
+BREATH = re.compile(r"^Breath([A-Z][a-z]+)(Cone|Line|Emanation|Sphere)(Low|Medium|High|Enormous|Colossal)?$")
 
 
 def words(camel: str) -> str:

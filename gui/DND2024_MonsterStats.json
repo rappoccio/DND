@@ -398,7 +398,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 14
+          }
+        ],
         "mastery": "None"
       },
       "off_hand": "",
@@ -439,6 +444,14 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "AbolethDominateMind"
+    ],
+    "npc_spell_groups": {
+      "2": [
+        "AbolethDominateMind"
+      ]
     }
   },
   "Abominable Yeti": {
@@ -1297,6 +1310,12 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "DeepDragonNightmareBreath"
+    ],
+    "npc_spell_recharge": {
+      "DeepDragonNightmareBreath": 5
     }
   },
   "Adult Gold Dragon": {
@@ -2016,6 +2035,12 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "BreathColdConeHigh"
+    ],
+    "npc_spell_recharge": {
+      "BreathColdConeHigh": 5
     }
   },
   "Air Elemental": {
@@ -2977,6 +3002,12 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "AncientDeepDragonNightmareBreath"
+    ],
+    "npc_spell_recharge": {
+      "AncientDeepDragonNightmareBreath": 5
     }
   },
   "Ancient Gold Dragon": {
@@ -3712,6 +3743,12 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "BreathColdConeEnormous"
+    ],
+    "npc_spell_recharge": {
+      "BreathColdConeEnormous": 5
     }
   },
   "Animal Lord": {
@@ -7770,6 +7807,30 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "EyeRayCharm",
+      "EyeRayParalyzing",
+      "EyeRayFear",
+      "EyeRaySlowing",
+      "EyeRayEnervation",
+      "EyeRayTelekinetic",
+      "EyeRaySleep",
+      "EyeRayPetrification",
+      "EyeRayDisintegration",
+      "EyeRayDeath"
+    ],
+    "npc_spell_recharge": {
+      "EyeRayCharm": 5,
+      "EyeRayParalyzing": 5,
+      "EyeRayFear": 5,
+      "EyeRaySlowing": 5,
+      "EyeRayEnervation": 5,
+      "EyeRayTelekinetic": 5,
+      "EyeRaySleep": 5,
+      "EyeRayPetrification": 5,
+      "EyeRayDisintegration": 5,
+      "EyeRayDeath": 5
     }
   },
   "Beholder Zombie": {
@@ -8745,6 +8806,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "BlobRestrainingGlobe"
+    ],
+    "npc_spell_recharge": {
+      "BlobRestrainingGlobe": 5
     }
   },
   "Blood Hawk": {
@@ -11846,7 +11913,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 13
+          }
+        ],
         "mastery": "None"
       },
       "off_hand": "",
@@ -15638,6 +15710,30 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "EyeRayCharm",
+      "EyeRayParalyzing",
+      "EyeRayFear",
+      "EyeRaySlowing",
+      "EyeRayEnervation",
+      "EyeRayTelekinetic",
+      "EyeRaySleep",
+      "EyeRayPetrification",
+      "EyeRayDisintegration",
+      "EyeRayDeath"
+    ],
+    "npc_spell_recharge": {
+      "EyeRayCharm": 5,
+      "EyeRayParalyzing": 5,
+      "EyeRayFear": 5,
+      "EyeRaySlowing": 5,
+      "EyeRayEnervation": 5,
+      "EyeRayTelekinetic": 5,
+      "EyeRaySleep": 5,
+      "EyeRayPetrification": 5,
+      "EyeRayDisintegration": 5,
+      "EyeRayDeath": 5
     }
   },
   "Deep Dragon Wyrmling": {
@@ -19286,6 +19382,16 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "CataclysmClingingFlame",
+      "CataclysmFreezingWaves",
+      "CataclysmRagingStorm"
+    ],
+    "npc_spell_recharge": {
+      "CataclysmClingingFlame": 6,
+      "CataclysmFreezingWaves": 6,
+      "CataclysmRagingStorm": 6
     }
   },
   "Elemental Cultist": {
@@ -20191,6 +20297,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "ErinyesEntanglingRope"
+    ],
+    "npc_spell_recharge": {
+      "ErinyesEntanglingRope": 4
     }
   },
   "Ettercap": {
@@ -27919,7 +28031,8 @@
           1,
           2
         ]
-      ]
+      ],
+      "weapon_mastery": 1
     },
     "weapons": {
       "main_hand": {
@@ -27939,8 +28052,13 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
-        "mastery": "None"
+        "conditions": [
+          {
+            "condition_name": "Push",
+            "push_ft": 20
+          }
+        ],
+        "mastery": "Topple"
       },
       "off_hand": {
         "name": "Melee (Bludgeoning)",
@@ -29658,6 +29776,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "GulthiasBlightLifeDrain"
+    ],
+    "npc_spell_recharge": {
+      "GulthiasBlightLifeDrain": 5
     }
   },
   "Half-Dragon": {
@@ -31425,6 +31549,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "HornedDevilInfernalTail"
+    ],
+    "npc_spell_recharge": {
+      "HornedDevilInfernalTail": 5
     }
   },
   "Hunter Shark": {
@@ -34017,6 +34147,12 @@
         "actions_in_lair": 4,
         "has_lair": true
       }
+    },
+    "spell_indices": [
+      "KrakenLightningStrike"
+    ],
+    "npc_spell_recharge": {
+      "KrakenLightningStrike": 5
     }
   },
   "Kundarak Warden": {
@@ -37045,6 +37181,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "MarilithConstrict"
+    ],
+    "npc_spell_recharge": {
+      "MarilithConstrict": 5
     }
   },
   "Mastiff": {
@@ -40138,6 +40280,13 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "NalfeshneeTeleport",
+      "NalfeshneeHorrorNimbus"
+    ],
+    "npc_spell_recharge": {
+      "NalfeshneeHorrorNimbus": 5
     }
   },
   "Needle Blight": {
@@ -42826,6 +42975,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "PerformerLegendMajesticSong"
+    ],
+    "npc_spell_recharge": {
+      "PerformerLegendMajesticSong": 5
     }
   },
   "Performer Maestro": {
@@ -44243,7 +44398,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Poisoned",
+            "condition_duration": 1
+          }
+        ],
         "mastery": "None"
       },
       "off_hand": "",
@@ -46121,7 +46281,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 19
+          }
+        ],
         "mastery": "None"
       },
       "off_hand": {
@@ -46530,7 +46695,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Poisoned",
+            "condition_duration": 1
+          }
+        ],
         "mastery": "None"
       },
       "off_hand": {
@@ -47376,7 +47546,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 17
+          }
+        ],
         "mastery": "None"
       },
       "off_hand": "",
@@ -47850,7 +48025,12 @@
           }
         ],
         "magic_damage_types": [],
-        "conditions": [],
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 19
+          }
+        ],
         "mastery": "None",
         "off_hand": true
       },
@@ -48431,6 +48611,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "RustedWyrmStreamBreath"
+    ],
+    "npc_spell_recharge": {
+      "RustedWyrmStreamBreath": 5
     }
   },
   "Saber-Toothed Tiger": {
@@ -49179,6 +49365,12 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "SalamanderInfernoBlast"
+    ],
+    "npc_spell_recharge": {
+      "SalamanderInfernoBlast": 5
     }
   },
   "Sammaster (Dracolich Form)": {
@@ -53515,6 +53707,14 @@
         "actions_in_lair": null,
         "has_lair": false
       }
+    },
+    "spell_indices": [
+      "SpyMasterSmokeBomb"
+    ],
+    "npc_spell_groups": {
+      "1": [
+        "SpyMasterSmokeBomb"
+      ]
     }
   },
   "Steam Mephit": {
@@ -61101,7 +61301,8 @@
       "magic_immunities": [],
       "physical_immunities": [],
       "magic_vulnerabilities": [],
-      "physical_vulnerabilities": []
+      "physical_vulnerabilities": [],
+      "weapon_mastery": 1
     },
     "weapons": {
       "main_hand": {
@@ -61122,7 +61323,7 @@
         ],
         "magic_damage_types": [],
         "conditions": [],
-        "mastery": "None"
+        "mastery": "Sap"
       },
       "off_hand": "",
       "ranged": {
@@ -61142,7 +61343,7 @@
         ],
         "magic_damage_types": [],
         "conditions": [],
-        "mastery": "None"
+        "mastery": "Slow"
       }
     },
     "meta": {
@@ -67036,17 +67237,17 @@
         "Mage Hand",
         "Prestidigitation",
         "Sleep",
-        "Enlarge/Reduce"	  
+        "Enlarge/Reduce"
       ],
       "3": [
         "Magic Missile",
-	"Fireball",
-	"Misty Step",
-	"Dispel Magic",
-	"Cloudkill",
-	"Black Tentacles",
-	"Polymorph",
-	"Lightning Bolt"
+        "Fireball",
+        "Misty Step",
+        "Dispel Magic",
+        "Cloudkill",
+        "Black Tentacles",
+        "Polymorph",
+        "Lightning Bolt"
       ],
       "1": [
         "Lightning Bolt",
@@ -67061,9 +67262,9 @@
         "Finger of Death",
         "Mirage Arcane",
         "Power Word Stun",
-	"Forcecage",
-	"Power Word Stun",
-	"Mass Suggestion"
+        "Forcecage",
+        "Power Word Stun",
+        "Mass Suggestion"
       ]
     }
   },

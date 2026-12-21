@@ -1,101 +1,1165 @@
 {
   "__doc__": "Per-monster overrides for the breath-weapon deriver (tools/derive_breath_weapons.py). Each key is a monster name from DND2024_MonsterStats.json. An entry's 'action' selects how its recharge/breath Action-Notes clause is handled: 'catalog' forces a specific generic Breath<...> spell (overriding the auto-tiered pick, e.g. to fix a mis-parsed size); 'inline' mints a dedicated catalog spell from a full spell dict (for size/damage/element outliers that don't fit the Low/Medium/High/Enormous grid); 'skip' defers the action (condition-only or mechanically-special breaths handled in a later pass). Keys starting with __ are ignored.",
-
   "__tiers__": "Auto-tiered breaths use d6 dice (a Burning Hands reskin): Low=6d6, Medium=11d6, High=17d6, Enormous=24d6. Tier sizes — Cone: 15/30/60/90 ft; Line: 30x5 / 60x5 / 90x5 / 120x10; Sphere/Emanation/Cube: 15/20/30/60 ft radius. Save by element — Dex: fire/lightning/acid/force/radiant; Con: cold/poison/necrotic/thunder; Int: psychic.",
-
   "Behir": {
     "action": "catalog",
     "spell": "BreathLightningLineHigh",
     "comment": "Action Notes phrase 'within 90ft wide and 5ft line' parses to a swapped 90-wide/5-long line; it is really a 90ft x 5ft lightning line (~66 dmg = High)."
   },
-
   "Tarrasque": {
     "action": "inline",
     "comment": "150ft thunder cone, bigger than the Enormous (90ft) tier. Deafened+Frightened riders deferred to the condition pass.",
     "name": "BreathThunderConeColossal",
     "inline": {
-      "type": "Harm", "geometry": "Cone", "attack_type": "Save", "save_ability": "SaveCon",
-      "range": 0, "radius": 150, "duration": 1, "level": 0,
-      "magic_damage_types": [{"type": "Thunder", "num_dice": 22, "die_size": 6}],
-      "physical_damage_types": [], "requires_concentration": false,
-      "requires_los": false, "check_los_on_center": true, "school": "evocation",
-      "uses_max": 1, "uses_remaining": 1, "recharge_min": 0
+      "type": "Harm",
+      "geometry": "Cone",
+      "attack_type": "Save",
+      "save_ability": "SaveCon",
+      "range": 0,
+      "radius": 150,
+      "duration": 1,
+      "level": 0,
+      "magic_damage_types": [
+        {
+          "type": "Thunder",
+          "num_dice": 22,
+          "die_size": 6
+        }
+      ],
+      "physical_damage_types": [],
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "evocation",
+      "uses_max": 1,
+      "uses_remaining": 1,
+      "recharge_min": 0
     }
   },
-
   "Colossus": {
     "action": "inline",
     "comment": "300ft x 10ft radiant line, far longer than the Enormous (120ft) line tier.",
     "name": "BreathRadiantLineColossal",
     "inline": {
-      "type": "Harm", "geometry": "Line", "attack_type": "Save", "save_ability": "SaveDex",
-      "range": 0, "width": 10, "length": 300, "duration": 1, "level": 0,
-      "magic_damage_types": [{"type": "Radiant", "num_dice": 18, "die_size": 6}],
-      "physical_damage_types": [], "requires_concentration": false,
-      "requires_los": false, "check_los_on_center": true, "school": "evocation",
-      "uses_max": 1, "uses_remaining": 1, "recharge_min": 0
+      "type": "Harm",
+      "geometry": "Line",
+      "attack_type": "Save",
+      "save_ability": "SaveDex",
+      "range": 0,
+      "width": 10,
+      "length": 300,
+      "duration": 1,
+      "level": 0,
+      "magic_damage_types": [
+        {
+          "type": "Radiant",
+          "num_dice": 18,
+          "die_size": 6
+        }
+      ],
+      "physical_damage_types": [],
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "evocation",
+      "uses_max": 1,
+      "uses_remaining": 1,
+      "recharge_min": 0
     }
   },
-
   "Sphinx of Lore": {
     "action": "inline",
     "comment": "300ft psychic emanation (each enemy within 300ft); Incapacitated rider deferred.",
     "name": "BreathPsychicEmanationColossal",
     "inline": {
-      "type": "Harm", "geometry": "Sphere", "attack_type": "Save", "save_ability": "SaveInt",
-      "range": 0, "radius": 300, "duration": 1, "level": 0,
-      "magic_damage_types": [{"type": "Psychic", "num_dice": 10, "die_size": 6}],
-      "physical_damage_types": [], "requires_concentration": false,
-      "requires_los": false, "check_los_on_center": true, "school": "divination",
-      "uses_max": 1, "uses_remaining": 1, "recharge_min": 0
+      "type": "Harm",
+      "geometry": "Sphere",
+      "attack_type": "Save",
+      "save_ability": "SaveInt",
+      "range": 0,
+      "radius": 300,
+      "duration": 1,
+      "level": 0,
+      "magic_damage_types": [
+        {
+          "type": "Psychic",
+          "num_dice": 10,
+          "die_size": 6
+        }
+      ],
+      "physical_damage_types": [],
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "divination",
+      "uses_max": 1,
+      "uses_remaining": 1,
+      "recharge_min": 0
     }
   },
-
   "Death Knight": {
     "action": "inline",
     "comment": "Hellfire: 20ft sphere, mixed Fire+Necrotic (~70 dmg) — multi-element, not a single-type tier.",
     "name": "BreathFireNecroticSphereHigh",
     "inline": {
-      "type": "Harm", "geometry": "Sphere", "attack_type": "Save", "save_ability": "SaveDex",
-      "range": 0, "radius": 20, "duration": 1, "level": 0,
-      "magic_damage_types": [{"type": "Fire", "num_dice": 10, "die_size": 6},
-                              {"type": "Necrotic", "num_dice": 10, "die_size": 6}],
-      "physical_damage_types": [], "requires_concentration": false,
-      "requires_los": false, "check_los_on_center": true, "school": "evocation",
-      "uses_max": 1, "uses_remaining": 1, "recharge_min": 0
+      "type": "Harm",
+      "geometry": "Sphere",
+      "attack_type": "Save",
+      "save_ability": "SaveDex",
+      "range": 0,
+      "radius": 20,
+      "duration": 1,
+      "level": 0,
+      "magic_damage_types": [
+        {
+          "type": "Fire",
+          "num_dice": 10,
+          "die_size": 6
+        },
+        {
+          "type": "Necrotic",
+          "num_dice": 10,
+          "die_size": 6
+        }
+      ],
+      "physical_damage_types": [],
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "evocation",
+      "uses_max": 1,
+      "uses_remaining": 1,
+      "recharge_min": 0
     }
   },
-
   "Death Knight Aspirant": {
     "action": "inline",
     "comment": "Hellfire (lesser): 20ft sphere, Fire+Necrotic (~42 dmg).",
     "name": "BreathFireNecroticSphereMedium",
     "inline": {
-      "type": "Harm", "geometry": "Sphere", "attack_type": "Save", "save_ability": "SaveDex",
-      "range": 0, "radius": 20, "duration": 1, "level": 0,
-      "magic_damage_types": [{"type": "Fire", "num_dice": 6, "die_size": 6},
-                              {"type": "Necrotic", "num_dice": 6, "die_size": 6}],
-      "physical_damage_types": [], "requires_concentration": false,
-      "requires_los": false, "check_los_on_center": true, "school": "evocation",
-      "uses_max": 1, "uses_remaining": 1, "recharge_min": 0
+      "type": "Harm",
+      "geometry": "Sphere",
+      "attack_type": "Save",
+      "save_ability": "SaveDex",
+      "range": 0,
+      "radius": 20,
+      "duration": 1,
+      "level": 0,
+      "magic_damage_types": [
+        {
+          "type": "Fire",
+          "num_dice": 6,
+          "die_size": 6
+        },
+        {
+          "type": "Necrotic",
+          "num_dice": 6,
+          "die_size": 6
+        }
+      ],
+      "physical_damage_types": [],
+      "requires_concentration": false,
+      "requires_los": false,
+      "check_los_on_center": true,
+      "school": "evocation",
+      "uses_max": 1,
+      "uses_remaining": 1,
+      "recharge_min": 0
     }
   },
-
   "Dire Worg": {
     "action": "catalog",
     "spell": "BreathPsychicEmanationHigh",
     "comment": "Dreadful Howl: '30ft on fail 36 psychic and frightened' has a bare '30ft' the auto-parser can't shape; a 30ft psychic emanation falls in the High size-tier. Frightened rider deferred to the condition pass."
   },
-
-  "Air Elemental":      {"action": "skip", "comment": "Whirlwind: single-target push+prone, not an AoE breath."},
-  "Water Elemental":    {"action": "skip", "comment": "Whelm: enter-space grapple/restrain/suffocate + ongoing damage — mechanically special."},
-  "Brazen Gorgon":      {"action": "skip", "comment": "Smelting Charge: a movement-charge attack, not a save AoE."},
-  "Sea Hag":            {"action": "skip", "comment": "Death Glare: HP-threshold instakill + fear — special."},
-  "Ghost":              {"action": "skip", "comment": "Possession: long-duration incapacitate with bespoke end condition."},
-  "Gnoll Pack Lord":    {"action": "skip", "comment": "Incite Rampage: grants an ally a bonus-action attack — action economy, not a breath."},
-  "Elemental Cataclysm":{"action": "skip", "comment": "Cataclysmic Event: four selectable sub-effects — needs bespoke modelling."},
-  "Salamander Inferno Master": {"action": "skip", "comment": "Inferno Blast: ongoing per-turn fire + exhaustion — special."},
-  "Graveyard Revenant": {"action": "skip", "comment": "Unnamed recharge paralyze (no damage) — condition pass."},
-  "Giant Spider":       {"action": "skip", "comment": "Unnamed Web restrain (no damage) — condition pass."},
-  "Swarm of Ravens":    {"action": "skip", "comment": "Unnamed deafen rider (no damage) — condition pass."}
+  "Air Elemental": {
+    "action": "skip",
+    "comment": "Whirlwind: single-target push+prone, not an AoE breath."
+  },
+  "Water Elemental": {
+    "action": "skip",
+    "comment": "Whelm: enter-space grapple/restrain/suffocate + ongoing damage — mechanically special."
+  },
+  "Brazen Gorgon": {
+    "action": "skip",
+    "comment": "Smelting Charge: a movement-charge attack, not a save AoE."
+  },
+  "Sea Hag": {
+    "action": "skip",
+    "comment": "Death Glare: HP-threshold instakill + fear — special."
+  },
+  "Ghost": {
+    "action": "skip",
+    "comment": "Possession: long-duration incapacitate with bespoke end condition."
+  },
+  "Gnoll Pack Lord": {
+    "action": "skip",
+    "comment": "Incite Rampage: grants an ally a bonus-action attack — action economy, not a breath."
+  },
+  "Elemental Cataclysm": {
+    "action": "skip",
+    "comment": "Cataclysmic Event: four selectable sub-effects — needs bespoke modelling.",
+    "comment_6b3": "Cataclysmic Event (recharge 4-6, one of four): three options as separate recharge-6 actions (~42% a turn against the book's 50%). Swallowing Earth deferred (buried, total cover, suffocating); Clinging Flame's Burning deferred. The two 60ft spheres are emanations around the Cataclysm that spare it.",
+    "features": [
+      {
+        "name": "CataclysmClingingFlame",
+        "recharge": 6,
+        "spell": {
+          "geometry": "Emanation",
+          "save_ability": "SaveDex",
+          "range": 0,
+          "radius": 60,
+          "requires_los": false,
+          "magic_damage_types": [
+            {
+              "type": "Fire",
+              "num_dice": 13,
+              "die_size": 6
+            }
+          ],
+          "excludes_caster": true
+        }
+      },
+      {
+        "name": "CataclysmFreezingWaves",
+        "recharge": 6,
+        "spell": {
+          "requires_los": false,
+          "geometry": "Cone",
+          "save_ability": "SaveStr",
+          "radius": 90,
+          "magic_damage_types": [
+            {
+              "type": "Bludgeoning",
+              "num_dice": 6,
+              "die_size": 6
+            },
+            {
+              "type": "Cold",
+              "num_dice": 6,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Prone",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            },
+            {
+              "condition_name": "SpeedZero",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      },
+      {
+        "name": "CataclysmRagingStorm",
+        "recharge": 6,
+        "spell": {
+          "geometry": "Emanation",
+          "save_ability": "SaveDex",
+          "range": 0,
+          "radius": 60,
+          "requires_los": false,
+          "magic_damage_types": [
+            {
+              "type": "Lightning",
+              "num_dice": 5,
+              "die_size": 6
+            },
+            {
+              "type": "Thunder",
+              "num_dice": 5,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Blinded",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            },
+            {
+              "condition_name": "Deafened",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ],
+          "excludes_caster": true
+        }
+      }
+    ]
+  },
+  "Salamander Inferno Master": {
+    "action": "skip",
+    "comment": "Inferno Blast: ongoing per-turn fire + exhaustion — special.",
+    "comment_6b3": "Inferno Blast (recharge 5-6): the 35 fire in a 30ft sphere. The 5 fire a turn and the Exhaustion level are deferred.",
+    "features": [
+      {
+        "name": "SalamanderInfernoBlast",
+        "recharge": 5,
+        "spell": {
+          "geometry": "Sphere",
+          "save_ability": "SaveDex",
+          "range": 60,
+          "radius": 30,
+          "requires_los": false,
+          "magic_damage_types": [
+            {
+              "type": "Fire",
+              "num_dice": 10,
+              "die_size": 6
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Graveyard Revenant": {
+    "action": "skip",
+    "comment": "Unnamed recharge paralyze (no damage) — condition pass."
+  },
+  "Giant Spider": {
+    "action": "skip",
+    "comment": "Unnamed Web restrain (no damage) — condition pass."
+  },
+  "Swarm of Ravens": {
+    "action": "skip",
+    "comment": "Unnamed deafen rider (no damage) — condition pass."
+  },
+  "Adult White Dragon": {
+    "comment_6b3": "Cold Breath, 60ft cone, 54 cold: the notes omit 'recharge'.",
+    "features": [
+      {
+        "name": "BreathColdConeHigh",
+        "recharge": 5,
+        "spell": {
+          "requires_los": false,
+          "geometry": "Cone",
+          "save_ability": "SaveCon",
+          "radius": 60,
+          "magic_damage_types": [
+            {
+              "type": "Cold",
+              "num_dice": 15,
+              "die_size": 6
+            }
+          ],
+          "description": "A high cold breath weapon (cone). Each creature in the area makes a saving throw, taking the damage on a failure or half as much on a success."
+        }
+      }
+    ]
+  },
+  "Ancient White Dragon": {
+    "comment_6b3": "Cold Breath, 90ft cone, 63 cold.",
+    "features": [
+      {
+        "name": "BreathColdConeEnormous",
+        "recharge": 5,
+        "spell": {
+          "requires_los": false,
+          "geometry": "Cone",
+          "save_ability": "SaveCon",
+          "radius": 90,
+          "magic_damage_types": [
+            {
+              "type": "Cold",
+              "num_dice": 18,
+              "die_size": 6
+            }
+          ],
+          "description": "An enormous cold breath weapon (cone). Each creature in the area makes a saving throw, taking the damage on a failure or half as much on a success."
+        }
+      }
+    ]
+  },
+  "Adult Deep Dragon": {
+    "comment_6b3": "Nightmare Breath, 30ft cone, 38 psychic + Frightened (1 min, save at end of each turn).",
+    "features": [
+      {
+        "name": "DeepDragonNightmareBreath",
+        "recharge": 5,
+        "spell": {
+          "requires_los": false,
+          "geometry": "Cone",
+          "save_ability": "SaveInt",
+          "radius": 30,
+          "duration": 10,
+          "school": "enchantment",
+          "magic_damage_types": [
+            {
+              "type": "Psychic",
+              "num_dice": 11,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Frightened",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Ancient Deep Dragon": {
+    "comment_6b3": "Nightmare Breath, 90ft cone, 44 psychic + Frightened.",
+    "features": [
+      {
+        "name": "AncientDeepDragonNightmareBreath",
+        "recharge": 5,
+        "spell": {
+          "requires_los": false,
+          "geometry": "Cone",
+          "save_ability": "SaveInt",
+          "radius": 90,
+          "duration": 10,
+          "school": "enchantment",
+          "magic_damage_types": [
+            {
+              "type": "Psychic",
+              "num_dice": 8,
+              "die_size": 10
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Frightened",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Rusted Wyrm": {
+    "comment_6b3": "Stream Breath, 60ft cone, 45 fire. Burning rider deferred (spell conditions can't set Burning).",
+    "features": [
+      {
+        "name": "RustedWyrmStreamBreath",
+        "recharge": 5,
+        "spell": {
+          "requires_los": false,
+          "geometry": "Cone",
+          "save_ability": "SaveDex",
+          "radius": 60,
+          "magic_damage_types": [
+            {
+              "type": "Fire",
+              "num_dice": 13,
+              "die_size": 6
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Performer Legend": {
+    "comment_6b3": "Majestic Song, 20ft sphere, 22 psychic + Charmed until the end of its next turn (charmed chosen over frightened). Recharge assumed.",
+    "features": [
+      {
+        "name": "PerformerLegendMajesticSong",
+        "recharge": 5,
+        "spell": {
+          "geometry": "Sphere",
+          "save_ability": "SaveWis",
+          "range": 60,
+          "radius": 20,
+          "school": "enchantment",
+          "requires_los": false,
+          "magic_damage_types": [
+            {
+              "type": "Psychic",
+              "num_dice": 4,
+              "die_size": 10
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Charmed",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Spy Master": {
+    "comment_6b3": "Smoke Bomb, 20ft sphere, 28 poison + Blinded until the end of its next turn; 1/day assumed.",
+    "features": [
+      {
+        "name": "SpyMasterSmokeBomb",
+        "per_day": 1,
+        "spell": {
+          "geometry": "Sphere",
+          "save_ability": "SaveCon",
+          "range": 60,
+          "radius": 20,
+          "requires_los": false,
+          "magic_damage_types": [
+            {
+              "type": "Poison",
+              "num_dice": 8,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Blinded",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Erinyes": {
+    "comment_6b3": "Entangling Rope (recharge 4-6): 120ft, 14 force + Restrained (save at end of each turn stands in for bursting the rope).",
+    "features": [
+      {
+        "name": "ErinyesEntanglingRope",
+        "recharge": 4,
+        "spell": {
+          "range": 120,
+          "save_ability": "SaveDex",
+          "no_damage_on_save": true,
+          "duration": 10,
+          "magic_damage_types": [
+            {
+              "type": "Force",
+              "num_dice": 4,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Restrained",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Horned Devil": {
+    "comment_6b3": "Infernal Tail: 10ft, 10 necrotic + Infernal Wound (10 necrotic at the start of each turn). Wound ends on a CON save at end of turn (stand-in: healing ending it is deferred).",
+    "features": [
+      {
+        "name": "HornedDevilInfernalTail",
+        "recharge": 5,
+        "spell": {
+          "range": 10,
+          "save_ability": "SaveDex",
+          "no_damage_on_save": true,
+          "duration": 10,
+          "school": "necromancy",
+          "magic_damage_types": [
+            {
+              "type": "Necrotic",
+              "num_dice": 3,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "InfernalWound",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod",
+              "dot_dice": 3,
+              "dot_die_size": 6,
+              "dot_damage_type": "Necrotic"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Kraken": {
+    "comment_6b3": "Lightning Strike: 120ft, 33 lightning. Fling and Swallow deferred.",
+    "features": [
+      {
+        "name": "KrakenLightningStrike",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "save_ability": "SaveDex",
+          "magic_damage_types": [
+            {
+              "type": "Lightning",
+              "num_dice": 6,
+              "die_size": 10
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Gulthias Blight": {
+    "comment_6b3": "Life-Drain: 30ft, 14 necrotic + Restrained taking 14 necrotic each turn. The max-HP drain and the blight's healing are deferred; Grappled not modelled.",
+    "features": [
+      {
+        "name": "GulthiasBlightLifeDrain",
+        "recharge": 5,
+        "spell": {
+          "range": 30,
+          "save_ability": "SaveCon",
+          "no_damage_on_save": true,
+          "duration": 10,
+          "school": "necromancy",
+          "magic_damage_types": [
+            {
+              "type": "Necrotic",
+              "num_dice": 4,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Restrained",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod",
+              "dot_dice": 4,
+              "dot_die_size": 6,
+              "dot_damage_type": "Necrotic"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Blob of Annihilation": {
+    "comment_6b3": "Restraining Globe: 600ft, 18 acid + Restrained. The 60ft pull and Engulf are deferred.",
+    "features": [
+      {
+        "name": "BlobRestrainingGlobe",
+        "recharge": 5,
+        "spell": {
+          "range": 600,
+          "save_ability": "SaveDex",
+          "no_damage_on_save": true,
+          "duration": 10,
+          "magic_damage_types": [
+            {
+              "type": "Acid",
+              "num_dice": 4,
+              "die_size": 8
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Restrained",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Marilith": {
+    "comment_6b3": "Constrict: 5ft, 15 bludgeoning + Restrained (Grappled not modelled; save at end of turn stands in for escape).",
+    "features": [
+      {
+        "name": "MarilithConstrict",
+        "recharge": 5,
+        "spell": {
+          "range": 5,
+          "save_ability": "SaveStr",
+          "no_damage_on_save": true,
+          "duration": 10,
+          "magic_damage_types": [
+            {
+              "type": "Bludgeoning",
+              "num_dice": 2,
+              "die_size": 10,
+              "bonus": 4
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Restrained",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Aboleth": {
+    "comment_6b3": "Tentacle grapples on hit; Dominate Mind 2/day (Charmed, a new save each time it takes damage). Consume Memories deferred (needs a charmed/grappled target gate).",
+    "features": [
+      {
+        "name": "AbolethDominateMind",
+        "per_day": 2,
+        "spell": {
+          "range": 30,
+          "save_ability": "SaveWis",
+          "duration": 10,
+          "school": "enchantment",
+          "conditions": [
+            {
+              "condition_name": "Charmed",
+              "condition_duration": 10,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod",
+              "on_damage": "repeat_save"
+            }
+          ]
+        }
+      }
+    ],
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 14
+          }
+        ]
+      }
+    }
+  },
+  "Beholder": {
+    "comment_6b3": "Eye rays as ten single-target actions, one a turn, each recharge 5-6. Three random rays per action, the telekinetic move and death/disintegration at 0 HP are deferred.",
+    "features": [
+      {
+        "name": "EyeRayCharm",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveWis",
+          "school": "enchantment",
+          "magic_damage_types": [
+            {
+              "type": "Psychic",
+              "num_dice": 3,
+              "die_size": 8
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Charmed",
+              "condition_duration": 10,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod",
+              "on_damage": "end"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayParalyzing",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveCon",
+          "school": "enchantment",
+          "conditions": [
+            {
+              "condition_name": "Paralyzed",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayFear",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveWis",
+          "school": "enchantment",
+          "magic_damage_types": [
+            {
+              "type": "Psychic",
+              "num_dice": 4,
+              "die_size": 6
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Frightened",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRaySlowing",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 1,
+          "save_ability": "SaveWis",
+          "school": "transmutation",
+          "magic_damage_types": [
+            {
+              "type": "Necrotic",
+              "num_dice": 4,
+              "die_size": 8
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "DenyReactions",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayEnervation",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveCon",
+          "school": "necromancy",
+          "magic_damage_types": [
+            {
+              "type": "Poison",
+              "num_dice": 3,
+              "die_size": 8
+            }
+          ],
+          "conditions": [
+            {
+              "condition_name": "Poisoned",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayTelekinetic",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 1,
+          "save_ability": "SaveStr",
+          "school": "transmutation",
+          "conditions": [
+            {
+              "condition_name": "Restrained",
+              "condition_duration": 1,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRaySleep",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveWis",
+          "school": "enchantment",
+          "conditions": [
+            {
+              "condition_name": "Unconscious",
+              "condition_duration": 10,
+              "save_repeat_turns": -1,
+              "save_dc_ability": "SaveSpellcasterMod",
+              "on_damage": "end"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayPetrification",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveCon",
+          "school": "transmutation",
+          "conditions": [
+            {
+              "condition_name": "Restrained",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod",
+              "fail_into": "Petrified"
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayDisintegration",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveDex",
+          "magic_damage_types": [
+            {
+              "type": "Force",
+              "num_dice": 8,
+              "die_size": 8
+            }
+          ]
+        }
+      },
+      {
+        "name": "EyeRayDeath",
+        "recharge": 5,
+        "spell": {
+          "range": 120,
+          "no_damage_on_save": true,
+          "duration": 10,
+          "save_ability": "SaveDex",
+          "school": "necromancy",
+          "magic_damage_types": [
+            {
+              "type": "Necrotic",
+              "num_dice": 10,
+              "die_size": 10
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Death Tyrant": {
+    "comment_6b3": "Same ten eye rays as the Beholder (its Fear 10 and Enervation 16 averages differ slightly).",
+    "features": [
+      {
+        "name": "EyeRayCharm",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayParalyzing",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayFear",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRaySlowing",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayEnervation",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayTelekinetic",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRaySleep",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayPetrification",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayDisintegration",
+        "recharge": 5
+      },
+      {
+        "name": "EyeRayDeath",
+        "recharge": 5
+      }
+    ]
+  },
+  "Nalfeshnee": {
+    "comment_6b3": "Teleport 120ft (action); Horror Nimbus, a 15ft Frightened emanation (recharge 5-6, damage not modelled).",
+    "features": [
+      {
+        "name": "NalfeshneeTeleport",
+        "spell": {
+          "type": "Transport",
+          "attack_type": "Automatic",
+          "casting_time": "Action",
+          "school": "conjuration",
+          "teleportation_spell": true,
+          "max_teleport_targets": 1,
+          "teleport_range_ft": 120
+        }
+      },
+      {
+        "name": "NalfeshneeHorrorNimbus",
+        "recharge": 5,
+        "spell": {
+          "geometry": "Emanation",
+          "save_ability": "SaveWis",
+          "radius": 15,
+          "requires_los": false,
+          "school": "enchantment",
+          "duration": 10,
+          "conditions": [
+            {
+              "condition_name": "Frightened",
+              "condition_duration": 10,
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "Chuul": {
+    "comment_6b3": "Pincer grapples on hit. Poisoned-then-Paralyzed on grappled targets deferred.",
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 13
+          }
+        ]
+      }
+    }
+  },
+  "Goristro": {
+    "comment_6b3": "Attack 1 on hit pushes 20ft; Prone via Topple mastery (a CON save, the book has none).",
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Push",
+            "push_ft": 20
+          }
+        ],
+        "mastery": "Topple"
+      }
+    }
+  },
+  "Pirate Admiral": {
+    "comment_6b3": "Attack 1 on hit Poisoned (chosen over Charmed).",
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Poisoned",
+            "condition_duration": 1
+          }
+        ]
+      }
+    }
+  },
+  "Queen Forfallen": {
+    "comment_6b3": "Attack 1 on hit Poisoned.",
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Poisoned",
+            "condition_duration": 1
+          }
+        ]
+      }
+    }
+  },
+  "Purple Worm": {
+    "comment_6b3": "Bite grapples on hit. Restrained-while-grappled and Swallow deferred.",
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 19
+          }
+        ]
+      }
+    }
+  },
+  "Remorhaz": {
+    "comment_6b3": "Bite grapples on hit. Restrained-while-grappled and Swallow deferred.",
+    "weapon_riders": {
+      "main_hand": {
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 17
+          }
+        ]
+      }
+    }
+  },
+  "Roc": {
+    "comment_6b3": "Talons (attack 2) grapple on hit. Restrained-while-grappled deferred.",
+    "weapon_riders": {
+      "off_hand": {
+        "conditions": [
+          {
+            "condition_name": "Grappled",
+            "escape_dc": 19
+          }
+        ]
+      }
+    }
+  },
+  "Warrior Commander": {
+    "comment_6b3": "Sap and Slow as weapon masteries (attack 1 / attack 2). Maneuver (an ally moves) deferred.",
+    "weapon_riders": {
+      "main_hand": {
+        "mastery": "Sap"
+      },
+      "ranged": {
+        "mastery": "Slow"
+      }
+    }
+  },
+  "__6b3__": "6b.3 (NPC_LEARNING_PLAN.md): the 34 CR>=10 monsters that had no spell_indices. 'comment_6b3' says what each got; monsters with nothing data can add are listed in the plan, not here. A multiattack-replacing action is modelled as recharge 5-6."
 }

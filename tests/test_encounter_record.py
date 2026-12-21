@@ -285,7 +285,30 @@ def test_prone_is_recorded():
     print("✅ test_prone_is_recorded passed")
 
 
+# ── Grappled, a flag too, is recorded where the flag changes ─────────────────
+def test_grapple_is_recorded():
+    """A grapple is the grappled flag, not an active condition: every path that sets or clears it
+    (weapon riders, the Grapple action, escapes, drop_grapples_by) goes through setAgentConditions,
+    which records condition_on with the grappler as source and condition_off when it ends."""
+    bm, eng, _logger, ag = _build_scene()
+    aria, skarn = ag["Aria"], ag["Skarn"]
+    eng.record_start(bm)
+    eng.record_round(0)
+    c = eng.get_agent_conditions(bm, skarn)
+    c.grappled, c.grappler_idx, c.grapple_escape_dc = True, aria, 14
+    eng.set_agent_conditions(bm, skarn, c)
+    eng.set_agent_conditions(bm, skarn, eng.get_agent_conditions(bm, skarn))   # no change: no row
+    eng.drop_grapples_by(bm, aria)
+    eng.record_stop(bm)
+    E = eng.encounter_record()["effects"]
+    rows = [(k, src) for k, n, src, t in zip(E["kind"], E["name"], E["source"], E["target"])
+            if n == "Grappled" and t == skarn]
+    assert rows == [("condition_on", aria), ("condition_off", aria)], rows
+    print("✅ test_grapple_is_recorded passed")
+
+
 if __name__ == "__main__":
+    test_grapple_is_recorded()
     test_prone_is_recorded()
     test_expired_condition_records_off()
     test_off_records_nothing()

@@ -191,6 +191,16 @@ Not archived: App refactor (A9 still a [decide] item in section 1).
 Found along the way and not fixed. A fix to either is an NPC learning plan amendment (E20+),
 since both touch the RNG stream and so the determinism golden.
 
+- **[data] Haunting Revenant can't attack.** Its `gui/DND2024_MonsterStats.json` record has all
+  three weapon slots empty and no action notes, so it never attacks. `mob_groups` draws it often
+  (23 appearances in 1000 arena episodes at 6b.3). Needs its stat block. Found in NPC learning
+  6b.3, 2026-12-21.
+- **[code] Slow has no effect.** `spells.json` gives Slow no conditions and no engine code keys on
+  its name, so casting it does nothing: a PC who prepares it wastes the slot, and the Stone
+  Golem's Slow action (2024 MM, recharge 5–6) can't be given. It is also missing from
+  `control_priority`. Needs the effect (Speed halved, −2 AC and DEX saves, no reactions, action
+  or bonus action, one attack, WIS save at end of each turn). Found in NPC learning 6b.3,
+  2026-12-21.
 - **[code] Portent planner rolls from the game RNG.** The automated Diviner's planner
   (`npcArmPortent`, `gui/combat_wizard.cpp`) estimates targets' saves through `saveModFor`,
   which rolls a Bless/Bane d4 from the game RNG during planning. The plan's estimate consumes

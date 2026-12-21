@@ -1480,7 +1480,7 @@
     "geometry": "Multiple",
     "attack_type": "Save",
     "save_ability": "SaveWis",
-    "casting_time": "BonusAction",      
+    "casting_time": "BonusAction",
     "range": 60,
     "radius": 0,
     "width": 0,
@@ -1495,7 +1495,7 @@
     "requires_los": true,
     "check_los_on_center": true,
     "school": "enchantment"
-  },    
+  },
   {
     "name": "Commune",
     "description": "You contact a deity or a divine proxy and ask up to three questions that can be answered with yes or no. You must ask your questions before the spell ends. You receive a correct answer for each question. Divine beings aren't necessarily omniscient, so you might receive \"unclear\" as an answer if a question pertains to information that lies beyond the deity's knowledge. In a case where a one-word answer could be misleading or contrary to the deity's interests, the GM might offer a short phrase as an answer instead. If you cast the spell more than once before finishing a Long Rest, there is a cumulative 25 percent chance for each casting after the first that you get no answer.",
@@ -3095,7 +3095,11 @@
     "requires_los": true,
     "check_los_on_center": true,
     "school": "transmutation",
-    "terrain_color": [150, 110, 70]
+    "terrain_color": [
+      150,
+      110,
+      70
+    ]
   },
   {
     "name": "Faerie Fire",
@@ -5456,7 +5460,11 @@
     "requires_los": true,
     "check_los_on_center": true,
     "school": "illusion",
-    "terrain_color": [190, 140, 230]
+    "terrain_color": [
+      190,
+      140,
+      230
+    ]
   },
   {
     "name": "Mass Cure Wounds",
@@ -5929,7 +5937,11 @@
     "requires_los": false,
     "check_los_on_center": true,
     "school": "transmutation",
-    "terrain_color": [160, 120, 80]
+    "terrain_color": [
+      160,
+      120,
+      80
+    ]
   },
   {
     "name": "Nondetection",
@@ -5993,7 +6005,11 @@
     "requires_los": true,
     "check_los_on_center": true,
     "school": "transmutation",
-    "terrain_color": [200, 170, 110]
+    "terrain_color": [
+      200,
+      170,
+      110
+    ]
   },
   {
     "name": "Phantasmal Force",
@@ -8961,8 +8977,7 @@
     "length": 0,
     "duration": 1,
     "magic_damage_types": [
-      {
-      }
+      {}
     ],
     "physical_damage_types": [],
     "level": 2,
@@ -9038,7 +9053,14 @@
     "requires_los": false,
     "check_los_on_center": true,
     "school": "transmutation",
-    "conditions": [{"condition_name": "WindWalk", "requires_save": false, "condition_duration": 4800, "save_repeat_turns": -1}]
+    "conditions": [
+      {
+        "condition_name": "WindWalk",
+        "requires_save": false,
+        "condition_duration": 4800,
+        "save_repeat_turns": -1
+      }
+    ]
   },
   {
     "name": "Wind Wall",
@@ -11574,5 +11596,1088 @@
         "save_dc_ability": "SaveSpellcasterMod"
       }
     ]
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 30,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Charmed",
+        "condition_duration": 10,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod",
+        "on_damage": "repeat_save"
+      }
+    ],
+    "name": "AbolethDominateMind",
+    "description": "Aboleth: AbolethDominateMind"
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveInt",
+    "range": 0,
+    "radius": 90,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 8,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Frightened",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "AncientDeepDragonNightmareBreath",
+    "description": "Ancient Deep Dragon: AncientDeepDragonNightmareBreath",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 600,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Acid",
+        "num_dice": 4,
+        "die_size": 8
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "BlobRestrainingGlobe",
+    "description": "Blob of Annihilation: BlobRestrainingGlobe",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 0,
+    "radius": 90,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Cold",
+        "num_dice": 18,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "description": "An enormous cold breath weapon (cone). Each creature in the area makes a saving throw, taking the damage on a failure or half as much on a success.",
+    "name": "BreathColdConeEnormous",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 0,
+    "radius": 60,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Cold",
+        "num_dice": 15,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "description": "A high cold breath weapon (cone). Each creature in the area makes a saving throw, taking the damage on a failure or half as much on a success.",
+    "name": "BreathColdConeHigh",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Emanation",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 0,
+    "radius": 60,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Fire",
+        "num_dice": 13,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "excludes_caster": true,
+    "name": "CataclysmClingingFlame",
+    "description": "Elemental Cataclysm: CataclysmClingingFlame",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveStr",
+    "range": 0,
+    "radius": 90,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Bludgeoning",
+        "num_dice": 6,
+        "die_size": 6
+      },
+      {
+        "type": "Cold",
+        "num_dice": 6,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "conditions": [
+      {
+        "condition_name": "Prone",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      },
+      {
+        "condition_name": "SpeedZero",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "CataclysmFreezingWaves",
+    "description": "Elemental Cataclysm: CataclysmFreezingWaves",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Emanation",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 0,
+    "radius": 60,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Lightning",
+        "num_dice": 5,
+        "die_size": 6
+      },
+      {
+        "type": "Thunder",
+        "num_dice": 5,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "conditions": [
+      {
+        "condition_name": "Blinded",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      },
+      {
+        "condition_name": "Deafened",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "excludes_caster": true,
+    "name": "CataclysmRagingStorm",
+    "description": "Elemental Cataclysm: CataclysmRagingStorm",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveInt",
+    "range": 0,
+    "radius": 30,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 11,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Frightened",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "DeepDragonNightmareBreath",
+    "description": "Adult Deep Dragon: DeepDragonNightmareBreath",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Force",
+        "num_dice": 4,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "ErinyesEntanglingRope",
+    "description": "Erinyes: ErinyesEntanglingRope",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 3,
+        "die_size": 8
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Charmed",
+        "condition_duration": 10,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod",
+        "on_damage": "end"
+      }
+    ],
+    "name": "EyeRayCharm",
+    "description": "Beholder: EyeRayCharm",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Necrotic",
+        "num_dice": 10,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "necromancy",
+    "no_damage_on_save": true,
+    "name": "EyeRayDeath",
+    "description": "Beholder: EyeRayDeath",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Force",
+        "num_dice": 8,
+        "die_size": 8
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "no_damage_on_save": true,
+    "name": "EyeRayDisintegration",
+    "description": "Beholder: EyeRayDisintegration",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Poison",
+        "num_dice": 3,
+        "die_size": 8
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "necromancy",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Poisoned",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "EyeRayEnervation",
+    "description": "Beholder: EyeRayEnervation",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 4,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Frightened",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "EyeRayFear",
+    "description": "Beholder: EyeRayFear",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Paralyzed",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "EyeRayParalyzing",
+    "description": "Beholder: EyeRayParalyzing",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "transmutation",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod",
+        "fail_into": "Petrified"
+      }
+    ],
+    "name": "EyeRayPetrification",
+    "description": "Beholder: EyeRayPetrification",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Unconscious",
+        "condition_duration": 10,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod",
+        "on_damage": "end"
+      }
+    ],
+    "name": "EyeRaySleep",
+    "description": "Beholder: EyeRaySleep",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Necrotic",
+        "num_dice": 4,
+        "die_size": 8
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "transmutation",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "DenyReactions",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "EyeRaySlowing",
+    "description": "Beholder: EyeRaySlowing",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveStr",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "transmutation",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "EyeRayTelekinetic",
+    "description": "Beholder: EyeRayTelekinetic",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 30,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Necrotic",
+        "num_dice": 4,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "necromancy",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod",
+        "dot_dice": 4,
+        "dot_die_size": 6,
+        "dot_damage_type": "Necrotic"
+      }
+    ],
+    "name": "GulthiasBlightLifeDrain",
+    "description": "Gulthias Blight: GulthiasBlightLifeDrain",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 10,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Necrotic",
+        "num_dice": 3,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "necromancy",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "InfernalWound",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod",
+        "dot_dice": 3,
+        "dot_die_size": 6,
+        "dot_damage_type": "Necrotic"
+      }
+    ],
+    "name": "HornedDevilInfernalTail",
+    "description": "Horned Devil: HornedDevilInfernalTail",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 120,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Lightning",
+        "num_dice": 6,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "name": "KrakenLightningStrike",
+    "description": "Kraken: KrakenLightningStrike",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Single",
+    "attack_type": "Save",
+    "save_ability": "SaveStr",
+    "range": 5,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [
+      {
+        "type": "Bludgeoning",
+        "num_dice": 2,
+        "die_size": 10,
+        "bonus": 4
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Restrained",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "MarilithConstrict",
+    "description": "Marilith: MarilithConstrict",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Emanation",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 0,
+    "radius": 15,
+    "width": 0,
+    "length": 0,
+    "duration": 10,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Frightened",
+        "condition_duration": 10,
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "NalfeshneeHorrorNimbus",
+    "description": "Nalfeshnee: NalfeshneeHorrorNimbus",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Transport",
+    "geometry": "Single",
+    "attack_type": "Automatic",
+    "save_ability": "SaveDex",
+    "range": 0,
+    "radius": 0,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": true,
+    "check_los_on_center": true,
+    "school": "conjuration",
+    "casting_time": "Action",
+    "teleportation_spell": true,
+    "max_teleport_targets": 1,
+    "teleport_range_ft": 120,
+    "name": "NalfeshneeTeleport",
+    "description": "Nalfeshnee: NalfeshneeTeleport"
+  },
+  {
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Save",
+    "save_ability": "SaveWis",
+    "range": 60,
+    "radius": 20,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 4,
+        "die_size": 10
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "conditions": [
+      {
+        "condition_name": "Charmed",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "PerformerLegendMajesticSong",
+    "description": "Performer Legend: PerformerLegendMajesticSong",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 0,
+    "radius": 60,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Fire",
+        "num_dice": 13,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "name": "RustedWyrmStreamBreath",
+    "description": "Rusted Wyrm: RustedWyrmStreamBreath",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Save",
+    "save_ability": "SaveDex",
+    "range": 60,
+    "radius": 30,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Fire",
+        "num_dice": 10,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "name": "SalamanderInfernoBlast",
+    "description": "Salamander Inferno Master: SalamanderInfernoBlast",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
+  },
+  {
+    "type": "Harm",
+    "geometry": "Sphere",
+    "attack_type": "Save",
+    "save_ability": "SaveCon",
+    "range": 60,
+    "radius": 20,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Poison",
+        "num_dice": 8,
+        "die_size": 6
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "evocation",
+    "conditions": [
+      {
+        "condition_name": "Blinded",
+        "condition_duration": 1,
+        "save_repeat_turns": -1,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "SpyMasterSmokeBomb",
+    "description": "Spy Master: SpyMasterSmokeBomb"
   }
 ]
