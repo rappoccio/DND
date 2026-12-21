@@ -31,7 +31,7 @@ def _features() -> set:
 # ── The data ─────────────────────────────────────────────────────────────────
 def test_role_table_and_catalog_names_resolve():
     subs = G.subclasses()
-    assert len(subs) == 48 and len(G.builds()) == 94
+    assert len(subs) == 48 and len(G.builds()) == 98      # 94 + four Blade warlocks (BT3)
     t = G.data().t
     cat = G.data().spells
     feats_ok = import_character.KNOWN_FEATS
@@ -191,7 +191,8 @@ def test_every_subclass_has_a_valid_script():
     """C2: a Turn script per subclass, each step naming a known spell (or feature) or macro kind."""
     scripts = G.data().t["scripts"]
     cat = G.data().spells
-    assert set(scripts) == set(G.subclasses()), set(scripts) ^ set(G.subclasses())
+    blades = {f"{k}.{G.BLADE}" for k, sc in G.subclasses().items() if sc.get("blade")}
+    assert set(scripts) == set(G.subclasses()) | blades, set(scripts) ^ (set(G.subclasses()) | blades)
     kinds = set(rpg.NpcMacroKind.__members__)
     for key, steps in scripts.items():
         assert steps, key
@@ -331,6 +332,91 @@ def test_script_pcs_play_their_scripts():
     print(f"✅ test_script_pcs_play_their_scripts passed ({seen['first']} first-step picks)")
 
 
+# ── Pact of the Blade (BT3) ─────────────────────────────────────────────────
+BLADE_LEVELS = (1, 2, 5, 7, 9, 11, 12, 13, 15, 17)
+BLADE_INVOCATIONS = ((1, [13]), (2, [13, 4]), (5, [13, 4, 14, 15]), (9, [13, 4, 14, 15, 16]),
+                     (12, [13, 4, 14, 15, 16, 17]), (15, [13, 4, 14, 15, 16, 17, 7]))
+ARCANUM = {6: 11, 7: 13, 8: 15, 9: 17}
+
+
+def test_blade_warlock_builds():
+    """D1–D4, D10: each patron's Blade build has the invocations by band, a bonded Greataxe,
+    Leather, the band spells on the sheet and the band arcanum, and loads in the engine."""
+    patrons = [k for k, sc in G.subclasses().items() if sc.get("blade")]
+    assert sorted(patrons) == ["Warlock.Archfey", "Warlock.Celestial", "Warlock.Fiend",
+                               "Warlock.GreatOldOne"], patrons
+    cat = G.data().spells
+    ar = arena.arena()
+    recs = []
+    for key in patrons:
+        for lv in BLADE_LEVELS:
+            r = G.build_pc(key, G.BLADE, lv, name=f"{key}/BLADE/{lv}")
+            r["col"], r["row"] = len(recs) % 12, len(recs) // 12
+            recs.append(r)
+    bm, eng = ar.load_board("gui/TestGrid12x12.png", None, 1)
+    ar.load_agents(recs)
+    for i, r in enumerate(recs):
+        key, lv, s = r["pc_build"]["subclass"], r["agent_char_level"], r["stats"]
+        assert r["pc_build"]["role"] == G.BLADE
+        # D10 ability order, Leather (12 + DEX), the Greataxe as the bonded pact weapon (D4).
+        assert [k for k, _ in sorted(((a, s[a]) for a in G.ABILITIES), key=lambda x: -x[1])][:3] \
+            == ["cha", "dex", "con"], r["name"]
+        assert r["weapons"]["main_hand"]["name"].startswith("Greataxe"), r["name"]
+        assert r["weapons"]["main_hand"]["pact_weapon"] is True and r["weapons"]["off_hand"] == "Unarmed"
+        w = eng.get_agent_weapons(bm, i)[0]
+        assert w.name.startswith("Greataxe") and w.pact_weapon, (r["name"], w.name)
+        assert eng.calculate_ac(bm, i) == 12 + (s["dex"] - 10) // 2, r["name"]
+        # Invocations by band, never more than the Warlock knows.
+        want_inv = [c for at, c in BLADE_INVOCATIONS if at <= lv][-1]
+        assert r["agent_eldritch_invocations"] == want_inv, (r["name"], r["agent_eldritch_invocations"])
+        st = eng.get_agent_stats(bm, i)
+        assert all(st.has_invocation(c) for c in want_inv), r["name"]
+        # Every band at or below the level: spells on the sheet, 6th+ as the arcanum.
+        top = G.max_spell_level("pact", lv)
+        bands = G.subclasses()[key]["blade"]["bands"]
+        due = [n for b, names in bands.items() if int(b) <= lv for n in names]
+        sheet = {sp.name for sp in eng.get_agent_spells(bm, i)}
+        arcanum = {g["name"] for g in s.get("granted_spells", [])}
+        for n in due:
+            if n not in cat:
+                assert n in r["signature_features"], (r["name"], n)
+            elif cat[n]["level"] >= 6:
+                assert n in arcanum and lv >= ARCANUM[cat[n]["level"]], (r["name"], n)
+            elif cat[n]["level"] <= top:
+                assert n in r["spell_indices"] and n in sheet, (r["name"], n)
+                assert n in r["signature_spells"], (r["name"], n)
+        assert len(arcanum) == sum(1 for u in ARCANUM.values() if lv >= u), (r["name"], arcanum)
+        assert r["pc_script"] == G.data().t["scripts"][f"{key}.{G.BLADE}"]
+    # Great Old One from 7 knows Summon Aberration, so Create Thrall can fire at 14 (D7).
+    goo = {r["agent_char_level"]: r for r in recs if r["pc_build"]["subclass"] == "Warlock.GreatOldOne"}
+    assert all(("Summon Aberration" in goo[lv]["spell_indices"]) == (lv >= 7) for lv in goo)
+    assert "Create Thrall" in goo[13]["signature_features"]
+    assert "Summon Fiend" in {g["name"] for g in
+                              G.build_pc("Warlock.Fiend", G.BLADE, 11)["stats"]["granted_spells"]}
+    print(f"✅ test_blade_warlock_builds passed ({len(recs)} builds)")
+
+
+def test_one_warlock_in_three_is_blade():
+    """D9: one generated Warlock in three is a Blade; the Blade draw is its own stream, so a
+    seed's slots, subclasses and level do not depend on it."""
+    n_lock = n_blade = 0
+    for seed in range(3000):
+        party, meta = G.generate_party(seed)
+        for p, slot in zip(party, meta["roles"]):
+            if p["agent_class"] != "Warlock":
+                assert p["pc_build"]["role"] == slot
+                continue
+            n_lock += 1
+            if p["pc_build"]["role"] == G.BLADE:
+                n_blade += 1
+                assert 13 in p["agent_eldritch_invocations"]
+            else:
+                assert p["pc_build"]["role"] == slot
+    share = n_blade / n_lock
+    assert abs(share - G.BLADE_SHARE) < 0.04, (share, n_lock)
+    print(f"✅ test_one_warlock_in_three_is_blade passed ({n_blade}/{n_lock} = {share:.2f})")
+
+
 if __name__ == "__main__":
     try:
         test_role_table_and_catalog_names_resolve()
@@ -343,6 +429,8 @@ if __name__ == "__main__":
         test_every_subclass_has_a_valid_script()
         test_script_steps_and_conditions()
         test_script_pcs_play_their_scripts()
+        test_blade_warlock_builds()
+        test_one_warlock_in_three_is_blade()
     finally:
         arena.arena().close()
     print("\nAll party generator tests passed! 🎉")

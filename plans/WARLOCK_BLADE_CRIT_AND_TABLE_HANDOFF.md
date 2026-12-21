@@ -152,6 +152,15 @@ open.
   auto-crits wiping the in-attack riders.
 - **BT3:** `Warlock.BLADE` build and role wiring (D1–D4, D9, D10). This covers the invocations by
   band, the Greataxe pact weapon, Leather, every band's spells on the sheet, and a `party_gen` test.
+  **DONE 2026-12-21 (353/0, uncommitted).** `pc_templates.json`: `builds["Warlock.BLADE"]`
+  (CHA/DEX/CON…, light, Greataxe, Alert + War Caster, invocations as a band map; filler spell lists
+  copied from `Warlock.ST`), a `blade.bands` row per patron (the table; 6th+ become the Mystic
+  Arcanum, non-spells signature features; Eldritch Smite / Lifedrinker come from the invocations),
+  and interim `Warlock.<Patron>.BLADE` scripts (`Attack` only) for BT4 to replace. `party_gen`:
+  role `BLADE` in `builds()` (94 → 98), `blade_picks`, `blade_invocations`; the record's Greataxe
+  carries `pact_weapon=True`. D9 as built: any generated Warlock, in whatever slot it was drawn
+  for, is a Blade with p = 1/3 from its own stream (`blade:<seed>`), so seeds keep their slots,
+  subclasses and level. Tests: `test_blade_warlock_builds`, `test_one_warlock_in_three_is_blade`.
 - **BT4:** script schema: chance draws, level bands, the highest-HP and absolute-HP target
   conditions. Then the D5 scripts per patron, and D7.
 - **BT5:** the re-measure below.

@@ -30,6 +30,13 @@ Signature spells go on the record as ``signature_spells`` (names, including ones
 or a class feature grants, such as Radiance of the Dawn); they are prepared first. The
 subclass's Turn script (``pc_templates.json`` ``scripts``, Step 5c C2) goes on the record as
 ``pc_script``; the arena's automated PCs play it (``arena.script_policy``, C8).
+
+Pact of the Blade (WARLOCK_BLADE_CRIT_AND_TABLE_HANDOFF.md BT3, D1–D4, D9, D10): a Warlock
+subclass with a ``blade`` row also builds as the ``BLADE`` role, the ``Warlock.BLADE`` build:
+a Greataxe bonded as the pact weapon, Leather, the Blade invocations by band, and the
+patron's band spells, features and Mystic Arcanum (``blade_picks``). ``generate_party`` makes
+one generated Warlock in three a Blade, from its own random stream, in whatever slot the
+Warlock was drawn for; the party's classes, roles and level are what they were before.
 """
 
 from __future__ import annotations
@@ -58,6 +65,8 @@ SKEWS = {
     "three_st":       (("ST",), ("ST",), ("ST",), ("SUP",)),
 }
 PRIMARY_WEIGHT, SECONDARY_WEIGHT = 3, 1     # the 75 / 25 split
+BLADE = "BLADE"                             # the Pact of the Blade role build (BT3, D1)
+BLADE_SHARE = 1 / 3                         # one generated Warlock in three (D9)
 
 SUBCLASS_FIELD = {
     "Barbarian": "agent_barbarian_subclass", "Bard": "agent_bard_subclass",
@@ -126,10 +135,17 @@ def builds() -> list[tuple[str, str]]:
     """Every (subclass key, role) the generator can build: each subclass's primary and secondary."""
     out = []
     for key, sc in subclasses().items():
-        for role in (sc["primary"], sc.get("secondary")):
+        for role in (sc["primary"], sc.get("secondary"), BLADE if sc.get("blade") else None):
             if role:
                 out.append((key, role))
     return out
+
+
+def roles_of(sub_key: str) -> tuple:
+    """The roles ``sub_key`` builds as: its primary, its secondary, and BLADE if it has one."""
+    sc = subclasses()[sub_key]
+    return tuple(r for r in (sc["primary"], sc.get("secondary"),
+                             BLADE if sc.get("blade") else None) if r)
 
 
 def resolved_build(sub_key: str, role: str) -> dict:
@@ -264,11 +280,42 @@ ARCANUM_LEVELS = {6: 11, 7: 13, 8: 15, 9: 17}
 WARLOCK_CLASS_ORDINAL = 12          # rpg.CharacterClass.Warlock (this module imports no engine)
 
 
-def arcanum_grants(sub_key: str, level: int, rng: random.Random) -> list[dict]:
+def blade_picks(sub_key: str, level: int) -> tuple[list, dict, list]:
+    """The Blade row of a Warlock subclass at class ``level``: every band at or below it, split
+    into (spells of level 0–5, the Mystic Arcanum as ``{spell level: [name]}``, features)."""
+    spells, arcanum, features = [], {}, []
+    cat = data().spells
+    bands = (subclasses()[sub_key].get("blade") or {}).get("bands") or {}
+    for lv, names in sorted(((int(k), v) for k, v in bands.items())):
+        if lv > level:
+            continue
+        for n in names:
+            if n not in cat:
+                features.append(n)
+            elif cat[n]["level"] >= 6:
+                arcanum.setdefault(str(cat[n]["level"]), []).append(n)
+            else:
+                spells.append(n)
+    return spells, arcanum, features
+
+
+def blade_invocations(build: dict, level: int, known: int) -> list:
+    """A band map ``{Warlock level: codes}`` flattened in level order, up to ``known``."""
+    inv = build.get("invocations", [])
+    if isinstance(inv, dict):
+        inv = [c for lv, codes in sorted(((int(k), v) for k, v in inv.items()))
+               if lv <= level for c in codes]
+    return list(inv)[:known]
+
+
+def arcanum_grants(sub_key: str, level: int, rng: random.Random,
+                   bands: dict | None = None) -> list[dict]:
     """The Mystic Arcanum ``granted_spells`` entries of a Warlock subclass at class ``level``:
     one spell per unlocked spell level, picked from the subclass's band by ``rng`` (one draw
-    per band, so a band of one still keeps the stream in step)."""
-    bands = subclasses().get(sub_key, {}).get("arcanum") or {}
+    per band, so a band of one still keeps the stream in step). ``bands`` replaces the
+    subclass's own (a Blade build's, from ``blade_picks``)."""
+    if bands is None:
+        bands = subclasses().get(sub_key, {}).get("arcanum") or {}
     out = []
     for sl, unlock in sorted(ARCANUM_LEVELS.items()):
         band = [n for n in bands.get(str(sl), []) if n in data().spells]
@@ -295,8 +342,9 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
     t = data().t
     cls_name = sub_key.split(".")[0]
     sc = subclasses()[sub_key]
-    if role not in (sc["primary"], sc.get("secondary")):
+    if role not in roles_of(sub_key):
         raise ValueError(f"{sub_key} has no {role} build")
+    blade = role == BLADE
     cls = t["classes"][cls_name]
     b = resolved_build(sub_key, role)
     level = max(1, min(20, int(level)))
@@ -337,6 +385,10 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
         caster, kit = "third", t["third_caster"]
     top = max_spell_level(caster, level)
     sig_spells = list((sc.get("signatures") or {}).get("spells", []))
+    sig_features = list((sc.get("signatures") or {}).get("features", []))
+    blade_arcanum = None
+    if blade:
+        sig_spells, blade_arcanum, sig_features = blade_picks(sub_key, level)
     spell_names: list[str] = []
     if caster:
         n_cantrips = _threshold(kit.get("cantrips", {}), level)
@@ -387,17 +439,23 @@ def build_pc(sub_key: str, role: str, level: int, *, name: str | None = None,
             rec[k] = v
     if cls_name == "Warlock":
         n_inv = cls["invocations"][level - 1]
-        rec["agent_eldritch_invocations"] = list(b.get("invocations", []))[:n_inv]
+        rec["agent_eldritch_invocations"] = blade_invocations(b, level, n_inv)
+        # Pact of the Blade: the main-hand melee weapon is the pact weapon (D4). The loader
+        # bonds it again on every load; the flag here makes the record say so on its own.
+        if 13 in rec["agent_eldritch_invocations"] and isinstance(weapons["main_hand"], dict) \
+                and weapons["main_hand"].get("type") == "melee":
+            weapons["main_hand"]["pact_weapon"] = True
         rng = arcanum_rng or random.Random(f"arcanum:{sub_key}:{level}")
-        grants = arcanum_grants(sub_key, level, rng)
+        grants = arcanum_grants(sub_key, level, rng, blade_arcanum)
         if grants:
             stats["granted_spells"] = grants
     # Signature spells that are on the sheet, or granted by a subclass / class feature.
     granted = set(spell_names)
     rec["signature_spells"] = [n for n in sig_spells
                                if n in granted or n not in data().spells]
-    rec["signature_features"] = list((sc.get("signatures") or {}).get("features", []))
-    rec["pc_script"] = copy.deepcopy(data().t.get("scripts", {}).get(sub_key, []))
+    rec["signature_features"] = sig_features
+    script_key = f"{sub_key}.{BLADE}" if blade else sub_key
+    rec["pc_script"] = copy.deepcopy(data().t.get("scripts", {}).get(script_key, []))
     rec["pc_build"] = {"subclass": sub_key, "role": role}
     return rec
 
@@ -446,13 +504,17 @@ def generate_party(seed: int, *, level: int | None = None) -> tuple[list[dict], 
     kind, roles = draw_roles(rng)
     srng = random.Random(f"species:{seed}")     # its own stream: the draws above are unchanged
     arng = random.Random(f"arcanum:{seed}")     # Mystic Arcanum picks (T7.6), likewise apart
+    brng = random.Random(f"blade:{seed}")       # Pact of the Blade draws (BT3, D9), likewise
     taken: set = set()
     party = []
     for role in roles:
         key = pick_subclass(rng, role, taken)
         taken.add(key)
         sp, opt = draw_species(srng)
-        party.append(build_pc(key, role, lv, species=sp, species_option=opt,
+        build_role = role
+        if subclasses()[key].get("blade") and brng.random() < BLADE_SHARE:
+            build_role = BLADE
+        party.append(build_pc(key, build_role, lv, species=sp, species_option=opt,
                               arcanum_rng=arng))
     meta = {"generated": True, "seed": int(seed), "template": kind, "roles": roles,
             "level": lv, "builds": [p["pc_build"]["subclass"] for p in party],
