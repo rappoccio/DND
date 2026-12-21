@@ -148,6 +148,8 @@ open.
   splash, Grasping. New suite `tests/test_crit_riders.py` (353/0), golden unchanged. Open: Trip,
   Menacing and Pushing Attack never add their superiority die to the damage.
 - **BT2:** Lifedrinker to SRD 5.2 (D8): engine, GUI offer, NPC policy, tests.
+  Handoff: `plans/WARLOCK_BLADE_BT2_LIFEDRINKER_HANDOFF.md`. It opens with a Step 0 question about
+  auto-crits wiping the in-attack riders.
 - **BT3:** `Warlock.BLADE` build and role wiring (D1–D4, D9, D10). This covers the invocations by
   band, the Greataxe pact weapon, Leather, every band's spells on the sheet, and a `party_gen` test.
 - **BT4:** script schema: chance draws, level bands, the highest-HP and absolute-HP target

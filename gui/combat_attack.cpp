@@ -3733,6 +3733,40 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         }
     }
 
+    // Automatic critical hit: a hit against a Paralyzed or Unconscious target by an attacker within
+    // 5 ft is a Critical Hit. Decided here, after the last re-resolution of the roll (Reckless above)
+    // and before any rider runs, so every rider below sees the crit and doubles its dice (BT1), and
+    // nothing a rider adds is lost to a late damage re-roll (BT2.0). Uses the pre-attack snapshots,
+    // so a rider this attack applies (Cunning Strike Knock Out) or a push (Crusher) can't change it.
+    // A crit canceled by Sentinel at Death's Door can't be re-promoted (its crit effects are void).
+    const bool auto_crit = tgt_incapacitated_at_attack && tgt_within_5ft_at_attack &&
+                           r.hit && !r.crit_canceled;
+    if (auto_crit) {
+        log_("Automatic critical hit: target is {} and within 5 feet",
+             tgt_unconscious_at_attack ? "unconscious" : "paralyzed");
+        if (!r.critical) {
+            // Re-roll the weapon's own damage as a crit, keeping the flat extras resolveAttack added
+            // after it (Rage, Combat Inspiration). The target's HP is untouched so far.
+            std::vector<std::pair<std::string, int>> extras;
+            int extra_sum = 0;
+            for (const auto& kv : r.damage_breakdown)
+                if (kv.first != "weapon") { extras.push_back(kv); extra_sum += kv.second; }
+            r.critical = true;
+            r.magic_damage_types.clear();
+            r.physical_damage_types.clear();
+            r.magic_damage_dealt.fill(0);
+            rollDamage(w, atk_stats, tgt_stats, r, action.no_ability_damage, &bm, action.target_idx);
+            ctx_.rec_->replaceHitDamage(ctx_.rec_->lastClosedRoll());   // E20: the crit's roll replaces it
+            if (ctx_.rec_->on()) r.rec_damage_roll = ctx_.rec_->hitDamageRoll();
+            ctx_.rec_->hitFlat("carried over", extra_sum);
+            r.total_damage += extra_sum;
+            for (auto& kv : extras) r.damage_breakdown.push_back(std::move(kv));
+            const int overflow = std::max(0, r.total_damage - tgt_stats.temp_hp);
+            r.hp_after    = std::clamp(tgt_stats.hp_cur - overflow, 0, tgt_stats.hp_max);
+            r.target_down = (r.hp_after <= 0);
+        }
+    }
+
     // Heroic Inspiration (D11): a miss with the ★ held offers a reroll. Interactive only; the GUI
     // prompts and calls applyHeroicReroll. Set alongside any other miss offer; the GUI picks one.
     if (!r.hit && !decider_ && atk_stats.heroic_inspiration) {
@@ -4372,9 +4406,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // Apply base attack damage to the target's working stats. resolveAttack now
     // computes damage but does not mutate HP, so the single source of truth is
     // applied here (and persisted once via setAgentStats below). Subsequent
-    // class effects (Divine Fury) and the auto-crit path adjust tgt_stats further.
-    const int temp_hp_before = tgt_stats.temp_hp;       // for auto-crit revert
-    const int ward_before    = tgt_stats.bastion_ward;  // for auto-crit revert
+    // class effects (Divine Fury) adjust tgt_stats further.
     if (r.hit) {
         // Bastion of Law ward (Clockwork L6) soaks damage before temp HP / hp_cur.
         int dmg = applyBastionWard(bm, action.target_idx, tgt_stats, r.total_damage);
@@ -4967,74 +4999,18 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
              agentName(bm, action.attacker_idx), ld_damage, bonus);
     }
 
-    // Automatic critical hit for melee attacks (within 5 ft) against paralyzed or unconscious targets.
-    // Uses the pre-attack snapshot so a rider this attack applied (Cunning Strike Knock Out) does not
-    // retroactively crit the triggering hit.
-    // A crit canceled by Sentinel at Death's Door can't be re-promoted here (its crit effects are void).
-    bool auto_crit_promoted = false;   // set when this block turns a plain hit into a crit
-    if (tgt_incapacitated_at_attack && r.hit && !r.crit_canceled) {
-        // Within 5 feet (footprint to footprint), measured before any push rider moved the target.
-        if (tgt_within_5ft_at_attack) {
-            auto_crit_promoted = !r.critical;
-            r.critical = true;
-            std::string reason = tgt_cond.paralyzed ? "paralyzed" : "unconscious";
-            log_("Automatic critical hit: target is {} and within 5 feet", reason);
-
-            // If unconscious, auto-fail 2 death saves
-            if (tgt_cond.unconscious) {
-                Agent::Conditions updated_cond = bm.getAgentConditions(action.target_idx);
-                updated_cond.death_save_failures += 2;
-                if (updated_cond.death_save_failures >= 3) {
-                    updated_cond.dead = true;
-                    log_("Melee hit on unconscious: 2 death save failures — character dies");
-                } else {
-                    log_("Melee hit on unconscious: 2 death save failures ({}/3)", updated_cond.death_save_failures);
-                }
-                bm.setAgentConditions(action.target_idx, updated_cond);
-            }
-
-            // Re-roll damage with crit flag set (revert HP, temp HP, and the Bastion ward to pre-attack)
-            tgt_stats.hp_cur  = r.hp_before;
-            tgt_stats.temp_hp = temp_hp_before;
-            tgt_stats.bastion_ward = ward_before;
-            rollDamage(w, atk_stats, tgt_stats, r, action.no_ability_damage);
-            ctx_.rec_->replaceHitDamage(ctx_.rec_->lastClosedRoll());   // E20: the crit's damage replaces all of it
-            int dmg = applyBastionWard(bm, action.target_idx, tgt_stats, r.total_damage);
-            int overflow = std::max(0, dmg - tgt_stats.temp_hp);
-            tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - dmg);
-            tgt_stats.hp_cur = std::clamp(tgt_stats.hp_cur - overflow,
-                                            0, tgt_stats.hp_max);
-            r.hp_after = tgt_stats.hp_cur;
-            r.target_down = (r.hp_after <= 0);
+    // Automatic critical hit (decided above, before the riders): a melee hit on an Unconscious
+    // target also costs it 2 death-save failures.
+    if (auto_crit && tgt_unconscious_at_attack) {
+        Agent::Conditions updated_cond = bm.getAgentConditions(action.target_idx);
+        updated_cond.death_save_failures += 2;
+        if (updated_cond.death_save_failures >= 3) {
+            updated_cond.dead = true;
+            log_("Melee hit on unconscious: 2 death save failures — character dies");
+        } else {
+            log_("Melee hit on unconscious: 2 death save failures ({}/3)", updated_cond.death_save_failures);
         }
-    }
-
-    // Crusher / Slasher Enhanced Critical for a crit promoted by the automatic-crit block above.
-    // Their on-hit blocks ran earlier, when r.critical was still false, so only the crit mark is
-    // applied here (the once-per-turn push/slow already happened there).
-    if (auto_crit_promoted) {
-        auto deals_phys_ac = [&](PhysicalDamage_t t) {
-            return std::find(r.physical_damage_types.begin(), r.physical_damage_types.end(), t)
-                   != r.physical_damage_types.end();
-        };
-        if (atk_stats.hasFeat("Crusher") && deals_phys_ac(Bludgeoning)) {
-            Agent::Conditions tc = bm.getAgentConditions(action.target_idx);
-            tc.crusher_marked = true;
-            tc.crusher_marked_by = action.attacker_idx;
-            bm.setAgentConditions(action.target_idx, tc);
-            log_("{}: Crusher crit — attacks against {} have Advantage until {}'s next turn",
-                 agentName(bm, action.attacker_idx), agentName(bm, action.target_idx),
-                 agentName(bm, action.attacker_idx));
-        }
-        if (atk_stats.hasFeat("Slasher") && deals_phys_ac(Slashing)) {
-            Agent::Conditions tc = bm.getAgentConditions(action.target_idx);
-            tc.slasher_marked = true;
-            tc.slasher_marked_by = action.attacker_idx;
-            bm.setAgentConditions(action.target_idx, tc);
-            log_("{}: Slasher crit — {} has Disadvantage on attacks until {}'s next turn",
-                 agentName(bm, action.attacker_idx), agentName(bm, action.target_idx),
-                 agentName(bm, action.attacker_idx));
-        }
+        bm.setAgentConditions(action.target_idx, updated_cond);
     }
 
     // Great Weapon Master — Hew: scoring a Critical Hit, or reducing a creature to 0 HP, with a

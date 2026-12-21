@@ -316,6 +316,34 @@ def test_giant_ancestry_crit():
     print("✅ test_giant_ancestry_crit passed")
 
 
+# ── BT2.0: the automatic crit (Paralyzed / Unconscious, within 5 ft) keeps the riders ─────────
+
+def test_auto_crit_keeps_riders():
+    """A melee hit on a Paralyzed target is a crit decided before the riders run: Hunter's Mark
+    (die size 1) doubles to exactly 2, and the target loses everything the breakdown shows."""
+    bm, engine, a, t, _ = TR._fresh()
+    TR._set_mark(engine, bm, a, t, dice=1, die=1, dtype=FORCE)
+    c = engine.get_agent_conditions(bm, t)
+    c.paralyzed = True
+    engine.set_agent_conditions(bm, t, c)
+    for _ in range(20):
+        hp0 = engine.get_agent_stats(bm, t).hp_cur
+        r = engine.execute_action(bm, rpg.Attack(a, t, 0))
+        ac = engine.get_agent_conditions(bm, a)
+        ac.action_used = False
+        engine.set_agent_conditions(bm, a, ac)
+        if r.hit:
+            break
+    else:
+        raise AssertionError("never hit")
+    assert r.critical, "a melee hit on a Paralyzed target is a crit"
+    assert _amount(r, "hunter's mark") == 2, r.damage_breakdown
+    assert r.total_damage == sum(amt for _, amt in r.damage_breakdown), r.damage_breakdown
+    lost = hp0 - engine.get_agent_stats(bm, t).hp_cur
+    assert lost == r.total_damage, f"target lost {lost}, attack dealt {r.total_damage}"
+    print("✅ test_auto_crit_keeps_riders passed")
+
+
 if __name__ == "__main__":
     test_hunters_mark_crit()
     test_create_thrall_crit()
@@ -334,4 +362,5 @@ if __name__ == "__main__":
     test_frenzy_crit()
     test_surprise_attack_crit()
     test_giant_ancestry_crit()
+    test_auto_crit_keeps_riders()
     print("\n✅ All crit-rider tests passed!")
