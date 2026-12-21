@@ -359,7 +359,14 @@ def spawn_summon(app, caster_idx: int, sp, monster: str, spirit, slot_level: int
 
     # Spawn WITHOUT rebuilding existing agents (preserves HP/conditions/concentration).
     cfg = rpg.AgentConfig()
-    cfg.name        = monster
+    # A re-cast scaling spirit whose name is taken is "<name> 2", "<name> 3", …, as the arena names
+    # copies: names identify creatures in logs and the encounter record. Bestiary summons keep
+    # the monster's name (a group summon's creatures share it).
+    taken = {pt.name for pt in app.bm.placed_agents} if spirit is not None else set()
+    cfg.name, n = monster, 1
+    while cfg.name in taken:
+        n += 1
+        cfg.name = f"{monster} {n}"
     cfg.sprite_path = app._get_mob_sprite_path(monster)
     cfg.size        = size
     cfg.start_col   = cell.col
@@ -528,46 +535,12 @@ def auto_summon_fey(app, idx: int) -> int:
     app._combat_log_add(f"{me.name} casts Summon Fey ({how}) — a {block.get('name')} appears!")
     return new_idx
 
-def auto_summon_aberration(app, idx: int) -> int:
-    """The automated Great Old One warlock's Create Thrall (B5 P4). Like auto_summon_fey, the
-    arena and the GUI's automated driver call it at the top of the turn, and a cast is the turn.
-
-    Casts when the warlock is a Great Old One of level 14+, has Summon Aberration, has no
-    Aberration of its own out, a living enemy is on the board, and a pact slot is left. It
-    always skips Concentration (Create Thrall: 1 minute plus the Temporary HP), so Hex keeps
-    the warlock's Concentration, and it pays with a pact slot (upcast to the pact slot level).
-    The Slaad spirit lands in the free, visible cell in range nearest the Hexed creature, else
-    the nearest enemy. Returns the new index, or -1."""
-    agents = app.bm.placed_agents
-    if not (0 <= idx < len(agents)):
-        return -1
-    st = app.combat.get_agent_stats(app.bm, idx)
-    if (st.warlock_subclass != rpg.WarlockSubclass.GreatOldOne
-            or st.class_level(rpg.CharacterClass.Warlock) < 14):
-        return -1
-    spells = app.combat.get_agent_spells(app.bm, idx)
-    si = next((i for i, sp in enumerate(spells) if sp.name == "Summon Aberration"), -1)
-    block = SUMMON_SPELL_TO_SPIRIT.get("Summon Aberration", {}).get("Slaad")
-    if si < 0 or block is None:
-        return -1
-    if any(pt.summoner_idx == idx and not pt.removed_from_play
-           and pt.summon_spell == "Summon Aberration" for pt in agents):
-        return -1
-    psl = st.pact_slot_level()
-    slots = list(st.spell_slots_remaining)
-    if psl < 3 or psl > len(slots) or slots[psl - 1] <= 0:
-        return -1
-    me = agents[idx]
-    foes = [(i, pt) for i, pt in enumerate(agents)
-            if i != idx and (pt.faction != me.faction or me.faction == 0)
-            and not pt.removed_from_play
-            and not app.bm.is_agent_on_deck(i) and not pt.conditions.dead and pt.stats.hp_cur > 0]
-    if not foes:
-        return -1
-    hexed = [pt for i, pt in foes if i == st.hunters_mark_target]
-    anchors = hexed or [pt for _, pt in foes]
+def _auto_summon_place(app, idx, sp, block, slot_level, anchors, no_conc) -> int:
+    """Spawn an automated summon's ``block`` for caster ``idx`` in the free, visible cell within
+    ``sp``'s range nearest one of ``anchors`` (agents), automate it and give it the initiative
+    slot after its summoner. Paying for it is the caller's. Returns the new index, or -1."""
+    me = app.bm.placed_agents[idx]
     size = app._size_category_to_grid_size(block.get("size", "Medium"))
-    sp = spells[si]
     rng = max(1, int(sp.range // 5))
     best, best_d = None, None
     for r in range(me.origin.row - rng, me.origin.row + rng + 1):
@@ -584,12 +557,11 @@ def auto_summon_aberration(app, idx: int) -> int:
                 best, best_d = cell, d
     if best is None:
         return -1
-    new_idx = app._spawn_summon(idx, sp, block.get("name", "Aberrant Spirit"), block, psl,
-                                 best, no_conc=True)
+    new_idx = app._spawn_summon(idx, sp, block.get("name", sp.name), block, slot_level,
+                                 best, no_conc=no_conc)
     if new_idx < 0:
         return -1
     app.bm.set_agent_npc_automated(new_idx, True)
-    app.combat.spend_spell_slot(app.bm, idx, psl)
     if app.combat_active and app.initiative_order:
         pos = next((p for p, e in enumerate(app.initiative_order) if e.agent_idx == idx), -1)
         if pos >= 0:
@@ -599,9 +571,127 @@ def auto_summon_aberration(app, idx: int) -> int:
             entry.modifier, entry.total = base.modifier, base.total
             app.initiative_order.insert(pos + 1, entry)
     app.sprites.clear()
-    app._combat_log_add(f"{me.name} casts Summon Aberration (Create Thrall, level {psl} pact slot)"
+    return new_idx
+
+
+def _auto_summon_foes(app, idx):
+    """(index, agent) of every living enemy of ``idx`` on the board."""
+    agents = app.bm.placed_agents
+    me = agents[idx]
+    return [(i, pt) for i, pt in enumerate(agents)
+            if i != idx and (pt.faction != me.faction or me.faction == 0)
+            and not pt.removed_from_play
+            and not app.bm.is_agent_on_deck(i) and not pt.conditions.dead and pt.stats.hp_cur > 0]
+
+
+def _has_own_summon(app, idx, spell) -> bool:
+    return any(pt.summoner_idx == idx and not pt.removed_from_play and pt.summon_spell == spell
+               for pt in app.bm.placed_agents)
+
+
+def _may_take_concentration(app, idx) -> bool:
+    """BT4 (D11): a Blade warlock's concentration summon may end Hex, never another spell."""
+    cond = app.combat.get_agent_conditions(app.bm, idx)
+    return not cond.concentrating or cond.concentrating_on == "Hex"
+
+
+def auto_summon_aberration(app, idx: int) -> int:
+    """The automated Great Old One warlock's Summon Aberration. Like auto_summon_fey, the arena
+    and the GUI's automated driver call it at the top of the turn, and a cast is the turn.
+
+    Casts when the warlock is a Great Old One of level 14+ (Create Thrall, B5 P4), or a Pact of
+    the Blade one (invocation 13) of level 7+ (BT4, D7); has Summon Aberration, no Aberration of
+    its own out, a living enemy on the board and a pact slot left. From 14 it always skips
+    Concentration (Create Thrall: 1 minute plus the Temporary HP), so Hex keeps the warlock's
+    Concentration. Below 14 it takes Concentration and ends Hex (D11); it is not cast over any
+    other concentration spell. It pays with a pact slot (upcast to the pact slot level). The
+    Slaad spirit lands in the free, visible cell in range nearest the Hexed creature, else the
+    nearest enemy. Returns the new index, or -1."""
+    agents = app.bm.placed_agents
+    if not (0 <= idx < len(agents)):
+        return -1
+    st = app.combat.get_agent_stats(app.bm, idx)
+    lvl = st.class_level(rpg.CharacterClass.Warlock)
+    if st.warlock_subclass != rpg.WarlockSubclass.GreatOldOne:
+        return -1
+    thrall = lvl >= 14
+    if not thrall and not (lvl >= 7 and st.has_invocation(13)):
+        return -1
+    spells = app.combat.get_agent_spells(app.bm, idx)
+    si = next((i for i, sp in enumerate(spells) if sp.name == "Summon Aberration"), -1)
+    block = SUMMON_SPELL_TO_SPIRIT.get("Summon Aberration", {}).get("Slaad")
+    if si < 0 or block is None or _has_own_summon(app, idx, "Summon Aberration"):
+        return -1
+    if not thrall and not _may_take_concentration(app, idx):
+        return -1
+    psl = st.pact_slot_level()
+    slots = list(st.spell_slots_remaining)
+    if psl < 3 or psl > len(slots) or slots[psl - 1] <= 0:
+        return -1
+    foes = _auto_summon_foes(app, idx)
+    if not foes:
+        return -1
+    hexed = [pt for i, pt in foes if i == st.hunters_mark_target]
+    new_idx = _auto_summon_place(app, idx, spells[si], block, psl,
+                                 hexed or [pt for _, pt in foes], no_conc=thrall)
+    if new_idx < 0:
+        return -1
+    app.combat.spend_spell_slot(app.bm, idx, psl)
+    how = "Create Thrall, " if thrall else ""
+    app._combat_log_add(f"{agents[idx].name} casts Summon Aberration ({how}level {psl} pact slot)"
                         f" — a {block.get('name')} appears!")
     return new_idx
+
+
+def auto_summon_fiend(app, idx: int) -> int:
+    """The automated Fiend Pact of the Blade warlock's Summon Fiend (BT4, D5 level 13). Called
+    with the other auto summons at the top of the turn; a cast is the turn.
+
+    Casts when the warlock is a Fiend of level 13+ with Pact of the Blade (invocation 13), Summon
+    Fiend's Mystic Arcanum use is left, it has no Fiendish Spirit of its own out, and a living
+    enemy is on the board. It takes Concentration and ends Hex (D11); it is not cast over any
+    other concentration spell. The Demon form (the first in summons.json) lands nearest the
+    nearest enemy, at the spell's own level (an arcanum is never upcast). Returns the new index,
+    or -1."""
+    agents = app.bm.placed_agents
+    if not (0 <= idx < len(agents)):
+        return -1
+    st = app.combat.get_agent_stats(app.bm, idx)
+    if (st.warlock_subclass != rpg.WarlockSubclass.Fiend or not st.has_invocation(13)
+            or st.class_level(rpg.CharacterClass.Warlock) < 13):
+        return -1
+    spells = app.combat.get_agent_spells(app.bm, idx)
+    si = next((i for i, sp in enumerate(spells) if sp.name == "Summon Fiend"), -1)
+    forms = SUMMON_SPELL_TO_SPIRIT.get("Summon Fiend")
+    if si < 0 or not forms or _has_own_summon(app, idx, "Summon Fiend"):
+        return -1
+    if st.granted_free_left("Summon Fiend") <= 0 or not _may_take_concentration(app, idx):
+        return -1
+    foes = _auto_summon_foes(app, idx)
+    if not foes:
+        return -1
+    block = next(iter(forms.values()))
+    sp = spells[si]
+    new_idx = _auto_summon_place(app, idx, sp, block, int(sp.level), [pt for _, pt in foes],
+                                 no_conc=False)
+    if new_idx < 0:
+        return -1
+    st = app.combat.get_agent_stats(app.bm, idx)
+    st.spend_granted_free(sp.name)
+    app.combat.set_agent_stats(app.bm, idx, st)
+    app._combat_log_add(f"{agents[idx].name} casts Summon Fiend (Mystic Arcanum)"
+                        f" — a {block.get('name')} appears!")
+    return new_idx
+
+
+def auto_summon(app, idx: int) -> int:
+    """The automated driver's top-of-turn summon, any kind: Summon Fey (Fey Wanderer), Summon
+    Aberration (Great Old One), Summon Fiend (Fiend Blade). Returns the new index, or -1."""
+    for cast in (auto_summon_fey, auto_summon_aberration, auto_summon_fiend):
+        new_idx = cast(app, idx)
+        if new_idx >= 0:
+            return new_idx
+    return -1
 
 
 def my_duplicates(app, idx: int) -> list:

@@ -163,6 +163,22 @@ open.
   subclasses and level. Tests: `test_blade_warlock_builds`, `test_one_warlock_in_three_is_blade`.
 - **BT4:** script schema: chance draws, level bands, the highest-HP and absolute-HP target
   conditions. Then the D5 scripts per patron, and D7.
+  **DONE 2026-12-21 (uncommitted).** `arena._script_pick` takes `min_level` / `max_level`,
+  `chance` (a d100 from the engine RNG, recorded as a "Script chance" choice, kept for the turn),
+  `spells` + `pick: random` (D12, uniform among the castable names, recorded),
+  `drop_concentration` (D11: a concentration spell over the named ones only) and
+  `target_hp_below_abs`. `toughest` already meant the highest current HP. The four
+  `Warlock.<Patron>.BLADE` scripts: PWK (17, under 100 HP) → PWS (15, toughest) → Hold Monster (9)
+  → Attack 80% (1–4) / 90% (5+) → a random pick from the patron's band-1 spells minus Hex →
+  Attack. Summons are Python-side: `app_summons.auto_summon` (fey / aberration / fiend) at the top of
+  the turn. D7: `auto_summon_aberration` also fires for a GOO Blade (invocation 13) at 7–13, taking
+  Concentration over Hex only. Fiend 13: new `auto_summon_fiend` (Demon form, the arcanum use,
+  Concentration over Hex only). Engine: the NPC bonus-action mark (Hex) is now skipped when the
+  turn's running macro is any concentration spell, not just a Buff (`combat_npc_buffs.cpp`), so a
+  scripted Hold Monster no longer wastes a Hex. Tests: `test_script_bt4_conditions`,
+  `test_blade_summons`. Found along the way: a re-cast scaling spirit took its predecessor's name
+  (two "Fey Spirit (Fuming)" in one record, failing `test_encounter_store`); `spawn_summon` now
+  names it "<name> 2". Suite 353/0, determinism golden unchanged.
 - **BT5:** the re-measure below.
 
 **After the build lands.**

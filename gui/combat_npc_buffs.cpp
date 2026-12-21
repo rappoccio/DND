@@ -298,8 +298,10 @@ FlowStatus CombatEngine::runNpcBuffPhase(BattleMap& bm, int agent_idx)
             return castBuff(si, -1, std::format("{} casts Shillelagh!", me));
     }
 
-    // A Buff macro-action that needs concentration is this turn's own buff: a mark now would be dropped.
-    const bool buffMacroConcentrates = d.has_macro && d.macro.kind == NpcMacroKind::Buff && d.macro.spell_idx >= 0 &&
+    // A macro-action spell that needs concentration (a Buff, or BT4's scripted Hold Monster / Darkness) ends
+    // any mark cast now: skip the mark.
+    const bool buffMacroConcentrates = d.has_macro && d.macro.spell_idx >= 0 &&
+        (d.strategy == NpcAutomationStrategy::Policy || d.macro.kind == NpcMacroKind::Buff) &&
         static_cast<std::size_t>(d.macro.spell_idx) < spells.size() &&
         spells[static_cast<std::size_t>(d.macro.spell_idx)].requires_concentration;
     if (!npcHoldsConcentration(bm, agent_idx) && !buffMacroConcentrates) {

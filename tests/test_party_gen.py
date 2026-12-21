@@ -184,7 +184,10 @@ def test_arena_draws_generated_parties_eighty_percent():
 
 
 SCRIPT_KEYS = {"spell", "kind", "turn1", "concentrating", "min_enemies", "adjacent_enemy",
-               "target_hp_below", "target_down", "min_hurt_allies", "upcast", "target"}
+               "target_hp_below", "target_down", "min_hurt_allies", "upcast", "target",
+               # BT4
+               "spells", "pick", "chance", "min_level", "max_level", "drop_concentration",
+               "target_hp_below_abs"}
 
 
 def test_every_subclass_has_a_valid_script():
@@ -198,9 +201,14 @@ def test_every_subclass_has_a_valid_script():
         assert steps, key
         for st in steps:
             assert set(st) <= SCRIPT_KEYS, (key, st)
-            assert "spell" in st or "kind" in st, (key, st)
-            if "spell" in st:
-                assert st["spell"] in cat or st["spell"] in _features(), (key, st["spell"])
+            assert "spell" in st or "spells" in st or "kind" in st, (key, st)
+            for name in ([st["spell"]] if "spell" in st else []) + st.get("spells", []):
+                assert name in cat or name in _features(), (key, name)
+            for name in st.get("drop_concentration", []):
+                assert cat[name]["requires_concentration"], (key, name)
+            assert st.get("pick") in (None, "random") and ("pick" not in st or "spells" in st), (key, st)
+            assert 0 < float(st.get("chance", 1)) <= 1, (key, st)
+            assert int(st.get("min_level", 1)) <= int(st.get("max_level", 20)), (key, st)
             if "kind" in st:
                 assert st["kind"] in kinds, (key, st["kind"])
             assert st.get("upcast") in (None, "max"), (key, st)
@@ -216,7 +224,7 @@ class _NS:
         self.__dict__.update(kw)
 
 
-def _fake(conc=False):
+def _fake(conc=False, level=5, holding="Hold Person", rolls=None):
     """A caster (0) with Hold Person (0, concentration), Healing Word (1) and Fire Bolt (2), an ally
     (1) at a third of its HP and two enemies (2, 3)."""
     cell = lambda c, r: _NS(col=c, row=r)
@@ -226,8 +234,9 @@ def _fake(conc=False):
 
     def ag(i, fac, hp, mx, c):
         return _NS(origin=cell(c, 0), size=1, faction=fac, removed_from_play=False, spells=sp,
-                   conditions=_NS(dead=False, unconscious=False, concentrating=conc and i == 0),
-                   stats=_NS(hp_cur=hp, hp_max=mx, num_attacks=1))
+                   conditions=_NS(dead=False, unconscious=False, concentrating=conc and i == 0,
+                                  concentrating_on=holding if conc and i == 0 else ""),
+                   stats=_NS(hp_cur=hp, hp_max=mx, num_attacks=1, total_level=lambda: level))
     agents = [ag(0, 2, 20, 20, 0), ag(1, 2, 10, 30, 1), ag(2, 1, 9, 9, 5), ag(3, 1, 9, 9, 3)]
     K = rpg.NpcMacroKind
 
@@ -241,12 +250,21 @@ def _fake(conc=False):
     bm = _NS(placed_agents=agents)
     want = _NS(kind=K.Attack, target_agent=2, spell_idx=-1, slot_level=0,
                target_cell=agents[2].origin)
-    eng = _NS(npc_heuristic_macro_action=lambda bm_, i: want)
+    queue = list(rolls or [])
+    drawn = []
+
+    def roll(sides, mod=0):
+        v = queue.pop(0) if queue else 1
+        drawn.append((sides, v))
+        return v
+    eng = _NS(npc_heuristic_macro_action=lambda bm_, i: want, roll=roll, drawn=drawn,
+              record_open_roll=lambda kind, roller, target=-1, label="": -1,
+              record_close_roll=lambda rid: None)
     return eng, bm, actions
 
 
-def _pick(script, round_num=1, conc=False):
-    eng, bm, actions = _fake(conc)
+def _pick(script, round_num=1, conc=False, **kw):
+    eng, bm, actions = _fake(conc, **kw)
     rank = arena.script_policy(eng, bm, {0: script}, round_of=lambda: round_num)
     return rank(0, None, actions), actions
 
@@ -273,6 +291,52 @@ def test_script_steps_and_conditions():
     (i,), acts = _pick([{"spell": "Healing Word", "target_down": True}])
     assert acts[i].kind == rpg.NpcMacroKind.Attack, "no step matches: Level 4's own choice"
     print("✅ test_script_steps_and_conditions passed")
+
+
+def test_script_bt4_conditions():
+    """BT4: level bands, seeded chance draws kept for the turn, a random pick among the castable
+    spells, a concentration spell over a named one, and an absolute HP ceiling on the target."""
+    K = rpg.NpcMacroKind
+    blast = [{"spell": "Fire Bolt", "min_level": 9}, {"kind": "Blast", "max_level": 4}, {"kind": "Attack"}]
+    (i,), acts = _pick(blast, level=5)
+    assert acts[i].kind == K.Attack, "level 5 is outside both bands"
+    (i,), acts = _pick(blast, level=9)
+    assert acts[i].kind == K.Blast
+    # chance: a d100 at or under 100p takes the step, over it falls through.
+    step = [{"kind": "Blast", "chance": 0.8}, {"kind": "Attack"}]
+    (i,), acts = _pick(step, rolls=[80])
+    assert acts[i].kind == K.Blast
+    (i,), acts = _pick(step, rolls=[81])
+    assert acts[i].kind == K.Attack
+    # The draw is made once a turn: a second decision in the same round sees the same outcome.
+    eng, bm, actions = _fake(rolls=[95, 10])
+    rnd = {"r": 1}
+    rank = arena.script_policy(eng, bm, {0: step}, round_of=lambda: rnd["r"])
+    assert actions[rank(0, None, actions)[0]].kind == K.Attack
+    assert actions[rank(0, None, actions)[0]].kind == K.Attack and len(eng.drawn) == 1
+    rnd["r"] = 2
+    assert actions[rank(0, None, actions)[0]].kind == K.Blast and len(eng.drawn) == 2
+    # pick: random, uniform among the castable names (sorted), then that spell's candidates.
+    rand = [{"spells": ["Hold Person", "Fire Bolt", "Shield"], "pick": "random"}]
+    (i,), acts = _pick(rand, rolls=[1])
+    assert acts[i].kind == K.Blast, "Fire Bolt sorts first; Shield is not castable"
+    (i,), acts = _pick(rand, rolls=[2])
+    assert acts[i].kind == K.Control
+    eng, bm, actions = _fake(rolls=[2])
+    arena.script_policy(eng, bm, {0: rand})(0, None, actions)
+    assert eng.drawn == [(2, 2)], "a die the size of the castable pool"
+    # drop_concentration: only over the spell it names.
+    hold = [{"spell": "Hold Person", "drop_concentration": ["Hex"]}, {"kind": "Attack"}]
+    (i,), acts = _pick(hold, conc=True, holding="Hex")
+    assert acts[i].kind == K.Control
+    (i,), acts = _pick(hold, conc=True, holding="Hold Person")
+    assert acts[i].kind == K.Attack
+    # target_hp_below_abs: enemies at 9 HP; the ally (10) and caster (20) are not.
+    (i,), acts = _pick([{"kind": "Blast", "target_hp_below_abs": 10}, {"kind": "Attack"}])
+    assert acts[i].kind == K.Blast
+    (i,), acts = _pick([{"kind": "Blast", "target_hp_below_abs": 9}, {"kind": "Attack"}])
+    assert acts[i].kind == K.Attack
+    print("✅ test_script_bt4_conditions passed")
 
 
 def _generated_scenario_with_scripts():
@@ -396,6 +460,56 @@ def test_blade_warlock_builds():
     print(f"✅ test_blade_warlock_builds passed ({len(recs)} builds)")
 
 
+def test_blade_summons():
+    """D7: a Great Old One Blade warlock casts Summon Aberration from 7, taking Concentration and
+    ending Hex; a non-Blade one waits for 14. D5 level 13: a Fiend Blade casts Summon Fiend with
+    its Mystic Arcanum use, once. Neither is cast over a concentration spell other than Hex."""
+    import app_summons
+    ar = arena.arena()
+    recs = [G.build_pc("Warlock.GreatOldOne", G.BLADE, 7, name="goo7"),
+            G.build_pc("Warlock.GreatOldOne", "CC", 7, name="goo7cc"),
+            G.build_pc("Warlock.Fiend", G.BLADE, 13, name="fiend13"),
+            G.build_pc("Warlock.Fiend", G.BLADE, 12, name="fiend12"),
+            G.build_pc("Fighter.Champion", "ST", 5, name="foe")]
+    for k, r in enumerate(recs):
+        r["col"], r["row"] = 2 + 2 * k, 5
+    recs[-1]["faction"] = arena.NPC_FACTION
+    bm, eng = ar.load_board("gui/TestGrid12x12.png", None, 1)
+    ar.load_agents(recs)
+    app = ar.app
+    goo, goo_cc, fiend, fiend12, foe = range(5)
+
+    def conc(i, name):
+        c = eng.get_agent_conditions(bm, i)
+        c.concentrating, c.concentrating_on = bool(name), name
+        eng.set_agent_conditions(bm, i, c)
+
+    conc(goo, "Hold Monster")
+    assert app_summons.auto_summon(app, goo) == -1, "not over Hold Monster"
+    conc(goo, "Hex")
+    st = eng.get_agent_stats(bm, goo)
+    psl = st.pact_slot_level()
+    left = st.spell_slots_remaining[psl - 1]
+    new = app_summons.auto_summon(app, goo)
+    assert new >= 0 and bm.placed_agents[new].summon_spell == "Summon Aberration"
+    c = eng.get_agent_conditions(bm, goo)
+    assert c.concentrating and c.concentrating_on == "Summon Aberration", "Hex ends (D11)"
+    assert eng.get_agent_stats(bm, goo).spell_slots_remaining[psl - 1] == left - 1
+    assert app_summons.auto_summon(app, goo) == -1, "one Aberration at a time"
+    assert app_summons.auto_summon_aberration(app, goo_cc) == -1, "no Blade: Create Thrall at 14"
+    assert app_summons.auto_summon(app, fiend12) == -1, "Summon Fiend at 13"
+    conc(fiend, "Hex")
+    new = app_summons.auto_summon(app, fiend)
+    assert new >= 0 and bm.placed_agents[new].summon_spell == "Summon Fiend"
+    st = eng.get_agent_stats(bm, fiend)
+    assert st.granted_free_left("Summon Fiend") == 0, "the arcanum use is spent"
+    assert eng.get_agent_conditions(bm, fiend).concentrating_on == "Summon Fiend"
+    bm.set_agent_removed_from_play(new, True)
+    conc(fiend, "")
+    assert app_summons.auto_summon(app, fiend) == -1, "no arcanum use left"
+    print("✅ test_blade_summons passed")
+
+
 def test_one_warlock_in_three_is_blade():
     """D9: one generated Warlock in three is a Blade; the Blade draw is its own stream, so a
     seed's slots, subclasses and level do not depend on it."""
@@ -428,8 +542,10 @@ if __name__ == "__main__":
         test_arena_draws_generated_parties_eighty_percent()
         test_every_subclass_has_a_valid_script()
         test_script_steps_and_conditions()
+        test_script_bt4_conditions()
         test_script_pcs_play_their_scripts()
         test_blade_warlock_builds()
+        test_blade_summons()
         test_one_warlock_in_three_is_blade()
     finally:
         arena.arena().close()

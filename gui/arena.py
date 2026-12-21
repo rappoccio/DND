@@ -618,12 +618,17 @@ def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
     Each turn the first step that has a legal matching candidate whose conditions hold is taken;
     if none does, Level 4's own choice through the macro path, like ``l4-macro``. ``round_of``
     gives the fight's 0-based round, for ``turn1``. A concentration spell is never picked while
-    the caster concentrates."""
+    the caster concentrates, unless the step's ``drop_concentration`` names the spell it holds.
+
+    BT4: a step's ``chance`` and ``pick: random`` draw from the engine's seeded RNG, each recorded
+    as a "choice" roll for the encounter record (5d). A turn's chance draws are made once per
+    (round, step) and kept, so a second decision in the same turn sees the same outcome."""
     kinds = {name: getattr(rpg.NpcMacroKind, name) for name in
              ("Attack", "Kite", "AoE", "Control", "Heal", "Support", "Hide", "Dash", "Disengage",
               "Dodge", "Flee", "Buff", "Blast")}
     heal = rpg.NpcMacroKind.Heal
     direct = (rpg.SpellGeometry.Single, rpg.SpellGeometry.Multiple)
+    drawn: dict = {}
 
     def cheb(a, b):
         return max(abs(a.col - b.col), abs(a.row - b.row))
@@ -631,7 +636,16 @@ def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
     def rank(idx, archetype, actions):
         script = scripts.get(idx)
         if script:
-            pick = _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round_of())
+            r = round_of()
+            for key in [k for k in drawn if k[0] == idx and k[1] != r]:
+                del drawn[key]
+
+            def draw(k, sides, label):
+                key = (idx, r, k, label, sides)
+                if key not in drawn:
+                    drawn[key] = _script_draw(eng, idx, sides, label)
+                return drawn[key]
+            pick = _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, r, draw)
             if pick >= 0:
                 return [pick]
         want = eng.npc_heuristic_macro_action(bm, idx)
@@ -639,12 +653,27 @@ def script_policy(eng, bm, scripts: dict, round_of=lambda: 0):
     return rank
 
 
-def _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round_num) -> int:
-    """The candidate index the first matching script step takes, or -1."""
+def _script_draw(eng, idx, sides, label) -> int:
+    """A 1..sides draw from the engine's RNG, recorded as a random choice (Step 5d)."""
+    rid = eng.record_open_roll("choice", idx, -1, label)
+    try:
+        return int(eng.roll(sides, 0))
+    finally:
+        eng.record_close_roll(rid)
+
+
+def _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round_num,
+                 draw=None) -> int:
+    """The candidate index the first matching script step takes, or -1. ``draw(k, sides, label)``:
+    step k's 1..sides draw this turn (kept for the turn); unset, draws straight from the engine."""
+    if draw is None:
+        draw = lambda k, sides, label: _script_draw(eng, idx, sides, label)  # noqa: E731
     agents = bm.placed_agents
     me = agents[idx]
     spells = me.spells
     concentrating = bool(me.conditions.concentrating)
+    holding = me.conditions.concentrating_on if concentrating else ""
+    level = int(me.stats.total_level())
     n = len(agents)
     in_play = [j for j in range(n)
                if not agents[j].removed_from_play and not agents[j].conditions.dead]
@@ -654,8 +683,10 @@ def _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round
     hurt = sum(1 for j in in_play if agents[j].faction == me.faction
                and agents[j].stats.hp_cur < agents[j].stats.hp_max)
     want = None
-    for step in script:
+    for k, step in enumerate(script):
         if step.get("turn1") and round_num != 0:
+            continue
+        if not int(step.get("min_level", 0)) <= level <= int(step.get("max_level", 99)):
             continue
         if "concentrating" in step and bool(step["concentrating"]) != concentrating:
             continue
@@ -663,26 +694,31 @@ def _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round
             continue
         if hurt < int(step.get("min_hurt_allies", 0)):
             continue
-        name, kind = step.get("spell"), kinds.get(step.get("kind", ""))
+        names = step.get("spells") or ([step["spell"]] if "spell" in step else None)
+        kind = kinds.get(step.get("kind", ""))
+        may_drop = holding in step.get("drop_concentration", ())
         cands = []
         for i, a in enumerate(actions):
             if not a.legal or (kind is not None and a.kind != kind):
                 continue
             si = int(a.spell_idx)
             sp = spells[si] if 0 <= si < len(spells) else None
-            if name is not None and (sp is None or sp.name != name):
+            if names is not None and (sp is None or sp.name not in names):
                 continue
-            if sp is not None and concentrating and sp.requires_concentration:
+            if sp is not None and concentrating and sp.requires_concentration and not may_drop:
                 continue
             t = int(a.target_agent)
             tgt = agents[t] if 0 <= t < n else None
-            if "target_hp_below" in step or step.get("target_down"):
+            if "target_hp_below" in step or step.get("target_down") or "target_hp_below_abs" in step:
                 if tgt is None:
                     continue
                 frac = tgt.stats.hp_cur / max(1, tgt.stats.hp_max)
                 if step.get("target_down") and tgt.stats.hp_cur > 0:
                     continue
                 if "target_hp_below" in step and frac >= float(step["target_hp_below"]):
+                    continue
+                if ("target_hp_below_abs" in step
+                        and not 0 < tgt.stats.hp_cur < int(step["target_hp_below_abs"])):
                     continue
             caught = 1
             if sp is not None and sp.geometry not in direct:
@@ -692,6 +728,14 @@ def _script_pick(eng, bm, idx, script, actions, kinds, heal, direct, cheb, round
             cands.append((i, a, sp, tgt, caught))
         if not cands:
             continue
+        if "chance" in step and draw(k, 100, "Script chance") > round(100 * float(step["chance"])):
+            continue
+        if step.get("pick") == "random":
+            # D12: uniform among the spells castable right now, then that spell's candidates.
+            pool = sorted({c[2].name for c in cands if c[2] is not None})
+            if pool:
+                chosen = pool[draw(k, len(pool), "Script spell pick") - 1]
+                cands = [c for c in cands if c[2] is not None and c[2].name == chosen]
         if step.get("upcast") == "max":
             up = [c for c in cands if int(c[1].slot_level) > 0]
             cands = up or cands
@@ -917,9 +961,9 @@ class _Fight:
         eng.tick_light_effects_for_turn(bm, idx)
         if bm.is_agent_on_deck(idx):
             return True
-        # Fey Wanderer Summon Fey (Ranger R3) / GOO Create Thrall (B5 P4): a Python-side cast that
-        # is the whole turn.
-        if self.app._auto_summon_fey(idx) >= 0 or self.app._auto_summon_aberration(idx) >= 0:
+        # Fey Wanderer Summon Fey (Ranger R3) / GOO Summon Aberration (B5 P4, BT4 D7) / Fiend
+        # Blade Summon Fiend (BT4): a Python-side cast that is the whole turn.
+        if self.app._auto_summon(idx) >= 0:
             self._flush()
             self._adopt_spawned(idx)
             return True
