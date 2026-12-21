@@ -432,6 +432,7 @@ struct ManeuverResult {
     int  save_roll = 0;             // target's d20 + save modifier
     bool condition_applied = false; // true if the effect landed (save failed / condition applied / sweep hit)
     int  push_distance = 0;         // feet pushed (Pushing maneuver only)
+    bool too_large = false;         // Pushing: the target is Huge or bigger, so it is not moved
     int  extra_damage = 0;          // superiority-die damage dealt to the 2nd creature (Sweeping only)
     bool extra_target_down = false; // the 2nd creature dropped to 0 HP (Sweeping only)
 };

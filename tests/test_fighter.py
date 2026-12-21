@@ -897,6 +897,52 @@ def test_maneuver_die_drop_skips_effect():
     print("✅ test_maneuver_die_drop_skips_effect passed")
 
 
+def _pushing_vs_size(size):
+    """One hit by the L3 Battle Master on a target of footprint `size`, then Pushing Attack.
+    Returns (engine, bm, tgt, ManeuverResult, origin before, origin after, HP before)."""
+    bm = setup_battle_map()
+    engine = setup_combat_engine()
+    atk = add_agent_to_battle(engine, bm, create_test_agent("BattleMaster", 5, 5))
+    cfg = create_test_agent("Big", 6, 5)
+    cfg.size = size
+    tgt = add_agent_to_battle(engine, bm, cfg)
+    assert bm.placed_agents[tgt].size == size
+    _battle_master(engine, bm, atk, 3)
+    _soft_target(engine, bm, tgt, hp=100)
+    engine.set_agent_weapons(bm, atk, _longsword())
+    for _ in range(40):
+        result = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+        c = engine.get_agent_conditions(bm, atk); c.action_used = False
+        engine.set_agent_conditions(bm, atk, c)
+        if result.hit and not result.target_down:
+            break
+    assert result.hit
+    c = engine.get_agent_conditions(bm, atk); c.maneuver_available = True
+    engine.set_agent_conditions(bm, atk, c)
+    before = bm.placed_agents[tgt].origin
+    hp0 = engine.get_agent_stats(bm, tgt).hp_cur
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 2, result)
+    after = bm.placed_agents[tgt].origin
+    sd = engine.get_agent_stats(bm, atk).get_resource("Superiority Dice")
+    assert res.valid and sd.current == sd.max - 1, f"size {size}: one die spent ({sd.current}/{sd.max})"
+    return engine, bm, tgt, res, before, after, hp0
+
+
+def test_pushing_huge_target_not_moved():
+    """Pushing Attack: a Huge (3x3) target takes the die but is not pushed; a Large one is."""
+    engine, bm, tgt, res, before, after, hp0 = _pushing_vs_size(3)
+    assert res.too_large and res.push_distance == 0
+    assert (after.col, after.row) == (before.col, before.row), "a Huge target must not move"
+    assert 1 <= res.extra_damage <= 8
+    assert hp0 - engine.get_agent_stats(bm, tgt).hp_cur == res.extra_damage, "the die still lands"
+
+    engine, bm, tgt, res, before, after, hp0 = _pushing_vs_size(2)
+    assert not res.too_large and res.push_distance > 0, f"a Large target is pushed ({res.push_distance} ft)"
+    assert (after.col, after.row) != (before.col, before.row)
+    assert hp0 - engine.get_agent_stats(bm, tgt).hp_cur == res.extra_damage
+    print("✅ test_pushing_huge_target_not_moved passed")
+
+
 if __name__ == "__main__":
     test_superiority_dice_l3()
     test_superiority_dice_l10()
@@ -936,4 +982,5 @@ if __name__ == "__main__":
     test_maneuver_die_damage_crit()
     test_maneuver_die_weapon_type_immunity()
     test_maneuver_die_drop_skips_effect()
+    test_pushing_huge_target_not_moved()
     print("\n✅ All Fighter tests passed!")

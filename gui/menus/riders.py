@@ -1126,7 +1126,10 @@ def offer_maneuver(app, action, atk_idx, target_idx, atk_name, tgt_name, result,
         if res.valid:
             _log_die(res)
         if res.valid and not res.extra_target_down:
-            app._combat_log_add(f"  → Pushing Attack: {tgt_name} pushed {res.push_distance} feet")
+            if res.too_large:
+                app._combat_log_add(f"  → Pushing Attack: {tgt_name} is too large to push (Large or smaller only)")
+            else:
+                app._combat_log_add(f"  → Pushing Attack: {tgt_name} pushed {res.push_distance} feet")
         app._combat_log_add(atk_msg)
         app._flush_combat_log()
         if result.target_down:
@@ -1144,7 +1147,8 @@ def offer_maneuver(app, action, atk_idx, target_idx, atk_name, tgt_name, result,
             lambda: _apply_save_maneuver(0, "Tripping Attack", "STR")),
         ("Menacing (1 die, WIS save → Frightened)",
             lambda: _apply_save_maneuver(1, "Menacing Attack", "WIS")),
-        ("Pushing (1 die, 15 ft push)", _apply_pushing),
+        ("Pushing (1 die, 15 ft push)" if app.bm.placed_agents[target_idx].size <= 2
+            else "Pushing (1 die, too large to push)", _apply_pushing),
         ("Goading (1 die, WIS save → Disadv. vs others)",
             lambda: _apply_save_maneuver(3, "Goading Attack", "WIS")),
         ("Distracting (1 die, allies get Advantage)", _apply_distracting),

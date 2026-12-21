@@ -2680,6 +2680,7 @@ void bindTypes(py::module_& m) {
         .def_readonly("save_roll",          &ManeuverResult::save_roll)
         .def_readonly("condition_applied",  &ManeuverResult::condition_applied)
         .def_readonly("push_distance",      &ManeuverResult::push_distance)
+        .def_readonly("too_large",          &ManeuverResult::too_large)
         .def_readonly("extra_damage",       &ManeuverResult::extra_damage)
         .def_readonly("extra_target_down",  &ManeuverResult::extra_target_down);
 

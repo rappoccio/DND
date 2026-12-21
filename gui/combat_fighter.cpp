@@ -266,12 +266,20 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
             charmFearSaveSucceeded(bm, target_idx);   // Beguiling Twist's trigger
         }
     } else if (maneuver_type == 2) {
-        // Pushing: forceMoveAgent 15 feet
-        const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
-        int cells_moved = bm.forceMoveAgent(target_idx, origin, 15);
-        res.push_distance = cells_moved * 5;
-        log_("{} is pushed back {} feet (Battle Master Pushing Attack)",
-             agentName(bm, target_idx), res.push_distance);
+        // Pushing: forceMoveAgent 15 feet, Large or smaller only. The engine has no size category
+        // for monsters, only the footprint: 1 cell is Tiny/Small/Medium, 2 is Large (the Push
+        // mastery's convention). A bigger target still took the die; it just isn't moved.
+        if (agents[static_cast<std::size_t>(target_idx)].agent->getSize() > 2) {
+            res.too_large = true;
+            log_("{} is too large to push (Battle Master Pushing Attack — Large or smaller only)",
+                 agentName(bm, target_idx));
+        } else {
+            const Cell origin = agents[static_cast<std::size_t>(attacker_idx)].origin;
+            int cells_moved = bm.forceMoveAgent(target_idx, origin, 15);
+            res.push_distance = cells_moved * 5;
+            log_("{} is pushed back {} feet (Battle Master Pushing Attack)",
+                 agentName(bm, target_idx), res.push_distance);
+        }
     } else if (maneuver_type == 3) {
         // Goading Attack: WIS save or the target has Disadvantage attacking anyone other than
         // you until the end of your next turn (goaded_by, expired in beginTurn).

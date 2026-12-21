@@ -236,7 +236,8 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         std::vector<int> opts;
         if (!tc.prone)                  opts.push_back(0);   // Trip
         if (!tc.frightened)             opts.push_back(1);   // Menacing
-        opts.push_back(2);                                   // Pushing
+        if (bm.placedAgents()[static_cast<std::size_t>(t)].agent->getSize() <= 2)
+            opts.push_back(2);                               // Pushing (Large or smaller)
         if (tc.goaded_by != idx)        opts.push_back(3);   // Goading
         if (tc.distracted_by != idx)    opts.push_back(4);   // Distracting
         if (armed && !tc.disarmed)      opts.push_back(5);   // Disarming

@@ -6,7 +6,7 @@ Found during BT1 (`plans/WARLOCK_BLADE_CRIT_AND_TABLE_HANDOFF.md`, the crit-ride
 **DONE 2026-12-21, committed `22cfea5` (353/0, golden unchanged).** All six on-hit maneuvers add the
 die per D1–D4. The die takes the attack's first damage type, read from the `AttackResult` (no weapon
 index needed). A target the die drops goes Unconscious and gets no save or effect. Tests are in
-`tests/test_fighter.py`. Still open: Pushing's size limit (below), and a GUI live check.
+`tests/test_fighter.py`. The GUI live check is done, and Pushing's size limit is fixed (below).
 
 ## The bug
 
@@ -90,5 +90,9 @@ damage and doubles on a crit), Rally, Evasive Footwork and Parry.
 
 ## Found along the way (not in scope)
 
-- Pushing Attack should only affect a Large or smaller target. `applyManeuverEffect` type 2
-  doesn't check size. Ask the user before fixing.
+- **DONE 2026-12-21 (353/0):** Pushing Attack only moves a Large or smaller target. The engine has
+  no size category for monsters, only the footprint, so the check is `getSize() <= 2` (1 cell is
+  Tiny/Small/Medium), as the Push mastery does. A bigger target still takes the die and the die is
+  spent; `push_distance` stays 0 and `ManeuverResult.too_large` is set. NPCs skip Pushing against
+  it; the GUI button reads "too large to push" and the log says why. Test:
+  `test_pushing_huge_target_not_moved` in `tests/test_fighter.py`.
