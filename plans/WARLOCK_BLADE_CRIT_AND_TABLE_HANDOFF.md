@@ -140,7 +140,13 @@ open.
 - **D12 The 20% / 10% draw.** Uniform among the spells it can cast right now, Hex excluded.
 
 **Suggested steps.** Build, run the suite, commit and live-check one step at a time, as usual:
-- **BT1:** Task 1 (smite crits).
+- **BT1:** Task 1 (smite crits). **DONE 2026-12-21.** Smites committed b7a118d (352/0). The audit
+  found the same gap in 19 riders; the user said fix all. Brutal Strike, Hand of Harm, Psionic Strike,
+  Create Thrall, Hunter's Mark / Hex, Bestial Fury, Colossus Slayer, both Dreadful Strikes, Divine
+  Strike, Divine Fury, Frenzy, Giant Ancestry, Surprise Attack, Feinting Attack, Quick Toss, Riposte and
+  Arcane Shot now double on a crit. Left undoubled on purpose: Superior Hunter's Prey, Bursting's
+  splash, Grasping. New suite `tests/test_crit_riders.py` (353/0), golden unchanged. Open: Trip,
+  Menacing and Pushing Attack never add their superiority die to the damage.
 - **BT2:** Lifedrinker to SRD 5.2 (D8): engine, GUI offer, NPC policy, tests.
 - **BT3:** `Warlock.BLADE` build and role wiring (D1–D4, D9, D10). This covers the invocations by
   band, the Greataxe pact weapon, Leather, every band's spells on the sheet, and a `party_gen` test.

@@ -63,7 +63,11 @@ void CombatEngine::applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int ta
     // Necrotic damage = one Martial Arts die + WIS modifier (floored for odd negative scores).
     int wis_mod = (atk_stats.wis - 10) / 2;
     if (atk_stats.wis < 10 && (atk_stats.wis - 10) % 2 != 0) --wis_mod;
-    int raw = std::max(0, roll(martialArtsDieSize(atk_stats.classLevel(CharacterClass::Monk))) + wis_mod);
+    // A Critical Hit rolls the Martial Arts die twice: the damage is part of the attack.
+    const int ma_die = martialArtsDieSize(atk_stats.classLevel(CharacterClass::Monk));
+    int die_total = roll(ma_die);
+    if (result.critical && !result.crit_canceled) die_total += roll(ma_die);
+    int raw = std::max(0, die_total + wis_mod);
 
     const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Necrotic];
     const int hoh_damage = static_cast<int>(static_cast<float>(raw) * mult);

@@ -112,7 +112,10 @@ void CombatEngine::applyPsionicStrikeEffect(BattleMap& bm, int attacker_idx, int
     // Force damage = one Psionic Energy die + INT mod (floored for odd negative scores).
     int int_mod = (atk_stats.intel - 10) / 2;
     if (atk_stats.intel < 10 && (atk_stats.intel - 10) % 2 != 0) --int_mod;
-    int raw = std::max(0, roll(atk_stats.psionic_die_size) + int_mod);
+    // A Critical Hit rolls the Psionic Energy die twice: the damage is part of the attack.
+    int die_total = roll(atk_stats.psionic_die_size);
+    if (result.critical && !result.crit_canceled) die_total += roll(atk_stats.psionic_die_size);
+    int raw = std::max(0, die_total + int_mod);
 
     const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Force];
     const int ps_damage = static_cast<int>(static_cast<float>(raw) * mult);
@@ -508,7 +511,8 @@ AttackResult CombatEngine::applyRiposte(BattleMap& bm, int defender_idx,
     // On a hit, add one Superiority Die to the damage (RAW 2024). Added directly to total_damage like
     // the Divine Fury / Berserker Frenzy bonus dice; HP/concentration applied as in applyPsionicStrikeEffect.
     if (r.hit) {
-        const int die = roll(die_size);
+        int die = roll(die_size);
+        if (r.critical && !r.crit_canceled) die += roll(die_size);   // a crit doubles the die
         Agent::Stats as = bm.getAgentStats(attacker_idx);
         r.total_damage += die;
         r.damage_breakdown.push_back({"riposte", die});
@@ -729,7 +733,12 @@ ArcaneShotResult CombatEngine::applyArcaneShot(BattleMap& bm, int archer_idx, in
     static constexpr const char* kName[] = {"", "Banishing Shot", "Beguiling Shot", "Bursting Shot",
                                             "Grasping Shot", "Piercing Shot", "Seeking Shot", "Shadow Shot"};
     const char* label = kName[static_cast<int>(opt)];
-    res.damage = std::max(0, static_cast<int>(static_cast<float>(res.die_total) * mult_for(target_idx)));
+    // A Critical Hit doubles the dice on the hit target only (Bursting's other creatures take the
+    // plain roll). Grasping's damage comes later, when the target moves, so it is not doubled.
+    int target_total = res.die_total;
+    if (result.critical && !result.crit_canceled && opt != ArcaneShotGrasping)
+        for (int i = 0; i < dice; ++i) target_total += roll(die);
+    res.damage = std::max(0, static_cast<int>(static_cast<float>(target_total) * mult_for(target_idx)));
     result.damage_breakdown.push_back({label, res.damage});
     result.total_damage += res.damage;
     if (magic) result.magic_damage_types.push_back(static_cast<MagicDamage_t>(mtype));

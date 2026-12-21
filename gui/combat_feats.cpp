@@ -506,7 +506,9 @@ bool CombatEngine::applyGiantAncestryOnHit(BattleMap& bm, int attacker_idx, Atta
     if (!fire && ga != GiantAncestry::Frost) return false;
     const MagicDamage_t type = fire ? MagicDamage_t::Fire : MagicDamage_t::Cold;
     Agent::Stats ts = bm.getAgentStats(t);
-    const int raw = roll(fire ? 10 : 6);
+    const bool crit = result.critical && !result.crit_canceled;   // the rider is part of the hit: crit doubles
+    int raw = roll(fire ? 10 : 6);
+    if (crit) raw += roll(fire ? 10 : 6);
     const int dmg = typedDamage(ts, type, raw);
     result.damage_breakdown.push_back({fire ? "fire's burn" : "frost's chill", dmg});
     result.total_damage += dmg;
@@ -522,7 +524,7 @@ bool CombatEngine::applyGiantAncestryOnHit(BattleMap& bm, int attacker_idx, Atta
     }
     log_("{}: {} — +{} {} ({}){} ({} left)", agentName(bm, attacker_idx),
          fire ? "Fire's Burn" : "Frost's Chill", dmg, fire ? "Fire" : "Cold",
-         fire ? "1d10" : "1d6", fire ? "" : std::format(", {}'s Speed −10 ft", agentName(bm, t)), left);
+         crit ? (fire ? "2d10" : "2d6") : (fire ? "1d10" : "1d6"), fire ? "" : std::format(", {}'s Speed −10 ft", agentName(bm, t)), left);
     if (dmg > 0) {
         checkConcentrationOnDamage(bm, t, dmg, attacker_idx);
         processDamageTaken(bm, t, dmg);
@@ -548,7 +550,7 @@ void CombatEngine::autoGiantAncestry(BattleMap& bm, int attacker_idx)
         bm.setAgentConditions(attacker_idx, keep);
         return;
     }
-    AttackResult scratch;
+    AttackResult scratch = critScratch(attacker_idx);
     (void)applyGiantAncestryOnHit(bm, attacker_idx, scratch);
 }
 
@@ -1012,7 +1014,7 @@ int CombatEngine::applyBoonOfFate(BattleMap& bm, int idx, bool boost) noexcept
 
 // ── More species (MORE_SPECIES_PLAN.md MS3) ──────────────────────────────────────────────────
 
-int CombatEngine::surpriseAttackDamage(BattleMap& bm, int attacker_idx, int target_idx, float mult)
+int CombatEngine::surpriseAttackDamage(BattleMap& bm, int attacker_idx, int target_idx, float mult, bool crit)
 {
     RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Surprise Attack");   // Step 5d
     const int n = static_cast<int>(bm.placedAgents().size());
@@ -1021,10 +1023,11 @@ int CombatEngine::surpriseAttackDamage(BattleMap& bm, int attacker_idx, int targ
     if (bm.getAgentConditions(attacker_idx).surprise_attack_used) return -1;
     if (bm.getAgentConditions(target_idx).has_taken_turn_this_combat) return -1;
     const int a = roll(6), b = roll(6);
-    const int dmg = std::max(0, static_cast<int>(static_cast<float>(a + b) * mult));
+    const int c = crit ? roll(6) + roll(6) : 0;   // a Critical Hit doubles the 2d6 (it is part of the hit)
+    const int dmg = std::max(0, static_cast<int>(static_cast<float>(a + b + c) * mult));
     rec_roll.total(dmg);                        // E20: after the target's multiplier
-    log_("{}: Surprise Attack +2d6 [{}, {}]{} = {} ({} hasn't acted yet)", agentName(bm, attacker_idx),
-         a, b, mult != 1.0f ? std::format(" x{:g}", mult) : std::string{}, dmg, agentName(bm, target_idx));
+    log_("{}: Surprise Attack +{} [{}, {}{}]{} = {} ({} hasn't acted yet)", agentName(bm, attacker_idx),
+         crit ? "4d6" : "2d6", a, b, crit ? std::format(", +{}", c) : std::string{}, mult != 1.0f ? std::format(" x{:g}", mult) : std::string{}, dmg, agentName(bm, target_idx));
     return dmg;
 }
 

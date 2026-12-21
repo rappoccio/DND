@@ -4464,6 +4464,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         // Roll 1d6 + floor(level/2)
         RecRollScope rec_df(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Divine Fury");   // Step 5d
         int divine_fury_bonus = roll(6) + (atk_stats.classLevel(CharacterClass::Barbarian) / 2);
+        if (r.critical && !r.crit_canceled) divine_fury_bonus += roll(6);   // a crit doubles the die
         rec_df.modifier("half Barbarian level", atk_stats.classLevel(CharacterClass::Barbarian) / 2);
         rec_df.total(divine_fury_bonus);           // E20
 
@@ -4494,7 +4495,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         int berserker_frenzy_bonus = 0;
     RecRollScope rec_bf(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Frenzy");   // Step 5d
 
-	for ( int irage_bonus = 0; irage_bonus < getRageDamageBonus(atk_stats.classLevel(CharacterClass::Barbarian)); ++irage_bonus ){
+	const int frenzy_dice = getRageDamageBonus(atk_stats.classLevel(CharacterClass::Barbarian)) * ((r.critical && !r.crit_canceled) ? 2 : 1);   // crit doubles
+	for ( int irage_bonus = 0; irage_bonus < frenzy_dice; ++irage_bonus ){
 	  berserker_frenzy_bonus += roll(6);
 	}
 
@@ -4526,7 +4528,11 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                                     static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
         int raw = 0;
         RecRollScope rec_hm(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Hunter's Mark");   // Step 5d
-        for (int i = 0; i < atk_stats.hunters_mark_dice; ++i)
+        // Doubled on a Critical Hit: the rider is part of the attack's damage. (Superior Hunter's
+        // Prey below hits a different creature, so its fresh roll is not doubled.)
+        const int hm_dice = (r.critical && !r.crit_canceled) ? atk_stats.hunters_mark_dice * 2
+                                                             : atk_stats.hunters_mark_dice;
+        for (int i = 0; i < hm_dice; ++i)
             raw += roll(atk_stats.hunters_mark_die_size);
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int hm_damage = static_cast<int>(static_cast<float>(raw) * mult);
@@ -4609,7 +4615,9 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 ss.hunters_mark_target == action.target_idx && ss.hunters_mark_dice > 0) {
                 RecRollScope rec_ct(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Create Thrall");   // Step 5d
                 int raw = 0;
-                for (int i = 0; i < ss.hunters_mark_dice; ++i) raw += roll(ss.hunters_mark_die_size);
+                const int ct_dice = (r.critical && !r.crit_canceled) ? ss.hunters_mark_dice * 2
+                                                                     : ss.hunters_mark_dice;   // crit doubles
+                for (int i = 0; i < ct_dice; ++i) raw += roll(ss.hunters_mark_die_size);
                 const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(Psychic)];
                 const int ct = static_cast<int>(static_cast<float>(raw) * mult);
                 rec_ct.total(ct);                  // E20: after the target's multiplier
@@ -4711,7 +4719,9 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                                             static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
                 int raw = 0;
                 RecRollScope rec_hc(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Hunter's Mark");   // Step 5d
-                for (int i = 0; i < os.hunters_mark_dice; ++i)
+                const int bf_dice = (r.critical && !r.crit_canceled) ? os.hunters_mark_dice * 2
+                                                                     : os.hunters_mark_dice;   // crit doubles
+                for (int i = 0; i < bf_dice; ++i)
                     raw += roll(os.hunters_mark_die_size);
                 const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
                 const int bf_damage = static_cast<int>(static_cast<float>(raw) * mult);
@@ -4762,7 +4772,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             mult = effectivePhysicalDamageMult(atk_stats, tgt_stats, r.physical_damage_types.front());
         else if (!r.magic_damage_types.empty())
             mult = effectiveMagicDamageMult(atk_stats, tgt_stats, r.magic_damage_types.front(), false);
-        const int sa = surpriseAttackDamage(bm, action.attacker_idx, action.target_idx, mult);
+        const int sa = surpriseAttackDamage(bm, action.attacker_idx, action.target_idx, mult,
+                                            r.critical && !r.crit_canceled);
         if (sa >= 0) {
             updated_atk_cond.surprise_attack_used = true;
             bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
@@ -4809,6 +4820,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
             !updated_atk_cond.colossus_slayer_used && r.hp_before < tgt_stats.hp_max) {
             RecRollScope rec_cs(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Colossus Slayer");   // Step 5d
             int cs = roll(8);
+            if (r.critical && !r.crit_canceled) cs += roll(8);   // a crit doubles the die
             r.total_damage += cs;
             r.damage_breakdown.push_back({"colossus slayer", cs});
             int overflow = std::max(0, cs - tgt_stats.temp_hp);
@@ -4903,7 +4915,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         !updated_atk_cond.fey_dreadful_strikes_used) {
         const int type = static_cast<int>(MagicDamage_t::Psychic);
         RecRollScope rec_ds(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Dreadful Strikes");   // Step 5d
-        const int raw = roll(atk_stats.fey_dreadful_strikes_die_size);
+        int raw = roll(atk_stats.fey_dreadful_strikes_die_size);
+        if (r.critical && !r.crit_canceled) raw += roll(atk_stats.fey_dreadful_strikes_die_size);   // a crit doubles the die
         const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
         const int ds = static_cast<int>(static_cast<float>(raw) * mult);
         rec_ds.total(ds);                          // E20
@@ -5162,7 +5175,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         if (feint) { updated_atk_cond.feint_target_idx = -1; dirty = true; }   // consumed whether hit or miss
         if (quick) { updated_atk_cond.quick_toss_die_pending = false; dirty = true; } // ditto (the thrown attack happened)
         if (r.hit && (feint || quick)) {
-            const int die = roll(atk_stats.superiority_die_size);
+            int die = roll(atk_stats.superiority_die_size);
+            if (r.critical && !r.crit_canceled) die += roll(atk_stats.superiority_die_size);   // a crit doubles the die
             const int overflow = std::max(0, die - tgt_stats.temp_hp);
             tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - die);
             tgt_stats.hp_cur  = std::clamp(tgt_stats.hp_cur - overflow, 0, tgt_stats.hp_max);

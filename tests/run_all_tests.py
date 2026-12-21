@@ -421,6 +421,7 @@ test_scripts = [
 
     # Paladin features
     "test_paladin.py",
+    "test_crit_riders.py",
     "test_paladin_auras.py",
 
     # Sorcerer features

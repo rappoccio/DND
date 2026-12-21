@@ -45,7 +45,9 @@ bool CombatEngine::applyDreadfulStrikeEffect(BattleMap& bm, int attacker_idx, At
     const Agent::Stats atk_stats = bm.getAgentStats(attacker_idx);
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
     int raw = 0;
-    for (int i = 0; i < atk_stats.dreadful_strike_dice; ++i) raw += roll(atk_stats.dreadful_strike_die_size);
+    const int dice = (result.critical && !result.crit_canceled) ? atk_stats.dreadful_strike_dice * 2
+                                                                : atk_stats.dreadful_strike_dice;   // crit doubles
+    for (int i = 0; i < dice; ++i) raw += roll(atk_stats.dreadful_strike_die_size);
     const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Psychic];
     const int ds = static_cast<int>(static_cast<float>(raw) * mult);
 
@@ -312,7 +314,7 @@ void CombatEngine::autoDreadfulStrike(BattleMap& bm, int attacker_idx)
         bm.setAgentConditions(attacker_idx, keep);
         return;
     }
-    AttackResult scratch;
+    AttackResult scratch = critScratch(attacker_idx);
     if (!applyDreadfulStrikeEffect(bm, attacker_idx, scratch)) return;
     if (!bm.getAgentConditions(attacker_idx).stalkers_flurry_pending) return;
     // D4: Sudden Strike if a valid second target stands within 5 ft of the first, otherwise Mass Fear.

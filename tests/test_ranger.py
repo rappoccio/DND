@@ -210,7 +210,9 @@ def test_foe_slayer_rider_uses_d10():
         r = _attack(engine, bm, a, t)
         if r.hit:
             amt = _rider_amount(r)
-            if amt is not None:
+            if amt is not None and r.critical:     # BT1: a crit doubles the die (2d10)
+                assert 2 <= amt <= 20, f"critical 2d10 stays in [2,20], got {amt}"
+            elif amt is not None:
                 seen.append(amt)
         # keep the quarry alive
         _target(engine, bm, t, hp=400)
@@ -609,7 +611,11 @@ def test_dreadful_strike_l11_uses_2d8():
         _make_gloom(engine, bm, a, level=11)       # refills the Dread Ambusher uses
         _new_turn(engine, bm, a)
         r = _take_dreadful(engine, bm, a, _land(engine, bm, a, t))
-        seen.append(_dreadful_amount(r))
+        amt = _dreadful_amount(r)
+        if r.critical:                              # BT1: a crit doubles the dice (4d8)
+            assert 4 <= amt <= 32, f"critical 4d8 stays in [4,32], got {amt}"
+        else:
+            seen.append(amt)
         engine.choose_stalkers_flurry(bm, a, 0)
         _target(engine, bm, t, hp=400)
     assert all(2 <= x <= 16 for x in seen), f"2d8 stays in [2,16], got {seen}"
@@ -704,7 +710,9 @@ def test_fey_dreadful_strikes_d6_at_l11():
         r = _attack(engine, bm, a, t)
         if r.hit:
             amt = _fey_amount(r)
-            if amt is not None:
+            if amt is not None and r.critical:     # BT1: a crit doubles the die (2d6)
+                assert 2 <= amt <= 12, f"critical 2d6 stays in [2,12], got {amt}"
+            elif amt is not None:
                 seen.append(amt)
         _target(engine, bm, t, hp=400)
     assert seen, "Dreadful Strikes fired at least once"

@@ -44,7 +44,8 @@ void CombatEngine::applyDivineStrikeEffect(BattleMap& bm, int attacker_idx, int 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
 
     // L7: 1d8; L14 (Improved Blessed Strikes): 2d8.
-    const int dice = (atk_stats.classLevel(CharacterClass::Cleric) >= 14) ? 2 : 1;
+    int dice = (atk_stats.classLevel(CharacterClass::Cleric) >= 14) ? 2 : 1;
+    if (result.critical && !result.crit_canceled) dice *= 2;   // part of the hit: a crit doubles it
     const MagicDamage_t dtype = radiant ? MagicDamage_t::Radiant : MagicDamage_t::Necrotic;
     int raw = 0;
     for (int i = 0; i < dice; ++i) raw += roll(8);

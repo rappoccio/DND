@@ -2815,7 +2815,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                                                     true, &bm, tgt_idx);
                 else if (!sp.physical_damage_rolls.empty())
                     mult = tgt_stats.physical_damage_multipliers[sp.physical_damage_rolls.front().type];
-                const int sa = surpriseAttackDamage(bm, action.caster_idx, tgt_idx, mult);
+                const int sa = surpriseAttackDamage(bm, action.caster_idx, tgt_idx, mult, tr.critical);
                 if (sa >= 0) {
                     cc.surprise_attack_used = true;
                     bm.setAgentConditions(action.caster_idx, cc);

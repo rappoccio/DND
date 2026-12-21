@@ -2444,6 +2444,16 @@ public:
     // The automated Ranger's half (D3/D4): spend a pending Dreadful Strike on a target still standing,
     // then pick Sudden Strike when it has a target, else Mass Fear. A no-op when nothing is pending.
     void autoDreadfulStrike(BattleMap& bm, int attacker_idx);
+    // An empty AttackResult for an automated on-hit rider (Dreadful Strike, Giant Ancestry) that
+    // carries the offering hit's Critical Hit, so the rider's dice double on a crit (BT1).
+    [[nodiscard]] AttackResult critScratch(int attacker_idx) const noexcept {
+        AttackResult s;
+        if (rx_.attack().action.attacker_idx == attacker_idx) {
+            s.critical      = last_attack_result_.critical;
+            s.crit_canceled = last_attack_result_.crit_canceled;
+        }
+        return s;
+    }
 
     // primalCompanionOf: the Ranger's live (in play, not dead) Primal Companion, or -1.
     // companionRanger: the Beast Master Ranger L3+ that owns companion `comp_idx`, or -1.
@@ -2849,7 +2859,7 @@ public:
     // hasn't taken a turn this combat, 2d6 extra damage of the attack's type, once per combat.
     // Returns the damage after `mult` (the target's multiplier for that type), or -1 when it
     // doesn't apply. The caller adds it, folds it into HP and sets surprise_attack_used.
-    int surpriseAttackDamage(BattleMap& bm, int attacker_idx, int target_idx, float mult);
+    int surpriseAttackDamage(BattleMap& bm, int attacker_idx, int target_idx, float mult, bool crit = false);
     // Reborn Knowledge from a Past Life (D10): PB uses per Long Rest, each +1d6 to an ability
     // check that failed. Engine-rolled checks (shove, grapple, grapple escape, Net, doors,
     // chests) go through beginCheck / checkD20 / checkContestD20 / checkBonus / endCheck, which

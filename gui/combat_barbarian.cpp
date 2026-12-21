@@ -42,8 +42,9 @@ void CombatEngine::applyBrutalStrikeEffect(BattleMap& bm, int attacker_idx, int 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
     Agent::Conditions tgt_cond = bm.getAgentConditions(target_idx);
 
-    // Roll Brutal Strike damage (1d10 or 2d10)
+    // Roll Brutal Strike damage (1d10 or 2d10), doubled on a Critical Hit: it is part of the attack.
     int damage_dice = atk_stats.brutal_strike_damage_dice;
+    if (result.critical && !result.crit_canceled) damage_dice *= 2;
     int bs_damage = 0;
     for (int i = 0; i < damage_dice; ++i) {
         bs_damage += roll(10);
