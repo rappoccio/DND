@@ -90,6 +90,7 @@ def test_featurize_points_at_the_right_creatures():
             assert s["cand"][m][F.CAND_FIELDS.index("has_spell")] == float(spells[m] >= 0)
             if spells[m] < 0:
                 assert s["cand"][m][F.CAND_FIELDS.index("kills_target")] == 0.0
+                assert s["cand"][m][F.CAND_FIELDS.index("gate_holds")] == 0.0
     print("✅ test_featurize_points_at_the_right_creatures passed")
 
 
@@ -111,6 +112,10 @@ def test_spell_features_tell_effects_apart():
     assert "Incapacitated" in conds("Sleep")
     assert conds("Fire Bolt") == set() and feats("Fire Bolt")["kill_threshold"] == 0.0
     assert feats("Power Word Kill")["kill_threshold"] == 1.0
+    assert feats("Power Word Kill")["condition_gate"] == 0.0
+    assert "Stunned" in conds("Power Word Stun")
+    assert feats("Power Word Stun")["condition_gate"] == 1.5
+    assert feats("Power Word Stun")["kill_threshold"] == 0.0 and feats("Hold Person")["condition_gate"] == 0.0
     print("✅ test_spell_features_tell_effects_apart passed")
 
 

@@ -23,6 +23,7 @@ import rpg_battle_map as rpg
 FEATURE_VERSION = 4   # 2: Step 5b — the Buff kind, the buff-feature one-hot, the token buff bits
                       # 3: Step 5c.7a — the Blast kind, a candidate's upcast levels
                       # 4: Step 6b.4 — a spell's condition flags, its kill threshold, kills_target
+                      # 5: a spell's condition HP gate (Power Word Stun), gate_holds
 
 ENTITY_FIELDS = list(rpg.CombatEngine.entity_observation_fields())
 MAP_FIELDS = list(rpg.CombatEngine.map_observation_fields())
@@ -44,11 +45,13 @@ SPELL_FIELDS = (["spell_level", "cantrip", "harm", "heal", "help", "transport",
                  "area", "multiple", "radius", "range", "damage", "healing",
                  "concentration", "save", "bonus_action"] +
                 [f"cond_{c}" for c in SPELL_CONDITIONS] +
-                ["kill_threshold"])                  # instant_kill_threshold / 100 (Power Word Kill)
+                ["kill_threshold",                   # instant_kill_threshold / 100 (Power Word Kill)
+                 "condition_gate"])                  # condition_hp_threshold / 100 (Power Word Stun)
 CAND_FIELDS = ([f"kind_{n}" for n in KIND_NAMES] +
                ["has_target", "has_spell", "has_cell", "cell_dx", "cell_dy", "cell_dist"] +
                SPELL_FIELDS + ["upcast"] +                     # slot levels above the spell's own / 9 (C19)
-               ["kills_target"] +                              # the target's HP <= the kill threshold
+               ["kills_target",                                # the target's HP <= the kill threshold
+                "gate_holds"] +                                # the target's HP <= the condition gate
                [f"feature_{n}" for n in BUFF_FEATURE_NAMES])   # a Buff candidate's Action-cost feature
 CAND_DIM = len(CAND_FIELDS)
 
@@ -77,12 +80,16 @@ def spell_features(sp) -> list[float]:
             float(sp.requires_concentration), float(sp.attack_type == rpg.SpellAttack.Save),
             float(sp.casting_time == rpg.CastingTime.BonusAction)] + \
            [float(c in conds) for c in SPELL_CONDITIONS] + \
-           [_kill_threshold(sp) / 100.0]
+           [_kill_threshold(sp) / 100.0, _condition_gate(sp) / 100.0]
 
 
 def _kill_threshold(sp) -> int:
     return int(sp.instant_kill_threshold) if sp.type == rpg.SpellType.Harm else 0
 
+
+def _condition_gate(sp) -> int:
+    """The HP at or below which the spell's conditions take hold; 0 = no gate."""
+    return int(sp.condition_hp_threshold) if len(sp.conditions) else 0
 
 _NO_SPELL = [0.0] * len(SPELL_FIELDS)
 
@@ -118,11 +125,11 @@ def featurize(eng, bm, idx: int, archetype, actions) -> dict:
             row += spell_feats[si]
             up = int(a.slot_level) - int(spells[si].level)
             row.append(up / 9.0 if int(a.slot_level) > 0 and up > 0 else 0.0)
-            kt = _kill_threshold(spells[si])
-            hp = int(agents[int(a.target_agent)].stats.hp_cur) if t >= 0 and kt > 0 else 0
-            row.append(float(0 < hp <= kt))
+            kt, gt = _kill_threshold(spells[si]), _condition_gate(spells[si])
+            hp = int(agents[int(a.target_agent)].stats.hp_cur) if t >= 0 and (kt or gt) else 0
+            row += [float(0 < hp <= kt), float(0 < hp <= gt)]
         else:
-            row += _NO_SPELL + [0.0, 0.0]
+            row += _NO_SPELL + [0.0, 0.0, 0.0]
         feat = [0.0] * BUFF_FEATURE_COUNT
         if 0 <= int(a.feature) < BUFF_FEATURE_COUNT:
             feat[int(a.feature)] = 1.0

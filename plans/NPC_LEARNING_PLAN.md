@@ -1893,8 +1893,12 @@ priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target 
   refused). `SPELL_FIELDS` gains `cond_<C>` for Paralyzed, Stunned, Incapacitated, Restrained,
   Frightened, Prone, Charmed, Banished (set by a condition the spell applies or its `fail_into`),
   and `kill_threshold` (Harm spells' `instant_kill_threshold` / 100). Each candidate gains
-  `kills_target`: its target's current HP is > 0 and ≤ the threshold. Power Word Stun's
-  `condition_hp_threshold` has no feature yet. Test: `test_spell_features_tell_effects_apart`.
+  `kills_target`: its target's current HP is > 0 and ≤ the threshold. Test:
+  `test_spell_features_tell_effects_apart`.
+- **Amended 2026-12-21 (user): `FEATURE_VERSION` 5**, after the gate. `condition_gate`
+  (`condition_hp_threshold` / 100: Power Word Stun 150, Power Word Pain 100) and a candidate's
+  `gate_holds` (target HP > 0 and ≤ the gate). The `bc_l4macro_6k_4de` batch and checkpoint are
+  version 4 and no longer load; 6b.5's re-record and retrain pick up version 5.
 - **Batch** `experiments/bc_l4macro_6k_4de/` (same command and seed as `bc_l4macro_6k_b7c`;
   recorded from the uncommitted features change, so the manifest says dirty): NPC wins
   **1536 (25.6%)** / PC 4191 / draws 273 (b7c: 955 / 4834 / 211). 70 s on 16 jobs. Audit:
