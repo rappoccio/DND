@@ -1605,6 +1605,26 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
     stays 60 ft (user, 2026-12-18).
   - Work for all four, plus NPC use of the Blade features: `plans/WARLOCK_BLADE_FEATURES_HANDOFF.md`.
   Fiend, Archfey and Celestial have no pick at 7 (4th level), so the band-5 picks carry on.
+
+  **As built: BT5, Blade re-measure (2026-12-21, at 3f43e17).** Same recipe as 5c.8: arena, seed 1,
+  train split, 16 jobs, default pool. Outcome JSONL is in `ml_runs/bt5/` (gitignored).
+  - **Parity** (300 episodes each): `level4` NPCs win **20.3%** (PCs 75.7%, draws 4.0%), `l4-macro`
+    **19.3%** (77.7 / 3.0), and **286/300** paired fights end the same (5c.8: 283 → 285). `random-macro`
+    wins 1.3%.
+  - **First look** (400 episodes): PCs **77.5%**, NPCs **18.8%**, draws **3.8%** (5c.8: 75.8 / 20.5 /
+    3.8). Generated parties alone (`level4+script`, 324 episodes): PCs 75.9%, NPCs 19.4%, draws 4.6%.
+    By difficulty, NPCs win 5.6% at Low, 16.6% at Moderate and 31.2% at High (5c.8: 9.8 / 18.7 / 31.2).
+    359 of the 400 scenarios match 5c.8's, and 355 outcomes match. Parties with a Warlock (107)
+    see NPCs win 19.6%; parties without one see 18.4% (5c.8: 20.4 / 20.5).
+  - **Tracked party only** (400 episodes, unscripted `level4`, no Warlock): PCs 83.0%, NPCs 16.5%,
+    draws 0.5% (5c.8: 74.5 / 24.0 / 1.5). By difficulty, NPCs win 3.1% / 15.7% / 29.7%.
+  - **Reading.** The Blade warlocks (about one Warlock in three) don't move the pool: with or without
+    a Warlock, NPC win rates sit within a point of each other. The parity check still holds. The
+    tracked party's shift (NPC wins 24 → 16.5%) can't come from the Blade work, since that party has
+    no Warlock. It comes from engine changes made since 5c.8 (Tiers 6–7, BT1 crit dice, …).
+  - **Open choices from BT4, unchanged:** Summon Fiend always uses the Demon form; Taunting Step
+    and Healing Light stay out of the random-spell lists.
+  - The determinism golden did not change.
   
 
   *Half casters* (1→1st, 5→2nd, 9→3rd, 13→4th, 17→5th):

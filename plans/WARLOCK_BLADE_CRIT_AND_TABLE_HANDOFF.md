@@ -180,6 +180,9 @@ open.
   (two "Fey Spirit (Fuming)" in one record, failing `test_encounter_store`); `spawn_summon` now
   names it "<name> 2". Suite 353/0, determinism golden unchanged.
 - **BT5:** the re-measure below.
+  **DONE 2026-12-21.** Parity: 286/300; NPC wins are 20.3% (`level4`) and 19.3% (`l4-macro`). First
+  look: PCs 77.5%, NPCs 18.8%, draws 3.8%. The Blade warlocks leave the pool within a point.
+  Full numbers are under the Blade section of `NPC_LEARNING_PLAN.md` ("As built: BT5").
 
 **After the build lands.**
 - Add a `party_gen` test that a Blade warlock of each patron gets the invocations, a bonded pact
