@@ -1657,6 +1657,58 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   `SPELL_IMPLEMENTATION_PLAN.md` Tier 7. ~~6b is paused until Tier 7 (and Tier 6, Wall of
   Force) is done.~~ Tiers 6 and 7 are done (T7.7, 2026-12-18); 6b can resume.
 - **Open for the user (before freezing 6b):** review the 6b.1 tables and design above.
+  The tables were reviewed 2026-12-17/18. The engine gaps are closed (Tiers 6–7, Warlock B1–B4).
+
+#### 6b Step 0 — decisions K1–K10 (FROZEN 2026-12-21, user; K7 and K8 amended the same day)
+
+Changes after freezing need a dated amendment with a reason. This step touches no source.
+
+| # | Decision |
+|---|---|
+| K1 | **Order.** 6b.1 → 6b.2 → 6b.3 → 6b.4 (re-record, add `spell_features` condition/kill flags, retrain + re-gate Step 6) → 6b.5 (measured values, re-tune once, re-record) → Step 7. Each sub-step is tested and committed on its own. |
+| K2 | **6b.1 source of truth.** The band tables above, as reviewed 2026-12-17/18, Blade rows included, are transcribed into `pc_templates.json` as band maps (`{"1": [...], "5": [...]}`). Cantrip signatures stay flat. Holy Aura, Globe of Invulnerability, Time Stop and Arcane Hand are **not** added. |
+| K3 | **6b.1 scoring.** Spells in the current band get an additive bonus, both when choosing the macro kind and when choosing the spell within it. The pick is a seeded softmax draw over the scored candidates instead of an argmax. The bonus and temperature live in `npc_automation_config.json`. Starting values are tuned once so that a legal band spell is picked about 3 times in 4. |
+| K4 | **6b.1 scope of the draw.** PCs only. NPC casters keep the argmax, so the NPC labels Step 6 imitates stay deterministic. |
+| K5 | **Propensities.** Each PC decision records its candidates and their draw probabilities in new Parquet columns, with a schema version bump. `print_encounter` shows them. |
+| K6 | **Golden.** The determinism golden is regenerated deliberately in 6b.1 and in 6b.2, as in S10. Parity (`level4` vs `l4-macro`) is re-measured after each. |
+| K7 | ~~**6b.2 groups.** 12–20 hand-written templates …~~ **Amended 2026-12-21 (user, after a grilling session):** a rule-based generator, `tools/mob_groups.py`. See *K7 amendment* below. |
+| K8 | **6b.3 scope.** Data only, through `spell_indices` / `npc_spell_groups`. **Amended 2026-12-21:** all 34 CR ≥ 10 monsters with no spell-like features, since without templates any of them can be a boss (was: the 13 dragons plus the template leaders). A feature that needs new engine code is listed and deferred, not built in 6b. |
+| K9 | **Measures.** 6b.1: the slot-level table above, before and after, plus `audit_sample.py`. 6b.2/6b.3: `audit_sample.py` reads as plausible encounters, NPC win rate per template, parity. |
+| K10 | **Pace.** One sub-step at a time: implement → suite → user check → commit on request → next. Nothing is pushed. |
+
+**K7 amendment (2026-12-21, user).** The groups are built by `tools/mob_groups.py` (library + CLI),
+which the arena, the dungeon generator and a "make me some fights" CLI can all call. Everything is
+priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target CR.
+- **Mode:** half the groups are *melee-heavy*, half *mixed* (physical slots split in half between
+  melee and ranged, an odd slot either way). A slot its type can't fill in the wanted role takes
+  the other role.
+- **Roles:** *caster* = at least 2 real `spells.json` spells (monster features such as
+  `BreathFireConeHigh`, run-together CamelCase names, don't count), at least one Harm, Heal or Help.
+  *Ranged* = not a caster, DEX ≥ STR and a ranged weapon. *Melee* = everything else.
+- **Boss:** the most expensive creature of the type within a 40–50% share of the budget (drawn per
+  group). A legendary costing 60–100% of the share wins. The boss can be any role.
+- **Minions:** 3–5 physical slots plus 2 caster slots (1 if the boss is a caster), at most 8
+  creatures in all. Each slot buys the most expensive creature fitting its share of what is left
+  (at least 40% of it), always cheaper than the boss, so a big budget can be left partly unspent.
+  Minions prefer the boss's subtype, then its base type. Devils and Demons may mix. Physical slots
+  may repeat a creature; caster slots use distinct creatures where possible.
+- **Borrowing:** Humanoid, Construct and Elemental creatures fill slots the type can't, so Beast,
+  Plant and Ooze groups get Humanoid casters, and about 1 group in 5 borrows one physical slot on
+  purpose. A caster slot that nobody can fill becomes a physical slot.
+- **Type draw:** uniform over the types that can field a boss worth 40–100% of its share and one
+  of their own physical minions at a fair price (40–100% of a slot's share).
+- **Small budgets:** when no type can field a boss plus 3 minions, the group is a same-type pack
+  with no boss and no borrowing: 3–6 creatures, shrunk until the type can fill it.
+- **Excluded:** named campaign characters, by source (Curse of Strahd, Descent into Avernus,
+  Ravenloft) plus `EXCLUDED_NAMES` for mislabelled ones (Izek Strazni).
+- **Formation:** each member has a rank: front (melee), middle (the boss), back (ranged and
+  casters). Placement puts lower ranks nearest the enemy. Turn behaviour doesn't change.
+- **Scenario meta:** records the group's type, mode, pack flag, boss, borrowed members and roles.
+  `mob_mix` stays, empty, so older batches still parse.
+- **Built 2026-12-21:** `tools/mob_groups.py` + `tests/test_mob_groups.py`; `XP_BUDGET` /
+  `DIFFICULTIES` moved to `gui/xp.py` (the arena re-exports them). **Not yet wired:** arena
+  `generate_scenario` (placement by rank, meta; regenerates the golden, K6) and the dungeon
+  generator.
 
 ### Step 7 — Reinforcement learning (PPO)
 - **Amended 2026-12-16 (user): an arms race.** This replaces "`pc_mode=Heuristic` first"

@@ -199,6 +199,7 @@ test_scripts = [
     "test_modal_pump.py",
     "test_paste_and_mob_groups.py",
     "test_mob_picker.py",
+    "test_mob_groups.py",
 
     # The push socket and the client it serves (MULTIPLAYER_PLAN.md M4e, D-M4e-1..4) —
     # `WS /live`, `GET /` and the two files beside it, over a real socket with a hand-rolled

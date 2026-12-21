@@ -79,16 +79,10 @@ GENERATED = "generated"               # party source: PCs built by party_gen (St
 GENERATED_SHARE = 0.8                 # B13: its share of draws when other sources are in the pool
 MAX_PARKS_PER_TURN = 64               # a reaction loop this long is an engine bug, not a fight
 
-# SRD 5.2 "XP Budget per Character" (SRD_CC_v5.2.pdf p.201-202): level -> (Low, Moderate, High).
-XP_BUDGET = {
-    1: (50, 75, 100), 2: (100, 150, 200), 3: (150, 225, 400), 4: (250, 375, 500),
-    5: (500, 750, 1100), 6: (600, 1000, 1400), 7: (750, 1300, 1700), 8: (1000, 1700, 2100),
-    9: (1300, 2000, 2600), 10: (1600, 2300, 3100), 11: (1900, 2900, 4100),
-    12: (2200, 3700, 4700), 13: (2600, 4200, 5400), 14: (2900, 4900, 6200),
-    15: (3300, 5400, 7800), 16: (3800, 6100, 9800), 17: (4500, 7200, 11700),
-    18: (5000, 8700, 14200), 19: (5500, 10700, 17200), 20: (6400, 13200, 22000),
-}
-DIFFICULTIES = ("Low", "Moderate", "High")
+# SRD 5.2 "XP Budget per Character" and the three difficulties live in xp.py (shared with
+# tools/mob_groups.py); the names stay here for the arena's callers.
+XP_BUDGET = xp.XP_BUDGET
+DIFFICULTIES = xp.DIFFICULTIES
 
 # Mob mixes by role (melee / ranged / caster, the engine's NpcRole split; Step 4 refines it
 # into archetypes). A slot's role is drawn from the mix's weights.
