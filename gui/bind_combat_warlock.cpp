@@ -80,6 +80,15 @@ void bindCombatWarlock(py::class_<CombatEngine>& engine) {
              "and target HP, and knock a Huge-or-smaller target Prone. Spends the slot + bonus action,\n"
              "sets the leveled-spell + once-per-turn interlocks. Returns Force dealt, or -1 if not\n"
              "allowed (no pact slot/bonus action, already smited, leveled spell already cast).")
+        .def("apply_lifedrinker_effect",
+             &CombatEngine::applyLifedrinkerEffect,
+             py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"),
+             py::arg("damage_type"), py::arg("heal"), py::arg("result"),
+             "Warlock Lifedrinker (inv 16, L9+, Pact of the Blade): after a pact-weapon hit\n"
+             "(conditions.lifedrinker_available), once per turn, add 1d6 (2d6 on a crit) of damage_type\n"
+             "(MagicDamage_t Necrotic, Psychic or Radiant) to the AttackResult and target HP. With\n"
+             "heal=True the warlock regains max(1, 5 + CON mod) HP. Returns the damage, or -1 if not\n"
+             "allowed (not offered, already used this turn, or another damage type).")
         .def("can_hurl_through_hell",
              &CombatEngine::canHurlThroughHell,
              py::arg("battle_map"), py::arg("warlock_idx"), py::arg("target_idx"),

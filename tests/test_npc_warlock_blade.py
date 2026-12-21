@@ -194,6 +194,35 @@ def test_no_pact_slot_for_clairvoyance():
     print("✅ test_no_pact_slot_for_clairvoyance passed")
 
 
+# ── BT2: Lifedrinker (always Necrotic, heal when hurt) ──────────────────────
+
+def test_lifedrinker_heals_when_hurt():
+    b, me, t, _ = _blade(9, W.Fiend, invocations=(13, 16))
+    s = b.stats(me)
+    s.hp_cur = 60
+    b.eng.set_agent_stats(b.bm, me, s)
+    heal = max(1, 5 + (s.con - 10) // 2)
+    lines = _logged_turn(b, me)
+    _hit(b, t, 500)
+    ld = [ln for ln in lines if "Lifedrinker" in ln]
+    assert ld and "Necrotic" in ld[0] and f"regains {heal} HP" in ld[0], lines
+    assert b.stats(me).hp_cur == 60 + heal, b.stats(me).hp_cur
+    assert b.stats(me).temp_hp == 0
+    c = b.eng.get_agent_conditions(b.bm, me)
+    assert c.lifedrinker_used and not c.lifedrinker_available, "taken, and the offer lapses"
+    print("✅ test_lifedrinker_heals_when_hurt passed")
+
+
+def test_lifedrinker_no_heal_at_full_hp():
+    b, me, t, _ = _blade(9, W.Fiend, invocations=(13, 16))
+    lines = _logged_turn(b, me)
+    _hit(b, t, 500)
+    ld = [ln for ln in lines if "Lifedrinker" in ln]
+    assert ld and "Necrotic" in ld[0] and "regains" not in ld[0], lines
+    assert b.stats(me).hp_cur == b.stats(me).hp_max
+    print("✅ test_lifedrinker_no_heal_at_full_hp passed")
+
+
 # ── P3: Hurl Through Hell ────────────────────────────────────────────────────
 
 def _hurled(b, t):
@@ -273,6 +302,8 @@ if __name__ == "__main__":
     test_no_clairvoyance_against_a_strong_wis_save()
     test_no_second_bond_while_one_lives()
     test_no_pact_slot_for_clairvoyance()
+    test_lifedrinker_heals_when_hurt()
+    test_lifedrinker_no_heal_at_full_hp()
     test_hurls_the_biggest_enemy()
     test_no_hurl_while_a_bigger_enemy_stands()
     test_an_ally_with_more_hp_does_not_count()

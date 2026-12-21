@@ -1511,6 +1511,7 @@ std::vector<AttackResult> CombatEngine::runRound(
         cond.eldritch_smite_available = false;
         cond.eldritch_smite_used = false;
         cond.hurl_through_hell_available = false;
+        cond.lifedrinker_available = false;
         cond.lifedrinker_used = false;
         cond.war_magic_used = false;
         cond.open_hand_rider_available = false;

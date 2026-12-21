@@ -342,6 +342,14 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
             last_attack_result_ = r;
     }
 
+    // BT2 Lifedrinker, after Eldritch Smite and before Hurl Through Hell: it costs nothing, so take it
+    // whenever it's offered and the target is still in play. Always Necrotic; heal when hurt (D5 L9).
+    if (bm.getAgentConditions(idx).lifedrinker_available && r.hit && aliveInPlay(bm, t)) {
+        const Agent::Stats s = bm.getAgentStats(idx);
+        if (applyLifedrinkerEffect(bm, idx, t, MagicDamage_t::Necrotic, s.hp_cur < s.hp_max, r) >= 0)
+            last_attack_result_ = r;
+    }
+
     // B5 P3: Hurl Through Hell, after any smite on the same hit, with the free use only (never a Pact
     // slot to restore it), at a target that still has 25+ HP, passes the CHA save at most 60% of the
     // time, and is the enemy with the most current HP (the engine's stand-in for "most dangerous").
@@ -370,6 +378,7 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
     c.psionic_strike_available     = false;
     c.divine_smite_available       = false;
     c.eldritch_smite_available     = false;
+    c.lifedrinker_available        = false;
     c.hurl_through_hell_available  = false;
     c.stunning_strike_available    = false;
     c.hand_of_harm_available       = false;

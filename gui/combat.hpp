@@ -2740,6 +2740,13 @@ public:
     int applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                  int slot_level, AttackResult& result) noexcept;
 
+    // Warlock Lifedrinker (invocation 16, L9+, Pact of the Blade): after a pact-weapon hit
+    // (lifedrinker_available), once per turn, add 1d6 (2d6 on a crit) of damage_type — Necrotic,
+    // Psychic or Radiant (MagicDamage_t) — and, with heal, the warlock regains max(1, 5 + CON mod)
+    // HP (a fixed Hit Point Die; no Hit Dice pool). Returns the damage dealt, or -1 if not allowed.
+    int applyLifedrinkerEffect(BattleMap& bm, int attacker_idx, int target_idx,
+                               int damage_type, bool heal, AttackResult& result) noexcept;
+
     // Warlock Magical Cunning (L2+): recover expended Pact Magic slots up to ceil(max/2)
     // — or all of them at L20 (Eldritch Master) — once per long rest. Returns true if used.
     bool useMagicalCunning(BattleMap& bm, int agent_idx);

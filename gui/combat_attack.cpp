@@ -4966,37 +4966,16 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         log_("Dreadful Strikes: +{} Psychic (1d{})", ds, atk_stats.fey_dreadful_strikes_die_size);
     }
 
-    // ── Warlock Lifedrinker (on a pact-weapon hit) — AUTOMATIC ────────────
+    // ── Warlock Lifedrinker eligibility (on a pact-weapon hit) ─────────────
     // L9+ Warlock with Pact of the Blade (13) + Lifedrinker (16): once per turn, a pact-weapon hit
-    // deals extra Necrotic = max(1, CHA mod) and grants the Warlock that many temp HP. No player
-    // choice (like Zealot Divine Fury above), so it covers every attack path. Must run AFTER the
-    // base-damage application above (it adds to the already-decremented tgt_stats).
+    // may add 1d6 Necrotic, Psychic or Radiant (2d6 on a crit) and heal the warlock. Optional, so it
+    // is applied out of band via applyLifedrinkerEffect (GUI offer / NPC policy), like Eldritch Smite.
     if (r.hit && atk_stats.hasClass(CharacterClass::Warlock) &&
         atk_stats.classLevel(CharacterClass::Warlock) >= 9 && w.pact_weapon &&
         atk_stats.hasInvocation(13) && atk_stats.hasInvocation(16) &&
         !atk_cond.lifedrinker_used) {
-        const int bonus = std::max(1, abilityMod(atk_stats.cha));
-        const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Necrotic];
-        const int ld_damage = static_cast<int>(static_cast<float>(bonus) * mult);
-
-        r.total_damage += ld_damage;
-        r.damage_breakdown.push_back({"lifedrinker", ld_damage});
-        r.magic_damage_types.push_back(MagicDamage_t::Necrotic);
-        int overflow = std::max(0, ld_damage - tgt_stats.temp_hp);
-        tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - ld_damage);
-        tgt_stats.hp_cur = std::clamp(tgt_stats.hp_cur - overflow, 0, tgt_stats.hp_max);
-        r.hp_after = tgt_stats.hp_cur;
-        r.target_down = (r.hp_after <= 0);
-
-        // The Warlock drinks life: gains temp HP equal to the bonus. Persist atk_stats now — the
-        // attacker's stats are otherwise only written in the Dark One's Blessing branch below (which
-        // reuses this same local copy, so a later write stays consistent).
-        grantTempHp(atk_stats, bonus, -1);
-        bm.setAgentStats(action.attacker_idx, atk_stats);
-        updated_atk_cond.lifedrinker_used = true;
+        updated_atk_cond.lifedrinker_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        log_("{} drains life: +{} Necrotic, gains {} temp HP (Lifedrinker)",
-             agentName(bm, action.attacker_idx), ld_damage, bonus);
     }
 
     // Automatic critical hit (decided above, before the riders): a melee hit on an Unconscious

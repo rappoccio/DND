@@ -733,6 +733,59 @@ def offer_eldritch_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, a
                    on_cancel=lambda: _apply(None))   # dismissing = Skip, so the chained prompts still follow
 
 
+def offer_lifedrinker(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+                      chained=False, on_done=None):
+    """Warlock Lifedrinker (inv 16, L9+), after a pact-weapon hit (conditions.lifedrinker_available):
+    once per turn, +1d6 (2d6 on a crit) Necrotic, Psychic or Radiant, then, if the warlock is hurt,
+    an optional heal of 5 + CON mod (min 1). Resolved in C++ via apply_lifedrinker_effect. Chained
+    after Eldritch Smite and before Hurl Through Hell (pending_mastery_offer). chained=True: a
+    preceding rider already logged the HIT line. on_done runs the next chained prompt."""
+    def _finish():
+        app._flush_combat_log()
+        if on_done:
+            on_done()
+        else:
+            app._update_attack_overlay()
+
+    def _apply(dtype, heal):
+        if dtype is None:
+            if not chained:
+                app._combat_log_add(atk_msg)
+            c = app.combat.get_agent_conditions(app.bm, atk_idx)
+            c.lifedrinker_available = False    # declined: this hit's offer is gone
+            app.combat.set_agent_conditions(app.bm, atk_idx, c)
+        else:
+            app.combat.apply_lifedrinker_effect(app.bm, atk_idx, target_idx, int(dtype), heal, result)
+            if not chained:
+                dmg_parts = app._get_damage_type_names(result.magic_damage_types, result.physical_damage_types)
+                dmg_type_str = "/".join(dmg_parts) if dmg_parts else "untyped"
+                app._combat_log_add(
+                    f"{atk_name}→{tgt_name}: HIT {result.total_damage}{app._damage_breakdown_str(result)} "
+                    f"{dmg_type_str}{' CRIT!' if result.critical else ''}{' — DOWN' if result.target_down else ''}")
+        _finish()
+
+    stats = app.combat.get_agent_stats(app.bm, atk_idx)
+    heal_amt = max(1, 5 + (stats.con - 10) // 2)
+    hurt = stats.hp_cur < stats.effective_max_hp and not stats.cant_heal
+
+    def _pick(dtype):
+        if not hurt:
+            _apply(dtype, False)
+            return
+        options = [(f"Heal 5 + CON ({heal_amt} HP)", lambda: _apply(dtype, True)),
+                   ("Don't heal", lambda: _apply(dtype, False))]
+        app._ask_actor(atk_idx, "action", f"{atk_name}: Lifedrinker heal?", options,
+                       on_cancel=lambda: _apply(dtype, False))
+
+    crit = result.critical and not result.crit_canceled
+    dice = "2d6" if crit else "1d6"
+    options = [(f"Lifedrinker (+{dice} {name})", lambda d=getattr(rpg.MagicDamage, name): _pick(d))
+               for name in ("Necrotic", "Psychic", "Radiant")]
+    options.append(("Skip Lifedrinker", lambda: _apply(None, False)))
+    app._ask_actor(atk_idx, "action", f"{atk_name}→{tgt_name}: Lifedrinker", options,
+                   on_cancel=lambda: _apply(None, False))   # dismissing = Skip, so the chained prompts still follow
+
+
 def offer_hurl_through_hell(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
                             chained=False, on_done=None):
     """Fiend Warlock L14 Hurl Through Hell, after an attack-roll hit (conditions.

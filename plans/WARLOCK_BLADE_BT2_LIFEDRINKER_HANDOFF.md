@@ -72,6 +72,13 @@ doubled dice (for example, Hunter's Mark with die size 1 gives exactly 2).
 
 ## The change
 
+**Done 2026-12-21 (353/0, golden unchanged), live-checked 2026-12-21.** Implemented as below. Also: `apply_lifedrinker_effect`
+is in `replay_record.py`'s recorded set; the GUI offer clears `lifedrinker_available` on Skip / dismiss; a
+PC's heal question appears only when hurt (below effective max, `cant_heal` off). Tests:
+`test_lifedrinker` (phase3), `test_lifedrinker_crit`, two NPC tests in `test_npc_warlock_blade.py`, three GUI
+tests in `test_hurl_through_hell.py` (chain, skip / full HP, `resolve_combat_attack` dispatch). Phone
+routing (`_ask_actor`) is unchanged and left for the live check.
+
 **Engine.**
 1. Replace the automatic block with an eligibility flag, like Eldritch Smite (~4087): on a
    pact-weapon hit with the same gates, set `lifedrinker_available = true`. Add

@@ -720,6 +720,7 @@ def finish_attack(app):
     has_divine_smite = False
     has_eldritch_smite = False
     has_hurl_through_hell = False
+    has_lifedrinker = False
     has_reckless_reroll = False
     has_heroic_reroll = False
     has_riposte = False
@@ -772,6 +773,10 @@ def finish_attack(app):
             has_divine_smite = True
         elif result.hit and atk_cond and atk_cond.eldritch_smite_available:
             has_eldritch_smite = True
+        # Lifedrinker (Warlock L9): on its own here; after Eldritch Smite (or another class rider) it
+        # chains through pending_mastery_offer, ahead of Hurl Through Hell.
+        elif result.hit and atk_cond and atk_cond.lifedrinker_available:
+            has_lifedrinker = True
         # Hurl Through Hell (Fiend L14): on its own here; after a class rider it chains through
         # pending_mastery_offer (which also carries any Mastery / Charge / Shield Bash after it).
         elif result.hit and atk_cond and atk_cond.hurl_through_hell_available:
@@ -950,12 +955,19 @@ def finish_attack(app):
             riders.offer_divine_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=mastery_offer)
         elif has_eldritch_smite:
             riders.offer_eldritch_smite(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, on_done=mastery_offer)
+        elif has_lifedrinker:
+            # mastery_offer starts with the Lifedrinker prompt (then Hurl Through Hell, then any Mastery).
+            riders.offer_lifedrinker(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
+                                     on_done=pending_mastery_offer(app, atk_idx, target_idx, atk_name,
+                                                                   tgt_name, result, atk_msg,
+                                                                   action.weapon_idx, include_lifedrinker=False))
         elif has_hurl_through_hell:
             # mastery_offer starts with the Hurl Through Hell prompt (and chains any Mastery after it).
             riders.offer_hurl_through_hell(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg,
                                            on_done=pending_mastery_offer(app, atk_idx, target_idx, atk_name,
                                                                          tgt_name, result, atk_msg,
-                                                                         action.weapon_idx, include_hurl=False))
+                                                                         action.weapon_idx, include_hurl=False,
+                                                                         include_lifedrinker=False))
         elif has_peerless_aim:
             riders.offer_peerless_aim(app, action, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg)
         elif has_guided_strike:
@@ -1085,7 +1097,8 @@ def finish_attack(app):
 
 
 def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, atk_msg, weapon_idx,
-                          include_shield_bash=True, include_charge=True, include_hurl=True):
+                          include_shield_bash=True, include_charge=True, include_hurl=True,
+                          include_lifedrinker=True):
     """If a weapon-Mastery on-hit rider (Push/Topple/Cleave) is still pending on this hit, return a
     zero-arg callable that presents it as a CHAINED rider (suppressing the duplicate HIT-line log,
     since the preceding rider already logged the final damage). A weapon grants at most one Mastery,
@@ -1117,6 +1130,11 @@ def pending_mastery_offer(app, atk_idx, target_idx, atk_name, tgt_name, result, 
         after = rest
         rest = lambda: riders.offer_hurl_through_hell(app, atk_idx, target_idx, atk_name, tgt_name, result,
                                                       atk_msg, chained=True, on_done=after)
+    # Lifedrinker (Warlock L9) before Hurl Through Hell: Smite, Lifedrinker, Hurl, Bash / Charge, Mastery.
+    if include_lifedrinker and c.lifedrinker_available:
+        then_hurl = rest
+        rest = lambda: riders.offer_lifedrinker(app, atk_idx, target_idx, atk_name, tgt_name, result,
+                                                atk_msg, chained=True, on_done=then_hurl)
     return rest
 
 

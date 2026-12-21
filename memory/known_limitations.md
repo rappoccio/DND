@@ -1029,7 +1029,7 @@ Selected in a scrollable picker; unimplemented/level-locked/feat-deferred entrie
 <details>
 <summary><b>Pact of the Blade family (IMPLEMENTED 2026-06-08)</b></summary>
 
-**Pact of the Blade** (inv 13): `Weapon::pact_weapon` flag + a fixed 1d8 slashing PactBlade (CHA allowed = best-of vs STR/DEX); appended in `_on_stats_ok` + load (idempotent). **Thirsting Blade** (inv 14, L5): `num_attacks=2` (global, not pact-only). **Eldritch Smite** (inv 15, L5): on-hit rider like Divine Smite — expend a pact slot (BA) → `(slot+1)d8` Force + knock Huge-or-smaller Prone, once/turn. **Lifedrinker** (inv 16, L9): automatic, +`max(1,CHAmod)` Necrotic + that many temp HP. **Devouring Blade** (inv 17, L12): `num_attacks=3`. Per-turn flags reset in `turn()` + `runRound`. Tests `test_warlock_phase3.py`.
+**Pact of the Blade** (inv 13): `Weapon::pact_weapon` flag + a fixed 1d8 slashing PactBlade (CHA allowed = best-of vs STR/DEX); appended in `_on_stats_ok` + load (idempotent). **Thirsting Blade** (inv 14, L5): `num_attacks=2` (global, not pact-only). **Eldritch Smite** (inv 15, L5): on-hit rider like Divine Smite — expend a pact slot (BA) → `(slot+1)d8` Force + knock Huge-or-smaller Prone, once/turn. **Lifedrinker** (inv 16, L9, SRD 5.2): offered once per turn on a pact-weapon hit (`lifedrinker_available` → `applyLifedrinkerEffect`): +1d6 (2d6 on a crit) Necrotic, Psychic or Radiant (player's choice; NPCs always Necrotic), and an optional heal of `max(1, 5 + CON mod)`. No Hit Point Dice pool is tracked, so the heal is the d8's average and is limited only by once per turn (NPCs heal whenever below max HP). **Devouring Blade** (inv 17, L12): `num_attacks=3`. Per-turn flags reset in `turn()` + `runRound`. Tests `test_warlock_phase3.py`.
 
 </details>
 

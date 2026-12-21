@@ -643,42 +643,108 @@ def test_eldritch_smite_crit_doubles_dice():
     print("✅ test_eldritch_smite_crit_doubles_dice passed")
 
 
-def test_lifedrinker():
-    """Lifedrinker (16, L9+): a pact-weapon hit deals extra Necrotic = max(1, CHA mod) and grants the
-    Warlock that many temp HP, once per turn. With CHA 20 (+5): 1(die) + 5(CHA dmg) + 5(necrotic) = 11,
-    and the Warlock gains 5 temp HP."""
+def _lifedrinker_setup(level=9, invocations=(13, 16), con=14, weapon=None):
+    """A Warlock (CHA 20, CON `con`) with a pact blade (die size 1) next to a 200-HP dummy."""
     bm = setup_battle_map()
     engine = setup_combat_engine()
     atk = add_agent_to_battle(engine, bm, create_test_agent("Warlock", 5, 5))
-    # High-HP target so it survives the hit — otherwise the (Fiend) Warlock's Dark One's Blessing
-    # would fire on the kill and override Lifedrinker's temp HP, which is what we're isolating here.
+    # High-HP target so it survives the hit — otherwise a Fiend Warlock's Dark One's Blessing fires.
     tgt = add_agent_to_battle(engine, bm, create_test_agent("Dummy", 6, 5), hp=200)
-    s = _warlock_stats(9, cha=20, invocations=[13, 16])
+    s = _warlock_stats(level, cha=20, invocations=list(invocations))
     s.str = 10
     s.dex = 10
+    s.con = con
     engine.set_agent_stats(bm, atk, s)
-    engine.set_agent_weapons(bm, atk, _pact_blade())
+    engine.set_agent_weapons(bm, atk, weapon if weapon is not None else _pact_blade())
     engine.begin_turn(bm, atk)
-    result = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
-    assert result.hit
-    assert result.total_damage == 11, f"expected 1 + 5(CHA) + 5(Lifedrinker) = 11, got {result.total_damage}"
-    assert engine.get_agent_stats(bm, atk).temp_hp == 5, "Warlock should gain CHA-mod temp HP"
-    assert engine.get_agent_conditions(bm, atk).lifedrinker_used, "once-per-turn flag should be set"
+    return bm, engine, atk, tgt
 
-    # Control: no invocation 16 → no necrotic bonus, no temp HP (just 1 + 5 CHA = 6).
-    bm2 = setup_battle_map()
-    engine2 = setup_combat_engine()
-    a2 = add_agent_to_battle(engine2, bm2, create_test_agent("Warlock", 5, 5))
-    t2 = add_agent_to_battle(engine2, bm2, create_test_agent("Dummy", 6, 5))
-    s2 = _warlock_stats(9, cha=20, invocations=[13])
-    s2.str = 10
-    s2.dex = 10
-    engine2.set_agent_stats(bm2, a2, s2)
-    engine2.set_agent_weapons(bm2, a2, _pact_blade())
-    engine2.begin_turn(bm2, a2)
-    r2 = engine2.execute_action(bm2, rpg.Attack(a2, t2, 0))
-    assert r2.total_damage == 6, f"control expected 6, got {r2.total_damage}"
-    assert engine2.get_agent_stats(bm2, a2).temp_hp == 0, "control should gain no temp HP"
+
+def _hit(engine, bm, atk, tgt):
+    for _ in range(50):
+        r = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+        c = engine.get_agent_conditions(bm, atk)
+        c.action_used = False
+        engine.set_agent_conditions(bm, atk, c)
+        if r.hit:
+            return r
+    raise AssertionError("no hit in 50 swings")
+
+
+def test_lifedrinker():
+    """Lifedrinker (16, L9+, SRD 5.2): a pact-weapon hit OFFERS it (nothing is added until taken);
+    taken, +1d6 of the chosen type (Necrotic/Psychic/Radiant), once per turn, and an optional heal of
+    max(1, 5 + CON mod). No temp HP either way."""
+    N = rpg.MagicDamage
+    bm, engine, atk, tgt = _lifedrinker_setup()
+    r = _hit(engine, bm, atk, tgt)
+    base = r.total_damage
+    if not r.critical:
+        assert base == 6, f"1 (die) + 5 (CHA) = 6 before Lifedrinker, got {base}"
+    c = engine.get_agent_conditions(bm, atk)
+    assert c.lifedrinker_available and not c.lifedrinker_used, "a pact-weapon hit offers Lifedrinker"
+    hp0 = engine.get_agent_stats(bm, tgt).hp_cur
+    # Not an allowed type → refused, nothing spent.
+    assert engine.apply_lifedrinker_effect(bm, atk, tgt, int(N.Fire), False, r) == -1
+    dmg = engine.apply_lifedrinker_effect(bm, atk, tgt, int(N.Radiant), False, r)
+    lo, hi = (2, 12) if (r.critical and not r.crit_canceled) else (1, 6)
+    assert lo <= dmg <= hi, f"Lifedrinker damage {dmg} outside [{lo}, {hi}]"
+    assert r.total_damage == base + dmg
+    assert ("lifedrinker", dmg) in list(r.damage_breakdown), f"breakdown {list(r.damage_breakdown)}"
+    assert N.Radiant in list(r.magic_damage_types), "the chosen type is recorded"
+    assert engine.get_agent_stats(bm, tgt).hp_cur == hp0 - dmg
+    ws = engine.get_agent_stats(bm, atk)
+    assert ws.temp_hp == 0, "no temp HP any more"
+    c = engine.get_agent_conditions(bm, atk)
+    assert c.lifedrinker_used and not c.lifedrinker_available
+    # Once per turn: a second hit this turn doesn't offer it.
+    r2 = _hit(engine, bm, atk, tgt)
+    assert not engine.get_agent_conditions(bm, atk).lifedrinker_available, "once per turn"
+    assert engine.apply_lifedrinker_effect(bm, atk, tgt, int(N.Necrotic), False, r2) == -1
+    # A new turn offers it again.
+    engine.end_turn(bm, atk)
+    engine.begin_turn(bm, atk)
+    _hit(engine, bm, atk, tgt)
+    assert engine.get_agent_conditions(bm, atk).lifedrinker_available, "a new turn, a new offer"
+
+    # Heal: a hurt warlock (CON 14, +2) regains 5 + 2 = 7; without heal, nothing.
+    for heal in (True, False):
+        bm, engine, atk, tgt = _lifedrinker_setup(con=14)
+        s = engine.get_agent_stats(bm, atk)
+        s.hp_cur = s.hp_max - 20
+        engine.set_agent_stats(bm, atk, s)
+        r = _hit(engine, bm, atk, tgt)
+        assert engine.apply_lifedrinker_effect(bm, atk, tgt, int(N.Necrotic), heal, r) >= 0
+        ws = engine.get_agent_stats(bm, atk)
+        assert ws.hp_cur == s.hp_max - 20 + (7 if heal else 0), f"heal={heal}: hp {ws.hp_cur}"
+        assert ws.temp_hp == 0
+    # Minimum 1 (CON 1, -5 → 0 → 1), and capped at max HP.
+    bm, engine, atk, tgt = _lifedrinker_setup(con=1)
+    s = engine.get_agent_stats(bm, atk)
+    s.hp_cur = s.hp_max - 10
+    engine.set_agent_stats(bm, atk, s)
+    r = _hit(engine, bm, atk, tgt)
+    engine.apply_lifedrinker_effect(bm, atk, tgt, int(N.Psychic), True, r)
+    assert engine.get_agent_stats(bm, atk).hp_cur == s.hp_max - 9, "heal minimum 1"
+    bm, engine, atk, tgt = _lifedrinker_setup(con=20)
+    s = engine.get_agent_stats(bm, atk)
+    s.hp_cur = s.hp_max - 3
+    engine.set_agent_stats(bm, atk, s)
+    r = _hit(engine, bm, atk, tgt)
+    engine.apply_lifedrinker_effect(bm, atk, tgt, int(N.Necrotic), True, r)
+    assert engine.get_agent_stats(bm, atk).hp_cur == s.hp_max, "heal capped at max HP"
+
+    # Not offered: without invocation 16, below Warlock 9, or with a non-pact weapon.
+    for kw in ({"invocations": (13,)}, {"level": 8}):
+        bm, engine, atk, tgt = _lifedrinker_setup(**kw)
+        _hit(engine, bm, atk, tgt)
+        assert not engine.get_agent_conditions(bm, atk).lifedrinker_available, f"not offered: {kw}"
+    plain = _pact_blade()
+    for w in plain:
+        w.pact_weapon = False
+    bm, engine, atk, tgt = _lifedrinker_setup(weapon=plain)
+    _hit(engine, bm, atk, tgt)
+    assert not engine.get_agent_conditions(bm, atk).lifedrinker_available, "not offered: non-pact weapon"
     print("✅ test_lifedrinker passed")
 
 

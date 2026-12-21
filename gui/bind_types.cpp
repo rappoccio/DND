@@ -1285,6 +1285,7 @@ void bindTypes(py::module_& m) {
              "Fiend Warlock L14: this attack-roll hit may Hurl Through Hell")
         .def_readwrite("hurl_through_hell_turn", &Agent::Conditions::hurl_through_hell_turn,
              "Hurl Through Hell: the turn counter of the last try (once per turn)")
+        .def_readwrite("lifedrinker_available", &Agent::Conditions::lifedrinker_available)
         .def_readwrite("lifedrinker_used", &Agent::Conditions::lifedrinker_used)
         .def_readwrite("war_magic_used", &Agent::Conditions::war_magic_used)
         .def_readwrite("eldritch_strike_by", &Agent::Conditions::eldritch_strike_by)

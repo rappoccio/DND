@@ -26,6 +26,7 @@ import test_arcane_shot as TAS
 import test_species_goliath as TG
 import test_more_species_actives as TMS
 import test_cleric as TC
+import test_warlock_phase3 as TW
 
 FORCE = int(rpg.MagicDamage.Force)
 TRIALS = 40
@@ -344,6 +345,31 @@ def test_auto_crit_keeps_riders():
     print("✅ test_auto_crit_keeps_riders passed")
 
 
+def test_lifedrinker_crit():
+    """Lifedrinker's 1d6 is part of the hit: 2d6 on a crit (forced, and on a Paralyzed target)."""
+    def trial(seed):
+        bm, engine, a, t = TW._lifedrinker_setup()
+        _force_crit(engine, bm, a)
+        engine.reseed(seed)
+        r = _land_crit(engine, bm, a, t)
+        engine.apply_lifedrinker_effect(bm, a, t, int(rpg.MagicDamage.Necrotic), False, r)
+        return _amount(r, "lifedrinker")
+    _bounds("Lifedrinker", trial, 2, 12, 6)
+
+    def paralyzed(seed):
+        bm, engine, a, t = TW._lifedrinker_setup()
+        c = engine.get_agent_conditions(bm, t)
+        c.paralyzed = True
+        engine.set_agent_conditions(bm, t, c)
+        engine.reseed(seed)
+        r = TW._hit(engine, bm, a, t)
+        assert r.critical, "a melee hit on a Paralyzed target is a crit"
+        engine.apply_lifedrinker_effect(bm, a, t, int(rpg.MagicDamage.Necrotic), False, r)
+        return _amount(r, "lifedrinker")
+    _bounds("Lifedrinker (Paralyzed)", paralyzed, 2, 12, 6)
+    print("✅ test_lifedrinker_crit passed")
+
+
 if __name__ == "__main__":
     test_hunters_mark_crit()
     test_create_thrall_crit()
@@ -363,4 +389,5 @@ if __name__ == "__main__":
     test_surprise_attack_crit()
     test_giant_ancestry_crit()
     test_auto_crit_keeps_riders()
+    test_lifedrinker_crit()
     print("\n✅ All crit-rider tests passed!")

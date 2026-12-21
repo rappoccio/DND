@@ -482,7 +482,7 @@ INVOCATIONS = [
     (13, "Pact of the Blade",               1, True,  "Conjure pact weapon (CHA atk/dmg)"),
     (14, "Thirsting Blade",                 5, True,  "Extra Attack — needs Pact of the Blade"),
     (15, "Eldritch Smite",                  5, True,  "Slot: +force/prone — needs Pact of the Blade"),
-    (16, "Lifedrinker",                     9, True,  "+necrotic & temp HP — needs Pact of the Blade"),
+    (16, "Lifedrinker",                     9, True,  "+1d6 Necrotic/Psychic/Radiant, heal — needs Pact of the Blade"),
     (17, "Devouring Blade",                12, True,  "2 extra attacks — needs Thirsting Blade"),
     (18, "Pact of the Chain",               1, True,  "Attacking familiar (6 forms)"),
     (19, "Investment of the Chain Master",  5, True,  "Familiar buffs — needs Pact of the Chain"),

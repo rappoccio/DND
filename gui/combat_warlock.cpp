@@ -4,7 +4,7 @@
 //
 //  Part of the split-out CombatEngine implementation (see combat_internal.hpp).
 //  Subclasses: Archfey, Celestial, Great Old One.
-//  Contents: Eldritch Smite, One with Shadows (invocation), Steps of the Fey, Bewitching Magic,
+//  Contents: Eldritch Smite, Lifedrinker, One with Shadows (invocation), Steps of the Fey, Bewitching Magic,
 //  Clairvoyant Combatant, Searing Vengeance, Magical Cunning, Healing Light.
 //
 //  Split out of combat_riders.cpp and combat_resources.cpp in COMBAT_REFACTOR_PLAN.md R6
@@ -100,6 +100,68 @@ int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int 
         processDamageTaken(bm, target_idx, smite_damage);
     }
     return smite_damage;
+}
+
+int CombatEngine::applyLifedrinkerEffect(BattleMap& bm, int attacker_idx, int target_idx,
+                                         int damage_type, bool heal, AttackResult& result) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n) return -1;
+    if (damage_type != MagicDamage_t::Necrotic && damage_type != MagicDamage_t::Psychic &&
+        damage_type != MagicDamage_t::Radiant) return -1;
+    Agent::Conditions atk_cond = bm.getAgentConditions(attacker_idx);
+    if (!atk_cond.lifedrinker_available || atk_cond.lifedrinker_used) return -1;   // once per turn
+    const auto type = static_cast<MagicDamage_t>(damage_type);
+
+    // 1d6 of the chosen type, doubled on a Critical Hit: the rider is part of the attack (BT1).
+    const bool crit = result.critical && !result.crit_canceled;
+    const int dice = crit ? 2 : 1;
+    int damage = 0;
+    {
+        RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Lifedrinker");   // Step 5d
+        int raw = 0;
+        for (int i = 0; i < dice; ++i) raw += roll(6);
+        Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
+        damage = static_cast<int>(static_cast<float>(raw) * tgt_stats.magic_damage_multipliers[type]);
+
+        result.damage_breakdown.push_back({"lifedrinker", damage});
+        result.total_damage += damage;
+        result.magic_damage_types.push_back(type);
+
+        const int overflow = std::max(0, damage - tgt_stats.temp_hp);
+        tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - damage);
+        tgt_stats.hp_cur  = std::clamp(tgt_stats.hp_cur - overflow, 0, tgt_stats.hp_max);
+        bm.setAgentStats(target_idx, tgt_stats);
+        result.hp_after    = tgt_stats.hp_cur;
+        result.target_down = (result.hp_after <= 0);
+    }
+
+    atk_cond.lifedrinker_used      = true;
+    atk_cond.lifedrinker_available = false;
+    bm.setAgentConditions(attacker_idx, atk_cond);
+
+    // The heal stands in for spending a Hit Point Die (D8: no Hit Dice pool): the d8's average 5 +
+    // CON modifier, minimum 1. healAgent caps it and honors anything that blocks healing.
+    int healed = 0;
+    if (heal) {
+        RecRollScope rec_heal(*ctx_.rec_, "healing", attacker_idx, attacker_idx, "Lifedrinker");   // Step 5d
+        const int amount = std::max(1, 5 + dndMod(bm.getAgentStats(attacker_idx).con));
+        rec_heal.total(amount);
+        const int before = bm.getAgentStats(attacker_idx).hp_cur;
+        healed = healAgent(bm, attacker_idx, amount) - before;
+    }
+
+    log_("{} uses Lifedrinker: +{} {} ({}d6{}){}", agentName(bm, attacker_idx), damage,
+         type == MagicDamage_t::Necrotic ? "Necrotic" : type == MagicDamage_t::Psychic ? "Psychic" : "Radiant",
+         dice, crit ? ", critical: dice doubled" : "",
+         heal ? std::format(", regains {} HP", healed) : std::string{});
+
+    if (damage > 0) {
+        checkConcentrationOnDamage(bm, target_idx, damage);
+        processDamageTaken(bm, target_idx, damage);
+    }
+    return damage;
 }
 
 bool CombatEngine::canHurlThroughHell(const BattleMap& bm, int warlock_idx, int target_idx) const noexcept

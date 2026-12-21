@@ -196,7 +196,7 @@ def test_not_offered_without_use_or_slot_or_below_14():
 
 # ── GUI: the offer, alone and chained after Eldritch Smite ───────────────────
 
-def _gui(smite=False):
+def _gui(smite=False, lifedrinker=False, hit=True):
     """The panel scene: Aria re-classed as a Fiend Warlock 14 (Blade + Eldritch Smite when `smite`)
     next to Skarn, who can't make the CHA save. Returns (app, aria, skarn, result of a hit)."""
     from test_combat_panel import App, MAP_PATH, SEED, _build_scene, _snapshot_baseline, _reclass, _idx
@@ -207,12 +207,12 @@ def _gui(smite=False):
     _snapshot_baseline(app)
     aria = _reclass(app, "Aria", rpg.CharacterClass.Warlock, 14,
                     warlock_subclass=rpg.WarlockSubclass.Fiend, cha=30,
-                    eldritch_invocations=[13, 15] if smite else [])
+                    eldritch_invocations=([13, 15] if smite else []) + ([13, 16] if lifedrinker else []))
     s = app.combat.get_agent_stats(app.bm, aria)
     s.spell_slots_remaining = list(s.spell_slots_max)
     app.combat.set_agent_stats(app.bm, aria, s)
     w = _weapon()
-    w.pact_weapon = smite
+    w.pact_weapon = smite or lifedrinker
     app.combat.set_agent_weapons(app.bm, aria, [w, rpg.Weapon(), rpg.Weapon()])
     skarn = _idx(app, "Skarn")
     o = app.bm.placed_agents[aria].origin
@@ -222,7 +222,7 @@ def _gui(smite=False):
     ks.legendary_resistance_current = 0
     app.combat.set_agent_stats(app.bm, skarn, ks)
     app.combat.begin_turn(app.bm, aria)
-    return app, aria, skarn, _hit(app.combat, app.bm, aria, skarn)
+    return app, aria, skarn, (_hit(app.combat, app.bm, aria, skarn) if hit else None)
 
 
 def test_gui_offer_alone():
@@ -269,6 +269,91 @@ def test_gui_chained_after_eldritch_smite():
     print("✅ test_gui_chained_after_eldritch_smite passed")
 
 
+# ── GUI: Lifedrinker (BT2), chained after Eldritch Smite and before Hurl Through Hell ─
+
+def _hurt(app, idx, by=30):
+    s = app.combat.get_agent_stats(app.bm, idx)
+    s.hp_cur = s.hp_max - by
+    app.combat.set_agent_stats(app.bm, idx, s)
+    return s.hp_cur, max(1, 5 + (s.con - 10) // 2)
+
+
+def test_gui_lifedrinker_chain():
+    """Smite, then Lifedrinker (type, then heal), then Hurl Through Hell, on the one hit."""
+    from menus import riders
+    import app_attacks
+    app, aria, skarn, r = _gui(smite=True, lifedrinker=True)
+    c = app.combat.get_agent_conditions(app.bm, aria)
+    assert c.eldritch_smite_available and c.lifedrinker_available and c.hurl_through_hell_available
+    hp0, heal = _hurt(app, aria)
+    then = app_attacks.pending_mastery_offer(app, aria, skarn, "Aria", "Skarn", r, "HIT", 0)
+    riders.offer_eldritch_smite(app, aria, skarn, "Aria", "Skarn", r, "HIT", on_done=then)
+    app.prompts.choose_label(next(o.label for o in app.prompts.live.options
+                                  if o.label.startswith("Eldritch Smite")))
+    live = app.prompts.live
+    assert live is not None and "Lifedrinker" in live.title, "Lifedrinker follows the smite"
+    labels = [o.label for o in live.options]
+    dice = "2d6" if r.critical else "1d6"
+    for t in ("Necrotic", "Psychic", "Radiant"):
+        assert f"Lifedrinker (+{dice} {t})" in labels, labels
+    assert "Skip Lifedrinker" in labels
+    app.prompts.choose_label(f"Lifedrinker (+{dice} Radiant)")
+    live = app.prompts.live
+    assert live is not None and "heal" in live.title.lower(), "a hurt warlock is asked about the heal"
+    app.prompts.choose_label(next(o.label for o in live.options if o.label.startswith("Heal")))
+    assert app.combat.get_agent_stats(app.bm, aria).hp_cur == hp0 + heal
+    live = app.prompts.live
+    assert live is not None and "Hurl Through Hell" in live.title, "Hurl Through Hell comes last"
+    app.prompts.choose_label("Skip Hurl Through Hell")
+    names = [n for n, _ in r.damage_breakdown]
+    assert names.index("eldritch smite") < names.index("lifedrinker"), names
+    assert rpg.MagicDamage.Radiant in list(r.magic_damage_types)
+    print("✅ test_gui_lifedrinker_chain passed")
+
+
+def test_gui_lifedrinker_skip_and_full_hp():
+    """Skip (or dismiss) adds nothing and clears the offer; at full HP there's no heal question."""
+    from menus import riders
+    app, aria, skarn, r = _gui(lifedrinker=True)
+    total = r.total_damage
+    riders.offer_lifedrinker(app, aria, skarn, "Aria", "Skarn", r, "HIT")
+    app.prompts.cancel()
+    assert r.total_damage == total and app.prompts.live is None
+    c = app.combat.get_agent_conditions(app.bm, aria)
+    assert not c.lifedrinker_available and not c.lifedrinker_used, "dismissed = skipped"
+
+    app, aria, skarn, r = _gui(lifedrinker=True)
+    hp = app.combat.get_agent_stats(app.bm, aria).hp_cur
+    riders.offer_lifedrinker(app, aria, skarn, "Aria", "Skarn", r, "HIT")
+    label = next(o.label for o in app.prompts.live.options if o.label.endswith("Necrotic)"))
+    app.prompts.choose_label(label)
+    assert app.prompts.live is None, "full HP: no heal question"
+    assert app.combat.get_agent_stats(app.bm, aria).hp_cur == hp
+    assert "lifedrinker" in [n for n, _ in r.damage_breakdown]
+    print("✅ test_gui_lifedrinker_skip_and_full_hp passed")
+
+
+def test_gui_lifedrinker_dispatch():
+    """A real pact-weapon hit through resolve_combat_attack offers Lifedrinker, then Hurl Through Hell."""
+    import app_attacks
+    import pending
+    for _ in range(40):
+        app, aria, skarn, _r = _gui(lifedrinker=True, hit=False)
+        app.attack_seq.slot = "action"; app.attack_seq.remaining = 1; app.attack_seq.weapon_idx = 0
+        app.pending = pending.Attack("action")
+        app_attacks.resolve_combat_attack(app, skarn)
+        if app.combat.last_attack_result().hit:
+            break
+    else:
+        raise AssertionError("never hit")
+    live = app.prompts.live
+    assert live is not None and "Lifedrinker" in live.title, live and live.title
+    app.prompts.choose_label("Skip Lifedrinker")
+    live = app.prompts.live
+    assert live is not None and "Hurl Through Hell" in live.title, live and live.title
+    print("✅ test_gui_lifedrinker_dispatch passed")
+
+
 if __name__ == "__main__":
     test_resource_grant()
     test_failed_save_hurls_and_returns_after_the_warlocks_next_turn()
@@ -280,4 +365,7 @@ if __name__ == "__main__":
     test_gui_offer_alone()
     test_gui_skip_spends_nothing()
     test_gui_chained_after_eldritch_smite()
+    test_gui_lifedrinker_chain()
+    test_gui_lifedrinker_skip_and_full_hp()
+    test_gui_lifedrinker_dispatch()
     print("\n✅ All Hurl Through Hell tests passed!")

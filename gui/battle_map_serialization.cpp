@@ -200,7 +200,7 @@ namespace {
     X(elemental_attunement_move_available) X(hand_of_harm_used) \
     X(hand_of_harm_last_target) X(grappler_punch_grab_available) \
     X(grappler_punch_grab_used) X(feral_pounce_available) X(feral_pounce_used) X(shield_bash_available) X(shield_bash_used) X(shield_bash_target) X(charge_attack_available) X(charge_attack_used) X(charge_attack_target) X(charge_attack_crit) X(charge_attack_phys) X(divine_smite_available) X(divine_smite_used) \
-    X(eldritch_smite_available) X(eldritch_smite_used) X(hurl_through_hell_available) X(hurl_through_hell_turn) X(lifedrinker_used) \
+    X(eldritch_smite_available) X(eldritch_smite_used) X(hurl_through_hell_available) X(hurl_through_hell_turn) X(lifedrinker_available) X(lifedrinker_used) \
     X(war_magic_used) X(eldritch_strike_by) X(guided_strike_available) \
     X(restore_balance_miss_available) X(maneuver_available) \
     X(maneuver_precision_available) X(goaded_by) X(distracted_by) X(disarmed) \
