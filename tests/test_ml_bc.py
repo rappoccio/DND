@@ -88,7 +88,30 @@ def test_featurize_points_at_the_right_creatures():
                 assert rows[r] == t
             assert s["cand"][m][kinds[m]] == 1.0 and s["cand"][m][:F.KIND_COUNT].sum() == 1.0
             assert s["cand"][m][F.CAND_FIELDS.index("has_spell")] == float(spells[m] >= 0)
+            if spells[m] < 0:
+                assert s["cand"][m][F.CAND_FIELDS.index("kills_target")] == 0.0
     print("✅ test_featurize_points_at_the_right_creatures passed")
+
+
+def test_spell_features_tell_effects_apart():
+    """6b.4: a spell's condition flags (fail_into included) and its kill threshold."""
+    import json
+    from helpers import _dict_to_spell
+    with open("spells.json") as f:
+        raw = json.load(f)
+    cat = {d["name"]: d for d in (raw if isinstance(raw, list) else raw["spells"])}
+
+    def feats(name):
+        return dict(zip(F.SPELL_FIELDS, F.spell_features(_dict_to_spell(cat[name]))))
+
+    def conds(name):
+        return {c for c in F.SPELL_CONDITIONS if feats(name)[f"cond_{c}"]}
+    assert conds("Hold Person") == {"Paralyzed"}
+    assert conds("Banishment") == {"Banished"}
+    assert "Incapacitated" in conds("Sleep")
+    assert conds("Fire Bolt") == set() and feats("Fire Bolt")["kill_threshold"] == 0.0
+    assert feats("Power Word Kill")["kill_threshold"] == 1.0
+    print("✅ test_spell_features_tell_effects_apart passed")
 
 
 def test_labels_are_level4s_choice():
@@ -268,6 +291,7 @@ def test_bc_policy_runs_and_is_reproducible():
 if __name__ == "__main__":
     try:
         test_featurize_points_at_the_right_creatures()
+        test_spell_features_tell_effects_apart()
         test_labels_are_level4s_choice()
         test_batch_reads_back_what_was_decided()
         test_recording_labels_leaves_the_fight_unchanged()

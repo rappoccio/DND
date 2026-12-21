@@ -1888,6 +1888,29 @@ priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target 
   - `audit_sample.py 6b3_after -n 20` (`ml_runs/6b3/audit_after.md`): dragons breathe, a Death
     Tyrant fires Paralyzing, Petrification and Sleep rays.
 
+**As built: 6b.4 (2026-12-21, on 4def11b + the features change; 354/0).**
+- **Features** (`gui/ml/features.py`, `FEATURE_VERSION` 4; older batches and checkpoints are
+  refused). `SPELL_FIELDS` gains `cond_<C>` for Paralyzed, Stunned, Incapacitated, Restrained,
+  Frightened, Prone, Charmed, Banished (set by a condition the spell applies or its `fail_into`),
+  and `kill_threshold` (Harm spells' `instant_kill_threshold` / 100). Each candidate gains
+  `kills_target`: its target's current HP is > 0 and ≤ the threshold. Power Word Stun's
+  `condition_hp_threshold` has no feature yet. Test: `test_spell_features_tell_effects_apart`.
+- **Batch** `experiments/bc_l4macro_6k_4de/` (same command and seed as `bc_l4macro_6k_b7c`;
+  recorded from the uncommitted features change, so the manifest says dirty): NPC wins
+  **1536 (25.6%)** / PC 4191 / draws 273 (b7c: 955 / 4834 / 211). 70 s on 16 jobs. Audit:
+  `ml_runs/6b4/audit.md` (gitignored).
+- **Training** (`train.py` defaults): 140,926 train / 35,332 held-out decisions (b7c-era run:
+  107,580 total); Defer 3,828 held out. ~12 min. Train top-1 95.6%.
+- **Gate 1 — agreement: 94.1%** held-out (≥ 90% ✓), loss 0.147. By kind: Attack 98.8%
+  (n=11030), Kite 96.8% (14951), Defer 92.3% (3828), Blast 87.1% (1076), Heal 84.7% (887),
+  Control 83.5% (1336), AoE 71.4% (1225), Support 66.5% (999). By archetype: Melee 98.8%,
+  Ranged 97.0%, Controller 88.8%, Blaster 85.7%, HealerSupport 80.2%.
+- **Gate 2 — win rate**, 2000 paired held-out seeds: Level 4 NPC wins 25.3%, BC 25.1%, diff
+  **−0.25 pts** (95% CI −1.8…+1.3; inside ±3 ✓, and unlike Step 6's first run the CI includes
+  0); same winner 85.3%; draws 110 / 94. **PASS.**
+- Artifacts (gitignored): `experiments/bc_l4macro_6k_4de.pt`, `.gate.json`; logs in
+  `ml_runs/6b4/`. Next: 6b.5, then Step 7 from these weights.
+
 ### Step 7 — Reinforcement learning (PPO)
 - **Amended 2026-12-16 (user): an arms race.** This replaces "`pc_mode=Heuristic` first"
   below. Expect several rounds.
