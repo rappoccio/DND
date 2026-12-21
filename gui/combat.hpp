@@ -2079,10 +2079,14 @@ public:
     [[nodiscard]] AttackResult applyRiposte(BattleMap& bm, int defender_idx,
                                             int attacker_idx, int weapon_idx) noexcept;
 
-    // Battle Master Maneuver (on-hit): spend 1 Superiority Die and apply one of three riders:
-    // 0=Trip (STR save or Prone), 1=Menacing (WIS save or Frightened), 2=Pushing (15 ft).
-    // Clears maneuver_available. Returns a ManeuverResult with save details / push distance.
-    ManeuverResult applyManeuverEffect(BattleMap& bm, int attacker_idx, int target_idx, int maneuver_type) noexcept;
+    // Battle Master Maneuver (on-hit): spend 1 Superiority Die, add it to the hit's damage (doubled on a
+    // crit, the weapon's damage type, folded into `result` in place), then apply one rider: 0=Trip
+    // (STR save or Prone), 1=Menacing (WIS save or Frightened), 2=Pushing (15 ft), 3=Goading,
+    // 4=Distracting, 5=Disarming. A target the die drops gets no save and no effect.
+    // Clears maneuver_available. Returns a ManeuverResult with save details / push distance /
+    // extra_damage (the die's damage) / extra_target_down.
+    ManeuverResult applyManeuverEffect(BattleMap& bm, int attacker_idx, int target_idx, int maneuver_type,
+                                       AttackResult& result) noexcept;
 
     // Arcane Archer Arcane Shot (ARCANE_ARCHER_PLAN.md AA2), on-hit options. After a ranged weapon
     // hit (conditions.arcane_shot_available), spend one "Arcane Shot" use (once per turn) and apply a

@@ -124,7 +124,7 @@ def test_trip_sets_prone():
     cond.maneuver_available = True
     engine.set_agent_conditions(bm, atk, cond)
 
-    res = engine.apply_maneuver_effect(bm, atk, tgt, 0)  # 0 = Trip
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 0, result)  # 0 = Trip
     assert res.valid, "ManeuverResult should be valid"
     assert res.maneuver_type == 0, "maneuver_type should be 0 (Trip)"
     assert res.save_dc > 0, "save_dc should be set"
@@ -153,7 +153,7 @@ def test_menacing_sets_frightened():
     cond.maneuver_available = True
     engine.set_agent_conditions(bm, atk, cond)
 
-    res = engine.apply_maneuver_effect(bm, atk, tgt, 1)  # 1 = Menacing
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 1, result)  # 1 = Menacing
     assert res.valid, "ManeuverResult should be valid"
     assert res.maneuver_type == 1
     assert res.save_dc > 0 and res.save_roll > 0
@@ -181,7 +181,7 @@ def test_pushing_moves_target():
 
     tgt_before = bm.placed_agents[tgt].origin
 
-    res = engine.apply_maneuver_effect(bm, atk, tgt, 2)  # 2 = Pushing
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 2, result)  # 2 = Pushing
     assert res.valid, "ManeuverResult should be valid"
     # push_distance may be 0 if blocked by map edges, but res.valid confirms the call succeeded
     tgt_after = bm.placed_agents[tgt].origin
@@ -657,7 +657,7 @@ def test_save_dc_uses_max_str_dex():
     cond = engine.get_agent_conditions(bm, atk)
     cond.maneuver_available = True
     engine.set_agent_conditions(bm, atk, cond)
-    res = engine.apply_maneuver_effect(bm, atk, tgt, 0)  # Trip
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 0, rpg.AttackResult())  # Trip
     assert res.save_dc == 11, f"DC should be 8 + PB(2) + max(+0,+1)=11, got {res.save_dc}"
     print("✅ test_save_dc_uses_max_str_dex passed")
 
@@ -665,10 +665,10 @@ def test_save_dc_uses_max_str_dex():
 def test_goading_attack_sets_goaded_by():
     """Goading Attack (type 3): on a failed WIS save the target is goaded_by the attacker."""
     bm, engine, atk, tgt = _setup(3)
-    engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+    result = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
     cond = engine.get_agent_conditions(bm, atk); cond.maneuver_available = True
     engine.set_agent_conditions(bm, atk, cond)
-    res = engine.apply_maneuver_effect(bm, atk, tgt, 3)
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 3, result)
     assert res.valid and res.maneuver_type == 3
     tgt_cond = engine.get_agent_conditions(bm, tgt)
     assert res.condition_applied == (tgt_cond.goaded_by == atk), \
@@ -681,10 +681,10 @@ def test_goading_attack_sets_goaded_by():
 def test_distracting_strike_grants_advantage():
     """Distracting Strike (type 4): no save — the target is distracted_by the attacker."""
     bm, engine, atk, tgt = _setup(3)
-    engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+    result = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
     cond = engine.get_agent_conditions(bm, atk); cond.maneuver_available = True
     engine.set_agent_conditions(bm, atk, cond)
-    res = engine.apply_maneuver_effect(bm, atk, tgt, 4)
+    res = engine.apply_maneuver_effect(bm, atk, tgt, 4, result)
     assert res.valid and res.condition_applied, "Distracting Strike always applies (no save)"
     assert engine.get_agent_conditions(bm, tgt).distracted_by == atk
     print("✅ test_distracting_strike_grants_advantage passed")
@@ -801,6 +801,102 @@ def test_parry_reduces_damage():
     print("✅ test_parry_reduces_damage passed")
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+#  On-hit maneuvers add their Superiority Die to damage (SUPERIORITY_DIE_DAMAGE_HANDOFF.md)
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _maneuver_hit(type_, crit=False, slash_mult=None, tgt_hp=100, seed=None):
+    """One hit by the L3 Battle Master (d8 dice) then maneuver `type_`. Returns
+    (engine, bm, atk, tgt, attack result, ManeuverResult, HP before the maneuver)."""
+    bm = setup_battle_map()
+    engine = setup_combat_engine() if seed is None else rpg.CombatEngine(seed)
+    atk = add_agent_to_battle(engine, bm, create_test_agent("BattleMaster", 5, 5))
+    tgt = add_agent_to_battle(engine, bm, create_test_agent("Dummy", 6, 5))
+    _battle_master(engine, bm, atk, 3)
+    _soft_target(engine, bm, tgt, hp=100)
+    engine.set_agent_weapons(bm, atk, _longsword())
+    if crit:
+        s = engine.get_agent_stats(bm, atk); s.crit_threshold = 2; engine.set_agent_stats(bm, atk, s)
+    if slash_mult is not None:
+        ts = engine.get_agent_stats(bm, tgt)
+        pm = list(ts.physical_damage_multipliers); pm[int(rpg.PhysicalDamage.Slashing)] = slash_mult
+        ts.physical_damage_multipliers = pm
+        engine.set_agent_stats(bm, tgt, ts)
+    for _ in range(40):
+        result = engine.execute_action(bm, rpg.Attack(atk, tgt, 0))
+        c = engine.get_agent_conditions(bm, atk); c.action_used = False
+        engine.set_agent_conditions(bm, atk, c)
+        if result.hit and result.critical == crit and not result.target_down:
+            break
+    assert result.hit and result.critical == crit and not result.target_down
+    # Reset HP after the weapon hit, so the die alone is measured.
+    ts = engine.get_agent_stats(bm, tgt); ts.hp_cur = tgt_hp; engine.set_agent_stats(bm, tgt, ts)
+    c = engine.get_agent_conditions(bm, atk); c.maneuver_available = True
+    engine.set_agent_conditions(bm, atk, c)
+    before_total = result.total_damage
+    hp0 = engine.get_agent_stats(bm, tgt).hp_cur
+    res = engine.apply_maneuver_effect(bm, atk, tgt, type_, result)
+    assert res.valid
+    assert result.total_damage == before_total + res.extra_damage, "the die folds into the result"
+    sd = engine.get_agent_stats(bm, atk).get_resource("Superiority Dice")
+    assert sd.current == sd.max - 1, f"one die spent ({sd.current}/{sd.max})"
+    return engine, bm, atk, tgt, result, res, hp0
+
+
+def test_maneuver_die_damage_hit():
+    """Each of the six on-hit maneuvers deals 1..8 (the d8) on a normal hit."""
+    for t in range(6):
+        seen = []
+        for seed in range(1, 13):
+            engine, bm, atk, tgt, result, res, hp0 = _maneuver_hit(t, seed=seed)
+            dmg = hp0 - engine.get_agent_stats(bm, tgt).hp_cur
+            assert dmg == res.extra_damage, f"type {t}: HP drop {dmg} != extra_damage {res.extra_damage}"
+            assert 1 <= dmg <= 8, f"type {t}: die damage {dmg} outside 1..8"
+            assert ("superiority die", dmg) in list(result.damage_breakdown)
+            seen.append(dmg)
+        assert len(set(seen)) > 1, f"type {t}: die never varied {seen}"
+    print("✅ test_maneuver_die_damage_hit passed")
+
+
+def test_maneuver_die_damage_crit():
+    """A Critical Hit doubles the die: 2..16, and some trial exceeds 8."""
+    for t in range(6):
+        seen = []
+        for seed in range(1, 21):
+            engine, bm, atk, tgt, result, res, hp0 = _maneuver_hit(t, crit=True, seed=seed)
+            assert result.critical
+            dmg = hp0 - engine.get_agent_stats(bm, tgt).hp_cur
+            assert dmg == res.extra_damage and 2 <= dmg <= 16, f"type {t}: crit die damage {dmg}"
+            seen.append(dmg)
+        assert max(seen) > 8, f"type {t}: crit die never exceeded 8: {seen}"
+    print("✅ test_maneuver_die_damage_crit passed")
+
+
+def test_maneuver_die_weapon_type_immunity():
+    """The die deals the weapon's type (Slashing): an immune target takes 0, a resistant one half."""
+    for t in range(6):
+        engine, bm, atk, tgt, result, res, hp0 = _maneuver_hit(t, slash_mult=0.0)
+        assert res.extra_damage == 0 and engine.get_agent_stats(bm, tgt).hp_cur == hp0, \
+            f"type {t}: an immune target took {res.extra_damage}"
+    for seed in range(1, 9):
+        engine, bm, atk, tgt, result, res, hp0 = _maneuver_hit(0, slash_mult=0.5, seed=seed)
+        assert 0 <= res.extra_damage <= 4, f"resisted die {res.extra_damage} > 4"
+    print("✅ test_maneuver_die_weapon_type_immunity passed")
+
+
+def test_maneuver_die_drop_skips_effect():
+    """D3: a target the die drops gets no save and no condition; the die is still spent."""
+    for t in range(6):
+        engine, bm, atk, tgt, result, res, hp0 = _maneuver_hit(t, tgt_hp=1)
+        assert res.extra_target_down and result.target_down and result.hp_after == 0
+        assert engine.get_agent_stats(bm, tgt).hp_cur == 0
+        assert res.save_roll == 0, f"type {t}: a dropped target rolled a save"
+        assert not res.condition_applied and res.push_distance == 0, f"type {t}: effect applied"
+        tc = engine.get_agent_conditions(bm, tgt)
+        assert tc.goaded_by != atk and tc.distracted_by != atk and not tc.disarmed and not tc.frightened
+    print("✅ test_maneuver_die_drop_skips_effect passed")
+
+
 if __name__ == "__main__":
     test_superiority_dice_l3()
     test_superiority_dice_l10()
@@ -836,4 +932,8 @@ if __name__ == "__main__":
     test_feinting_attack_adds_die_damage()
     test_quick_toss_adds_die_to_thrown()
     test_parry_reduces_damage()
+    test_maneuver_die_damage_hit()
+    test_maneuver_die_damage_crit()
+    test_maneuver_die_weapon_type_immunity()
+    test_maneuver_die_drop_skips_effect()
     print("\n✅ All Fighter tests passed!")

@@ -1076,10 +1076,17 @@ def offer_maneuver(app, action, atk_idx, target_idx, atk_name, tgt_name, result,
     Distracting (allies get Advantage), Disarming (improvised Unarmed), or Sweeping (splash a
     2nd creature). Mirrors _offer_open_hand_rider; preserves the Extra Attack chain via
     _continue_attack_sequence_after_rider."""
+    def _log_die(res):
+        # The die is added to the hit's damage first; a target it drops gets no save and no effect.
+        app._combat_log_add(f"  → +{res.extra_damage} superiority die damage"
+                            + (f" — {tgt_name} drops!" if res.extra_target_down else ""))
+
     def _apply_save_maneuver(mtype, label, save_name):
         # Trip / Menacing / Goading / Disarming: a save-rider with a uniform log shape.
-        res = app.combat.apply_maneuver_effect(app.bm, atk_idx, target_idx, mtype)
+        res = app.combat.apply_maneuver_effect(app.bm, atk_idx, target_idx, mtype, result)
         if res.valid:
+            _log_die(res)
+        if res.valid and not res.extra_target_down:
             outcome = "applied!" if res.condition_applied else "Resisted"
             app._combat_log_add(
                 f"  → {label} ({save_name} save DC {res.save_dc}: rolled {res.save_roll}) — {outcome}")
@@ -1093,8 +1100,10 @@ def offer_maneuver(app, action, atk_idx, target_idx, atk_name, tgt_name, result,
         app._continue_attack_sequence_after_rider(atk_idx)
 
     def _apply_distracting():
-        res = app.combat.apply_maneuver_effect(app.bm, atk_idx, target_idx, 4)
+        res = app.combat.apply_maneuver_effect(app.bm, atk_idx, target_idx, 4, result)
         if res.valid:
+            _log_die(res)
+        if res.valid and not res.extra_target_down:
             app._combat_log_add(
                 f"  → Distracting Strike: the next attack vs {tgt_name} by another creature has Advantage")
         app._combat_log_add(atk_msg)
@@ -1113,8 +1122,10 @@ def offer_maneuver(app, action, atk_idx, target_idx, atk_name, tgt_name, result,
         app._update_attack_overlay()
 
     def _apply_pushing():
-        res = app.combat.apply_maneuver_effect(app.bm, atk_idx, target_idx, 2)
+        res = app.combat.apply_maneuver_effect(app.bm, atk_idx, target_idx, 2, result)
         if res.valid:
+            _log_die(res)
+        if res.valid and not res.extra_target_down:
             app._combat_log_add(f"  → Pushing Attack: {tgt_name} pushed {res.push_distance} feet")
         app._combat_log_add(atk_msg)
         app._flush_combat_log()

@@ -143,7 +143,8 @@ void CombatEngine::applyPsionicStrikeEffect(BattleMap& bm, int attacker_idx, int
     }
 }
 
-ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx, int target_idx, int maneuver_type) noexcept
+ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx, int target_idx, int maneuver_type,
+                                                 AttackResult& result) noexcept
 {
     ManeuverResult res;
     const auto& agents = bm.placedAgents();
@@ -162,6 +163,47 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
     bm.setAgentConditions(attacker_idx, ac);
 
     Agent::Stats as = bm.getAgentStats(attacker_idx);
+
+    // The die is added to the attack's damage first (2024 rules), as the weapon's damage type (the
+    // attack's first type: the weapon's rolls go on the result before any rider's), and a Critical
+    // Hit doubles it like every on-hit die. If it drops the target, there is no save and no effect.
+    {
+        static constexpr const char* kLabel[] = {"Tripping Attack", "Menacing Attack", "Pushing Attack",
+                                                 "Goading Attack", "Distracting Strike", "Disarming Attack"};
+        const char* label = (maneuver_type >= 0 && maneuver_type <= 5) ? kLabel[maneuver_type] : "Maneuver";
+        RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, label);   // Step 5d
+        int die = roll(as.superiority_die_size);
+        if (result.critical && !result.crit_canceled) die += roll(as.superiority_die_size);
+        const Agent::Stats ts = bm.getAgentStats(target_idx);
+        float mult = 1.0f;
+        unsigned magic_mask = 0u;
+        if (!result.physical_damage_types.empty()) {
+            mult = effectivePhysicalDamageMult(as, ts, result.physical_damage_types.front(), &bm, target_idx);
+        } else if (!result.magic_damage_types.empty()) {
+            const MagicDamage_t mt = result.magic_damage_types.front();
+            mult = effectiveMagicDamageMult(as, ts, mt, false, &bm, target_idx);
+            magic_mask = magicTypeBit(static_cast<int>(mt));
+        }
+        const int dmg = std::max(0, static_cast<int>(static_cast<float>(die) * mult));
+        if (magic_mask) result.magic_damage_dealt[static_cast<std::size_t>(result.magic_damage_types.front())] += dmg;
+        result.damage_breakdown.push_back({"superiority die", dmg});
+        result.total_damage += dmg;
+        res.extra_damage = dmg;
+        if (dmg > 0) {
+            (void)damageAgent(bm, target_idx, dmg);
+            checkConcentrationOnDamage(bm, target_idx, dmg, attacker_idx);
+            processDamageTaken(bm, target_idx, dmg, magic_mask);
+        }
+        result.hp_after    = bm.getAgentStats(target_idx).hp_cur;
+        result.target_down = (result.hp_after <= 0);
+        res.extra_target_down = result.target_down;
+        log_("{}: +{} superiority die damage to {}", label, dmg, agentName(bm, target_idx));
+        if (result.target_down) {
+            const Agent::Conditions tcd = bm.getAgentConditions(target_idx);
+            if (!tcd.unconscious && !tcd.dead) applyUnconscious(bm, target_idx);
+            return res;   // D3: the die is spent, but there is no save and no effect
+        }
+    }
 
     // Maneuver save DC = 8 + prof + the higher of STR or DEX mod (2024 PHB). Uses
     // dndMod (floor) — abilityMod truncates toward zero and is wrong for odd scores < 10.

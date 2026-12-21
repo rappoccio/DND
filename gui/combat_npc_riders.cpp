@@ -244,7 +244,8 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         rec_ch.emplace(*ctx_.rec_, "choice", idx, t, "Maneuver pick");
         const int pick = opts[static_cast<std::size_t>(roll(static_cast<int>(opts.size())) - 1)];
         rec_ch.reset();
-        const ManeuverResult mr = applyManeuverEffect(bm, idx, t, pick);
+        const ManeuverResult mr = applyManeuverEffect(bm, idx, t, pick, r);
+        if (mr.valid) last_attack_result_ = r;
         if (mr.valid && turnState) npc_.turn().maneuver_used = true;
     }
 

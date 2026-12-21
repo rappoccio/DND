@@ -91,13 +91,16 @@ void bindCombatFighter(py::class_<CombatEngine>& engine) {
         .def("apply_maneuver_effect",
              &CombatEngine::applyManeuverEffect,
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("maneuver_type"),
+             py::arg("result"),
              "Battle Master Maneuver: after a qualifying hit (conditions.maneuver_available),\n"
-             "spend 1 Superiority Die and apply one rider (DC = 8 + PB + max(STR,DEX) mod):\n"
+             "spend 1 Superiority Die, add it to the hit's damage (doubled on a crit, the weapon's\n"
+             "damage type; folded into `result` in place, so total_damage / hp_after / target_down\n"
+             "update), then, unless that drops the target, apply one rider (DC = 8 + PB + max(STR,DEX) mod):\n"
              "0=Trip (STR save or Prone), 1=Menacing (WIS save or Frightened), 2=Pushing (15 ft),\n"
              "3=Goading (WIS save or Disadvantage attacking anyone but you), 4=Distracting (next\n"
              "attack vs target by another creature has Advantage), 5=Disarming (STR save or fights\n"
              "with improvised Unarmed Strikes until your next turn).\n"
-             "Returns a ManeuverResult with save details / push distance.")
+             "Returns a ManeuverResult with save details / push distance / extra_damage.")
         .def("apply_arcane_shot",
              &CombatEngine::applyArcaneShot,
              py::arg("battle_map"), py::arg("archer_idx"), py::arg("target_idx"), py::arg("option"),
