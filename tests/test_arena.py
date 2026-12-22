@@ -163,6 +163,58 @@ def _opt(kind, feature=""):
     return SimpleNamespace(kind=kind, feature=feature)
 
 
+def test_band_draw_reads_spell_bonus():
+    """6b.5 (N7): ``pc_band_draw.spell_bonus`` sets a listed spell's score, an unlisted band
+    spell keeps ``bonus``, the default stays 0; the recorded probabilities follow."""
+    import math
+    cfg = {"bonus": 1.1, "temperature": 1.0, "heal_below": 0.5, "spell_bonus": {"Foo": 2.5}}
+    assert arena.band_score(("AoE", "Foo"), True, cfg) == 2.5
+    assert arena.band_score(("AoE", "Bar"), True, cfg) == 1.1
+    assert arena.band_score(("Attack", None), False, cfg) == 0.0
+    assert arena.band_score(("AoE", "Foo"), False, cfg) == 0.0      # Foo as the default
+
+    ar = arena.arena()
+    saved = arena._BAND_CFG
+    try:
+        for s in range(1, 60):
+            sc = arena.scenario_for_split(5, s, "train")
+            if sc.meta["party_source"] != arena.GENERATED:
+                continue
+            arena._BAND_CFG = None
+            ar.run_episode(sc, s, record=True)
+            rows = [d for d in ar.last_record["decisions"] if d.get("band_options") is not None]
+            if not rows:
+                continue
+            first = rows[0]
+            spell = next(o.split(": ", 1)[1] for j, o in enumerate(first["band_options"])
+                         if j != first["band_default"] and ": " in o)
+            arena._BAND_CFG = dict(arena.band_draw_config(), spell_bonus={spell: 0.0})
+            ar.run_episode(sc, s, record=True)
+            again = [d for d in ar.last_record["decisions"] if d.get("band_options") is not None]
+            checked = 0
+            for d in again:
+                opts, dflt = d["band_options"], d["band_default"]
+                if not any(j != dflt and o.endswith(": " + spell) for j, o in enumerate(opts)):
+                    continue
+                def probs(default_is_band):
+                    sc_ = [0.0 if (j == dflt and not default_is_band) else
+                           (0.0 if o.endswith(": " + spell) else 1.1)
+                           for j, o in enumerate(opts)]
+                    w = [math.exp(x) for x in sc_]
+                    return [x / sum(w) for x in w]
+                # the default scores 0, or its own bonus when it is itself a band option
+                assert any(all(abs(a - b) < 1e-4 for a, b in zip(d["band_probs"], probs(f)))
+                           for f in (False, True)), (d, probs(False))
+                checked += 1
+            assert checked >= 1, (spell, again[:2])
+            break
+        else:
+            raise AssertionError("no generated party made a band draw")
+    finally:
+        arena._BAND_CFG = saved
+    print("✅ test_band_draw_reads_spell_bonus passed")
+
+
 def test_auto_reaction_takes_what_is_offered():
     K = rpg.ReactionOptionKind
     ctx = SimpleNamespace(source_idx=-1, options=[_opt(K.Weapon), _opt(K.Skip)])
@@ -389,6 +441,7 @@ if __name__ == "__main__":
     test_scenario_placement_and_budget()
     test_scenario_mobs_are_a_ranked_group()
     test_band_draw_is_recorded_and_seeded()
+    test_band_draw_reads_spell_bonus()
     test_auto_reaction_takes_what_is_offered()
     test_episodes_run_to_a_result()
     test_same_scenario_and_seed_same_outcome()

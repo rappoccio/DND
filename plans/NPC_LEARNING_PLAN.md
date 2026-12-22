@@ -1451,7 +1451,9 @@ scripts first, then re-record, retrain Step 6 and go on to Step 7.
   only the ones 6b.2's groups use.
 - **6b.4 Re-record and hand off.** Re-record the 6000-episode batch with the same command and
   seed, re-run the audit, then retrain and re-gate Step 6 on it and go on to Step 7.
-- **6b.5 Data-driven spell values (added 2026-12-16, user).** Estimate the worth of each spell
+- **6b.5 Data-driven spell values (added 2026-12-16, user).** Handoff and decisions
+  N1–N10: `plans/NPC_6B5_HANDOFF.md` (FROZEN 2026-12-21; reward is the 2-round HP swing,
+  3-round as the check). Estimate the worth of each spell
   or ability in context from the 6b.4 batch, re-tune the 6b.1 bonuses from those numbers once,
   then re-record. This replaces hand-written weights with measured ones.
   - Raw win rate per spell is confounded: Power Word Kill only exists at PC level 17+, and

@@ -503,7 +503,12 @@ class Arena:
                        "manual_grid": self.app._manual_grid,
                        "encounter_id": encounter_id})
             fight.trace = trace
-        outcome = fight.run()
+        try:
+            outcome = fight.run()
+        finally:
+            # The policy closures hold eng and fight, and the engine holds the policy: a cycle
+            # through C++ that Python's GC can't see, so without this every episode's engine leaks.
+            eng.clear_npc_policy()
         if record:
             eng.record_stop(bm)
             self.last_record = {"record": eng.encounter_record(),
@@ -659,13 +664,22 @@ def band_draw_config() -> dict:
     return _BAND_CFG
 
 
+def band_score(key, is_band: bool, cfg: dict) -> float:
+    """An option's draw score: 0 for the default (unless it is itself a band option), else the
+    spell's ``spell_bonus`` (6b.5, measured; N7), else ``bonus``. ``key`` is (kind, spell)."""
+    if not is_band:
+        return 0.0
+    return float((cfg.get("spell_bonus") or {}).get(key[1], cfg["bonus"]))
+
+
 def band_draw(eng, bm, idx: int, actions, default: int, band: list, direct, cfg=None):
     """(candidate index or -1, draw info or None): K3's seeded softmax for a generated PC.
 
     The options are the PC's default choice (``default``: the script's or Level 4's; -1 is a
     Defer) and each band spell it can cast now, grouped by (macro kind, spell). A band option
-    scores ``bonus`` and anything else 0, so a band spell is favoured over the default both as
-    the kind of turn and as the spell within it. The draw is a softmax at ``temperature``, from
+    scores its spell's measured ``spell_bonus`` (6b.5), else ``bonus``, and anything else 0,
+    so a band spell is weighed against the default both as the kind of turn and as the spell
+    within it. The draw is a softmax at ``temperature``, from
     one engine roll recorded as a "choice". A band option's candidate is then picked by rule:
     the most enemies caught for an area spell, the most hurt ally for a heal, the strongest ally
     for a buff, the toughest enemy otherwise, at the spell's own level where it can. A band heal
@@ -707,7 +721,7 @@ def band_draw(eng, bm, idx: int, actions, default: int, band: list, direct, cfg=
     if dkey not in options:
         keys.insert(0, dkey)
     temp = max(1e-6, float(cfg["temperature"]))
-    scores = [(float(cfg["bonus"]) if k in options else 0.0) / temp for k in keys]
+    scores = [band_score(k, k in options, cfg) / temp for k in keys]
     top = max(scores)
     w = [math.exp(x - top) for x in scores]
     probs = [x / sum(w) for x in w]

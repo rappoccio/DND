@@ -314,6 +314,8 @@ test_scripts = [
     "test_analysis_metrics.py",
     # PC_STATS_VIEWER_PLAN.md V2: filter-and-group and the renderer (analysis/viewer).
     "test_pc_stats_viewer.py",
+    # NPC_LEARNING_PLAN.md 6b.5: measured band-spell values and bonuses (analysis/spell_values.py).
+    "test_spell_values.py",
     # Step 3b: generated parties (gui/party_gen.py, gui/pc_templates.json).
     "test_party_gen.py",
     # NPC_LEARNING_PLAN.md Step 4: archetypes + the Level 5/6 fallback chain.
