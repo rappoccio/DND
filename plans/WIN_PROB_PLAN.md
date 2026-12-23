@@ -1,0 +1,295 @@
+# Win-probability forecast and the Level 7 planner
+
+**Status: Step 0 FROZEN 2026-12-23.** Drafted 2026-12-22, and the open decisions were
+answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
+`NPC_RULES.md` against play and adjusted it. Nothing is implemented. Next step: W8 (the
+F1–F4 fixes), which runs before W1 (D12).
+
+## Why
+
+`SPELL_ANALYSIS.md` measures spells by the change in φ (PC HP share minus NPC HP share)
+two rounds after the spell. That undervalues control spells such as *Command*, *Hold
+Person* and *Banishment*, for two reasons:
+
+1. **Correlation.** A held enemy deals 0 damage, and every ally's attack on it is an
+   auto-crit within 5 ft. Both depend on the same failed save. Averaging over the save
+   *before* rolling up the damage loses that.
+2. **Horizon.** HP lost two rounds later doesn't see a fight-ending effect that pays off
+   later, a Legendary Resistance spent, or how dangerous the controlled enemy was.
+
+Reading the code (2026-12-22) also turned up behavior that makes control spells weak in
+the recorded fights, whatever the metric:
+
+- **F1. Command always says "Halt".** `SpellAction.command_word` defaults to −1, and
+  `applyCommandEffect` (`gui/combat_conditions.cpp:1164`) treats −1 as Halt. Only the
+  GUI's word picker chooses another word. Drop never happens in automated play, though a
+  dropped weapon stays on the ground for good (automated creatures never pick items up).
+- **F2. Band spells are never upcast.** `_band_candidate` (`gui/arena.py`) prefers the
+  candidate at the spell's own level. Across the 60k-fight batch, 80% of Command casts
+  were at 1st level and 75% hit a single target, although two-thirds came from PCs of
+  level 9 or higher.
+- **F3. Slot level is all or nothing.** The macro upcast copy (`upcastSlot`,
+  `gui/combat_turn.cpp` ~4905) spends the **highest** open slot; everything else uses the
+  **lowest**. No middle slot is ever chosen.
+- **F4. Band save spells go at the boss.** A band-drawn single-target spell targets the
+  enemy with the most HP left: usually the boss, which has the best saves and Legendary
+  Resistance.
+- **F5. The arena doesn't model legendary actions** (`gui/arena.py` docstring). Bosses
+  are weaker there than at the table.
+
+`NPC_RULES.md` (top level, for users) documents the decision rules this plan has to
+predict.
+
+## Step 0 — decisions (DRAFT)
+
+| # | Decision |
+|---|---|
+| D1 | **Name.** The planner is **Level 7** (user, 2026-12-22); it may be renamed later. Levels 5/6 stay the learned trees (NPC_LEARNING_PLAN D11). |
+| D2 | **Objective** (user, 2026-12-22; revised 2026-12-22 and 2026-12-23). An **additive, per-creature** score: each creature's value mixes its HP fraction lost and a **fractional "out" gate**: 1 minus the probability that it can act on its turn in round $M+1$. That gate makes a held, banished or downed creature count as out, in proportion. The weights are each creature's expected **HP swing per round**: damage dealt, plus healing done, plus damage denied by control. They are normalized within each side. Enemies count plus, allies minus λ. α (the HP vs out mix) and λ are **set per difficulty**: Easy and Normal keep the placeholders below, and W7 tunes Hard. **M = 3** rounds. The weight floor is $w_{\min} = 1$ HP/round, only as a guard against dividing by zero. The full definition is under *Scoring* below. |
+| D3 | **Fight-win probability** is reported next to the score, as a diagnostic and for calibration (D8). It isn't the objective. |
+| D4 | **Four layers.** (1) one attack or save, one pair: exact p_hit, p_crit, p_fail-save, and damage distribution, with advantage, cover, resistances and conditions. (2) one turn: reachability (movement, range, line of sight), attacks per turn, riders, and P(target dies \| its HP distribution). (3) one round, in initiative order, each creature acting by its real rule (D6). (4) M rounds. Outputs: P(≥N enemies down by M), P(each ally alive), the score. |
+| D5 | **Partially joint** (user, 2026-12-22). Branch on the discrete events that tie outcomes together: a save made or failed (held / not held, commanded / not), a creature reaching 0 HP, a Legendary Resistance spent, concentration broken. Each branch carries its probability. Within a branch, each creature's HP is an independent distribution. Keep the most probable branches up to 99% of the mass (or K branches) and fold the rest into a residual. K and the mass cutoff are set in W5 from the D8 checks. |
+| D6 | **Real targeting rules** (user, 2026-12-22). Other creatures act by the rule they actually follow: NPCs by Level 4 (`npcHeuristicMacroAction`), arena PCs by script + Level 4 + band draw. The forecast does not invent its own targeting model. **Implementation (user, 2026-12-23): (a)**, the real decision functions run on a copied `BattleMap` per branch at each decision point, copying only at branch points. A forecast-side copy of the rules, (b), was rejected because it can drift. |
+| D7 | **Where it lives.** C++, in a new `combat_forecast.cpp` with its own bindings, so the arena, the GUI and the tests share one implementation. Layer 1 reuses `npcAnalyzeAttack`, `npcSaveChance` and `npcSpellHitChance`; they become exact distributions rather than means. |
+| D8 | **Validation** (user, 2026-12-22). (a) Unit tests per layer against hand-worked cases. (b) **Monte Carlo:** copy the engine state, play M rounds K times with the real policies, and compare the forecast's probabilities with the observed frequencies. (c) **Calibration:** on recorded fights, the predicted win probability vs the actual result (a reliability plot by decile). |
+| D9 | **Scenario files** (user, 2026-12-22). A tool that writes a scene the DM console loads like any save: map, `_agents.json`, terrain, initiative order, HP, conditions and slots used. Two sources: (a) **a recorded fight at a turn**: re-run the encounter from its seed up to that turn, then save through the GUI's normal save path; (b) **a hand-written spec** (who, where, stats, conditions), for testing new features. It is how Claude hands the user something to check: "Load `xyz.json`". **Playback gets a "Fork here" button** (user, 2026-12-23), in W1. It writes (a) for the turn on screen as **one top-level snapshot**: map, agents, HP, conditions, slots used and initiative at that turn. It writes no event log and none of the steps that led there. |
+| D10 | **Level 7 turn.** Expand the actor's candidates (`availableMacroActions`, plus D11), score each with the forecast, and take the best. If the forecast fails or runs over its time budget, fall back to Level 4. **Choice rule** (user, 2026-12-23): the deterministic best on **Hard**; a **softmax** over the scores on Easy and Normal, with a temperature per difficulty set in W7. Time budget **≤ 50 ms** per decision. |
+| D11 | **Candidate expansion for Level 7:** every legal slot level for a spell that improves when upcast, every Command word, and, for single-target save spells, every legal target. This covers F1–F4 inside Level 7. |
+| D12 | **Fixing F1–F4 in Level 4 and the band draw: now, before W1** (user, 2026-12-23), as small separate steps: a word rule for Command, a "lowest slot that covers the targets" rule, and target choice by save odds. Level 7 models the other creatures with Level 4 (D6), so a better Level 4 makes the forecast realistic. It changes Level 4 play, so the learned trees' training data needs re-recording afterwards (NPC_LEARNING_PLAN). |
+| D13 | **Spell re-measure.** Re-run `analysis/spell_analysis.py` with δ taken from the forecast (the spell's score minus the default's, computed directly for each recorded draw) in place of the 2-round φ change. The φ numbers stay in the report for comparison. |
+
+## Scoring (D2)
+
+The score is computed from the point of view of the acting creature's side. $\mathcal{A}$
+is its side (the actor included) and $\mathcal{E}$ the opposing side, both counting only
+the creatures in the fight at the decision. The forecast looks $M$ rounds ahead.
+
+### Per-creature quantities at round $M$
+
+For a creature $c$ with maximum HP $H_c^{\max}$, current HP $H_c(M)$ and temporary HP
+$T_c(M)$ at round $M$:
+
+$$
+h_c \;=\; 1 \;-\; \frac{\min\!\big(H_c(M) + T_c(M),\; H_c^{\max}\big)}{H_c^{\max}}
+\qquad\in[0,1]
+$$
+
+is the **fraction of HP lost**. Healing lowers it, temporary HP counts up to the maximum,
+and healing past the maximum counts for nothing.
+
+$$
+d_c \;=\; 1 \;-\; P\big(c \text{ can act on its turn in round } M+1 \;\big|\; b\big)
+\qquad\in[0,1]
+$$
+
+is the **out gate** (user, 2026-12-23), taken in each branch $b$ from that branch's state
+at round $M$:
+
+- **At 0 HP or dead:** $d_c = 1$. Healing that might come in round $M+1$ is not forecast.
+- **Under an effect that stops it acting:** Incapacitated, or a condition that includes it
+  (Paralyzed, Stunned, Unconscious, Petrified), and removal effects (Banished,
+  Forcecaged). Dominated counts too: the creature is out for **its own side**, and
+  whatever it does for the other side is in the forecast. Then $d_c$ is the chance the
+  effect is still in force at the start of $c$'s turn in round $M+1$:
+  - an effect whose duration runs out before that turn gives 0;
+  - an effect whose caster is down at round $M$ has ended, and gives 0;
+  - a concentration effect is multiplied by the chance the caster's concentration holds
+    until then. The forecast plays round $M+1$ on the branch's copy up to $c$'s turn and
+    keeps **only** the concentration checks; everything else in that partial round is
+    dropped.
+
+  A save at the end of $c$'s round-$M$ turn has been rolled by round $M$, so it is a
+  branch event (D5) and not part of $d_c$.
+- **Otherwise:** $d_c = 0$. *Command* is gone by round $M+1$ (it lasts one turn), so it
+  gives 0. It still counts inside the horizon, through the turn the creature loses.
+
+Effects that only reduce a turn (*Slow*, Frightened) stay out of $d_c$ and act through the
+simulated turns. If the toy experiments need them, $d_c$ can later become the expected
+fraction of a normal turn.
+
+The creature's **value** mixes the two, with $\alpha \in [0,1]$:
+
+$$
+v_c \;=\; \alpha\, h_c \;+\; (1-\alpha)\, d_c
+$$
+
+$\alpha = 0$ counts only being out. $\alpha = 1$ counts only HP. A creature that goes down
+has $h_c = d_c = 1$, so $v_c = 1$, the most it can be. A held creature at full HP is worth
+$1-\alpha$.
+
+### Weights
+
+$w_c$ is $c$'s expected **HP swing per round** (user, 2026-12-23): the damage it deals,
+plus the healing it does, plus the damage it denies the other side by control. All three
+are in HP per round, so a healer or a controller sits on the same scale as a fighter. The
+same idea drives the 6b.5 reward.
+
+It follows the **action economy.** For the action, and separately for the bonus action,
+take the best of the three options, then add the two:
+
+$$
+w_c \;=\; \max\!\Big(w_{\min},\;
+\sum_{s\,\in\,\{\text{action},\,\text{bonus}\}}
+\max\big(D_{c,s},\; R_{c,s},\; C_{c,s}\big)\Big),
+\qquad w_{\min} = 1 \text{ HP/round}.
+$$
+
+**Damage, $D$:** its usual turn (multiattack, or its best spell or cantrip), against the
+mean AC and saves of the opposing side. Each attack contributes all three outcomes, miss,
+hit and crit:
+
+$$
+\mathbb{E}[\text{dmg}] = (1-p)\,D_{\text{miss}} + (p-c)\,D + c\,D_{\text{crit}},
+$$
+
+with $p$ the chance to land, $c$ the crit chance (0.05, more with Improved Critical or
+advantage), $D_{\text{crit}}$ the damage with the dice doubled, and $D_{\text{miss}}$ any
+damage on a miss (Graze). A save spell contributes
+$p_{\text{fail}}\,D + (1-p_{\text{fail}})\,D_{\text{save}}$, with $D_{\text{save}}$ half
+damage or 0.
+
+**Healing, $R$:** the expected healing of the heal its rule would cast, at the slot its
+rule would pick, capped by what it has left:
+
+$$
+R_{c,s} \;=\; \min\!\Big(\mathbb{E}[\text{heal}_{c,s}],\; \frac{\text{healing left}_c}{M}\Big),
+$$
+
+where "healing left" is the expected total from its remaining slots and uses. A healer
+with nothing left counts by its damage only.
+
+**Control, $C$:** the damage it denies by its best control option, aimed at the target its
+rule would pick:
+
+$$
+C_{c,s} \;=\; \min\!\Big(1,\; \frac{n_c}{M}\Big)\; p_{\text{fail}}\; D_t\; L,
+\qquad L \;=\; \sum_{k=1}^{M} q^{\,k-1},
+$$
+
+with $D_t$ the target's damage per round (its $D$ term alone, so the definition doesn't
+loop), $L$ the expected number of rounds the effect lasts within $M$ when the target
+repeats the save at the end of each turn and fails it with probability $q$ ($L = 1$ for a
+one-turn effect such as *Command*; $L = M$ when there is no repeat save), and $n_c$ the
+casts it has left.
+
+**Ongoing control.** A creature already concentrating on an effect that holds enemies adds
+$\sum_t D_t\, L_t$ over the creatures it holds, $L_t$ counted as above from the current
+round. This term sits outside the action economy, because keeping concentration costs no
+action. Its upkeep risk within the horizon is in the forecast itself, through the gate.
+
+The weight is computed **once, at the start of the decision**, and held fixed through the
+forecast. It is then normalized within each side, so that the average weight on each side
+is 1:
+
+$$
+\tilde w_c \;=\; \frac{w_c}{\tfrac{1}{|S(c)|}\sum_{c' \in S(c)} w_{c'}}
+$$
+
+where $S(c)$ is $c$'s side. The floor applies **before** the normalization.
+
+Because each side is normalized separately, the weights compare creatures only **within**
+a side: a side's weights always sum to its head count, and a lone boss has weight 1 however
+dangerous it is. The exchange rate between the sides is $\lambda$ alone.
+
+**Why the weights carry healing and control.** Within the horizon the forecast already sees
+the heals and holds that happen, because every creature acts by its real rule (D6). What
+it can't see is the turns after round $M$: dropping a healer ends all its later healing,
+and dropping a controller ends its later holds. The weight is where that value lives.
+Example 5 below is a case where it changes the decision.
+
+### The score
+
+$$
+\boxed{\;
+S \;=\; \sum_{e \in \mathcal{E}} \tilde w_e\, \mathbb{E}[v_e]
+\;-\; \lambda \sum_{a \in \mathcal{A}} \tilde w_a\, \mathbb{E}[v_a]
+\;}
+$$
+
+The expectation runs over the forecast's branches $b$ (D5), each with probability $P(b)$.
+Inside a branch, each creature's HP is an independent distribution:
+
+$$
+\mathbb{E}[v_c] \;=\; \sum_b P(b)\; \mathbb{E}[v_c \mid b]
+$$
+
+The score is linear in the $v_c$, with fixed weights, so averaging the score over
+branches and summing the per-creature $\mathbb{E}[v_c]$ give the same number. What must
+happen **per branch** is the forecast itself: who acts, with what conditions, and the HP
+distributions that result. $v_c$ is not linear in HP (the 0-HP step in $d_c$, the clip at
+the maximum), so it has to be taken from each branch's HP distribution, never from an HP
+averaged across branches; and each branch's later turns depend on that branch's state.
+That is what keeps the correlations: in the "held" branch, the target deals no damage and
+every ally's attack on it that lands is a crit, at the same time. Averaging the inputs
+over the save first (a 50%-held captain, half-crits) loses that.
+
+### Difficulty
+
+$\alpha$ and $\lambda$ are set per difficulty. The values below are placeholders. W7 tunes
+**Hard** to the $(\alpha, \lambda)$ with the best win rate on paired seeds, and sets the
+lower difficulties deliberately off that optimum.
+
+| Difficulty | $\alpha$ | $\lambda$ | Character |
+|---|---:|---:|---|
+| Easy | 0.6 | 0.5 | Spreads damage around, careless of its own side |
+| Normal | 0.4 | 1.0 | Balanced |
+| Hard | tuned in W7 | tuned in W7 | Best measured play |
+
+### Why not a product of the two terms
+
+$\mathbb{E}[\text{down}] \times \mathbb{E}[\text{HP fraction}]$ goes flat whenever a kill
+is unlikely. Against a lone 200-HP boss with $P(\text{kill}) = 0.05$, 20 extra damage moves
+it by about 0.005. It also multiplies two correlated expectations. The additive form gives
+every point of damage and healing a steady gradient, and adds a bonus at the kill.
+
+### Worked examples (become W4 unit tests)
+
+The five examples in `NPC_RULES.md` §8 are hand-checkable, and their numbers become the
+forecast's first tests (recomputed 2026-12-23 for the out gate and the swing weights):
+
+| Example | Expected |
+|---|---|
+| 1. Fighter 5 vs Ogre + Goblin Minion: both attacks at the Ogre (A) or the Goblin first (B) | $S_A = 0.190$, $S_B = 0.510$. With the Ogre at 22/68: $S_A = 1.301$, $S_B = 0.934$. (Unchanged: nobody heals or controls.) |
+| 2. Wizard 5: *Hold Person* vs *Chromatic Orb* (both 2nd level) on a Guard Captain, $M = 1$, $\alpha = 0.4$, $\lambda = 1$ | $S_{\text{orb}} = -0.815$, $S_{\text{hold}} = -0.222$ (was $-0.438$ before the gate: the Captain still held at round 2 now counts) |
+| 3. Cleric 5: *Cure Wounds* on the downed Fighter vs *Guiding Bolt* at an Ogre at 14/68, $M = 1$, $\alpha = 0.4$ | $S_{\text{heal}} = 0.652 - 0.786\,\lambda$, $S_{\text{atk}} = 0.898 - 1.234\,\lambda$; they cross at $\lambda^\ast \approx 0.55$ (the Cleric's weight now counts its heal) |
+| 4. Fighter 5 vs Ogre + an enemy **Adept** that casts *Hold Person*, $M = 1$, $\alpha = 0.4$, $\lambda = 1$: both attacks at the Ogre (A) or at the Adept (B) | $S_A = -0.388$, $S_B = 0.754$. With damage-only weights: $-0.302$, $0.221$ |
+| 5. Fighter 5 vs an Ogre at 22/68 + an enemy **Acolyte** that heals, $M = 1$, $\alpha = 0.4$, $\lambda = 1$: both attacks at the Ogre (A) or the Acolyte first (B) | $S_A = 0.598$, $S_B = 1.350$. With damage-only weights: $1.181$, $0.889$ (the choice flips) |
+
+The tests take the stat blocks from `NPC_RULES.md` §8 and use average damage within a hit
+or a crit, as the examples do; the exact-distribution forecast (D4) will differ slightly,
+and the tests should allow for that.
+
+## Steps (draft order)
+
+- **W0.** Freeze Step 0. The user reviews `NPC_RULES.md` against play. **Done 2026-12-23.**
+- **W8 runs next, before W1 (D12).** It keeps its number so the references stay valid.
+- **W1. Scenario files (D9).** The spec writer, the recorded-turn exporter, and the
+  Playback "Fork here" button (one top-level snapshot). Before the forecast, because every
+  later step is checked with them.
+- **W2. Layer 1 (D4).** Exact one-attack and one-save distributions, with tests.
+- **W3. Layer 2.** One-turn reachability and kill probability, with tests.
+- **W4. Layers 3–4 with branching (D5, D6).** The forecast for M rounds.
+- **W5. Validation (D8).** Monte Carlo agreement and calibration; this sets K and the
+  cutoff in D5.
+- **W6. Level 7 (D10, D11).** The policy, an arena flag, and the GUI difficulty dial.
+- **W7. Measure.** Level 7 vs Level 4 win rates on paired seeds, then the spell
+  re-measure (D13).
+- **W8. The F1–F4 fixes** for Level 4 and the band draw (D12), as their own small steps,
+  each with a test: W8a Command word rule (F1), W8b "lowest slot that covers the targets"
+  (F2, F3), W8c band save-spell target by save odds (F4). Runs **before W1**. F5 (no
+  legendary actions in the arena) is not in it.
+- Close-out: `NPC_RULES.md` updated for Level 7.
+
+## Resolved 2026-12-23
+
+1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**
+   "Down" became the fractional out gate $d_c = 1 - P(\text{acts in round } M+1)$, which
+   covers held, Banished, Forcecaged and Dominated creatures. The weights became the HP
+   swing per round (damage + healing + control); $w_{\min} = 1$ HP/round is only a
+   divide-by-zero guard. The end-of-horizon "healing reserve" term was discussed and
+   left out; add it only if W5/W7 show healers still undervalued.
+2. **D5.** The branch limits come from W5.
+3. **D6.** (a): the real rules run on copies.
+4. **D9.** A "Fork here" button in W1, writing one top-level snapshot.
+5. **D10.** Best on Hard, softmax on Easy and Normal; ≤ 50 ms.
+6. **D12.** Fix F1–F4 now (W8, before W1).
