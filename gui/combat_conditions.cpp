@@ -1165,7 +1165,9 @@ void CombatEngine::applyCommandEffect(BattleMap& bm, int bard_idx, int target_id
 {
     auto agents = bm.placedAgents();
     if (target_idx < 0 || target_idx >= static_cast<int>(agents.size())) return;
-    if (word < 0 || word > 4) word = 3;  // default to Halt when the caller doesn't specify a word
+    // An automated cast leaves the word unset (-1): the NPC rule picks it per target (W8a).
+    if (word < 0) word = npcCommandWord(bm, bard_idx, target_idx);
+    if (word > 4) word = 3;
 
     // The movement / incapacitation effects are keyed to the bard with a 1-turn duration, so they
     // expire when the bard's next turn begins (tickAgentConditionsForCaster) — i.e. they constrain

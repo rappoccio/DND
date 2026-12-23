@@ -2301,6 +2301,61 @@ int CombatEngine::npcSelectRangedWeapon(const BattleMap& bm, int agent_idx) cons
     return npcSelectWeapon(bm, agent_idx);      // no ranged weapon: a melee-only creature still acts
 }
 
+// The automated Command word (WIN_PROB_PLAN W8a, NPC_RULES.md §3), first match wins:
+//   Drop   — the target's best attack (highest average damage) is a held weapon (Weapon::droppable);
+//   Grovel — the target, not already Prone, stands in the melee reach of one of the caster's allies;
+//   Flee   — the target stands in the caster's own melee reach;
+//   else Approach or Halt, 50/50 on the engine's seeded RNG.
+// Melee reach is the longest melee weapon (5 ft at least), footprint to footprint, with line of
+// sight; the ally must be on the map, conscious and not Incapacitated.
+int CombatEngine::npcCommandWord(const BattleMap& bm, int caster_idx, int target_idx) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (target_idx < 0 || target_idx >= n || caster_idx < 0 || caster_idx >= n) return 3;
+
+    // Drop: the best attack is a held weapon.
+    const std::vector<Weapon> weapons = bm.getAgentWeapons(target_idx);
+    const Weapon* best = nullptr;
+    double bestDmg = -1.0;
+    for (const Weapon& w : weapons) {
+        if (w.name.empty() || w.is_shield) continue;
+        const double d = npcWeaponAvgDamage(w);
+        if (d > bestDmg) { bestDmg = d; best = &w; }
+    }
+    if (best && best->droppable()) return 0;
+
+    const PlacedAgent& tgt = agents[static_cast<std::size_t>(target_idx)];
+    const int tsz = tgt.agent->getSize();
+    auto reaches = [&](int j) {
+        const PlacedAgent& a = agents[static_cast<std::size_t>(j)];
+        int ft = 5;
+        for (const Weapon& w : bm.getAgentWeapons(j))
+            if (!w.is_shield && !w.name.empty() && w.type == WeaponType::Melee) ft = std::max(ft, w.reach_ft);
+        const int asz = a.agent->getSize();
+        return footprintDistance(a.origin, asz, tgt.origin, tsz) * 5 <= ft &&
+               bm.hasLineOfSight(a.origin, asz, tgt.origin, tsz);
+    };
+
+    // Grovel: an ally of the caster's has the target in melee reach.
+    if (!tgt.agent->getConditions().prone) {
+        for (int j = 0; j < n; ++j) {
+            if (j == caster_idx || j == target_idx || !rules::alliedFactions(bm, caster_idx, j)) continue;
+            const PlacedAgent& a = agents[static_cast<std::size_t>(j)];
+            if (a.removed_from_play || a.on_deck) continue;
+            if (a.agent->getStats().hp_cur <= 0 || a.agent->getConditions().incapacitated) continue;
+            if (reaches(j)) return 2;
+        }
+    }
+
+    // Flee: the target is in the caster's own reach.
+    if (reaches(caster_idx)) return 1;
+
+    // Approach or Halt, a coin flip (on the encounter record, like every die).
+    RecRollScope rec_roll(*ctx_.rec_, "other", caster_idx, target_idx, "Command word");
+    return roll(2) == 1 ? 4 : 3;
+}
+
 bool CombatEngine::npcAttackable(const BattleMap& bm, int agent_idx, int target_idx) const noexcept
 {
     const auto agents = bm.placedAgents();

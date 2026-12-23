@@ -559,12 +559,12 @@ def test_glamour_bard_commands_under_mantle_of_majesty():
     lines = _logged_turn(b, me)                      # turn 2: the Mantle opens with a free Command
     assert _res(b, me, "Mantle of Majesty") == maj0 - 1
     assert b.stats(me).mantle_majesty_turns > 0
-    assert any("Command" in ln and "Halt" in ln for ln in lines), [ln for ln in lines if "Command" in ln]
+    # The word follows the W8a rule: the unarmed Ogre stands in the Squire's reach, so Grovel.
+    assert any("Command (Grovel)" in ln for ln in lines), [ln for ln in lines if "Command" in ln]
     slots = list(b.stats(me).spell_slots_remaining)
-    b.eng.tick_agent_conditions_for_caster(b.bm, me)   # the round passes: the Halt wears off
-    assert not b.eng.get_agent_conditions(b.bm, foe).incapacitated
+    b.eng.tick_agent_conditions_for_caster(b.bm, me)   # the round passes
     lines = _logged_turn(b, me)                      # turn 3: Command again, no use, no slot
-    assert any("Command" in ln and "Halt" in ln for ln in lines)
+    assert any(ln.startswith("Command (") for ln in lines), [ln for ln in lines if "Command" in ln]
     assert _res(b, me, "Mantle of Majesty") == maj0 - 1
     assert list(b.stats(me).spell_slots_remaining) == slots
     assert b.eng.get_agent_conditions(b.bm, me).concentrating, "the Mantle's concentration holds"

@@ -478,6 +478,11 @@ public:
     // P(hit) and P(drop | hit) for one weapon attack, exactly as the executors would swing it.
     [[nodiscard]] NpcAttackAnalysis npcAnalyzeAttack(const BattleMap& bm, int attacker_idx,
                                                      int target_idx, int weapon_idx) const noexcept;
+    // The automated Command word for one target (WIN_PROB_PLAN W8a): Drop if its best attack is a
+    // held weapon, else Grovel if an ally of the caster's has it in melee reach, else Flee if the
+    // caster has it in reach, else Approach or Halt 50/50 (rolls the seeded RNG). 0..4 as
+    // applyCommandEffect. Used whenever a cast leaves SpellAction::command_word at -1.
+    [[nodiscard]] int  npcCommandWord(const BattleMap& bm, int caster_idx, int target_idx) noexcept;
     // P(target SAVES) vs the caster's spell save DC for a Save-type spell: deterministic saveModFor
     // pieces (ability mod + proficiency + Paladin aura) + Bless d4 by convolution, adv/dis from
     // hasAdvantage/hasDisadvantage + saveAdvantageFor + curseSaveDisadvantage, and the
@@ -1020,7 +1025,8 @@ public:
     int applyCombatInspirationAC(BattleMap& bm, int reactor_idx) noexcept;
 
     // Apply the chosen Command word to a target that failed its save vs the Command spell.
-    // word: 0=Drop, 1=Flee, 2=Grovel, 3=Halt, 4=Approach (anything else defaults to Halt). Reuses
+    // word: 0=Drop, 1=Flee, 2=Grovel, 3=Halt, 4=Approach; -1 (an automated cast, no word chosen)
+    // picks one with npcCommandWord, anything else defaults to Halt. Reuses
     // existing mechanics: Drop = drop-weapons + Disarmed (until the bard's next turn); Flee/Approach
     // = a 1-turn movement restriction relative to the bard; Grovel = Prone; Halt = Incapacitated for
     // one turn. The movement/incapacitation conditions are keyed to bard_idx with a 1-turn duration so

@@ -324,6 +324,7 @@ test_scripts = [
     "test_npc_buffs.py",              # NPC_LEARNING_PLAN.md Step 5b: buff phase + engine-charged bonus actions
     "test_npc_riders.py",             # NPC_LEARNING_PLAN.md Step 5c: automated class riders
     "test_npc_metamagic.py",          # NPC_LEARNING_PLAN.md Step 5c.6: Metamagic (C6) + allies out of areas (C16)
+    "test_command_word.py",           # WIN_PROB_PLAN W8a: the automated Command word (F1)
     # Step 6: behaviour cloning of Level 4 (gui/ml/).
     "test_ml_bc.py",
     # Step 7: PPO machinery (gui/ml/ppo.py); tiny runs only.

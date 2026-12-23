@@ -1259,7 +1259,8 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
     // Glamour, Mantle of Majesty ("later turns … else Command"): from level 6, after the turn-1 Mantle of
     // Inspiration. Opened when not concentrating (it is Concentration), then a free Command each turn as
     // the Bonus Action, while the turn left it unspent (Healing Word comes first). Script silent on the
-    // target and word: the enemy with the most HP within 60 ft in sight that can still act, Halt.
+    // target and word: the enemy with the most HP within 60 ft in sight that can still act; the word
+    // by the W8a rule (npcCommandWord).
     if (s.hasClass(CharacterClass::Bard) && s.bard_subclass == GlamourPath && s.classLevel(CharacterClass::Bard) >= 6) {
         const Agent::Conditions mc = bm.getAgentConditions(idx);
         const bool open = s.mantle_majesty_turns > 0;
@@ -1282,13 +1283,15 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
                 a.spell_idx      = command;
                 a.slot_level     = 1;
                 a.free_cast      = true;
-                a.command_word   = 3;   // Halt
+                a.command_word   = npcCommandWord(bm, idx, t);   // W8a word rule
                 a.target_indices = {t};
                 const Cell o     = agents[static_cast<std::size_t>(t)].origin;
                 a.aoe_col        = o.col;
                 a.aoe_row        = o.row;
-                recordNpcAnnounce(idx, t, std::format("{} commands {}: Halt! (Mantle of Majesty)", agentName(bm, idx),
-                                                      agentName(bm, t)));
+                static constexpr const char* kWords[] = {"Drop", "Flee", "Grovel", "Halt", "Approach"};
+                recordNpcAnnounce(idx, t, std::format("{} commands {}: {}! (Mantle of Majesty)", agentName(bm, idx),
+                                                      agentName(bm, t),
+                                                      kWords[static_cast<std::size_t>(a.command_word)]));
                 (void)resolveCast(bm, a);
                 (void)spendBonusAction(bm, idx);
                 return;

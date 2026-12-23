@@ -433,6 +433,12 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "for attacker[weapon] vs target, computed as pure probability over the engine's own to-hit\n"
              "and damage math. No dice are rolled and nothing mutates. The automated executors log this\n"
              "as an 'Analysis:' combat-log line right before each swing.")
+        .def("npc_command_word",
+             &CombatEngine::npcCommandWord,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"),
+             "The automated Command word (W8a) for one target: 0 Drop if its best attack is a held\n"
+             "weapon, else 2 Grovel if a caster's ally has it in melee reach, else 1 Flee if the caster\n"
+             "has it in reach, else 4 Approach or 3 Halt 50/50 (rolls the engine RNG).")
         .def("npc_save_chance",
              &CombatEngine::npcSaveChance,
              py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell"),

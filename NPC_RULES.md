@@ -116,9 +116,17 @@ attack, *Shield*, and so on).
 "upcast" options spend the **highest** slot the creature has left. Nothing in between is
 ever chosen.
 
-**Command:** automated casts always say **"Halt"**: the target takes no move, Action or
-Bonus Action on its next turn. Grovel, Flee, Approach and Drop are used only when the DM
-picks the word.
+**Command:** an automated cast (Level 4, a script, the band, Mantle of Majesty) picks the
+word for each target, first match wins:
+1. **Drop**, if the target's best attack is a held weapon. Natural attacks (a bite, a
+   claw) can't be dropped. The weapon stays on the ground: automated creatures never pick
+   items up.
+2. **Grovel** (Prone), if the target is in melee reach of one of the caster's allies, so
+   their melee attacks get advantage. Skipped if it is already Prone.
+3. **Flee**, if the target is in the caster's own melee reach.
+4. Otherwise **Approach** or **Halt**, a coin flip.
+
+When the DM casts it, the DM picks the word.
 
 ## 6. The control list
 
@@ -576,8 +584,6 @@ lets the forecast see more of it directly.
 
 These are in `plans/WIN_PROB_PLAN.md` as items to fix:
 
-- **Command always says "Halt".** "Drop" against an armed melee enemy is often far
-  stronger: the weapon falls to the ground, and automated creatures never pick items up (only the DM can, from the GUI).
 - **Slot level is all or nothing.** The lowest slot, or the highest slot left. A band spell
   is never upcast.
 - **Band save spells go at the boss.** A save-or-suck spell aimed at the enemy with the
