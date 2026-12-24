@@ -3746,7 +3746,50 @@ int CombatEngine::npcMacroCastSlot(const BattleMap& bm, int agent_idx, int spell
     if (lowest > 0 && f && f->spell_idx == spell_idx && f->slot_level > lowest && f->slot_level <= 9 &&
         bm.getAgentStats(agent_idx).spell_slots_remaining[static_cast<std::size_t>(f->slot_level - 1)] > 0)
         return f->slot_level;
-    return lowest;
+    return npcCoverCastSlot(bm, agent_idx, spell_idx);
+}
+
+int CombatEngine::npcCoverTargetCount(const BattleMap& bm, int agent_idx, const Spell& sp) const noexcept
+{
+    const auto agents = bm.placedAgents();
+    const int  n = static_cast<int>(agents.size());
+    if (agent_idx < 0 || agent_idx >= n) return 0;
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    const int ms = me.agent ? me.agent->getSize() : 1;
+    const int rangeFt = effectiveSpellRange(bm, agent_idx, sp);
+    int count = 0;
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, agent_idx, j)) continue;
+        if (sp.affects_creature_mask && !(bm.getAgentStats(j).creatureTypeMask() & sp.affects_creature_mask))
+            continue;
+        const PlacedAgent& tp = agents[static_cast<std::size_t>(j)];
+        const int js = tp.agent ? tp.agent->getSize() : 1;
+        if (std::max(std::abs(tp.origin.col - me.origin.col), std::abs(tp.origin.row - me.origin.row)) * 5 > rangeFt)
+            continue;
+        if (!bm.hasLineOfSight(me.origin, ms, tp.origin, js)) continue;
+        ++count;
+    }
+    return count;
+}
+
+int CombatEngine::npcCoverCastSlot(const BattleMap& bm, int agent_idx, int spell_idx) const noexcept
+{
+    const int lowest = npcCastSlotLevel(bm, agent_idx, spell_idx);
+    if (lowest <= 0) return lowest;
+    const auto spells = bm.getAgentSpells(agent_idx);
+    const Spell& sp = spells[static_cast<std::size_t>(spell_idx)];
+    if (sp.type != Spell::Harm || sp.geometry != Spell::Multiple || sp.targets_per_upcast_level <= 0 ||
+        repeatTargetSpell(sp))
+        return lowest;                                    // dice-scaling or fixed: the lowest slot (W8b)
+    const Agent::Stats st = bm.getAgentStats(agent_idx);
+    const int want = npcCoverTargetCount(bm, agent_idx, sp);
+    int highest = lowest;
+    for (int lvl = lowest; lvl <= 9; ++lvl) {
+        if (st.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] <= 0) continue;
+        if (getNumTargetsForSpell(sp, lvl, st.char_level, false) >= want) return lvl;
+        highest = lvl;
+    }
+    return highest;                                       // nothing covers them all: the highest open slot
 }
 
 NpcCastPlan CombatEngine::npcPlanBlastCast(const BattleMap& bm, int agent_idx) const noexcept
@@ -4031,6 +4074,30 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
                 plan.aim            = agents[static_cast<std::size_t>(best)].origin;
                 plan.score          = 1;
                 plan.target_indices = {best};
+                // W8b: a target-scaling spell (Hold Person, Command) takes every other valid enemy in range
+                // its slot covers (npcCoverCastSlot, which runCasterTurn spends), nearest first.
+                if (sp.geometry == Spell::Multiple && !repeatTargetSpell(sp)) {
+                    const int cap = getNumTargetsForSpell(sp, std::max(npcCoverCastSlot(bm, agent_idx, si), sp.level),
+                                                          bm.getAgentStats(agent_idx).char_level, false);
+                    std::vector<std::pair<int, int>> extra;   // (footprint distance, index)
+                    for (int j = 0; j < n; ++j) {
+                        if (j == best || !npcAttackable(bm, agent_idx, j)) continue;
+                        if (sp.affects_creature_mask &&
+                            !(bm.getAgentStats(j).creatureTypeMask() & sp.affects_creature_mask)) continue;
+                        const PlacedAgent& tp = agents[static_cast<std::size_t>(j)];
+                        const int tSize = tp.agent ? tp.agent->getSize() : 1;
+                        if (std::max(std::abs(tp.origin.col - casterOrigin.col),
+                                     std::abs(tp.origin.row - casterOrigin.row)) * 5 > rangeFt) continue;
+                        if (!bm.hasLineOfSight(casterOrigin, casterSize, tp.origin, tSize)) continue;
+                        extra.emplace_back(footprintDistance(casterOrigin, casterSize, tp.origin, tSize), j);
+                    }
+                    std::stable_sort(extra.begin(), extra.end());
+                    for (const auto& [d, j] : extra) {
+                        if (static_cast<int>(plan.target_indices.size()) >= cap) break;
+                        plan.target_indices.push_back(j);
+                    }
+                    plan.score = static_cast<double>(plan.target_indices.size());
+                }
                 return plan;                // first priority entry with a valid cast wins
             }
         }
@@ -5240,7 +5307,7 @@ NpcCastPlan CombatEngine::npcForcedCastPlan(const BattleMap& bm, int agent_idx, 
         const int slot = (a.slot_level > 0 &&
                           bm.getAgentStats(agent_idx).spell_slots_remaining[static_cast<std::size_t>(
                               std::min(a.slot_level, 9) - 1)] > 0)
-                       ? a.slot_level : npcCastSlotLevel(bm, agent_idx, a.spell_idx);
+                       ? a.slot_level : npcCoverCastSlot(bm, agent_idx, a.spell_idx);
         const int cap = std::max(1, getNumTargetsForSpell(sp, std::max(slot, sp.level),
                                                          bm.getAgentStats(agent_idx).char_level, false));
         if (repeatTargetSpell(sp)) {

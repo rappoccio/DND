@@ -483,6 +483,14 @@ public:
     // caster has it in reach, else Approach or Halt 50/50 (rolls the seeded RNG). 0..4 as
     // applyCommandEffect. Used whenever a cast leaves SpellAction::command_word at -1.
     [[nodiscard]] int  npcCommandWord(const BattleMap& bm, int caster_idx, int target_idx) noexcept;
+    // The slot an automated cast of spell_idx spends when nothing forces one (WIN_PROB_PLAN W8b, F2/F3).
+    // A target-scaling Harm spell (Multiple, targets_per_upcast_level > 0, not darts/rays: Command, Hold
+    // Person, Banishment) takes the lowest open slot whose target count covers every valid target in
+    // range (npcCoverTargetCount), capped at the highest open slot. Anything else: npcCastSlotLevel's lowest.
+    [[nodiscard]] int  npcCoverCastSlot(const BattleMap& bm, int agent_idx, int spell_idx) const noexcept;
+    // The enemies a Harm spell could target from here: attackable, of a creature type it affects, in
+    // range and in line of sight. What npcCoverCastSlot covers.
+    [[nodiscard]] int  npcCoverTargetCount(const BattleMap& bm, int agent_idx, const Spell& sp) const noexcept;
     // P(target SAVES) vs the caster's spell save DC for a Save-type spell: deterministic saveModFor
     // pieces (ability mod + proficiency + Paladin aura) + Bless d4 by convolution, adv/dis from
     // hasAdvantage/hasDisadvantage + saveAdvantageFor + curseSaveDisadvantage, and the
@@ -3380,7 +3388,7 @@ private:
     // its beams / rays (Eldritch Blast, Scorching Ray). Ranks spells only.
     [[nodiscard]] double npcBlastAvgDamage(const BattleMap& bm, int agent_idx, const Spell& sp, int slot) const noexcept;
     // The slot an automated cast of spell_idx spends: the forced macro's slot_level (C19) when it names one that
-    // is still there, else npcCastSlotLevel's lowest slot.
+    // is still there, else npcCoverCastSlot (W8b).
     [[nodiscard]] int npcMacroCastSlot(const BattleMap& bm, int agent_idx, int spell_idx) const noexcept;
     // Concentration guard (Control + Support, Steps 8/10): true if agent[agent_idx] already concentrates on
     // a spell, so its planner should not spend an action re-casting a concentration effect it already holds

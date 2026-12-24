@@ -112,9 +112,17 @@ Turn by turn, in this order:
 **Reactions:** the creature takes the first reaction the engine offers (an opportunity
 attack, *Shield*, and so on).
 
-**Slot level:** a spell is cast with the **lowest slot** it can use. Only the planner's
-"upcast" options spend the **highest** slot the creature has left. Nothing in between is
-ever chosen.
+**Slot level:** an automated cast (Level 4, a script, the band) picks its slot this way:
+- **A spell that gains targets when upcast** (*Command*, *Hold Person*, *Banishment*): the
+  **lowest slot that covers every valid enemy in range**. A Wizard 9 facing three Humanoids
+  casts *Hold Person* from a 4th-level slot and holds all three; facing one, it uses a 2nd.
+  If no slot left covers them all, it uses the highest slot left. Level 4 holds the target
+  it picked plus the nearest other valid enemies, up to the slot's count.
+- **Anything else**, including a spell that gains dice when upcast: the **lowest slot** it
+  can use.
+
+The learned policy also gets an "upcast" option for each such spell at the **highest** slot
+left, and a script step with `"upcast": "max"` takes it.
 
 **Command:** an automated cast (Level 4, a script, the band, Mantle of Majesty) picks the
 word for each target, first match wins:
@@ -157,8 +165,8 @@ In the headless arena the PCs are automated too:
    - **Buff:** the ally with the most attacks, then the most HP, other than itself.
    - **Anything else** (including *Command* and *Hold Person*): the enemy with the **most
      HP left**, usually the boss.
-   - **Slot level:** always the spell's own level when that option exists. A band spell
-     is never upcast.
+   - **Slot level:** the rule above. A band *Hold Person* is upcast to cover every
+     valid enemy in range.
 
 **Not modelled in the arena:** legendary actions, Keeper of Souls, Tides of Chaos on
 initiative, and the extra first-round turn from Thief's Reflexes. In the live game the DM
@@ -584,8 +592,6 @@ lets the forecast see more of it directly.
 
 These are in `plans/WIN_PROB_PLAN.md` as items to fix:
 
-- **Slot level is all or nothing.** The lowest slot, or the highest slot left. A band spell
-  is never upcast.
 - **Band save spells go at the boss.** A save-or-suck spell aimed at the enemy with the
   most HP often meets the best saving throw and Legendary Resistance.
 - **Control targets the nearest enemy**, not the most dangerous one, and not the one most

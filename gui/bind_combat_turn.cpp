@@ -439,6 +439,16 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "The automated Command word (W8a) for one target: 0 Drop if its best attack is a held\n"
              "weapon, else 2 Grovel if a caster's ally has it in melee reach, else 1 Flee if the caster\n"
              "has it in reach, else 4 Approach or 3 Halt 50/50 (rolls the engine RNG).")
+        .def("npc_cover_cast_slot",
+             &CombatEngine::npcCoverCastSlot,
+             py::arg("battle_map"), py::arg("agent_idx"), py::arg("spell_idx"),
+             "The slot an automated cast spends when nothing forces one (W8b): a target-scaling Harm spell\n"
+             "takes the lowest open slot covering every valid target in range (capped at the highest open\n"
+             "slot); anything else the lowest slot. 0 = no slot (an NPC's N/day use, a cantrip).")
+        .def("npc_cover_target_count",
+             &CombatEngine::npcCoverTargetCount,
+             py::arg("battle_map"), py::arg("agent_idx"), py::arg("spell"),
+             "The enemies a Harm spell could target from here (attackable, type, range, line of sight).")
         .def("npc_save_chance",
              &CombatEngine::npcSaveChance,
              py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell"),
