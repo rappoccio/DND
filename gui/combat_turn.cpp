@@ -4050,8 +4050,10 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
                 return plan;                // first priority entry with a valid cast wins
             }
         } else {
-            // Single-target control: nearest attackable enemy within range + LoS (ties → lowest HP).
+            // Single-target control (W8c): the attackable enemy within range + LoS whose control denies the
+            // most, P(fail) × its damage per round (npcControlTargetValue); ties → lowest HP, then nearest.
             int best = -1, bestDist = std::numeric_limits<int>::max(), bestHp = std::numeric_limits<int>::max();
+            double bestVal = -1.0;
             for (int j = 0; j < n; ++j) {
                 if (!npcAttackable(bm, agent_idx, j)) continue;
                 // A spell limited to some creature types (Disruption: Fiends and Undead) only plans
@@ -4067,7 +4069,11 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
                 if (!bm.hasLineOfSight(casterOrigin, casterSize, tOrigin, tSize)) continue;
                 const int d  = footprintDistance(casterOrigin, casterSize, tOrigin, tSize);
                 const int hp = bm.getAgentStats(j).hp_cur;
-                if (d < bestDist || (d == bestDist && hp < bestHp)) { best = j; bestDist = d; bestHp = hp; }
+                const double v = npcControlTargetValue(bm, agent_idx, j, sp);
+                if (v > bestVal + 1e-9 || (v > bestVal - 1e-9 &&
+                        (hp < bestHp || (hp == bestHp && d < bestDist)))) {
+                    best = j; bestVal = v; bestDist = d; bestHp = hp;
+                }
             }
             if (best >= 0) {
                 plan.spell_idx      = si;
@@ -4075,11 +4081,13 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
                 plan.score          = 1;
                 plan.target_indices = {best};
                 // W8b: a target-scaling spell (Hold Person, Command) takes every other valid enemy in range
-                // its slot covers (npcCoverCastSlot, which runCasterTurn spends), nearest first.
+                // its slot covers (npcCoverCastSlot, which runCasterTurn spends), by the same value (W8c),
+                // then lowest HP, then nearest.
                 if (sp.geometry == Spell::Multiple && !repeatTargetSpell(sp)) {
                     const int cap = getNumTargetsForSpell(sp, std::max(npcCoverCastSlot(bm, agent_idx, si), sp.level),
                                                           bm.getAgentStats(agent_idx).char_level, false);
-                    std::vector<std::pair<int, int>> extra;   // (footprint distance, index)
+                    struct Extra { double v; int hp, d, j; };
+                    std::vector<Extra> extra;
                     for (int j = 0; j < n; ++j) {
                         if (j == best || !npcAttackable(bm, agent_idx, j)) continue;
                         if (sp.affects_creature_mask &&
@@ -4089,12 +4097,17 @@ NpcCastPlan CombatEngine::npcPlanControlCast(const BattleMap& bm, int agent_idx)
                         if (std::max(std::abs(tp.origin.col - casterOrigin.col),
                                      std::abs(tp.origin.row - casterOrigin.row)) * 5 > rangeFt) continue;
                         if (!bm.hasLineOfSight(casterOrigin, casterSize, tp.origin, tSize)) continue;
-                        extra.emplace_back(footprintDistance(casterOrigin, casterSize, tp.origin, tSize), j);
+                        extra.push_back({npcControlTargetValue(bm, agent_idx, j, sp), bm.getAgentStats(j).hp_cur,
+                                         footprintDistance(casterOrigin, casterSize, tp.origin, tSize), j});
                     }
-                    std::stable_sort(extra.begin(), extra.end());
-                    for (const auto& [d, j] : extra) {
+                    std::stable_sort(extra.begin(), extra.end(), [](const Extra& a, const Extra& b) {
+                        if (std::abs(a.v - b.v) > 1e-9) return a.v > b.v;
+                        if (a.hp != b.hp) return a.hp < b.hp;
+                        return a.d < b.d;
+                    });
+                    for (const Extra& e : extra) {
                         if (static_cast<int>(plan.target_indices.size()) >= cap) break;
-                        plan.target_indices.push_back(j);
+                        plan.target_indices.push_back(e.j);
                     }
                     plan.score = static_cast<double>(plan.target_indices.size());
                 }
@@ -4756,6 +4769,109 @@ double CombatEngine::npcSpellHitChance(const BattleMap& bm, int caster_idx, int 
                 wsum += 1.0;
             }
     return p / wsum;
+}
+
+// W8c (WIN_PROB_PLAN D_t, a first cut): the damage a creature is expected to deal with its Action this
+// round, averaged over the enemies in play. The better of its weapon turn (the multiattack recipe, else
+// num_attacks swings of its best weapon; each swing p_hit × average damage + p_crit × the dice again)
+// and its best castable damage spell (npcBlastAvgDamage at the base slot, times the chance it lands:
+// P(fail) + P(save) × the on-save share for a save spell, P(hit) for an attack spell). A creature that
+// can't act (Incapacitated, Paralyzed, Stunned, Unconscious) scores 0.
+double CombatEngine::npcDamagePerRound(const BattleMap& bm, int agent_idx) const noexcept
+{
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (agent_idx < 0 || agent_idx >= n) return 0.0;
+    const PlacedAgent& me = agents[static_cast<std::size_t>(agent_idx)];
+    if (!me.agent) return 0.0;
+    const Agent::Conditions& mc = me.agent->getConditions();
+    if (mc.dead || mc.unconscious || mc.incapacitated || mc.paralyzed || mc.stunned) return 0.0;
+    const Agent::Stats st = me.agent->getStats();
+
+    std::vector<int> foes;
+    for (int j = 0; j < n; ++j) {
+        if (j == agent_idx || areAllies(bm, agent_idx, j)) continue;
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        if (!p.agent || p.removed_from_play || p.on_deck || p.summon_spell == "Invoke Duplicity") continue;
+        if (p.agent->getStats().hp_cur <= 0 || p.agent->getConditions().dead) continue;
+        foes.push_back(j);
+    }
+    if (foes.empty()) return 0.0;
+    const double nf = static_cast<double>(foes.size());
+
+    // One swing of weapon wi, averaged over the foes.
+    const auto weapons = bm.getAgentWeapons(agent_idx);
+    const double p_crit = std::clamp((21 - st.crit_threshold) / 20.0, 0.0, 1.0);
+    auto swing = [&](int wi) -> double {
+        if (wi < 0 || wi >= static_cast<int>(weapons.size())) return 0.0;
+        Weapon w = weapons[static_cast<std::size_t>(wi)];
+        if (w.name.empty() || w.is_shield) return 0.0;
+        rules::resolveUnarmedStrike(w, st);
+        double dice = 0.0;
+        for (const auto& r : w.physicalDamageRolls) dice += r.num_dice * (r.die_size + 1) / 2.0;
+        for (const auto& r : w.magicDamageRolls)    dice += r.num_dice * (r.die_size + 1) / 2.0;
+        if (w.physicalDamageRolls.empty() && w.magicDamageRolls.empty())
+            dice = w.damage_dice_count * (w.damage_dice + 1) / 2.0;
+        const double hit_dmg = std::max(0.0, npcWeaponAvgDamage(w) + damageAbilityMod(w, st));
+        double e = 0.0;
+        for (int f : foes) {
+            const double p = npcAnalyzeAttack(bm, agent_idx, f, wi).p_hit;
+            e += p * hit_dmg + std::min(p, p_crit) * dice;
+        }
+        return e / nf;
+    };
+
+    double weapon_turn = 0.0;
+    if (!st.multiattack.empty()) {
+        for (const auto& [slot, cnt] : st.multiattack) weapon_turn += std::max(0, cnt) * swing(slot);
+    }
+    if (weapon_turn <= 0.0) {
+        double best = 0.0;
+        for (int wi = 0; wi < static_cast<int>(weapons.size()); ++wi) best = std::max(best, swing(wi));
+        weapon_turn = std::max(1, st.num_attacks) * best;
+    }
+
+    double spell_turn = 0.0;
+    const auto& spells = me.spells;
+    for (int si : npcCastableSpells(bm, agent_idx)) {
+        const Spell& sp = spells[static_cast<std::size_t>(si)];
+        if (!npcIsBlastSpell(sp) || sp.casting_time != Spell::Action) continue;
+        const double avg = npcBlastAvgDamage(bm, agent_idx, sp, 0);
+        double land = 0.0;
+        for (int f : foes) {
+            if (sp.attack_type == Spell::Save) {
+                const bool cantrip_zero = sp.level == 0 && sp.cantrip_dice_per_tier > 0 && sp.resource_name.empty();
+                const double on_save = sp.full_damage_on_save ? 1.0
+                                     : (sp.no_damage_on_save || cantrip_zero) ? 0.0 : 0.5;
+                const double ps = npcSaveChance(bm, agent_idx, f, sp);
+                land += (1.0 - ps) + ps * on_save;
+            } else if (sp.attack_type == Spell::AttackRoll) {
+                land += npcSpellHitChance(bm, agent_idx, f, sp);
+            } else {
+                land += 1.0;
+            }
+        }
+        spell_turn = std::max(spell_turn, avg * land / nf);
+    }
+    return std::max(weapon_turn, spell_turn);
+}
+
+// W8c: the damage a single-target control cast denies by landing on target_idx this round:
+// P(target fails) × npcDamagePerRound(target). P(fail) is 1 − npcSaveChance for a save spell, the hit
+// chance for an attack spell, 1 otherwise; a target with Legendary Resistance left saves for certain.
+double CombatEngine::npcControlTargetValue(const BattleMap& bm, int caster_idx, int target_idx,
+                                           const Spell& sp) const noexcept
+{
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (caster_idx < 0 || caster_idx >= n || target_idx < 0 || target_idx >= n) return 0.0;
+    double p_fail = 1.0;
+    if (sp.attack_type == Spell::Save) {
+        if (bm.getAgentStats(target_idx).legendary_resistance_current >= 1) return 0.0;
+        p_fail = 1.0 - npcSaveChance(bm, caster_idx, target_idx, sp);
+    } else if (sp.attack_type == Spell::AttackRoll) {
+        p_fail = npcSpellHitChance(bm, caster_idx, target_idx, sp);
+    }
+    return p_fail * npcDamagePerRound(bm, target_idx);
 }
 
 void CombatEngine::npcLogAttackAnalysis(const BattleMap& bm, int attacker_idx, int target_idx,

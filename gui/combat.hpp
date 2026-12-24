@@ -501,6 +501,14 @@ public:
     // calculateAC, Innate Sorcery / blinded / threatened / target blinded+stunned adv-dis).
     [[nodiscard]] double npcSpellHitChance(const BattleMap& bm, int caster_idx, int target_idx,
                                            const Spell& sp) const noexcept;
+    // W8c: a creature's expected Action damage this round, averaged over the enemies in play: the better
+    // of its weapon turn (multiattack recipe, else num_attacks × best weapon; hit + crit dice) and its best
+    // castable damage spell times the chance it lands. 0 for a creature that can't act.
+    [[nodiscard]] double npcDamagePerRound(const BattleMap& bm, int agent_idx) const noexcept;
+    // W8c: P(target fails) × npcDamagePerRound(target) for a single-target control spell; a target with
+    // Legendary Resistance left counts as a certain save (0). Level 4's and the band's control target.
+    [[nodiscard]] double npcControlTargetValue(const BattleMap& bm, int caster_idx, int target_idx,
+                                               const Spell& sp) const noexcept;
     // Log one "Analysis: …" line to the combat log for an imminent weapon attack / cast. Called by
     // the NPC-automation executors right before the announce so the report lands with the action.
     void npcLogAttackAnalysis(const BattleMap& bm, int attacker_idx, int target_idx, int weapon_idx);

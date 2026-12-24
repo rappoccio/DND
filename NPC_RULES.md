@@ -58,12 +58,19 @@ example Strahd while phased) are excluded.
 | A plain attack (Simple, melee) | The **nearest** attackable enemy; a tie goes to the one with the **lowest HP**. |
 | The nearest enemy can't be reached (walled off, boxed in) | The nearest enemy it *can* reach this turn, so it doesn't waste the turn dashing at a target it can't get to. |
 | A ranged creature (kiting) | The attackable enemy with the **lowest HP**, ties to the nearest. Focus fire. |
-| A single-target control spell | The **nearest** enemy in range and line of sight, ties to the lowest HP. It doesn't weigh how likely that enemy is to pass the save. |
+| A single-target control spell | The enemy in range and line of sight where it **denies the most**: the chance it fails (1 − its save chance; the hit chance for an attack spell) × its **damage per round**, ties to the lowest HP, then the nearest. An enemy with Legendary Resistance left counts as a certain save. |
 | *Hold Person* and other spells limited to some creature types | Only enemies of those types. |
 | *Wall of Force* as a dome | The enemy with the **most HP left**, then the larger maximum HP, then the nearer. |
 | An area spell | The aim point that catches the most enemies after subtracting allies caught (unless the spell spares allies). A tie goes to the higher-damage spell. |
 | A heal | Allies at 0 HP first, then the ally missing the most HP. |
 | A buff | Allies who don't have it yet, preferring allies already in melee. |
+
+**Damage per round** (for control targets): what the enemy is expected to deal with its
+Action this round, averaged over the creatures it fights. It is the better of its weapon
+turn (its multiattack, or its attacks with its best weapon; each swing is the hit chance ×
+the average damage plus the crit chance × the dice again) and its best damage spell times
+the chance it lands. An enemy that can't act (Incapacitated, Paralyzed, Stunned,
+Unconscious) scores 0, so control isn't spent on it.
 
 ## 4. How does it move?
 
@@ -117,7 +124,8 @@ attack, *Shield*, and so on).
   **lowest slot that covers every valid enemy in range**. A Wizard 9 facing three Humanoids
   casts *Hold Person* from a 4th-level slot and holds all three; facing one, it uses a 2nd.
   If no slot left covers them all, it uses the highest slot left. Level 4 holds the target
-  it picked plus the nearest other valid enemies, up to the slot's count.
+  it picked plus the other valid enemies by the same value (then lowest HP, then nearest),
+  up to the slot's count.
 - **Anything else**, including a spell that gains dice when upcast: the **lowest slot** it
   can use.
 
@@ -163,8 +171,10 @@ In the headless arena the PCs are automated too:
    - **Area spell:** the aim that catches the most enemies.
    - **Heal:** the ally with the lowest share of HP left, but only one below half HP.
    - **Buff:** the ally with the most attacks, then the most HP, other than itself.
-   - **Anything else** (including *Command* and *Hold Person*): the enemy with the **most
-     HP left**, usually the boss.
+   - **A single-target save spell** (*Command*, *Hold Person*, *Banishment*): the enemy
+     where it denies the most, as for Level 4 control (section 3): P(fail) × its damage per
+     round, ties to the lowest HP. Legendary Resistance left counts as a certain save.
+   - **Anything else:** the enemy with the **most HP left**.
    - **Slot level:** the rule above. A band *Hold Person* is upcast to cover every
      valid enemy in range.
 
@@ -472,8 +482,8 @@ heal.
 
 The Fighter alone (weight 1) against an Ogre and an **Adept** that casts *Hold Person*.
 One round ahead, $\alpha = 0.4$, $\lambda = 1$. Turn order: Fighter, Adept, Ogre. On its
-turn the Adept casts *Hold Person* at the Fighter (section 3: control goes at the nearest
-enemy). Then the Ogre attacks the Fighter.
+turn the Adept casts *Hold Person* at the Fighter (section 3: control goes where it denies the
+most, and the Fighter is the only enemy). Then the Ogre attacks the Fighter.
 
 **The sides.**
 
@@ -592,7 +602,5 @@ lets the forecast see more of it directly.
 
 These are in `plans/WIN_PROB_PLAN.md` as items to fix:
 
-- **Band save spells go at the boss.** A save-or-suck spell aimed at the enemy with the
-  most HP often meets the best saving throw and Legendary Resistance.
-- **Control targets the nearest enemy**, not the most dangerous one, and not the one most
-  likely to fail the save.
+- **The arena runs no legendary actions** (F5), so bosses are weaker there than at the
+  table.

@@ -763,6 +763,16 @@ def _band_candidate(eng, bm, idx: int, actions, cands: list, direct) -> int:
         pool = allies or cands
         return max(pool, key=lambda i: (tgt(i).stats.num_attacks if tgt(i) else 0,
                                         tgt(i).stats.hp_max if tgt(i) else 0, -i))
+    if sp.attack_type == rpg.SpellAttack.Save:
+        # W8c: a single-target save spell goes where it denies the most, P(fail) x the target's
+        # damage per round (Legendary Resistance left = a certain save); ties to the lowest HP.
+        def val(i):
+            t = int(actions[i].target_agent)
+            if not tgt(i):
+                return (-1.0, 0, -i)
+            v = eng.npc_control_target_value(bm, idx, t, sp)
+            return (round(v, 9), -tgt(i).stats.hp_cur, -i)
+        return max(cands, key=val)
     return max(cands, key=lambda i: (tgt(i).stats.hp_cur if tgt(i) else 0, -i))
 
 

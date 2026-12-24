@@ -455,6 +455,14 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              "NPC cast analysis: P(target SAVES) vs caster's spell save DC for a Save-type spell —\n"
              "deterministic saveModFor pieces + Bless d4 by convolution, save adv/dis, and the\n"
              "Paralyzed/Stunned/Unconscious STR/DEX auto-fail. Logged per target on automated casts.")
+        .def("npc_damage_per_round",
+             &CombatEngine::npcDamagePerRound,
+             py::arg("battle_map"), py::arg("agent_idx"),
+             "W8c: expected Action damage this round vs the enemies in play (weapon turn or best damage spell).")
+        .def("npc_control_target_value",
+             &CombatEngine::npcControlTargetValue,
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell"),
+             "W8c: P(target fails) x its damage per round; 0 while it has Legendary Resistance left.")
         .def("npc_spell_hit_chance",
              &CombatEngine::npcSpellHitChance,
              py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell"),
