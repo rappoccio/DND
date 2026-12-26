@@ -160,6 +160,21 @@ For example, `python3 analysis/audit_sample.py mybatch -n 10 --seed 7` or
 `python3 analysis/audit_sample.py --ids 210 382`. The table is Markdown, so
 redirecting the output to a `.md` file renders it as a table.
 
+### Spell values for generated PCs: [SPELL_ANALYSIS.md](SPELL_ANALYSIS.md)
+
+How much each spell is worth to a generated PC, measured from 60,000 recorded
+fights, and the per-spell draw weights that follow from it. The method, the
+results and the limits of the measurement are in
+[SPELL_ANALYSIS.md](SPELL_ANALYSIS.md). The same document with sortable,
+filterable tables is in [SPELL_ANALYSIS.html](SPELL_ANALYSIS.html); open it in a
+browser. Both files are written by `analysis/spell_analysis.py` from the batch
+names:
+
+```bash
+docker run --rm -v "$HOME":/home/user rpg_map \
+  -c "cd /home/user/Claude/DND && python3 analysis/spell_analysis.py BATCH1 BATCH2 ..."
+```
+
 ## Features
 
 - Full 2024 class/subclass features across every class, plus feats, weapon

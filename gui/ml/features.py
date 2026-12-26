@@ -20,7 +20,7 @@ import numpy as np
 
 import rpg_battle_map as rpg
 
-FEATURE_VERSION = 4   # 2: Step 5b — the Buff kind, the buff-feature one-hot, the token buff bits
+FEATURE_VERSION = 5   # 2: Step 5b — the Buff kind, the buff-feature one-hot, the token buff bits
                       # 3: Step 5c.7a — the Blast kind, a candidate's upcast levels
                       # 4: Step 6b.4 — a spell's condition flags, its kill threshold, kills_target
                       # 5: a spell's condition HP gate (Power Word Stun), gate_holds

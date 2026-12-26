@@ -1901,6 +1901,10 @@ priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target 
   (`condition_hp_threshold` / 100: Power Word Stun 150, Power Word Pain 100) and a candidate's
   `gate_holds` (target HP > 0 and ≤ the gate). The `bc_l4macro_6k_4de` batch and checkpoint are
   version 4 and no longer load; 6b.5's re-record and retrain pick up version 5.
+  The layout landed in 05168dc, but the constant stayed at 4 until 2026-12-22. So the ten
+  `spellvals_6k_s{1..10}_05168dc` batches carry the v5 layout while their manifests say
+  `"feature_version": 4`. 6b.5 reads no features, so its measurement stands; never train on
+  those batches.
 - **Batch** `experiments/bc_l4macro_6k_4de/` (same command and seed as `bc_l4macro_6k_b7c`;
   recorded from the uncommitted features change, so the manifest says dirty): NPC wins
   **1536 (25.6%)** / PC 4191 / draws 273 (b7c: 955 / 4834 / 211). 70 s on 16 jobs. Audit:
@@ -1916,6 +1920,27 @@ priced in XP against the SRD 5.2 budget (`xp.party_budget`); there is no target 
   0); same winner 85.3%; draws 110 / 94. **PASS.**
 - Artifacts (gitignored): `experiments/bc_l4macro_6k_4de.pt`, `.gate.json`; logs in
   `ml_runs/6b4/`. Next: 6b.5, then Step 7 from these weights.
+
+**As built: 6b.5 bonuses + N10 (2026-12-25, on 9bb2a1e).**
+- **Bonuses.** The user reviewed the 54 measured per-spell bonuses (`plans/NPC_6B5_REVIEW_HANDOFF.md`,
+  `SPELL_ANALYSIS.md`) and accepted them as proposed. They are in
+  `gui/npc_automation_config.json` `pc_band_draw.spell_bonus`; unlisted spells keep `bonus` 1.1.
+  N9 (the 1000-episode before/after check) was skipped: the user went straight to the re-record.
+- **Batch** `experiments/bc_l4macro_6k_9bb/` (6b.4 command and seed, after W8a–c and the
+  bonuses; `FEATURE_VERSION` 5): NPC wins **1459 (24.3%)** / PC 4261 / draws 280 (4de: 1536 /
+  4191 / 273). Wall 591 s, against 70 s for 4de, because the machine was busy with other work
+  (user: ignore).
+- **Training** (`train.py` defaults): 137,703 train / 34,102 held-out decisions; train top-1 94.5%.
+- **Gate 1 — agreement: 92.9%** held-out (≥ 90% ✓), loss 0.179. By kind: Attack 98.6%,
+  Kite 96.6%, Defer 90.7%, Blast 88.6%, Heal 84.2%, AoE 66.8%, Support 64.9%, **Control 62.6%**
+  (4de 83.5%: W8 made Level 4's Command word, slot and target choices richer). By archetype:
+  Melee 98.6%, Ranged 97.0%, Blaster 83.9%, Controller 80.4%, HealerSupport 78.4%.
+- **Gate 2 — win rate**, 2000 paired held-out seeds: Level 4 NPC wins 23.8%, BC 22.3%, diff
+  **−1.5 pts** (95% CI −3.0…−0.0); same winner 85.7%; draws 95 / 98. **PASS**, though BC is
+  slightly weaker. User (2026-12-25): this makes sense, since PCs have more access to the spells
+  that changed; individual encounters will likely need adjusting to raise the difficulty.
+- Artifacts (gitignored): `experiments/bc_l4macro_6k_9bb.pt`, `.gate.json`; logs in
+  `ml_runs/9bb/`. **Next: Step 7 from these weights.**
 
 ### Step 7 — Reinforcement learning (PPO)
 - **Amended 2026-12-16 (user): an arms race.** This replaces "`pc_mode=Heuristic` first"
