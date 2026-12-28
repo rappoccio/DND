@@ -5,7 +5,8 @@ answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 `NPC_RULES.md` against play and adjusted it. W8 (F1–F4) is done (2daf3e2, 7952c02,
 9bb2a1e), and the learned-tree batch was re-recorded after it (NPC_LEARNING_PLAN, "As built:
 6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
-live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. Next step: W2.
+live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decisions L1–L9
+were frozen 2026-12-28; next step: W2a.
 
 ## Why
 
@@ -317,6 +318,41 @@ older trace's terrain is recovered by matching the scenario hash). The written
 `_combat.json` carries `turn_start_pending`, and `load_combat_state` then runs
 `_proceed_to_new_turn`, so the load starts that turn (S3). A record fork checks the scenario
 hash and the turn's actor and round. Tests: `tests/test_scenario.py`.
+
+## W2 — Layer 1: decisions (FROZEN 2026-12-28)
+
+What the code does today (read 2026-12-28):
+
+- `npcAnalyzeAttack`, `npcSaveChance` and `npcSpellHitChance` (`gui/combat_turn.cpp` ~4566–4790)
+  are **hand-written copies** of the resolvers' modifier logic, and they have drifted. They miss,
+  among others: Synaptic Static's d6, Halfling Luck, Trance of Order, pending Portent / Bardic
+  Inspiration / one-shot advantage, Great Weapon Fighting, Shillelagh, Feral Pounce, the primary-type
+  rounding of resistance (`rollDamage` rounds dice + flat once), and on the save side Heightened,
+  Eldritch Strike, Magical Ambush, Corona of Light, Elder Champion, Danger Sense, Magic Resistance,
+  Indomitable Might and the automatic successes (Sleep, Mental Prison). They return means and one
+  drop probability, not distributions.
+- The real pieces live in `rollToHit` / `rollDamage` (`combat_attack.cpp`), the attack-action
+  resolver (Hunter's Mark / Hex dice, ~4551), `rollSpellAttack` / `rollSpellSave`
+  (`combat_spells.cpp`), and the save-for-half paths (Evasion, Interpose Shield;
+  `applyDexSaveForHalf`, called from four places).
+- `DamagePmf`, `pmfDice`, `pmfConvolve`, `pmfScale`, `advFold` already exist (anonymous namespace,
+  `combat_turn.cpp`).
+
+| # | Decision |
+|---|---|
+| L1 | **Method: one description, two consumers.** Factor each resolver into a pure *spec builder* (no RNG, no logging, no state changes) and the roller that uses it. The spec lists the d20 mode (adv / dis / cancel), Luck reroll, Trance floor, crit threshold, the flat modifier, the signed bonus dice (Bless d4, Bane −d4, Synaptic Static −d6, Blade Ward −d4, Bardic die, …), the target number, and for damage the per-type dice, GWF, the multipliers and the primary-type rounding. The live roll and the forecast read the same spec, so the forecast is exact by construction and cannot drift (the reason D6 rejected copies). The one-shot consumptions (Eldritch Strike tag, pending Portent, Bardic, pending advantage) stay in the roller; the spec only reads them. The alternative, a better hand copy, was rejected for the same drift. |
+| L2 | **Scope.** Three entry points: a **weapon attack** (the attack-action path: to-hit, damage, plus every damage piece it adds without a choice, e.g. Hunter's Mark / Hex dice, Rage, magic-weapon dice), a **spell attack** (`rollSpellAttack` + its damage), and a **one-target save** (`rollSpellSave` + the damage on a failed and on a made save: half, none, full, Evasion). Riders that are a choice (Smite, Sneak Attack, maneuvers, Stunning Strike, Metamagic other than one already declared) are Layer 2. Area spells are a save per target, so they use the same entry point per target. |
+| L3 | **Reactions are not in Layer 1.** Shield, Uncanny Dodge, Parry, Silvery Barbs, Cutting Words, Lucky or Portent spent *now* are decisions; they become branches in W4. State already pending when the roll happens (a Portent die set, Bardic Inspiration held, a one-shot advantage) **is** read, as the real roll would consume it. |
+| L4 | **Outputs.** Attack: p_crit, p_hit (crit included), and the exact damage PMF on a normal hit and on a crit, after resistances and before temp HP. Save: p_auto_fail, p_auto_success, p_fail, and the damage PMF on a fail and on a success. A helper P(HP pool ≤ 0 \| damage PMF, hp_cur, temp_hp) replaces `p_drop_given_hit`. A second helper, P(concentration breaks \| damage PMF) (DC max(10, ⌊d/2⌋), the target's real CON save spec, War Caster / Resilient included), because concentration is a D5 branch event. |
+| L5 | **Legendary Resistance** is not applied in Layer 1: it reports the raw save. Spending LR is a decision and a D5 branch (W4). |
+| L6 | **The old estimators.** `npcAnalyzeAttack`, `npcSaveChance` and `npcSpellHitChance` are re-implemented on Layer 1 (one implementation, D7), keeping their signatures. That makes Level 4's numbers exact, so **Level 4 play changes slightly** and the learned-tree batch goes stale again. The re-record is **deferred** until W6/W7 changes Level 4 anyway (frozen 2026-12-28). |
+| L7 | **Where.** `gui/combat_forecast.cpp` (+ `combat_forecast.hpp` for the spec and PMF types, moved out of the `combat_turn.cpp` namespace) and `gui/bind_combat_forecast.cpp`. Python: `forecast_attack(bm, a, t, weapon_idx)`, `forecast_spell_attack(bm, a, t, spell_idx, slot)`, `forecast_save(bm, a, t, spell_idx, slot)`, each returning a dict with the probabilities and the PMFs as lists. |
+| L8 | **Tests** (`tests/test_forecast_l1.py`, registered). (a) Hand-worked exact cases: plain d20 vs AC, advantage, adv+dis cancel, Bless, Luck, crit range 19, resistance with the primary-type rounding, GWF, half on save, Evasion, auto-fail when Paralyzed, Indomitable Might. (b) **Drift guard**: for each case, roll the real resolver 20k times on a seeded engine and require the observed distribution within total-variation 0.02 of the forecast. (c) The refactor gate: the golden replay and the whole suite unchanged at L1 before L6 is switched on. |
+| L9 | **Check scenes for the user.** `tools/forecast_probe.py <scenario> <attacker> <target> [weapon\|spell]` prints the spec's pieces (adv/dis sources, flat mod, bonus dice, dice per type, multipliers) and the summary numbers. The user loads the same scene (`tools/scenario.py spec`), makes the attack in the GUI, and checks that the log's to-hit and damage lines show the same pieces. Three scenes: Blessed attacker with advantage vs a resistant target, a GWF Barbarian raging, a Fireball at an Evasion rogue and a Magic Resistance fiend. |
+
+Order inside W2: **W2a** spec builders + rollers refactored (L1), suite and golden unchanged;
+**W2b** the forecast functions, bindings and tests (L2–L5, L7, L8); **W2c** the old estimators
+moved onto Layer 1 (L6); **W2d** the probe and check scenes (L9).
 
 ## Resolved 2026-12-23
 
