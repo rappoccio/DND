@@ -16,6 +16,7 @@
 #include "rules.hpp"
 
 #include <algorithm>
+#include <climits>
 #include <cassert>
 #include <limits>
 #include <random>
@@ -163,18 +164,34 @@ int CombatEngine::saveModFor(const BattleMap& bm, int agent_idx, SaveAbility_t a
     return rules::saveModFor(bm, ctx_, agent_idx, ab, where);
 }
 
-int CombatEngine::applyIndomitableMight(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int total) const noexcept
+int CombatEngine::indomitableMightFloor(const BattleMap& bm, int saver_idx, SaveAbility_t ab) const noexcept
 {
     const auto& agents = bm.placedAgents();
-    if (saver_idx < 0 || static_cast<std::size_t>(saver_idx) >= agents.size()) return total;
+    if (saver_idx < 0 || static_cast<std::size_t>(saver_idx) >= agents.size()) return INT_MIN;
     const Agent::Stats& s = agents[static_cast<std::size_t>(saver_idx)].agent->getStats();
-
     // Indomitable Might (Barbarian L18): STR saving throw total can't be lower than STR score
-    if (ab == SaveStr && s.hasClass(CharacterClass::Barbarian) && s.classLevel(CharacterClass::Barbarian) >= 18) {
-        if (s.str > total) ctx_.rec_->modifier("Indomitable Might", s.str - total);   // the encounter record (Step 5d)
-        return std::max(total, s.str);
-    }
-    return total;
+    if (ab == SaveStr && s.hasClass(CharacterClass::Barbarian) && s.classLevel(CharacterClass::Barbarian) >= 18)
+        return s.str;
+    return INT_MIN;
+}
+
+int CombatEngine::applyIndomitableMight(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int total) const noexcept
+{
+    const int floor = indomitableMightFloor(bm, saver_idx, ab);
+    if (floor > total) ctx_.rec_->modifier("Indomitable Might", floor - total);   // the encounter record (Step 5d)
+    return std::max(total, floor);
+}
+
+D20Spec CombatEngine::d20SpecFor(const BattleMap& bm, int idx) const noexcept
+{
+    D20Spec d;
+    d.pending_portent = ctx_.pending_portent_die_;
+    d.roll_bonus      = ctx_.pending_roll_bonus_;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (idx < 0 || idx >= n) return d;
+    if (idx == portent_armed_target_) d.armed_portent = portent_armed_value_;
+    d.luck = bm.getAgentStats(idx).hasLuck();
+    return d;
 }
 
 bool CombatEngine::curseSaveDisadvantage(const BattleMap& bm, int agent_idx, SaveAbility_t ab) const noexcept

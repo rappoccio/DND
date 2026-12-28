@@ -404,23 +404,28 @@ void CombatEngine::applyStunned(BattleMap& bm, int idx) noexcept
     log_("Agent stunned: cannot act, auto-fails STR/DEX saves, attacks have advantage");
 }
 
-bool CombatEngine::charmImmune(const BattleMap& bm, int idx) const noexcept
+std::string CombatEngine::charmImmuneNote(const BattleMap& bm, int idx) const
 {
-    if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return false;
-    if (conditionImmune(bm, idx, "Charmed")) return true;
+    if (idx < 0 || idx >= static_cast<int>(bm.placedAgents().size())) return {};
     const Agent::Stats& s = bm.getAgentStats(idx);
+    if (s.immuneToCondition("Charmed"))
+        return std::format("{} is immune to the {} condition", agentName(bm, idx), "Charmed");
     // Beguiling Defenses (Archfey Warlock L10+): immune to the Charmed condition.
     if (s.hasClass(CharacterClass::Warlock) &&
-        s.warlock_subclass == ArchfeyPath && s.classLevel(CharacterClass::Warlock) >= 10) {
-        log_("{} can't be Charmed (Beguiling Defenses)", agentName(bm, idx));
-        return true;
-    }
+        s.warlock_subclass == ArchfeyPath && s.classLevel(CharacterClass::Warlock) >= 10)
+        return std::format("{} can't be Charmed (Beguiling Defenses)", agentName(bm, idx));
     // Mind Blank: immune to the Charmed condition for the duration.
-    if (s.immune_charm) {
-        log_("{} can't be Charmed (Mind Blank)", agentName(bm, idx));
-        return true;
-    }
-    return false;
+    if (s.immune_charm)
+        return std::format("{} can't be Charmed (Mind Blank)", agentName(bm, idx));
+    return {};
+}
+
+bool CombatEngine::charmImmune(const BattleMap& bm, int idx) const noexcept
+{
+    const std::string note = charmImmuneNote(bm, idx);
+    if (note.empty()) return false;
+    log_("{}", note);
+    return true;
 }
 
 bool CombatEngine::checkDisadvantage(const BattleMap& bm, int idx) const noexcept

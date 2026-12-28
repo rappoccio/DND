@@ -225,6 +225,38 @@ static void recordAttackModifiers(RecRollScope& rs, const Weapon& w, const Agent
     rs.modifier("Sacred Weapon", sacred);
 }
 
+ToHitSpec CombatEngine::buildToHitSpec(const Weapon& w,
+                                       const Agent::Stats& attacker,
+                                       int target_ac,
+                                       bool advantage,
+                                       bool disadvantage,
+                                       int exhaustion_level,
+                                       bool target_blade_warded) const noexcept
+{
+    ToHitSpec s;
+    s.attack_mod = attackModifier(w, attacker) + w.bonus_hit;
+    // Paladin Oath of Devotion — Sacred Weapon: while active, add the stored CHA bonus to weapon attack rolls.
+    if (attacker.hasClass(CharacterClass::Paladin) && attacker.sacred_weapon_turns > 0)
+        s.attack_mod += attacker.sacred_weapon_bonus;
+    // Bless (+1d4), Bane (-1d4), Synaptic Static (T7.1, -1d6), and the TARGET's Blade Ward (-1d4):
+    // each a fresh die on every attack roll, its own piece on the to-hit line.
+    if (attacker.blessed)         s.bonus_dice.push_back({+1, 4, "Bless", "bless"});
+    if (attacker.baned)           s.bonus_dice.push_back({-1, 4, "Bane", "bane"});
+    if (attacker.synaptic_static) s.bonus_dice.push_back({-1, 6, "Synaptic Static", "synaptic static"});
+    if (target_blade_warded)      s.bonus_dice.push_back({-1, 4, "Blade Ward", "blade ward", true});
+    s.exhaustion_pen     = 2 * exhaustion_level;
+    s.crit_threshold     = attacker.crit_threshold;
+    s.target_ac          = target_ac;
+    s.d20.advantage      = advantage;
+    s.d20.disadvantage   = disadvantage;
+    s.d20.held           = ctx_.peekPendingAdvantage();   // the anonymous one-shot (rollToHit knows no idx)
+    s.d20.pending_portent = ctx_.pending_portent_die_;
+    s.d20.roll_bonus     = ctx_.pending_roll_bonus_;
+    s.d20.luck           = attacker.hasLuck();
+    s.d20.trance         = attacker.applyTranceFloor(1) != 1;
+    return s;
+}
+
 AttackResult CombatEngine::rollToHit(const Weapon& w,
                                       const Agent::Stats& attacker,
                                       int target_ac,
@@ -235,24 +267,16 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
 {
     // Encounter record (Step 5d): the attack roll. Roller and target come from the enclosing act.
     RecRollScope rec_roll(*ctx_.rec_, "attack", -1, -1, w.name);
+    const ToHitSpec spec = buildToHitSpec(w, attacker, target_ac, advantage, disadvantage,
+                                          exhaustion_level, target_blade_warded);
     AttackResult r;
-    r.disadvantage = disadvantage;
-    r.advantage    = advantage;
-    r.attack_mod   = attackModifier(w, attacker) + w.bonus_hit;
-    // Paladin Oath of Devotion — Sacred Weapon: while active, add the stored CHA bonus to weapon attack rolls.
-    if (attacker.hasClass(CharacterClass::Paladin) && attacker.sacred_weapon_turns > 0)
-        r.attack_mod += attacker.sacred_weapon_bonus;
-    // Bless — a blessed creature adds 1d4 to every attack roll (rolled fresh each attack).
-    // Folded into total_roll (not attack_mod) so it shows as its own piece on the to-hit line.
-    int bless_d4 = attacker.blessed ? roll(4) : 0;
-    // Bane — the mirror: a baned creature subtracts a fresh 1d4 from every attack roll. Kept
-    // as its own piece on the to-hit line, and stacks with Bless if both are somehow active.
-    int bane_d4  = attacker.baned ? roll(4) : 0;
-    // Synaptic Static (T7.1): a fresh 1d6 off every attack roll.
-    int static_d6 = attacker.synaptic_static ? roll(6) : 0;
-    // Blade Ward — the TARGET's ward: the attacker subtracts a fresh 1d4 from the roll.
-    int ward_d4  = target_blade_warded ? roll(4) : 0;
-    r.target_ac    = target_ac;
+    r.attack_mod   = spec.attack_mod;
+    // The bonus dice, rolled fresh before the d20. Folded into total_roll (not attack_mod) so each
+    // shows as its own piece on the to-hit line.
+    std::vector<int> bonus_rolls;
+    bonus_rolls.reserve(spec.bonus_dice.size());
+    for (const BonusDie& b : spec.bonus_dice) bonus_rolls.push_back(b.sign * roll(b.sides));
+    r.target_ac    = spec.target_ac;
 
     // Check if portent die is pending (need to apply after advantage/disadvantage logic)
     int pending_portent = ctx_.pending_portent_die_;
@@ -266,8 +290,8 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     // Fold in any one-shot pending advantage/disadvantage (Tides of Chaos, etc.). Consumed
     // here so the inner roll(20) calls don't re-trigger it.
     const int pa = consumePendingAdvantage();
-    advantage    = advantage    || pa > 0;
-    disadvantage = disadvantage || pa < 0;
+    advantage    = spec.d20.advantage    || pa > 0;
+    disadvantage = spec.d20.disadvantage || pa < 0;
     // Reflect a folded-in one-shot grant (Lucky, Tides of Chaos, …) in the reported flags.
     r.advantage    = advantage;
     r.disadvantage = disadvantage;
@@ -278,7 +302,7 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     // Halfling Luck (D10): each d20 that shows a natural 1 is rerolled once; the new roll stands.
     auto die = [&] {
         int d = roll(20);
-        if (d == 1 && attacker.hasLuck()) {
+        if (d == 1 && spec.d20.luck) {
             d = roll(20);
             d20_detail += std::format(" (Luck: 1→{})", d);
             ctx_.rec_->replaced(1, d, "Halfling Luck");
@@ -317,27 +341,27 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
     // Clockwork L14 Trance of Order: while active, treat the kept d20 of 9 or lower as a 10 on the
     // sorcerer's own attack rolls. Applied to r.d20 BEFORE crit/fumble eval so a floored nat-1 stops
     // being a fumble (and a nat-20 is never touched — the floor is only 10).
-    if (const int floored = attacker.applyTranceFloor(r.d20); floored != r.d20) {
-        ctx_.rec_->replaced(r.d20, floored, "Trance of Order");
-        d20_detail += std::format(" (trance {}->{})", r.d20, floored);
-        r.d20 = floored;
+    if (spec.d20.trance && r.d20 < 10) {
+        ctx_.rec_->replaced(r.d20, 10, "Trance of Order");
+        d20_detail += std::format(" (trance {}->{})", r.d20, 10);
+        r.d20 = 10;
     }
 
-    r.critical   = (r.d20 >= attacker.crit_threshold);
+    int bonus_sum = 0;
+    for (int b : bonus_rolls) bonus_sum += b;
+    r.critical   = (r.d20 >= spec.crit_threshold);
     r.fumble     = (r.d20 == 1);
-    r.total_roll = r.d20 + r.attack_mod - (2 * exhaustion_level) + roll_bonus + bless_d4 - bane_d4 - static_d6 - ward_d4;
-    r.hit        = r.critical || (!r.fumble && r.total_roll >= target_ac);
+    r.total_roll = r.d20 + r.attack_mod - spec.exhaustion_pen + roll_bonus + bonus_sum;
+    r.hit        = r.critical || (!r.fumble && r.total_roll >= spec.target_ac);
 
     // Always surface the full to-hit math on one line: the natural d20 (with the adv/dis dice
     // it was chosen from), the weapon's +hit modifier, plus any roll bonus / exhaustion that
     // also fold into the total — so total_roll always reconciles with the pieces shown.
     std::string extra;
     if (roll_bonus)       extra += std::format(" {:+}(bonus)", roll_bonus);
-    if (bless_d4)         extra += std::format(" {:+}(bless)", bless_d4);
-    if (bane_d4)          extra += std::format(" {:+}(bane)", -bane_d4);
-    if (static_d6)        extra += std::format(" {:+}(synaptic static)", -static_d6);
-    if (ward_d4)          extra += std::format(" {:+}(blade ward)", -ward_d4);
-    if (exhaustion_level) extra += std::format(" {:+}(exhaustion)", -2 * exhaustion_level);
+    for (std::size_t i = 0; i < bonus_rolls.size(); ++i)
+        extra += std::format(" {:+}({})", bonus_rolls[i], spec.bonus_dice[i].tag);
+    if (spec.exhaustion_pen) extra += std::format(" {:+}(exhaustion)", -spec.exhaustion_pen);
     const char* outcome = r.critical ? "CRITICAL HIT"
                         : r.fumble    ? "MISS (nat 1)"
                         : r.hit       ? "HIT" : "MISS";
@@ -346,17 +370,15 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
         rr->adv  = (advantage == disadvantage) ? 0 : (advantage ? 1 : -1);
         if (pa > 0) rr->adv_sources.emplace_back("held");
         if (pa < 0) rr->dis_sources.emplace_back("held");
-        rec_roll.d20(r.total_roll, target_ac, r.hit ? "hit" : "miss", r.critical, r.fumble);
+        rec_roll.d20(r.total_roll, spec.target_ac, r.hit ? "hit" : "miss", r.critical, r.fumble);
         recordAttackModifiers(rec_roll, w, attacker, r.attack_mod);
         rec_roll.modifier("Bardic Inspiration", roll_bonus);
-        rec_roll.modifier("Bless", bless_d4);
-        rec_roll.modifier("Bane", -bane_d4);
-        rec_roll.modifier("Synaptic Static", -static_d6);
-        rec_roll.modifier("Blade Ward", -ward_d4);
-        rec_roll.modifier("Exhaustion", -2 * exhaustion_level);
+        for (std::size_t i = 0; i < bonus_rolls.size(); ++i)
+            rec_roll.modifier(spec.bonus_dice[i].rec, bonus_rolls[i]);
+        rec_roll.modifier("Exhaustion", -spec.exhaustion_pen);
     }
     log_("To-hit: d20 {}{} {:+}(hit){} = {} vs AC {} → {}",
-         r.d20, d20_detail, r.attack_mod, extra, r.total_roll, target_ac, outcome);
+         r.d20, d20_detail, r.attack_mod, extra, r.total_roll, spec.target_ac, outcome);
 
     return r;
 }
@@ -364,6 +386,159 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
 // ─────────────────────────────────────────────────────────────────────────────
 //  Damage
 // ─────────────────────────────────────────────────────────────────────────────
+
+DamageSpec CombatEngine::buildDamageSpec(const Weapon& w_in,
+                                         const Agent::Stats& attacker,
+                                         const Agent::Stats& target,
+                                         bool critical,
+                                         bool suppress_positive_mod,
+                                         const BattleMap* bm,
+                                         int target_idx) const
+{
+    // Every caller gets the same Unarmed Strike (Martial Arts die / 1 + STR); idempotent.
+    Weapon w = w_in;
+    rules::resolveUnarmedStrike(w, attacker);
+    DamageSpec s;
+    s.critical = critical;
+    bool primary_taken = false;
+    auto push = [&](DamageGroup g, bool primary) {
+        g.primary = primary && !primary_taken;
+        primary_taken = primary_taken || g.primary;
+        s.groups.push_back(g);
+    };
+
+    // Great Weapon Fighting style: with a two-handed melee weapon, treat any 1 or 2 on a
+    // weapon damage die as a 3. Applies only to the weapon's own physical dice (below).
+    const bool gwf = w.type == WeaponType::Melee && w.two_handed
+                     && attacker.hasFeat("Great Weapon Fighting");
+
+    // Physical damage types and the target's multipliers. An entry limited to some creature types
+    // (RAVENLOFT M2: the Thighbone's +2d6 Radiant vs Fiends and Undead) is skipped against anyone else.
+    const uint32_t target_types = target.creatureTypeMask();
+    // Lupin Feral Pounce (MORE_SPECIES_PLAN.md D9): an Unarmed Strike deals Slashing instead of
+    // Bludgeoning. An active Monk magic-type override (use_override below) still wins.
+    const bool feral_slash = attacker.hasFeralPounce() && (w.name == "Unarmed" || w.name == "MonkUnarmed");
+    auto unarmedType = [feral_slash](PhysicalDamage_t t) {
+        return (feral_slash && t == Bludgeoning) ? Slashing : t;
+    };
+    // Shillelagh (SP2, D4): the imbued weapon's primary die becomes the spell's, and its damage may
+    // be Force instead of the weapon's type. The caster picks; the engine takes Force when the target
+    // takes more from it than from the weapon's own type.
+    const bool shill = rules::shillelaghOn(w, attacker);
+    const bool shill_force = shill && !w.physicalDamageRolls.empty() &&
+        effectiveMagicDamageMult(attacker, target, Force, false, bm, target_idx) >
+        effectivePhysicalDamageMult(attacker, target, unarmedType(w.physicalDamageRolls.front().type), bm, target_idx);
+    // Unarmed damage-type override: Monk L6 Empowered Strikes (Force) or Warrior of the Elements
+    // L3 Elemental Attunement (chosen Acid/Cold/Fire/Lightning/Thunder). One Stats field holds the
+    // active override (-1 = none); the engine treats the overridden physical roll as magic damage.
+    const bool use_override = (w.name == "MonkUnarmed" && attacker.hasClass(CharacterClass::Monk) &&
+                               attacker.unarmed_damage_override >= 0 &&
+                               attacker.unarmed_damage_override < NumMagicDamage_t);
+    for (const auto& dmg_roll : w.physicalDamageRolls) {
+        if (!damageAppliesTo(dmg_roll.vs_creature_mask, target_types)) continue;
+        const bool front = &dmg_roll == &w.physicalDamageRolls.front();
+        const bool shill_primary = shill && front;
+        const int base_dice = shill_primary ? rules::shillelaghDie(attacker).first  : dmg_roll.num_dice;
+        DamageGroup g;
+        g.die_size = shill_primary ? rules::shillelaghDie(attacker).second : dmg_roll.die_size;
+        g.num_dice = critical ? base_dice * 2 : base_dice;
+        g.gwf      = gwf;
+        if (use_override || (shill_primary && shill_force)) {
+            const auto mt = use_override ? static_cast<MagicDamage_t>(attacker.unarmed_damage_override)
+                                         : Force;
+            g.magic     = true;
+            g.type      = mt;
+            g.mult      = use_override ? target.magic_damage_multipliers[mt]
+                                       : effectiveMagicDamageMult(attacker, target, mt, false, bm, target_idx);
+            g.type_name = magicDamageName(mt);
+        } else {
+            const PhysicalDamage_t pt = unarmedType(dmg_roll.type);
+            g.type      = pt;
+            g.mult      = effectivePhysicalDamageMult(attacker, target, pt, bm, target_idx);
+            g.type_name = physicalDamageName(pt);
+        }
+        push(g, front);
+    }
+
+    // Magic damage types. Poisoner (Potent Poison) lets a weapon's Poison damage ignore the target's
+    // Poison Resistance (from_spell=false → no Elemental Adept, which is spells-only). When the caller
+    // supplied bm/target_idx, Aura of Warding and the Boon of the Night Spirit's Shadowy Form also fold in.
+    for (const auto& dmg_roll : w.magicDamageRolls) {
+        if (!damageAppliesTo(dmg_roll.vs_creature_mask, target_types)) continue;
+        DamageGroup g;
+        g.num_dice  = critical ? dmg_roll.num_dice * 2 : dmg_roll.num_dice;
+        g.die_size  = dmg_roll.die_size;
+        g.magic     = true;
+        g.type      = dmg_roll.type;
+        g.mult      = effectiveMagicDamageMult(attacker, target, dmg_roll.type, false, bm, target_idx);
+        g.type_name = magicDamageName(dmg_roll.type);
+        push(g, w.physicalDamageRolls.empty() && &dmg_roll == &w.magicDamageRolls.front());
+    }
+
+    const bool no_dice = w.physicalDamageRolls.empty() && w.magicDamageRolls.empty();
+    // Tavern Brawler (Origin feat) — Enhanced Unarmed Strike: a bare Unarmed Strike deals
+    // 1d4 + STR Bludgeoning (vs the default 1 + STR). Damage Rerolls: reroll a 1 on the
+    // die (once, keep the new roll). Scoped to the default "Unarmed" weapon — the Monk's
+    // "MonkUnarmed" die supersedes this and is left untouched.
+    // Unarmed Fighting style: a bare Unarmed Strike deals 1d6 Bludgeoning (vs the default
+    // flat STR-only), superseding Tavern Brawler's 1d4. Scoped to the default "Unarmed" weapon.
+    // DEFERRED: the 1d8-when-empty-handed upgrade (no weapon-array access here) and the
+    // start-of-turn 1d4 to a creature you have Grappled.
+    const bool tavern  = w.name == "Unarmed" && attacker.hasFeat("Tavern Brawler")
+                         && !attacker.hasFeat("Unarmed Fighting");
+    const bool unarmed_fs = w.name == "Unarmed" && attacker.hasFeat("Unarmed Fighting");
+    if (tavern || unarmed_fs) {
+        DamageGroup g;
+        g.num_dice    = critical ? 2 : 1;
+        g.die_size    = tavern ? 4 : 6;
+        g.reroll_ones = tavern;
+        g.type        = unarmedType(Bludgeoning);
+        g.mult        = effectivePhysicalDamageMult(attacker, target, unarmedType(Bludgeoning), bm, target_idx);
+        g.type_name   = physicalDamageName(unarmedType(Bludgeoning));
+        push(g, no_dice);
+    }
+
+    s.ability_mod = damageAbilityMod(w, attacker);
+    // An off-hand (Two-Weapon Fighting) attack adds no ability modifier to its damage unless that
+    // modifier is negative. The Two-Weapon Fighting style lifts the restriction entirely. The
+    // off-hand weapon's `off_hand` flag is the per-attack signal (the main-hand weapon is never
+    // flagged off_hand, so a dual-wielder's first attack keeps its mod).
+    const bool offhand_no_mod = w.off_hand && !attacker.hasFeat("Two-Weapon Fighting");
+    if ((suppress_positive_mod || offhand_no_mod) && s.ability_mod > 0) s.ability_mod = 0;  // Cleave / off-hand: keep only a negative mod
+    s.weapon_flat = w.bonus_damage + rules::unarmedFlatOne(w, attacker);   // "1 + STR" unarmed
+    s.damage_mod  = s.ability_mod + s.weapon_flat;
+
+    // The flat damage bonus (ability modifier + weapon bonus) is the same damage type as the
+    // weapon's primary damage roll, so the target's resistance/vulnerability/immunity must scale
+    // it exactly as it scales the dice. Without this, a raging Barbarian (BPS 0.5x) would only
+    // halve the rolled dice and take the STR mod + magic-weapon bonus at full — resistance must
+    // apply to ALL damage of the type, not just the dice. The multiplier matches the type the
+    // dice used above (Monk unarmed elemental/Force override, else the primary physical roll,
+    // else a pure-magic weapon's primary magic roll).
+    if (use_override) {
+        s.mod_mult = target.magic_damage_multipliers[
+            static_cast<std::size_t>(attacker.unarmed_damage_override)];
+    } else if (shill_force) {
+        s.mod_mult = effectiveMagicDamageMult(attacker, target, Force, false, bm, target_idx);
+    } else if (!w.physicalDamageRolls.empty()) {
+        s.mod_mult = effectivePhysicalDamageMult(attacker, target, unarmedType(w.physicalDamageRolls.front().type),
+                                                 bm, target_idx);
+    } else if (!w.magicDamageRolls.empty()) {
+        s.mod_mult = effectiveMagicDamageMult(attacker, target,
+                                              w.magicDamageRolls.front().type, false, bm, target_idx);
+    } else {
+        // No damage dice (default Unarmed / improvised strike = STR-mod-only Bludgeoning).
+        s.mod_mult = effectivePhysicalDamageMult(attacker, target, unarmedType(PhysicalDamage_t::Bludgeoning),
+                                                 bm, target_idx);
+    }
+    // Enlarge/Reduce (size_damage_dice) and Ray of Enfeeblement (enfeebled) adjust a weapon or
+    // Unarmed Strike's damage roll by a flat, unscaled amount. Enlarge adds 1d4, Reduce subtracts
+    // 1d4, and enfeeblement subtracts 1d8. These ride the physical hit only (spell damage never
+    // routes through rollDamage), and can lower the total but never take it below 0.
+    s.size_die  = (attacker.size_damage_dice > 0) - (attacker.size_damage_dice < 0);
+    s.enfeebled = attacker.enfeebled;
+    return s;
+}
 
 void CombatEngine::rollDamage(const Weapon& w_in,
                                const Agent::Stats& attacker,
@@ -383,6 +558,8 @@ void CombatEngine::rollDamage(const Weapon& w_in,
         rr->parent = ctx_.rec_->lastAttackRoll();
         rr->crit = result.critical;
     }
+    const DamageSpec spec = buildDamageSpec(w, attacker, target, result.critical, suppress_positive_mod,
+                                            bm, target_idx);
     result.dice_results.clear();
     int raw = 0;
 
@@ -398,66 +575,14 @@ void CombatEngine::rollDamage(const Weapon& w_in,
     int         primary_unscaled = 0;
     int         primary_scaled   = 0;
     std::size_t primary_log      = 0;
-    auto mark_primary = [&](int unscaled, int scaled) {
-        if (primary_set) return;
-        primary_set      = true;
-        primary_unscaled = unscaled;
-        primary_scaled   = scaled;
-        primary_log      = log_parts.size() - 1;   // the part format_type just pushed
-    };
-    auto format_type = [&](int num_dice, int die_size, int type_damage,
-                           float multiplier, const std::vector<int>& dice,
-                           const char* type_name) {
-        std::string dice_str;
-        for (std::size_t i = 0; i < dice.size(); ++i) {
-            if (i) dice_str += "+";
-            dice_str += std::to_string(dice[i]);
-        }
-        std::string part = std::format("{}d{} [{}]={} {}", num_dice, die_size,
-                                       dice_str, type_damage, type_name);
-        log_plain.push_back(part);
-        if (RecRoll* rr = rec_dmg.get())
-            rr->addDamageType(type_name, static_cast<int>(static_cast<float>(type_damage) * multiplier), multiplier);
-        if (multiplier != 1.0f) {
-            part += std::format(" x{:g}={}", multiplier,
-                                static_cast<int>(static_cast<float>(type_damage) * multiplier));
-        }
-        log_parts.push_back(std::move(part));
-    };
 
-    // Great Weapon Fighting style: with a two-handed melee weapon, treat any 1 or 2 on a
-    // weapon damage die as a 3. Applies only to the weapon's own physical dice (below).
-    const bool gwf = w.type == WeaponType::Melee && w.two_handed
-                     && attacker.hasFeat("Great Weapon Fighting");
-
-    // Roll physical damage types and apply target's multipliers. An entry limited to some
-    // creature types (RAVENLOFT M2: the Thighbone's +2d6 Radiant vs Fiends and Undead) is
-    // skipped against anyone else.
-    const uint32_t target_types = target.creatureTypeMask();
-    // Lupin Feral Pounce (MORE_SPECIES_PLAN.md D9): an Unarmed Strike deals Slashing instead of
-    // Bludgeoning. An active Monk magic-type override (use_override below) still wins.
-    const bool feral_slash = attacker.hasFeralPounce() && (w.name == "Unarmed" || w.name == "MonkUnarmed");
-    auto unarmedType = [feral_slash](PhysicalDamage_t t) {
-        return (feral_slash && t == Bludgeoning) ? Slashing : t;
-    };
-    // Shillelagh (SP2, D4): the imbued weapon's primary die becomes the spell's, and its damage may
-    // be Force instead of the weapon's type. The caster picks; the engine takes Force when the target
-    // takes more from it than from the weapon's own type.
-    const bool shill = rules::shillelaghOn(w, attacker);
-    const bool shill_force = shill && !w.physicalDamageRolls.empty() &&
-        effectiveMagicDamageMult(attacker, target, Force, false, bm, target_idx) >
-        effectivePhysicalDamageMult(attacker, target, unarmedType(w.physicalDamageRolls.front().type), bm, target_idx);
-    for (const auto& dmg_roll : w.physicalDamageRolls) {
-        if (!damageAppliesTo(dmg_roll.vs_creature_mask, target_types)) continue;
-        const bool shill_primary = shill && &dmg_roll == &w.physicalDamageRolls.front();
-        const int base_dice = shill_primary ? rules::shillelaghDie(attacker).first  : dmg_roll.num_dice;
-        const int die_size  = shill_primary ? rules::shillelaghDie(attacker).second : dmg_roll.die_size;
-        const int num_dice = result.critical ? base_dice * 2 : base_dice;
+    for (const DamageGroup& g : spec.groups) {
         int type_damage = 0;
         std::vector<int> type_dice;
-        for (int i = 0; i < num_dice; ++i) {
-            int d = roll(die_size);
-            if (gwf && d < 3) {        // Great Weapon Fighting: 1 or 2 → 3
+        for (int i = 0; i < g.num_dice; ++i) {
+            int d = roll(g.die_size);
+            if (g.reroll_ones && d == 1) d = roll(g.die_size);   // Damage Rerolls: must use the new roll
+            if (g.gwf && d < 3) {        // Great Weapon Fighting: 1 or 2 → 3
                 ctx_.rec_->modifier("Great Weapon Fighting", 3 - d);   // E20 (the die's face stays as rolled)
                 d = 3;
             }
@@ -465,171 +590,49 @@ void CombatEngine::rollDamage(const Weapon& w_in,
             type_dice.push_back(d);
             type_damage += d;
         }
-        // Unarmed damage-type override: Monk L6 Empowered Strikes (Force) or Warrior of the Elements
-        // L3 Elemental Attunement (chosen Acid/Cold/Fire/Lightning/Thunder). One Stats field holds the
-        // active override (-1 = none); the engine treats the overridden physical roll as magic damage.
-        bool use_override = (w.name == "MonkUnarmed" && attacker.hasClass(CharacterClass::Monk) &&
-                             attacker.unarmed_damage_override >= 0 &&
-                             attacker.unarmed_damage_override < NumMagicDamage_t);
-
-        if (use_override || (shill_primary && shill_force)) {
-            const auto mt = use_override ? static_cast<MagicDamage_t>(attacker.unarmed_damage_override)
-                                         : Force;
-            float multiplier = use_override ? target.magic_damage_multipliers[mt]
-                                            : effectiveMagicDamageMult(attacker, target, mt, false, bm, target_idx);
-            int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-            raw += modified_damage;
-            result.magic_damage_dealt[mt] += modified_damage;
-            result.magic_damage_types.push_back(mt);
-            format_type(num_dice, die_size, type_damage, multiplier, type_dice, magicDamageName(mt));
-            if (&dmg_roll == &w.physicalDamageRolls.front()) mark_primary(type_damage, modified_damage);
-        } else {
-            // Normal physical damage
-            const PhysicalDamage_t pt = unarmedType(dmg_roll.type);
-            float multiplier = effectivePhysicalDamageMult(attacker, target, pt, bm, target_idx);
-            int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-            raw += modified_damage;
-            result.physical_damage_types.push_back(pt);
-            format_type(num_dice, die_size, type_damage, multiplier, type_dice,
-                        physicalDamageName(pt));
-            if (&dmg_roll == &w.physicalDamageRolls.front()) mark_primary(type_damage, modified_damage);
-        }
-    }
-
-    // Roll magic damage types and apply target's multipliers
-    for (const auto& dmg_roll : w.magicDamageRolls) {
-        if (!damageAppliesTo(dmg_roll.vs_creature_mask, target_types)) continue;
-        const int num_dice = result.critical ? dmg_roll.num_dice * 2 : dmg_roll.num_dice;
-        int type_damage = 0;
-        std::vector<int> type_dice;
-        for (int i = 0; i < num_dice; ++i) {
-            int d = roll(dmg_roll.die_size);
-            result.dice_results.push_back(d);
-            type_dice.push_back(d);
-            type_damage += d;
-        }
-        // Apply target's resistance/vulnerability/immunity multiplier. Poisoner (Potent Poison) lets a
-        // weapon's Poison damage ignore the target's Poison Resistance (from_spell=false → no Elemental
-        // Adept, which is spells-only). When the caller supplied bm/target_idx, Aura of Warding and the
-        // Boon of the Night Spirit's Shadowy Form also fold in on the weapon-damage path.
-        float multiplier = effectiveMagicDamageMult(attacker, target, dmg_roll.type, false, bm, target_idx);
-        int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-        raw += modified_damage;
-        result.magic_damage_dealt[static_cast<std::size_t>(dmg_roll.type)] += modified_damage;
-        result.magic_damage_types.push_back(dmg_roll.type);
-        format_type(num_dice, dmg_roll.die_size, type_damage, multiplier, type_dice,
-                    magicDamageName(dmg_roll.type));
-        if (w.physicalDamageRolls.empty() && &dmg_roll == &w.magicDamageRolls.front())
-            mark_primary(type_damage, modified_damage);
-    }
-
-    // Tavern Brawler (Origin feat) — Enhanced Unarmed Strike: a bare Unarmed Strike deals
-    // 1d4 + STR Bludgeoning (vs the default 1 + STR). Damage Rerolls: reroll a 1 on the
-    // die (once, keep the new roll). Scoped to the default "Unarmed" weapon — the Monk's
-    // "MonkUnarmed" die supersedes this and is left untouched.
-    if (w.name == "Unarmed" && attacker.hasFeat("Tavern Brawler")
-            && !attacker.hasFeat("Unarmed Fighting")) {
-        const int num_dice = result.critical ? 2 : 1;
-        int type_damage = 0;
-        std::vector<int> type_dice;
-        for (int i = 0; i < num_dice; ++i) {
-            int d = roll(4);
-            if (d == 1) d = roll(4);   // Damage Rerolls: reroll a 1, must use the new roll
-            result.dice_results.push_back(d);
-            type_dice.push_back(d);
-            type_damage += d;
-        }
-        float multiplier = effectivePhysicalDamageMult(attacker, target, unarmedType(Bludgeoning), bm, target_idx);
-        const int scaled = static_cast<int>(static_cast<float>(type_damage) * multiplier);
+        const int scaled = static_cast<int>(static_cast<float>(type_damage) * g.mult);
         raw += scaled;
-        result.physical_damage_types.push_back(unarmedType(Bludgeoning));
-        format_type(num_dice, 4, type_damage, multiplier, type_dice,
-                    physicalDamageName(unarmedType(Bludgeoning)));
-        if (w.physicalDamageRolls.empty() && w.magicDamageRolls.empty())
-            mark_primary(type_damage, scaled);
-    }
-
-    // Unarmed Fighting style: a bare Unarmed Strike deals 1d6 Bludgeoning (vs the default
-    // flat STR-only). Supersedes Tavern Brawler's 1d4 above when both are present. Scoped
-    // to the default "Unarmed" weapon ("MonkUnarmed" supersedes this and is untouched).
-    // DEFERRED: the 1d8-when-empty-handed upgrade (no weapon-array access here) and the
-    // start-of-turn 1d4 to a creature you have Grappled.
-    if (w.name == "Unarmed" && attacker.hasFeat("Unarmed Fighting")) {
-        const int num_dice = result.critical ? 2 : 1;
-        int type_damage = 0;
-        std::vector<int> type_dice;
-        for (int i = 0; i < num_dice; ++i) {
-            int d = roll(6);
-            result.dice_results.push_back(d);
-            type_dice.push_back(d);
-            type_damage += d;
-        }
-        float multiplier = effectivePhysicalDamageMult(attacker, target, unarmedType(Bludgeoning), bm, target_idx);
-        const int scaled = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-        raw += scaled;
-        result.physical_damage_types.push_back(unarmedType(Bludgeoning));
-        format_type(num_dice, 6, type_damage, multiplier, type_dice,
-                    physicalDamageName(unarmedType(Bludgeoning)));
-        if (w.physicalDamageRolls.empty() && w.magicDamageRolls.empty())
-            mark_primary(type_damage, scaled);
-    }
-
-    int ability_mod = damageAbilityMod(w, attacker);
-    // An off-hand (Two-Weapon Fighting) attack adds no ability modifier to its damage unless that
-    // modifier is negative. The Two-Weapon Fighting style lifts the restriction entirely. The
-    // off-hand weapon's `off_hand` flag is the per-attack signal (the main-hand weapon is never
-    // flagged off_hand, so a dual-wielder's first attack keeps its mod).
-    const bool offhand_no_mod = w.off_hand && !attacker.hasFeat("Two-Weapon Fighting");
-    if ((suppress_positive_mod || offhand_no_mod) && ability_mod > 0) ability_mod = 0;  // Cleave / off-hand: keep only a negative mod
-    const int weapon_flat = w.bonus_damage + rules::unarmedFlatOne(w, attacker);   // "1 + STR" unarmed
-    result.damage_mod   = ability_mod + weapon_flat;
-
-    // The flat damage bonus (ability modifier + weapon bonus) is the same damage type as the
-    // weapon's primary damage roll, so the target's resistance/vulnerability/immunity must scale
-    // it exactly as it scales the dice. Without this, a raging Barbarian (BPS 0.5x) would only
-    // halve the rolled dice and take the STR mod + magic-weapon bonus at full — resistance must
-    // apply to ALL damage of the type, not just the dice. The multiplier matches the type the
-    // dice used above (Monk unarmed elemental/Force override, else the primary physical roll,
-    // else a pure-magic weapon's primary magic roll).
-    float mod_mult = 1.0f;
-    {
-        const bool unarmed_override = (w.name == "MonkUnarmed" &&
-            attacker.hasClass(CharacterClass::Monk) &&
-            attacker.unarmed_damage_override >= 0 &&
-            attacker.unarmed_damage_override < NumMagicDamage_t);
-        if (unarmed_override) {
-            mod_mult = target.magic_damage_multipliers[
-                static_cast<std::size_t>(attacker.unarmed_damage_override)];
-        } else if (shill_force) {
-            mod_mult = effectiveMagicDamageMult(attacker, target, Force, false, bm, target_idx);
-        } else if (!w.physicalDamageRolls.empty()) {
-            mod_mult = effectivePhysicalDamageMult(attacker, target, unarmedType(w.physicalDamageRolls.front().type),
-                                                   bm, target_idx);
-        } else if (!w.magicDamageRolls.empty()) {
-            mod_mult = effectiveMagicDamageMult(attacker, target,
-                                                w.magicDamageRolls.front().type, false, bm, target_idx);
+        if (g.magic) {
+            result.magic_damage_dealt[static_cast<std::size_t>(g.type)] += scaled;
+            result.magic_damage_types.push_back(static_cast<MagicDamage_t>(g.type));
         } else {
-            // No damage dice (default Unarmed / improvised strike = STR-mod-only Bludgeoning).
-            mod_mult = effectivePhysicalDamageMult(attacker, target, unarmedType(PhysicalDamage_t::Bludgeoning),
-                                                   bm, target_idx);
+            result.physical_damage_types.push_back(static_cast<PhysicalDamage_t>(g.type));
+        }
+        std::string dice_str;
+        for (std::size_t i = 0; i < type_dice.size(); ++i) {
+            if (i) dice_str += "+";
+            dice_str += std::to_string(type_dice[i]);
+        }
+        std::string part = std::format("{}d{} [{}]={} {}", g.num_dice, g.die_size,
+                                       dice_str, type_damage, g.type_name);
+        log_plain.push_back(part);
+        if (RecRoll* rr = rec_dmg.get())
+            rr->addDamageType(g.type_name, scaled, g.mult);
+        if (g.mult != 1.0f)
+            part += std::format(" x{:g}={}", g.mult, scaled);
+        log_parts.push_back(std::move(part));
+        if (g.primary && !primary_set) {
+            primary_set      = true;
+            primary_unscaled = type_damage;
+            primary_scaled   = scaled;
+            primary_log      = log_parts.size() - 1;
         }
     }
-    // Enlarge/Reduce (size_damage_dice) and Ray of Enfeeblement (enfeebled) adjust a weapon or
-    // Unarmed Strike's damage roll by a flat, unscaled amount. Enlarge adds 1d4, Reduce subtracts
-    // 1d4, and enfeeblement subtracts 1d8. These ride the physical hit only (spell damage never
-    // routes through rollDamage), and can lower the total but never take it below 0.
+
+    result.damage_mod   = spec.damage_mod;
+    const float mod_mult = spec.mod_mult;
     int size_enfeeble_mod = 0;
     std::string size_enfeeble_note;
-    if (attacker.size_damage_dice > 0) {
+    if (spec.size_die > 0) {
         int d = roll(4);
         size_enfeeble_mod += d;
         size_enfeeble_note = std::format(" +{}(enlarge)", d);
-    } else if (attacker.size_damage_dice < 0) {
+    } else if (spec.size_die < 0) {
         int d = roll(4);
         size_enfeeble_mod -= d;
         size_enfeeble_note = std::format(" -{}(reduce)", d);
     }
-    if (attacker.enfeebled) {
+    if (spec.enfeebled) {
         int d = roll(8);
         size_enfeeble_mod -= d;
         size_enfeeble_note += std::format(" -{}(enfeebled)", d);
@@ -644,8 +647,8 @@ void CombatEngine::rollDamage(const Weapon& w_in,
     if (RecRoll* rr = rec_dmg.get()) {
         rr->total = result.total_damage;
         rr->totaled = true;
-        rec_dmg.modifier("ability", ability_mod);
-        rec_dmg.modifier("weapon", weapon_flat);
+        rec_dmg.modifier("ability", spec.ability_mod);
+        rec_dmg.modifier("weapon", spec.weapon_flat);
         rec_dmg.modifier("scaled flat", modified_mod - result.damage_mod);   // resistance's share of the flat bonus
         rec_dmg.modifier(attacker.size_damage_dice > 0 ? "Enlarge" : "Reduce/Enfeeble", size_enfeeble_mod);
     }
@@ -669,6 +672,22 @@ void CombatEngine::rollDamage(const Weapon& w_in,
                                   mod_mult, combined_scaled) : std::string{},
          size_enfeeble_note,
          result.total_damage, result.critical ? " (CRIT)" : "");
+}
+
+MarkRiderSpec CombatEngine::buildMarkRiderSpec(const Agent::Stats& attacker, const Agent::Stats& target,
+                                               int target_idx, bool critical) const noexcept
+{
+    MarkRiderSpec m;
+    if (attacker.hunters_mark_target != target_idx || attacker.hunters_mark_dice <= 0) return m;
+    m.applies  = true;
+    m.type     = std::clamp(attacker.hunters_mark_damage_type, 0,
+                            static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
+    // Doubled on a Critical Hit: the rider is part of the attack's damage. (Superior Hunter's
+    // Prey hits a different creature, so its fresh roll is not doubled.)
+    m.num_dice = critical ? attacker.hunters_mark_dice * 2 : attacker.hunters_mark_dice;
+    m.die_size = attacker.hunters_mark_die_size;
+    m.mult     = target.magic_damage_multipliers[static_cast<std::size_t>(m.type)];
+    return m;
 }
 
 int CombatEngine::damageAgent(BattleMap& bm, int idx, int amount) noexcept
@@ -4554,20 +4573,16 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // roll (no once-per-turn flag), matching RAW. Must run AFTER the base-damage application so
     // it adds to the already-decremented tgt_stats. Spell-attack marks are deferred (this site
     // covers weapon attack rolls, the Ranger's primary use).
-    if (r.hit && atk_stats.hunters_mark_target == action.target_idx &&
-        atk_stats.hunters_mark_dice > 0) {
-        const int type = std::clamp(atk_stats.hunters_mark_damage_type, 0,
-                                    static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
+    if (const MarkRiderSpec hm = r.hit ? buildMarkRiderSpec(atk_stats, tgt_stats, action.target_idx,
+                                                            r.critical && !r.crit_canceled)
+                                       : MarkRiderSpec{};
+        hm.applies) {
+        const int type = hm.type;
         int raw = 0;
         RecRollScope rec_hm(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Hunter's Mark");   // Step 5d
-        // Doubled on a Critical Hit: the rider is part of the attack's damage. (Superior Hunter's
-        // Prey below hits a different creature, so its fresh roll is not doubled.)
-        const int hm_dice = (r.critical && !r.crit_canceled) ? atk_stats.hunters_mark_dice * 2
-                                                             : atk_stats.hunters_mark_dice;
-        for (int i = 0; i < hm_dice; ++i)
-            raw += roll(atk_stats.hunters_mark_die_size);
-        const float mult = tgt_stats.magic_damage_multipliers[static_cast<std::size_t>(type)];
-        const int hm_damage = static_cast<int>(static_cast<float>(raw) * mult);
+        for (int i = 0; i < hm.num_dice; ++i)
+            raw += roll(hm.die_size);
+        const int hm_damage = static_cast<int>(static_cast<float>(raw) * hm.mult);
         rec_hm.total(hm_damage);                   // E20: after the target's multiplier
 
         r.total_damage += hm_damage;

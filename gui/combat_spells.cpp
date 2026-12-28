@@ -246,207 +246,171 @@ int CombatEngine::sorcerousBurstBonusDice(const Agent::Stats& caster, MagicDamag
 //  Casting
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Spell-attack to-hit roller — extracted from executeSpell's AttackRoll branch so a single-target
-// attack spell can roll the to-hit ahead of the OnHit Shield window and have executeSpell consume the
-// same roll (the spell analog of resolveAttack). Re-fetches caster/target/agents from `bm`; reproduces
-// the AttackRoll branch's advantage/disadvantage conditions and the Seeking-Spell reroll verbatim.
-SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& action, int tgt_idx,
-                                         MetamagicOption applied_metamagic)
+SpellAttackSpec CombatEngine::buildSpellAttackSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
+                                                   MetamagicOption applied_metamagic) const
 {
-    SpellToHit th{};
-    auto agents = bm.placedAgents();
-    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return th;
-    if (tgt_idx < 0 || tgt_idx >= static_cast<int>(agents.size())) return th;
+    SpellAttackSpec s{};
+    const auto& agents = bm.placedAgents();
+    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return s;
+    if (tgt_idx < 0 || tgt_idx >= static_cast<int>(agents.size())) return s;
     const PlacedAgent& caster_pa     = agents[static_cast<std::size_t>(action.caster_idx)];
     const Agent::Stats& caster_stats = caster_pa.agent->getStats();
+    const Agent::Conditions& cc      = caster_pa.agent->getConditions();
 
     const auto& spells = bm.getAgentSpells(action.caster_idx);
-    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return th;
+    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return s;
     const Spell& sp = actionSpell(spells, action);
+    const PlacedAgent& target_pa     = agents[static_cast<std::size_t>(tgt_idx)];
+    const Agent::Conditions& tc      = target_pa.agent->getConditions();
+    s.valid = true;
 
-    // Apply advantage/disadvantage from caster conditions
-    ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this roll's sources start here
-    bool caster_adv = caster_pa.agent->hasAdvantage();
-    bool caster_dis = caster_pa.agent->hasDisadvantage();
-    if (caster_adv) ctx_.rec_->advSource(+1, "condition");
-    if (caster_dis) ctx_.rec_->advSource(-1, "condition");
+    bool adv = false, dis = false;
+    auto source = [&](int sign, const char* rec, std::string log) {
+        if (sign > 0) adv = true;
+        if (sign < 0) dis = true;
+        s.sources.push_back(AdvSource{sign, rec, std::move(log)});
+    };
+    // Advantage/disadvantage from caster conditions
+    if (caster_pa.agent->hasAdvantage())    source(+1, "condition", {});
+    if (caster_pa.agent->hasDisadvantage()) source(-1, "condition", {});
 
     // Blinded: caster's attacks have disadvantage
-    if (caster_pa.agent->getConditions().blinded) {
-        caster_dis = true;
-        ctx_.rec_->advSource(-1, "caster is blinded");
-        log_("Disadvantage: caster is blinded");
-    }
+    if (cc.blinded) source(-1, "caster is blinded", "Disadvantage: caster is blinded");
 
     // Frightened: caster has disadvantage when fear source is in LOS
-    if (caster_pa.agent->getConditions().frightened) {
+    if (cc.frightened) {
         for (const auto& ac : conditions_.all()) {
             if (ac.agent_idx == action.caster_idx && ac.condition_name == "Frightened" && ac.caster_idx >= 0) {
                 if (bm.hasClearSight(caster_pa.origin, caster_pa.agent->getSize(),
-                                      bm.placedAgents()[ac.caster_idx].origin, 1)) {
-                    caster_dis = true;
-                    ctx_.rec_->advSource(-1, "caster is frightened and fear source is in LOS");
-                    log_("Disadvantage: caster is frightened and fear source is in LOS");
-                }
+                                      agents[static_cast<std::size_t>(ac.caster_idx)].origin, 1))
+                    source(-1, "caster is frightened and fear source is in LOS",
+                           "Disadvantage: caster is frightened and fear source is in LOS");
                 break;
             }
         }
     }
 
     // Power Word Pain (T7.1): Disadvantage on every D20 Test bar CON saves.
-    if (caster_pa.agent->getConditions().pained) {
-        caster_dis = true;
-        ctx_.rec_->advSource(-1, "caster is in pain (Power Word Pain)");
-        log_("Disadvantage: caster is in pain (Power Word Pain)");
-    }
-
+    if (cc.pained)
+        source(-1, "caster is in pain (Power Word Pain)", "Disadvantage: caster is in pain (Power Word Pain)");
     // Grave Domain Path to the Grave: a cursed caster has Disadvantage on attack rolls.
-    if (caster_pa.agent->getConditions().grave_cursed_by >= 0) {
-        caster_dis = true;
-        ctx_.rec_->advSource(-1, "caster is cursed");
-        log_("Disadvantage: caster is cursed (Path to the Grave)");
-    }
-    if (caster_pa.agent->getConditions().howled_by >= 0) {   // Lupin Howl (D8)
-        caster_dis = true;
-        ctx_.rec_->advSource(-1, "caster is Howled");
-        log_("Disadvantage: caster is Howled");
-    }
+    if (cc.grave_cursed_by >= 0)
+        source(-1, "caster is cursed", "Disadvantage: caster is cursed (Path to the Grave)");
+    if (cc.howled_by >= 0)   // Lupin Howl (D8)
+        source(-1, "caster is Howled", "Disadvantage: caster is Howled");
     // Vicious Mockery: a spell attack roll is an attack roll too — Disadvantage, and it is used up.
-    if (caster_pa.agent->getConditions().mocked) {
-        caster_dis = true;
-        ctx_.rec_->advSource(-1, "caster was Mocked");
+    if (cc.mocked) {
+        source(-1, "caster was Mocked", "Disadvantage: caster was Mocked (Vicious Mockery)");
+        s.consume_mocked = true;
+    }
+    // Grappled: caster has disadvantage on spell attacks except against the grappler
+    if (cc.grappled && tgt_idx != cc.grappler_idx)
+        source(-1, "caster is grappled", "Disadvantage: caster is grappled");
+
+    // Engagement disadvantage for ranged spells. Spell Sniper (general feat) — Firing in Melee: a
+    // nearby enemy imposes no Disadvantage on the caster's spell attack rolls. A melee spell attack
+    // (Steel Wind Strike) is not a ranged attack: no Disadvantage here.
+    if (sp.range > 0 && !sp.melee_spell_attack && isThreatened(bm, action.caster_idx)) {
+        if (caster_stats.hasFeat("Spell Sniper"))
+            source(0, nullptr, "Spell Sniper: no Disadvantage casting a spell in melee");
+        else
+            source(-1, "threatened", "Disadvantage: threatened (within an enemy's melee reach)");
+    }
+    if (caster_pa.agent->hasDisadvantage()) source(0, nullptr, "Disadvantage: condition");
+    if (caster_pa.agent->hasAdvantage())    source(0, nullptr, "Advantage: condition");
+
+    // Sorcerer Innate Sorcery: advantage on the caster's spell attack rolls while active.
+    if (caster_stats.innate_sorcery_turns > 0) source(+1, "Innate Sorcery", "Advantage: Innate Sorcery");
+    // Caster is invisible: spell attacks have advantage (Invisibility ends after casting).
+    if (cc.invisible) source(+1, "caster is invisible", "Advantage: caster is invisible");
+    // Target blinded / stunned: attacker has advantage
+    if (tc.blinded) source(+1, "target is blinded", "Advantage: target is blinded");
+    if (tc.stunned) source(+1, "target is stunned", "Advantage: target is stunned");
+    // Faerie Fire: an Outlined target the caster can see grants Advantage.
+    if (tc.outlined && canPerceiveTarget(bm, action.caster_idx, tgt_idx))
+        source(+1, "target is outlined", "Advantage: target is outlined (Faerie Fire)");
+    // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
+    if (tc.stunning_strike_exposed) {
+        source(+1, "target shook off a Stunning Strike",
+               "Advantage: target shook off a Stunning Strike (next attack against it)");
+        s.consume_strike_exposed = true;
+    }
+    // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
+    if (rules::holyAuraOver(bm, tgt_idx))
+        source(-1, "target is inside a Holy Aura", "Disadvantage: target is inside a Holy Aura");
+
+    s.d20              = d20SpecFor(bm, action.caster_idx);
+    s.d20.advantage    = adv;
+    s.d20.disadvantage = dis;
+    s.d20.held         = ctx_.peekPendingAdvantageFor(action.caster_idx);   // Tides of Chaos, Lucky
+    s.attack_mod       = rules::spellAttackModFor(caster_pa, sp);   // an item's spell_attack (ENSPELLED D1)
+    // Bless / Bane / Synaptic Static / the target's Blade Ward, rolled after the d20.
+    if (caster_stats.blessed)         s.bonus_dice.push_back({+1, 4, "Bless", "bless"});
+    if (caster_stats.baned)           s.bonus_dice.push_back({-1, 4, "Bane", "bane"});
+    if (caster_stats.synaptic_static) s.bonus_dice.push_back({-1, 6, "Synaptic Static", "synaptic static"});
+    if (target_pa.agent->getStats().blade_warded)
+        s.bonus_dice.push_back({-1, 4, "Blade Ward", "blade ward", true});
+    s.crit_threshold = caster_stats.crit_threshold;
+    s.target_ac      = calculateAC(bm, tgt_idx);
+    s.seeking        = applied_metamagic == MetamagicSeeking;
+    return s;
+}
+
+// Spell-attack to-hit roller — extracted from executeSpell's AttackRoll branch so a single-target
+// attack spell can roll the to-hit ahead of the OnHit Shield window and have executeSpell consume the
+// same roll (the spell analog of resolveAttack). Rolls what buildSpellAttackSpec describes: the
+// advantage/disadvantage sources, the d20, the bonus dice and the Seeking-Spell reroll.
+SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& action, int tgt_idx,
+                                         MetamagicOption applied_metamagic)
+{
+    SpellToHit th{};
+    const SpellAttackSpec spec = buildSpellAttackSpec(bm, action, tgt_idx, applied_metamagic);
+    if (!spec.valid) return th;
+    const auto& spells = bm.getAgentSpells(action.caster_idx);
+    const Spell& sp = actionSpell(spells, action);
+
+    ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this roll's sources start here
+    for (const AdvSource& src : spec.sources) {
+        if (src.rec) ctx_.rec_->advSource(src.sign, src.rec);
+        if (!src.log.empty()) log_("{}", src.log);
+    }
+    if (spec.consume_mocked) {
         Agent::Conditions mc = bm.getAgentConditions(action.caster_idx);
         mc.mocked = false;
         bm.setAgentConditions(action.caster_idx, mc);
-        log_("Disadvantage: caster was Mocked (Vicious Mockery)");
     }
-
-    // Grappled: caster has disadvantage on spell attacks except against the grappler
-    if (caster_pa.agent->getConditions().grappled) {
-        if (tgt_idx != caster_pa.agent->getConditions().grappler_idx) {
-            caster_dis = true;
-            ctx_.rec_->advSource(-1, "caster is grappled");
-            log_("Disadvantage: caster is grappled");
-        }
-    }
-
-    // Apply engagement disadvantage for ranged spells. Spell Sniper (general feat) — Firing
-    // in Melee: a nearby enemy imposes no Disadvantage on the caster's spell attack rolls.
-    // A melee spell attack (Steel Wind Strike) is not a ranged attack: no Disadvantage here.
-    if (sp.range > 0 && !sp.melee_spell_attack && isThreatened(bm, action.caster_idx)) {
-        if (caster_stats.hasFeat("Spell Sniper"))
-            log_("Spell Sniper: no Disadvantage casting a spell in melee");
-        else {
-            caster_dis = true;
-            ctx_.rec_->advSource(-1, "threatened");
-            log_("Disadvantage: threatened (within an enemy's melee reach)");
-        }
-    }
-    if (caster_pa.agent->hasDisadvantage())
-        log_("Disadvantage: condition");
-    if (caster_pa.agent->hasAdvantage())
-        log_("Advantage: condition");
-
-    // Sorcerer Innate Sorcery: advantage on the caster's spell attack rolls while active.
-    if (caster_stats.innate_sorcery_turns > 0) {
-        caster_adv = true;
-        ctx_.rec_->advSource(+1, "Innate Sorcery");
-        log_("Advantage: Innate Sorcery");
-    }
-
-    // Caster is invisible: spell attacks have advantage (Invisibility ends after casting).
-    if (caster_pa.agent->getConditions().invisible) {
-        caster_adv = true;
-        ctx_.rec_->advSource(+1, "caster is invisible");
-        log_("Advantage: caster is invisible");
-    }
-
-    // Target blinded: attacker has advantage
-    bool target_blinded = agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().blinded;
-    if (target_blinded) {
-        caster_adv = true;
-        ctx_.rec_->advSource(+1, "target is blinded");
-        log_("Advantage: target is blinded");
-    }
-
-    // Target stunned: attacker has advantage
-    bool target_stunned = agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().stunned;
-    if (target_stunned) {
-        caster_adv = true;
-        ctx_.rec_->advSource(+1, "target is stunned");
-        log_("Advantage: target is stunned");
-    }
-
-    // Faerie Fire: an Outlined target the caster can see grants Advantage.
-    if (agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().outlined &&
-        canPerceiveTarget(bm, action.caster_idx, tgt_idx)) {
-        caster_adv = true;
-        ctx_.rec_->advSource(+1, "target is outlined");
-        log_("Advantage: target is outlined (Faerie Fire)");
-    }
-
-    // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
-    if (agents[static_cast<std::size_t>(tgt_idx)].agent->getConditions().stunning_strike_exposed) {
-        caster_adv = true;
-        ctx_.rec_->advSource(+1, "target shook off a Stunning Strike");
+    if (spec.consume_strike_exposed) {
         Agent::Conditions tc = bm.getAgentConditions(tgt_idx);
         tc.stunning_strike_exposed = false;
         bm.setAgentConditions(tgt_idx, tc);
-        log_("Advantage: target shook off a Stunning Strike (next attack against it)");
     }
-
-    // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
-    if (rules::holyAuraOver(bm, tgt_idx)) {
-        caster_dis = true;
-        ctx_.rec_->advSource(-1, "target is inside a Holy Aura");
-        log_("Disadvantage: target is inside a Holy Aura");
-    }
-
+    bool caster_adv = spec.d20.advantage, caster_dis = spec.d20.disadvantage;
     foldHeldAdvantage(bm, action.caster_idx, caster_adv, caster_dis);   // Tides of Chaos, Lucky
 
     RecRollScope rec_roll(*ctx_.rec_, "attack", action.caster_idx, tgt_idx, sp.name);   // Step 5d
     int d20_val = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);   // adv+dis cancel; Luck
-    int mod     = rules::spellAttackModFor(caster_pa, sp);   // an item's spell_attack (ENSPELLED D1)
+    int mod     = spec.attack_mod;
     rec_roll.modifier("spell attack", mod);
-    // Bless — a blessed caster adds 1d4 to spell attack rolls (folded into the mod so the
-    // Seeking-reroll total below carries it too).
-    if (caster_stats.blessed) {
-        int bless_d4 = roll(4);
-        mod += bless_d4;
-        rec_roll.modifier("Bless", bless_d4);
-        log_("Bless: +{} to spell attack", bless_d4);
-    }
-    // Bane — subtract 1d4 from spell attack rolls (folded into the mod like Bless; stacks with it).
-    if (caster_stats.baned) {
-        int bane_d4 = roll(4);
-        mod -= bane_d4;
-        rec_roll.modifier("Bane", -bane_d4);
-        log_("Bane: -{} to spell attack", bane_d4);
-    }
-    // Synaptic Static (T7.1): a fresh 1d6 off the spell attack roll.
-    if (caster_stats.synaptic_static) {
-        int static_d6 = roll(6);
-        mod -= static_d6;
-        rec_roll.modifier("Synaptic Static", -static_d6);
-        log_("Synaptic Static: -{} to spell attack", static_d6);
-    }
-    // Blade Ward — the target's ward subtracts a fresh 1d4 from the attack roll against it.
-    if (agents[static_cast<std::size_t>(tgt_idx)].agent->getStats().blade_warded) {
-        int ward_d4 = roll(4);
-        mod -= ward_d4;
-        rec_roll.modifier("Blade Ward", -ward_d4);
-        log_("Blade Ward: -{} to spell attack against {}", ward_d4, agentName(bm, tgt_idx));
+    // The bonus dice fold into the mod, so the Seeking-reroll total below carries them too.
+    for (const BonusDie& b : spec.bonus_dice) {
+        const int d = roll(b.sides);
+        mod += b.sign * d;
+        rec_roll.modifier(b.rec, b.sign * d);
+        if (b.target_side)
+            log_("{}: {}{} to spell attack against {}", b.rec, b.sign > 0 ? "+" : "-", d, agentName(bm, tgt_idx));
+        else
+            log_("{}: {}{} to spell attack", b.rec, b.sign > 0 ? "+" : "-", d);
     }
     int total   = d20_val + mod;
     th.d20        = d20_val;
     th.attack_mod = mod;
     th.total_roll = total;
-    th.target_ac  = calculateAC(bm, tgt_idx);
-    th.critical   = (d20_val >= caster_stats.crit_threshold);
+    th.target_ac  = spec.target_ac;
+    th.critical   = (d20_val >= spec.crit_threshold);
     th.hit        = th.critical || (d20_val != 1 && total >= th.target_ac);
 
     // Metamagic — Seeking Spell: reroll a missed spell attack once, keep the new roll.
-    if (applied_metamagic == MetamagicSeeking && !th.hit) {
+    if (spec.seeking && !th.hit) {
         int reroll = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);
         ctx_.rec_->replaced(d20_val, reroll, "Seeking Spell", action.caster_idx);
         log_("Metamagic Seeking: reroll {} (was {})", reroll, d20_val);
@@ -454,7 +418,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
         total         = d20_val + mod;
         th.d20        = d20_val;
         th.total_roll = total;
-        th.critical   = (d20_val >= caster_stats.crit_threshold);
+        th.critical   = (d20_val >= spec.crit_threshold);
         th.hit        = th.critical || (d20_val != 1 && total >= th.target_ac);
     }
     if (RecRoll* rr = rec_roll.get()) rr->kept = th.d20;
@@ -462,63 +426,53 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     return th;
 }
 
-// Spell-save roller — extracted from executeSpell's Save branch so a Save-type spell can pre-roll every
-// target's save ahead of the OnSaveFail window and have executeSpell consume the same (possibly
-// rerolled) result. Re-fetches caster/target/agents; reproduces the Save branch's advantage/disadvantage
-// (target conditions + Heightened + Eldritch Strike + Danger Sense) and the STR/DEX auto-fail verbatim.
-// Consumes the Eldritch Strike tag exactly once (the preroll REPLACES the inline roll, never both).
-SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, int tgt_idx,
-                                      MetamagicOption applied_metamagic)
+SpellSaveSpec CombatEngine::buildSpellSaveSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
+                                               MetamagicOption applied_metamagic) const
 {
-    SpellSave ss{};
-    auto agents = bm.placedAgents();
-    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return ss;
-    if (tgt_idx < 0 || tgt_idx >= static_cast<int>(agents.size())) return ss;
+    SpellSaveSpec s{};
+    const auto& agents = bm.placedAgents();
+    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return s;
+    if (tgt_idx < 0 || tgt_idx >= static_cast<int>(agents.size())) return s;
     const PlacedAgent& caster_pa     = agents[static_cast<std::size_t>(action.caster_idx)];
     const Agent::Stats& caster_stats = caster_pa.agent->getStats();
 
     const auto& spells = bm.getAgentSpells(action.caster_idx);
-    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return ss;
+    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return s;
     const Spell& sp = actionSpell(spells, action);
 
     const PlacedAgent& target_pa         = agents[static_cast<std::size_t>(tgt_idx)];
     const Agent::Stats& tgt_stats        = target_pa.agent->getStats();
     const Agent::Conditions& target_cond = target_pa.agent->getConditions();
+    const std::string tname = agentName(bm, tgt_idx);
 
-    ss.target_idx = tgt_idx;
-    ss.ability    = sp.save_ability;
-    ss.dc         = rules::spellSaveDcFor(caster_pa, sp);   // an item's spell_dc (ENSPELLED D1)
+    s.valid   = true;
+    s.ability = sp.save_ability;
+    s.dc      = rules::spellSaveDcFor(caster_pa, sp);   // an item's spell_dc (ENSPELLED D1)
 
-    ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this save's sources start here
-    bool target_adv = target_pa.agent->hasAdvantage();
-    bool target_dis = target_pa.agent->hasDisadvantage();
-    if (target_adv) ctx_.rec_->advSource(+1, "condition");
-    if (target_dis) ctx_.rec_->advSource(-1, "condition");
+    bool adv = false, dis = false;
+    auto source = [&](int sign, const char* rec, std::string log) {
+        if (sign > 0) adv = true;
+        if (sign < 0) dis = true;
+        s.sources.push_back(AdvSource{sign, rec, std::move(log)});
+    };
+    if (target_pa.agent->hasAdvantage())    source(+1, "condition", {});
+    if (target_pa.agent->hasDisadvantage()) source(-1, "condition", {});
 
     // Metamagic — Heightened Spell: one target has disadvantage on its save.
     if (applied_metamagic == MetamagicHeightened &&
-        !action.target_indices.empty() && tgt_idx == action.target_indices.front()) {
-        target_dis = true;
-        ctx_.rec_->advSource(-1, "Metamagic Heightened");
-        log_("Metamagic Heightened: {} has disadvantage on the save", agentName(bm, tgt_idx));
-    }
+        !action.target_indices.empty() && tgt_idx == action.target_indices.front())
+        source(-1, "Metamagic Heightened",
+               std::format("Metamagic Heightened: {} has disadvantage on the save", tname));
 
     // Vistani Curse of Weakness: Disadvantage on saving throws tied to the cursed ability.
-    if (curseSaveDisadvantage(bm, tgt_idx, sp.save_ability)) {
-        target_dis = true;
-        ctx_.rec_->advSource(-1, "Curse of Weakness");
-        log_("Curse of Weakness: {} has Disadvantage on the save", agentName(bm, tgt_idx));
-    }
+    if (curseSaveDisadvantage(bm, tgt_idx, sp.save_ability))
+        source(-1, "Curse of Weakness", std::format("Curse of Weakness: {} has Disadvantage on the save", tname));
 
     // Eldritch Knight L10 — Eldritch Strike: a creature the EK hit with a weapon has disadvantage on its
-    // next save vs a spell the EK casts. One-shot: consume the tag.
+    // next save vs a spell the EK casts. One-shot: the roller consumes the tag.
     if (target_cond.eldritch_strike_by == action.caster_idx) {
-        target_dis = true;
-        ctx_.rec_->advSource(-1, "Eldritch Strike");
-        log_("Eldritch Strike: {} has disadvantage on the save", agentName(bm, tgt_idx));
-        Agent::Conditions clear_es = bm.getAgentConditions(tgt_idx);
-        clear_es.eldritch_strike_by = -1;
-        bm.setAgentConditions(tgt_idx, clear_es);
+        source(-1, "Eldritch Strike", std::format("Eldritch Strike: {} has disadvantage on the save", tname));
+        s.consume_eldritch_strike = true;
     }
 
     // Arcane Trickster L9 — Magical Ambush: if the AT is Hidden/Invisible (unseen) when casting a
@@ -526,11 +480,8 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     if (caster_stats.hasClass(CharacterClass::Rogue) &&
         caster_stats.rogue_subclass == ArcaneTricksterPath && caster_stats.classLevel(CharacterClass::Rogue) >= 9) {
         const Agent::Conditions& cc = caster_pa.agent->getConditions();
-        if (cc.hidden || cc.invisible) {
-            target_dis = true;
-            ctx_.rec_->advSource(-1, "Magical Ambush");
-            log_("Magical Ambush: {} has Disadvantage on the save", agentName(bm, tgt_idx));
-        }
+        if (cc.hidden || cc.invisible)
+            source(-1, "Magical Ambush", std::format("Magical Ambush: {} has Disadvantage on the save", tname));
     }
 
     // Cleric Light Domain L17 — Corona of Light: enemies within 60 ft of the caster have Disadvantage
@@ -542,11 +493,8 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
             if (d.type == MagicDamage_t::Fire || d.type == MagicDamage_t::Radiant) { fire_rad = true; break; }
         if (fire_rad &&
             footprintDistance(caster_pa.origin, caster_pa.agent->getSize(),
-                              target_pa.origin, target_pa.agent->getSize()) * 5 <= 60) {
-            target_dis = true;
-            ctx_.rec_->advSource(-1, "Corona of Light");
-            log_("Corona of Light: {} has Disadvantage on the save", agentName(bm, tgt_idx));
-        }
+                              target_pa.origin, target_pa.agent->getSize()) * 5 <= 60)
+            source(-1, "Corona of Light", std::format("Corona of Light: {} has Disadvantage on the save", tname));
     }
 
     // Paladin Oath of the Ancients L20 — Elder Champion (Diminish Defiance): enemies inside the
@@ -556,47 +504,43 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         !areAllies(bm, action.caster_idx, tgt_idx)) {
         const int radius_ft = (caster_stats.classLevel(CharacterClass::Paladin) >= 18) ? 30 : 10;
         if (footprintDistance(caster_pa.origin, caster_pa.agent->getSize(),
-                              target_pa.origin, target_pa.agent->getSize()) * 5 <= radius_ft) {
-            target_dis = true;
-            ctx_.rec_->advSource(-1, "Elder Champion");
-            log_("Elder Champion (Diminish Defiance): {} has Disadvantage on the save", agentName(bm, tgt_idx));
-        }
+                              target_pa.origin, target_pa.agent->getSize()) * 5 <= radius_ft)
+            source(-1, "Elder Champion",
+                   std::format("Elder Champion (Diminish Defiance): {} has Disadvantage on the save", tname));
     }
 
     // Mantle of Majesty (Bard College of Glamour, L6): during the bard's unearthly-appearance
     // window, a creature Charmed by THIS bard automatically fails its save vs the Command the bard
     // casts. Scoped to sp.name == "Command" so unrelated Commands / casters are unaffected.
-    const bool command_majesty_autofail =
-        sp.name == "Command" && caster_stats.mantle_majesty_turns > 0 &&
-        target_cond.charmed_by == action.caster_idx;
-
+    s.majesty_auto_fail = sp.name == "Command" && caster_stats.mantle_majesty_turns > 0 &&
+                          target_cond.charmed_by == action.caster_idx;
     // Paralyzed, Stunned, and Unconscious targets automatically fail STR and DEX saves
-    bool auto_fail = command_majesty_autofail ||
-                     ((target_cond.paralyzed || target_cond.stunned || target_cond.unconscious) &&
-                      (sp.save_ability == SaveStr || sp.save_ability == SaveDex));
+    s.auto_fail = s.majesty_auto_fail ||
+                  ((target_cond.paralyzed || target_cond.stunned || target_cond.unconscious) &&
+                   (sp.save_ability == SaveStr || sp.save_ability == SaveDex));
     // Sleep (SRD 5.2): "Creatures that don't sleep, such as elves, or that have Immunity to the
     // Exhaustion condition automatically succeed on saves against this spell." The save is recorded
     // as a success with an "automatic success" note, the mirror of an automatic failure.
-    const bool sleep_auto_success = !auto_fail && rules::isSleepSpell(sp) && rules::sleepImmune(tgt_stats);
-    // Mental Prison (T7.5): a creature that can't be Charmed succeeds automatically.
-    const bool charm_auto_success = !auto_fail && !sleep_auto_success && sp.charm_immune_auto_saves &&
-                                    charmImmune(bm, tgt_idx);
-    const bool auto_success = sleep_auto_success || charm_auto_success;
+    const bool sleep_auto_success = !s.auto_fail && rules::isSleepSpell(sp) && rules::sleepImmune(tgt_stats);
+    // Mental Prison (T7.5): a creature that can't be Charmed succeeds automatically. (charmImmune's
+    // log line is replayed at this point by the roller.)
+    if (!s.auto_fail && !sleep_auto_success && sp.charm_immune_auto_saves) {
+        std::string note = charmImmuneNote(bm, tgt_idx);
+        s.charm_auto_success = !note.empty();
+        if (s.charm_auto_success) source(0, nullptr, std::move(note));
+    }
+    s.auto_success = sleep_auto_success || s.charm_auto_success;
 
     // Barbarian Danger Sense (L2+): Advantage on DEX saves unless Incapacitated
     if (sp.save_ability == SaveDex && !target_cond.incapacitated &&
-        tgt_stats.hasClass(CharacterClass::Barbarian) && tgt_stats.classLevel(CharacterClass::Barbarian) >= 2) {
-        target_adv = true;
-        ctx_.rec_->advSource(+1, "Danger Sense");
-        log_("Danger Sense: target has Advantage on DEX save");
-    }
+        tgt_stats.hasClass(CharacterClass::Barbarian) && tgt_stats.classLevel(CharacterClass::Barbarian) >= 2)
+        source(+1, "Danger Sense", "Danger Sense: target has Advantage on DEX save");
 
     // Fey Wanderer Beguiling Twist (L7): Advantage on a save vs a spell that applies Charmed/Frightened.
     for (const auto& c : sp.conditions)
         if (conditionSaveAdvantage(bm, tgt_idx, c.condition_name)) {
-            target_adv = true;
-            ctx_.rec_->advSource(+1, "Beguiling Twist");
-            log_("Beguiling Twist: {} has Advantage on the save vs charm/fear", agentName(bm, tgt_idx));
+            source(+1, "Beguiling Twist",
+                   std::format("Beguiling Twist: {} has Advantage on the save vs charm/fear", tname));
             break;
         }
 
@@ -605,83 +549,118 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         tgt_stats.sorcerer_subclass == SorcererSubclass::AberrantPath && tgt_stats.classLevel(CharacterClass::Sorcerer) >= 6) {
         for (const auto& c : sp.conditions)
             if (c.condition_name == "Charmed" || c.condition_name == "Frightened") {
-                target_adv = true;
-                ctx_.rec_->advSource(+1, "Psychic Defenses");
-                log_("Psychic Defenses: {} has Advantage on the save vs charm/fear", agentName(bm, tgt_idx));
+                source(+1, "Psychic Defenses",
+                       std::format("Psychic Defenses: {} has Advantage on the save vs charm/fear", tname));
                 break;
             }
     }
 
     // Zealot Zealous Presence (L10): target with zealous_blessing gets Advantage on saving throws
-    if (target_cond.zealous_blessing) {
-        target_adv = true;
-        ctx_.rec_->advSource(+1, "Zealous Presence");
-        log_("Zealous Presence: {} has Advantage on the save", agentName(bm, tgt_idx));
-    }
+    if (target_cond.zealous_blessing)
+        source(+1, "Zealous Presence", std::format("Zealous Presence: {} has Advantage on the save", tname));
 
     // Advantage emanation (Spell::grants_advantage_aura): a creature inside an allied advantage
     // aura has Advantage on saving throws. Continuous — re-checked on every save.
-    if (hasAdvantageAura(bm, tgt_idx)) {
-        target_adv = true;
-        ctx_.rec_->advSource(+1, "is inside an advantage aura");
-        log_("Advantage on the save: {} is inside an advantage aura", agentName(bm, tgt_idx));
-    }
+    if (hasAdvantageAura(bm, tgt_idx))
+        source(+1, "is inside an advantage aura",
+               std::format("Advantage on the save: {} is inside an advantage aura", tname));
 
     // Ability-scoped save Advantage (Phase 0.3): e.g. Haste grants Advantage on DEX saves.
-    if (saveAdvantageFor(bm, tgt_idx, sp.save_ability)) {
-        target_adv = true;
-        ctx_.rec_->advSource(+1, "scoped save advantage");
-        log_("Advantage on the save: {} (scoped save advantage)", agentName(bm, tgt_idx));
-    }
+    if (saveAdvantageFor(bm, tgt_idx, sp.save_ability))
+        source(+1, "scoped save advantage",
+               std::format("Advantage on the save: {} (scoped save advantage)", tname));
 
     // Magic Resistance trait (Pit Fiend, Balor, many fiends/elementals/etc.): Advantage on
     // saving throws against spells and other magical effects. Every save resolved through
     // rollSpellSave is a save vs a spell (or a spell-modeled magical ability), so the trait
     // grants Advantage here across the board.
-    if (tgt_stats.magic_resistance) {
-        target_adv = true;
-        ctx_.rec_->advSource(+1, "Magic Resistance");
-        log_("Magic Resistance: {} has Advantage on the save vs magic", agentName(bm, tgt_idx));
+    if (tgt_stats.magic_resistance)
+        source(+1, "Magic Resistance",
+               std::format("Magic Resistance: {} has Advantage on the save vs magic", tname));
+
+    s.d20              = d20SpecFor(bm, tgt_idx);
+    s.d20.advantage    = adv;
+    s.d20.disadvantage = dis;
+    const bool rolled  = !s.auto_fail && !s.auto_success;
+    s.d20.held         = rolled ? ctx_.peekPendingAdvantageFor(tgt_idx) : 0;   // Tides, Lucky
+    s.d20.trance       = rolled && tgt_stats.applyTranceFloor(1) != 1;   // never floors an automatic result
+    s.mod              = rules::saveModSpec(bm, tgt_idx, sp.save_ability);
+    s.min_total        = indomitableMightFloor(bm, tgt_idx, sp.save_ability);
+    return s;
+}
+
+// Spell-save roller — extracted from executeSpell's Save branch so a Save-type spell can pre-roll every
+// target's save ahead of the OnSaveFail window and have executeSpell consume the same (possibly
+// rerolled) result. Rolls what buildSpellSaveSpec describes (target conditions + Heightened +
+// Eldritch Strike + Danger Sense + …, and the STR/DEX auto-fail). Consumes the Eldritch Strike tag
+// exactly once (the preroll REPLACES the inline roll, never both).
+SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, int tgt_idx,
+                                      MetamagicOption applied_metamagic)
+{
+    SpellSave ss{};
+    const SpellSaveSpec spec = buildSpellSaveSpec(bm, action, tgt_idx, applied_metamagic);
+    if (!spec.valid) return ss;
+    const auto& spells = bm.getAgentSpells(action.caster_idx);
+    const Spell& sp = actionSpell(spells, action);
+
+    ss.target_idx = tgt_idx;
+    ss.ability    = spec.ability;
+    ss.dc         = spec.dc;
+
+    ctx_.rec_->clearPendingSources();   // the encounter record (Step 5d): this save's sources start here
+    for (const AdvSource& src : spec.sources) {
+        if (src.rec) ctx_.rec_->advSource(src.sign, src.rec);
+        if (!src.log.empty()) log_("{}", src.log);
     }
+    if (spec.consume_eldritch_strike) {
+        Agent::Conditions clear_es = bm.getAgentConditions(tgt_idx);
+        clear_es.eldritch_strike_by = -1;
+        bm.setAgentConditions(tgt_idx, clear_es);
+    }
+    bool target_adv = spec.d20.advantage, target_dis = spec.d20.disadvantage;
+    const bool auto_fail = spec.auto_fail, auto_success = spec.auto_success;
     if (!auto_fail && !auto_success) foldHeldAdvantage(bm, tgt_idx, target_adv, target_dis);   // Tides, Lucky
 
     RecRollScope rec_roll(*ctx_.rec_, "save", tgt_idx, action.caster_idx, sp.name);   // Step 5d
-    rec_roll.ability(rules::saveAbbrev(sp.save_ability));
+    rec_roll.ability(rules::saveAbbrev(spec.ability));
     int save_d20;
     if (auto_fail) {
         save_d20 = 1;  // Automatic fail
         ctx_.rec_->replaced(0, 1, "automatic failure");
-        if (command_majesty_autofail) {
+        if (spec.majesty_auto_fail) {
             log_("Mantle of Majesty: {} is Charmed by {} and automatically fails its save vs Command",
                  agentName(bm, tgt_idx), agentName(bm, action.caster_idx));
         } else {
+            const Agent::Conditions& target_cond = bm.getAgentConditions(tgt_idx);
             std::string reason = target_cond.paralyzed ? "paralyzed" : (target_cond.stunned ? "stunned" : "unconscious");
             log_("Target is {}: automatically fails {} save",
-                 reason, sp.save_ability == SaveStr ? "STR" : "DEX");
+                 reason, spec.ability == SaveStr ? "STR" : "DEX");
         }
     } else if (auto_success) {
         save_d20 = 20;
         ctx_.rec_->replaced(0, 20, "automatic success");
-        if (charm_auto_success)
+        if (spec.charm_auto_success)
             log_("{} can't be Charmed: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
         else
             log_("{} doesn't sleep: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
     } else {
         save_d20 = d20TestFor(bm, tgt_idx, target_adv, target_dis);   // adv+dis cancel; Luck
     }
-    // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10). Gated on !auto_fail
-    // so a forced automatic failure (save_d20 == 1) is never floored.
-    if (!auto_fail && !auto_success) {
-        const int floored = tgt_stats.applyTranceFloor(save_d20);
-        if (floored != save_d20) ctx_.rec_->replaced(save_d20, floored, "Trance of Order");
-        save_d20 = floored;
+    // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10). Never on an
+    // automatic result (the spec leaves trance off then).
+    if (spec.d20.trance && save_d20 < 10) {
+        ctx_.rec_->replaced(save_d20, 10, "Trance of Order");
+        save_d20 = 10;
     }
     ss.d20       = save_d20;
-    ss.save_mod  = saveModFor(bm, tgt_idx, sp.save_ability);
+    ss.save_mod  = saveModFor(bm, tgt_idx, spec.ability);
     ss.bonus     = 0;
     ss.auto_fail = auto_fail;
     ss.total     = save_d20 + ss.save_mod;
-    ss.total     = applyIndomitableMight(bm, tgt_idx, sp.save_ability, ss.total);
+    if (spec.min_total > ss.total) {   // Indomitable Might
+        ctx_.rec_->modifier("Indomitable Might", spec.min_total - ss.total);   // the encounter record (Step 5d)
+        ss.total = spec.min_total;
+    }
     ss.saved     = auto_fail ? false : (auto_success || ss.total >= ss.dc);
     if (RecRoll* rr = rec_roll.get()) rr->kept = save_d20;
     rec_roll.d20(ss.total, ss.dc, ss.saved ? "success" : "fail", false, save_d20 == 1);

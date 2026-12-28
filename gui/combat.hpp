@@ -33,6 +33,7 @@
 #include "cell.hpp"            // Cell — stored by value in the reaction-system structs below
 #include "message_logger.hpp"
 #include "combat_types.hpp"   // result/action/state structs (HideResult, AttackResult, InFlight*, …)
+#include "combat_forecast.hpp" // Layer 1 specs (ToHitSpec, DamageSpec, …; WIN_PROB_PLAN L1)
 #include "combat_context.hpp" // CombatContext — cross-cutting scratch state (RNG, logger, pending rolls)
 #include "visibility_service.hpp"  // VisibilityService — vision/perception/hiding sub-engine (R4a)
 #include "movement_controller.hpp" // MovementController — per-turn movement budgets (R4b)
@@ -570,6 +571,8 @@ public:
     // Can't be Charmed: a stat-block immunity, Beguiling Defenses (Archfey L10) or Mind Blank.
     // Logs the reason. Power Word Pain's rider (T7.1) is refused on this, not just the flag.
     [[nodiscard]] bool charmImmune(const BattleMap& bm, int idx) const noexcept;
+    // The same, without logging: the line charmImmune would log, or "" when not immune.
+    [[nodiscard]] std::string charmImmuneNote(const BattleMap& bm, int idx) const;
     // Power Word Pain (T7.1): Disadvantage on this creature's ability checks (a D20 Test).
     [[nodiscard]] bool checkDisadvantage(const BattleMap& bm, int idx) const noexcept;
     // An ability check's d20 for a site that rolled a plain d20 (or d20TestFor with Advantage when
@@ -827,6 +830,8 @@ public:
     // Indomitable Might (Barbarian L18): a STR saving throw total can't be lower than the
     // Barbarian's STR score. Returns the (possibly raised) total.
     [[nodiscard]] int applyIndomitableMight(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int total) const noexcept;
+    // The floor Indomitable Might puts under the save total (INT_MIN when it doesn't apply).
+    [[nodiscard]] int indomitableMightFloor(const BattleMap& bm, int saver_idx, SaveAbility_t ab) const noexcept;
 
     // Vistani Curse of Weakness: true when agent_idx is under a curse imposing Disadvantage on
     // saving throws tied to ability `ab`. Consulted at the combat-relevant save-roll sites. Also
@@ -908,6 +913,27 @@ public:
                                           bool disadvantage = false,
                                           int exhaustion_level = 0,
                                           bool target_blade_warded = false);
+
+    // Layer 1 specs (WIN_PROB_PLAN.md L1, combat_forecast.hpp): what the rollers below roll, read with
+    // no RNG, logging or state change. Each roller builds its spec and rolls it, so a forecast reading
+    // the same spec is exact by construction.
+    [[nodiscard]] ToHitSpec buildToHitSpec(const Weapon& w, const Agent::Stats& attacker, int target_ac,
+                                           bool advantage = false, bool disadvantage = false,
+                                           int exhaustion_level = 0, bool target_blade_warded = false) const noexcept;
+    [[nodiscard]] DamageSpec buildDamageSpec(const Weapon& w, const Agent::Stats& attacker,
+                                             const Agent::Stats& target, bool critical,
+                                             bool suppress_positive_mod = false,
+                                             const BattleMap* bm = nullptr, int target_idx = -1) const;
+    // The Hunter's Mark / Hex rider resolveAttack adds on a hit against the mark (applies = false otherwise).
+    [[nodiscard]] MarkRiderSpec buildMarkRiderSpec(const Agent::Stats& attacker, const Agent::Stats& target,
+                                                   int target_idx, bool critical) const noexcept;
+    [[nodiscard]] SpellAttackSpec buildSpellAttackSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
+                                                       MetamagicOption applied_metamagic) const;
+    [[nodiscard]] SpellSaveSpec buildSpellSaveSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
+                                                   MetamagicOption applied_metamagic) const;
+    // The one-shots and species/subclass traits d20TestFor(bm, idx) will meet (held is left 0: the
+    // caller decides whether the held grant folds in). trance is the caller's to set too.
+    [[nodiscard]] D20Spec d20SpecFor(const BattleMap& bm, int idx) const noexcept;
 
     // ── G5b feats — caster resistance-ignore / treat-1-as-2 (Elemental Adept + Poisoner) ──
     // effectiveMagicDamageMult: the target's multiplier for `type`, but Resistance (0 < m < 1) is

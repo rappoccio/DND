@@ -31,6 +31,7 @@
 
 #include "battle_map.hpp"
 #include "combat_context.hpp"
+#include "combat_forecast.hpp"    // SaveModSpec (WIN_PROB_PLAN L1)
 #include "combat_internal.hpp"   // dndMod
 
 #include <algorithm>
@@ -953,11 +954,12 @@ inline const char* saveAbbrev(SaveAbility_t ab) noexcept
     }
 }
 
-inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, SaveAbility_t ab,
-                      const std::source_location where = std::source_location::current()) noexcept
+// The pure half of saveModFor (WIN_PROB_PLAN L1): its flat pieces and the dice it will roll.
+inline SaveModSpec saveModSpec(const BattleMap& bm, int agent_idx, SaveAbility_t ab) noexcept
 {
+    SaveModSpec m;
     const auto& agents = bm.placedAgents();
-    if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size()) return 0;
+    if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size()) return m;
     const Agent::Stats& s = agents[static_cast<std::size_t>(agent_idx)].agent->getStats();
     int score = 0; bool prof = false;
     switch (ab) {
@@ -968,9 +970,24 @@ inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, Sa
         case SaveWis: score = s.wis;   prof = s.save_prof_wis;   break;
         default:      score = s.cha;   prof = s.save_prof_cha;   break;
     }
-    int m = dndMod(score) + (prof ? s.prof_bonus : 0);
+    m.ability     = dndMod(score);
+    m.proficiency = prof ? s.prof_bonus : 0;
+    m.aura        = auraSaveBonus(bm, agent_idx);
+    m.items       = carriedItemBonuses(agents[static_cast<std::size_t>(agent_idx)]).saves;   // M1
+    m.blessed     = s.blessed;
+    m.baned       = s.baned;
+    return m;
+}
+
+inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, SaveAbility_t ab,
+                      const std::source_location where = std::source_location::current()) noexcept
+{
+    const auto& agents = bm.placedAgents();
+    if (agent_idx < 0 || static_cast<std::size_t>(agent_idx) >= agents.size()) return 0;
+    const SaveModSpec sp = saveModSpec(bm, agent_idx, ab);
+    int m = sp.ability + sp.proficiency;
     // Bless — add 1d4 to the saving throw (rolled fresh per save).
-    if (s.blessed) {
+    if (sp.blessed) {
         int bless_d4 = roll(ctx, 4, 0, where);
         m += bless_d4;
         ctx.rec_->modifier("Bless", bless_d4);
@@ -979,7 +996,7 @@ inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, Sa
                                           agents[static_cast<std::size_t>(agent_idx)].agent->name()));
     }
     // Bane — subtract 1d4 from the saving throw (rolled fresh per save). Stacks with Bless.
-    if (s.baned) {
+    if (sp.baned) {
         int bane_d4 = roll(ctx, 4, 0, where);
         m -= bane_d4;
         ctx.rec_->modifier("Bane", -bane_d4);
@@ -987,16 +1004,14 @@ inline int saveModFor(const BattleMap& bm, CombatContext& ctx, int agent_idx, Sa
             ctx.logger_->log(std::format("Bane: -{} to {} save", bane_d4,
                                           agents[static_cast<std::size_t>(agent_idx)].agent->name()));
     }
-    const int aura  = auraSaveBonus(bm, agent_idx);
-    const int items = carriedItemBonuses(agents[static_cast<std::size_t>(agent_idx)]).saves;   // M1
     if (ctx.rec_->on() && ctx.rec_->currentRoll()) {   // the encounter record's named pieces (E4)
-        ctx.rec_->modifier("ability", dndMod(score));
-        ctx.rec_->modifier("proficiency", prof ? s.prof_bonus : 0);
-        ctx.rec_->modifier("aura", aura);
-        ctx.rec_->modifier("items", items);
+        ctx.rec_->modifier("ability", sp.ability);
+        ctx.rec_->modifier("proficiency", sp.proficiency);
+        ctx.rec_->modifier("aura", sp.aura);
+        ctx.rec_->modifier("items", sp.items);
         if (RecRoll* r = ctx.rec_->currentRoll(); r && r->ability.empty()) r->ability = saveAbbrev(ab);
     }
-    return m + aura + items;
+    return m + sp.aura + sp.items;
 }
 
 // Ability-scoped save Advantage (Phase 0.3) — the symmetric counterpart to

@@ -6,7 +6,7 @@ answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 9bb2a1e), and the learned-tree batch was re-recorded after it (NPC_LEARNING_PLAN, "As built:
 6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
 live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decisions L1–L9
-were frozen 2026-12-28; next step: W2a.
+were frozen 2026-12-28; W2a done 2026-12-28 (uncommitted); next step: W2b.
 
 ## Why
 
@@ -353,6 +353,23 @@ What the code does today (read 2026-12-28):
 Order inside W2: **W2a** spec builders + rollers refactored (L1), suite and golden unchanged;
 **W2b** the forecast functions, bindings and tests (L2–L5, L7, L8); **W2c** the old estimators
 moved onto Layer 1 (L6); **W2d** the probe and check scenes (L9).
+
+**W2a as built (2026-12-28, 360/0, `test_determinism` golden unchanged).** Spec types in
+`gui/combat_forecast.hpp` (`D20Spec`, `BonusDie`, `AdvSource`, `ToHitSpec`, `DamageSpec` /
+`DamageGroup`, `MarkRiderSpec`, `SaveModSpec`, `SpellAttackSpec`, `SpellSaveSpec`). Pure builders
+on the engine: `buildToHitSpec`, `buildDamageSpec`, `buildMarkRiderSpec`, `buildSpellAttackSpec`,
+`buildSpellSaveSpec`, `d20SpecFor`; plus `rules::saveModSpec`, `indomitableMightFloor`,
+`charmImmuneNote` (charmImmune's log line, so Mental Prison's check is pure; the roller replays it in
+place) and the context's `peekPendingAdvantage[For]`. Each roller builds its spec and rolls it in the
+original RNG and log order; advantage sources are replayed from `spec.sources`.
+
+Quirks the specs carry faithfully and **W2b must model or fix** (each is today's behaviour):
+1. `rollToHit` rolls the Bless/Bane/Static/Ward dice *before* it takes the pending Portent and
+   Bardic bonus, and `roll()` hands a pending Portent die / Bardic bonus to whatever die comes
+   next, so a blessed attacker's Portent lands on the d4.
+2. The spell paths go through `d20TestFor` → `roll(20)`, which adds a pending Bardic bonus to the
+   *die value*: on a spell attack it counts toward the crit threshold.
+3. `rollSpellAttack` has no Trance of Order floor (the weapon roll and the save do).
 
 ## Resolved 2026-12-23
 

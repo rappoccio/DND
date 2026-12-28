@@ -99,6 +99,13 @@ struct CombatContext {
         if (pending_advantage_owner_ >= 0 && pending_advantage_owner_ != idx) return 0;
         int a = pending_advantage_; pending_advantage_ = 0; pending_advantage_owner_ = -1; return a;
     }
+    // The same two, read without spending (the Layer 1 specs, combat_forecast.hpp).
+    [[nodiscard]] int peekPendingAdvantage() const noexcept {
+        return pending_advantage_owner_ >= 0 ? 0 : pending_advantage_;
+    }
+    [[nodiscard]] int peekPendingAdvantageFor(int idx) const noexcept {
+        return (pending_advantage_owner_ >= 0 && pending_advantage_owner_ != idx) ? 0 : pending_advantage_;
+    }
 
     // Agents who spent Tides of Chaos for Advantage on their coming Initiative roll. Per agent,
     // not pending_advantage_: every combatant's Initiative is rolled in one pass, and the
