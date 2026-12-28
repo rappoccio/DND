@@ -2720,7 +2720,8 @@ void CombatEngine::rollInFlightAttack(BattleMap& bm, InFlightAttack& s)
 // spend. No RNG and no state change: every record and log line it would emit is an event, replayed
 // in order by determineAdvantage; the forecast reads the result. `pre_blocked` and `sanctuary_dc` are
 // for the forecast only (determineAdvantage checks those gates itself, with their own lines, first).
-AttackAdvSpec CombatEngine::buildAttackAdvSpec(const BattleMap& bm, const Attack& action, bool with_log) const
+AttackAdvSpec CombatEngine::buildAttackAdvSpec(const BattleMap& bm, const Attack& action, bool with_log,
+                                              bool ignore_reach) const
 {
     AttackAdvSpec spec;
     const auto& agents = bm.placedAgents();
@@ -2842,10 +2843,11 @@ AttackAdvSpec CombatEngine::buildAttackAdvSpec(const BattleMap& bm, const Attack
     spec.was_thrown = action.thrown && w.thrown;
     spec.throw_decided = true;
 
-    if (!canAttack(w, bm, atk_pt.origin, atk_sz, tgt_pt.origin, tgt_sz, spec.was_thrown))
+    // ignore_reach (W2c, the old estimators): the roll as it would be made if the target were reachable.
+    if (!ignore_reach && !canAttack(w, bm, atk_pt.origin, atk_sz, tgt_pt.origin, tgt_sz, spec.was_thrown))
         { spec.blocked = true; return spec; }
 
-    if (darknessConceals(bm, action.attacker_idx, atk_pt.origin, action.target_idx)) {
+    if (!ignore_reach && darknessConceals(bm, action.attacker_idx, atk_pt.origin, action.target_idx)) {
         AA_LOG("{} can't see {} — hidden by magical darkness",
              agentName(bm, action.attacker_idx), agentName(bm, action.target_idx));
         { spec.blocked = true; return spec; }

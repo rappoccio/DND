@@ -3,9 +3,10 @@
 Test the NPC attack analysis (pre-attack probability report).
 
 npc_analyze_attack / npc_save_chance / npc_spell_hit_chance are pure probability
-queries over the engine's own to-hit / damage / save math — no dice are rolled and
+queries read from the Layer 1 forecast (WIN_PROB_PLAN W2c) — no dice are rolled and
 nothing mutates. The automated executors log them as "Analysis:" combat-log lines;
-these tests verify the math against hand-computed values.
+these tests verify the math against hand-computed values, and that the three agree
+with forecast_attack / forecast_spell_attack / forecast_save.
 """
 
 import sys
@@ -239,6 +240,54 @@ def test_analysis_line_logged_by_npc_turn():
     print("✅ test_analysis_line_logged_by_npc_turn passed")
 
 
+def test_estimators_are_layer1():
+    """W2c (L6): the old estimators read the Layer 1 specs, so pieces their hand copies missed
+    count: Synaptic Static's -d6 on the attack, the target's Magic Resistance on the save, the
+    calculated AC rather than base_ac. Each equals the forecast's number exactly."""
+    bm, engine = setup_battle_map(), setup_combat_engine()
+    npc = _place(engine, bm, "Orc", 5, 5, 1)
+    pc = _place(engine, bm, "Fighter", 6, 5, 2, hp=7)
+    _arm(engine, bm, npc, bonus_hit=4, no_crit=False)
+    _set_ac(engine, bm, pc, 12)
+    s = engine.get_agent_stats(bm, npc)
+    s.synaptic_static = True
+    s.wis = 16
+    s.spellcasting_ability = 4
+    s.prof_bonus = 2
+    engine.set_agent_stats(bm, npc, s)
+    t = engine.get_agent_stats(bm, pc)
+    t.magic_resistance = True
+    engine.set_agent_stats(bm, pc, t)
+
+    a = engine.npc_analyze_attack(bm, npc, pc, 0)
+    f = engine.forecast_attack(bm, npc, pc, 0)
+    assert f["valid"]
+    assert abs(a.p_hit - f["p_proceed"] * f["p_hit"]) < EPS, (a.p_hit, f["p_hit"])
+    # +4 - 1d6 vs AC 12 with a nat-20 crit: below the plain +4 rate of 13/20.
+    assert a.p_hit < 0.65 - 0.05, a.p_hit
+    pool = 7
+    pn = max(0.0, f["p_hit"] - f["p_crit"])
+    drop = (f["p_crit"] * sum(f["crit_pmf"][pool:]) + pn * sum(f["hit_pmf"][pool:])) / f["p_hit"]
+    assert abs(a.p_drop_given_hit - drop) < EPS, (a.p_drop_given_hit, drop)
+    assert a.advantage == f["advantage"] and a.disadvantage == f["disadvantage"]
+
+    sv = _save_spell()
+    engine.set_agent_spells(bm, npc, [sv])
+    p = engine.npc_save_chance(bm, npc, pc, sv)
+    fs = engine.forecast_save(bm, npc, pc, 0, sv.level)
+    assert abs(p - (1.0 - fs["p_fail"])) < EPS, (p, fs["p_fail"])
+    # DC 13, WIS +0 with Magic Resistance: 1 - (12/20)^2 = 0.64 (the old copy said 0.40).
+    assert abs(p - 0.64) < EPS, p
+
+    sa = _save_spell()
+    sa.attack_type = rpg.SpellAttack.AttackRoll
+    engine.set_agent_spells(bm, npc, [sa])
+    ph = engine.npc_spell_hit_chance(bm, npc, pc, sa)
+    fa = engine.forecast_spell_attack(bm, npc, pc, 0, sa.level)
+    assert abs(ph - fa["p_hit"]) < EPS, (ph, fa["p_hit"])
+    print("✅ test_estimators_are_layer1 passed")
+
+
 if __name__ == "__main__":
     test_hit_probability_flat()
     test_hit_probability_nat1_and_crit()
@@ -250,4 +299,5 @@ if __name__ == "__main__":
     test_save_auto_fail_paralyzed_dex()
     test_spell_hit_chance()
     test_analysis_line_logged_by_npc_turn()
+    test_estimators_are_layer1()
     print("\n🎉 All NPC analysis tests passed!")

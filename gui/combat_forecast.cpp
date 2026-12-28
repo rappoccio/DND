@@ -306,6 +306,45 @@ Dist spellSaveDamage(const SpellDamageSpec& ds, bool saved)
     });
 }
 
+// P(hit), P(crit) of a spell attack spec (its held grant folded in).
+std::pair<double, double> spellHitCrit(const SpellAttackSpec& spec)
+{
+    const bool a = spec.d20.advantage || spec.d20.held > 0, d = spec.d20.disadvantage || spec.d20.held < 0;
+    const std::vector<double> faces = forecast::d20Faces(spec.d20, a, d);
+    return hitCrit(faces, bonusDiceDist(spec.bonus_dice), spec.attack_mod + spec.d20.roll_bonus,
+                   spec.crit_threshold, spec.target_ac);
+}
+
+// P(the save fails) of a save spec, an automatic failure included.
+double saveFailChance(const SpellSaveSpec& spec)
+{
+    if (spec.auto_fail) return 1.0;
+    if (spec.auto_success) return 0.0;
+    const bool a = spec.d20.advantage || spec.d20.held > 0, d = spec.d20.disadvantage || spec.d20.held < 0;
+    const std::vector<double> faces = forecast::d20Faces(spec.d20, a, d);
+    std::vector<BonusDie> dice;
+    if (spec.mod.blessed) dice.push_back({+1, 4});
+    if (spec.mod.baned)   dice.push_back({-1, 4});
+    const Dist b = bonusDiceDist(dice);
+    const int flat = spec.mod.flat() + spec.d20.roll_bonus;
+    double fail = 0.0;
+    for (int k = 1; k <= 20; ++k)
+        for (std::size_t i = 0; i < b.p.size(); ++i) {
+            const int total = std::max(k + flat + b.lo + static_cast<int>(i), spec.min_total);
+            if (total < spec.dc) fail += faces[static_cast<std::size_t>(k)] * b.p[i];
+        }
+    return fail;
+}
+
+SpellAction probeAction(int caster_idx, int target_idx)
+{
+    SpellAction act;
+    act.caster_idx = caster_idx;
+    act.spell_idx  = -1;
+    act.target_indices = {target_idx};
+    return act;
+}
+
 }  // namespace
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -314,8 +353,8 @@ Dist spellSaveDamage(const SpellDamageSpec& ds, bool saved)
 
 namespace forecast {
 
-// These three are the arithmetic combat_turn.cpp's estimators always used, kept bit for bit (the
-// Level 4 numbers must not move before W2c switches them onto Layer 1).
+// The PMF arithmetic Level 4's estimators used before W2c, kept for the callers that build
+// PMFs by hand.
 DamagePmf pmfDice(int count, int size)
 {
     DamagePmf p{1.0};
@@ -436,7 +475,7 @@ Spell CombatEngine::resolvedCastSpell(const BattleMap& bm, int caster_idx, int s
     return sp;
 }
 
-AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& action) const
+AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& action, bool ignore_reach) const
 {
     AttackForecast f;
     const auto& agents = bm.placedAgents();
@@ -444,7 +483,7 @@ AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& a
     if (action.attacker_idx < 0 || action.attacker_idx >= n || action.target_idx < 0 ||
         action.target_idx >= n || action.attacker_idx == action.target_idx)
         return f;
-    const AttackAdvSpec adv = buildAttackAdvSpec(bm, action, false);
+    const AttackAdvSpec adv = buildAttackAdvSpec(bm, action, false, ignore_reach);
     if (adv.pre_blocked || adv.blocked) return f;
     if (rules::sealedApart(bm.getAgentConditions(action.attacker_idx), bm.getAgentConditions(action.target_idx)))
         return f;
@@ -473,6 +512,7 @@ AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& a
                                   atk_pt.agent->getConditions().exhaustion_level, ts.blade_warded);
     const int held = ctx_.peekPendingAdvantageFor(action.attacker_idx);
     const bool a = th.d20.advantage || held > 0, d = th.d20.disadvantage || held < 0;
+    f.advantage = a; f.disadvantage = d;
     const int roll_bonus = th.d20.roll_bonus + std::max(0, as.vampiric_strengthen_bonus);   // Strengthen
     const std::vector<double> faces = forecast::d20Faces(th.d20, a, d);
     auto [ph, pc] = hitCrit(faces, bonusDiceDist(th.bonus_dice), th.attack_mod - th.exhaustion_pen + roll_bonus,
@@ -521,10 +561,9 @@ AttackForecast CombatEngine::forecastSpellAttack(const BattleMap& bm, int caster
     if (!spec.valid) return f;
     f.valid = true;
 
-    const bool a = spec.d20.advantage || spec.d20.held > 0, d = spec.d20.disadvantage || spec.d20.held < 0;
-    const std::vector<double> faces = forecast::d20Faces(spec.d20, a, d);
-    auto [ph, pc] = hitCrit(faces, bonusDiceDist(spec.bonus_dice), spec.attack_mod + spec.d20.roll_bonus,
-                            spec.crit_threshold, spec.target_ac);
+    f.advantage    = spec.d20.advantage || spec.d20.held > 0;
+    f.disadvantage = spec.d20.disadvantage || spec.d20.held < 0;
+    auto [ph, pc] = spellHitCrit(spec);
     f.p_hit = ph;
     f.p_crit = pc;
 
@@ -561,27 +600,9 @@ SaveForecast CombatEngine::forecastSave(const BattleMap& bm, int caster_idx, int
     if (!spec.valid) return f;
     f.valid = true;
 
-    if (spec.auto_fail) {
-        f.p_auto_fail = 1.0;
-        f.p_fail = 1.0;
-    } else if (spec.auto_success) {
-        f.p_auto_success = 1.0;
-    } else {
-        const bool a = spec.d20.advantage || spec.d20.held > 0, d = spec.d20.disadvantage || spec.d20.held < 0;
-        const std::vector<double> faces = forecast::d20Faces(spec.d20, a, d);
-        std::vector<BonusDie> dice;
-        if (spec.mod.blessed) dice.push_back({+1, 4});
-        if (spec.mod.baned)   dice.push_back({-1, 4});
-        const Dist b = bonusDiceDist(dice);
-        const int flat = spec.mod.flat() + spec.d20.roll_bonus;
-        double fail = 0.0;
-        for (int k = 1; k <= 20; ++k)
-            for (std::size_t i = 0; i < b.p.size(); ++i) {
-                const int total = std::max(k + flat + b.lo + static_cast<int>(i), spec.min_total);
-                if (total < spec.dc) fail += faces[static_cast<std::size_t>(k)] * b.p[i];
-            }
-        f.p_fail = fail;
-    }
+    if (spec.auto_fail) f.p_auto_fail = 1.0;
+    else if (spec.auto_success) f.p_auto_success = 1.0;
+    f.p_fail = saveFailChance(spec);
 
     const Spell sp = resolvedCastSpell(bm, caster_idx, spell_idx, slot_level);
     const Agent::Stats cs = bm.getAgentStats(caster_idx);
@@ -597,6 +618,52 @@ double CombatEngine::forecastConcentrationBreak(const BattleMap& bm, int target_
                                                 int damager_idx, int hp_cur, int temp_hp) const
 {
     return forecast::pConcentrationBreaks(buildConcentrationSpec(bm, target_idx, damager_idx), pmf, hp_cur, temp_hp);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  The old estimators on Layer 1 (W2c, L6): Level 4's numbers, read from the same specs.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// The weapon attack the NPC executors make (no throw), as if the target were in reach: the analysis
+// averages over every foe, reachable or not (npcDamagePerRound). p_hit counts a Sanctuary ward's
+// save; an attack that can't be made at all (charmed by the target, no uses left, …) is 0.
+NpcAttackAnalysis CombatEngine::npcAnalyzeAttack(const BattleMap& bm, int attacker_idx,
+                                                 int target_idx, int weapon_idx) const noexcept
+{
+    NpcAttackAnalysis out;
+    Attack a;
+    a.attacker_idx = attacker_idx;
+    a.target_idx   = target_idx;
+    a.weapon_idx   = weapon_idx;
+    const AttackForecast f = forecastAttack(bm, a, true);
+    if (!f.valid) return out;
+    out.advantage    = f.advantage;
+    out.disadvantage = f.disadvantage;
+    out.p_hit = f.p_proceed * f.p_hit;
+    if (f.p_hit <= 0.0) return out;
+    const Agent::Stats& ts = bm.placedAgents()[static_cast<std::size_t>(target_idx)].agent->getStats();
+    const double p_norm = std::max(0.0, f.p_hit - f.p_crit);
+    out.p_drop_given_hit = (f.p_crit * forecast::pDrop(f.crit_pmf, ts.hp_cur, ts.temp_hp) +
+                            p_norm   * forecast::pDrop(f.hit_pmf,  ts.hp_cur, ts.temp_hp)) / f.p_hit;
+    return out;
+}
+
+double CombatEngine::npcSaveChance(const BattleMap& bm, int caster_idx, int target_idx,
+                                   const Spell& sp) const noexcept
+{
+    const SpellSaveSpec spec = buildSpellSaveSpec(bm, probeAction(caster_idx, target_idx), sp, target_idx,
+                                                  MetamagicNone);
+    if (!spec.valid) return 0.0;
+    return 1.0 - saveFailChance(spec);
+}
+
+double CombatEngine::npcSpellHitChance(const BattleMap& bm, int caster_idx, int target_idx,
+                                       const Spell& sp) const noexcept
+{
+    const SpellAttackSpec spec = buildSpellAttackSpec(bm, probeAction(caster_idx, target_idx), sp, target_idx,
+                                                      MetamagicNone);
+    if (!spec.valid) return 0.0;
+    return spellHitCrit(spec).first;
 }
 
 }  // namespace rpg

@@ -7,7 +7,8 @@ answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
 live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decisions L1–L9
 were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user); W2a2 committed
-17d5e94; W2b implemented 2026-12-28 (361/0, golden unchanged); next step: W2c.
+17d5e94; W2b committed 45e42dc (361/0, golden unchanged); W2c implemented 2026-12-28 (361/0, golden
+re-bootstrapped: only the Analysis lines moved); next step: W2d.
 
 ## Why
 
@@ -400,6 +401,21 @@ Sanctuary ward), `miss_pmf` (Graze; Potent Cantrip). `tests/test_forecast_l1.py`
 with a 20k-roll drift guard (largest TV 0.018). The rare riders left out, the one-shots read only
 partly, and a disagreement between the two concentration saves are in `known_limitations.md`
 (*Layer 1 forecast*).
+
+**W2c as built (2026-12-28, 361/0).** `npcAnalyzeAttack`, `npcSaveChance` and `npcSpellHitChance`
+moved to `combat_forecast.cpp`, signatures kept; the hand copies and their helpers are gone from
+`combat_turn.cpp`. The attack reads `forecastAttack(bm, a, ignore_reach = true)`: a new
+`buildAttackAdvSpec` flag skips the reach / line-of-sight and darkness gates, because
+`npcDamagePerRound` averages a creature's threat over every foe, reachable or not (as the old copy
+did). Its `p_hit` is `p_proceed × p_hit` (a Sanctuary ward counts); an attack that can't be made at all
+(charmed by the target, no uses left) is 0. The two spell estimators take a loose `Spell` (probes for
+Hurl Through Hell and Clairvoyant Combatant), so `buildSpellAttackSpec` / `buildSpellSaveSpec` gained
+overloads that take the spell directly; the index forms delegate. `AttackForecast` and the
+`forecast_attack` dict gained `advantage` / `disadvantage`. `test_determinism`'s golden moved only in
+its `Analysis:` lines (no dice or choices): the old copy rolled against `base_ac`, the real roll uses
+`calculateAC` (Aria 35% → 25% vs AC 20). New test: `test_npc_analysis.test_estimators_are_layer1`
+(Synaptic Static, Magic Resistance, each estimator equal to its forecast). The learned-tree re-record
+stays deferred to W6/W7 (L6).
 
 ## Resolved 2026-12-23
 

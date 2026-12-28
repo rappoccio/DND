@@ -383,6 +383,15 @@ SpellDamageSpec CombatEngine::buildSpellDamageSpec(const BattleMap& bm, const Sp
 SpellAttackSpec CombatEngine::buildSpellAttackSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
                                                    MetamagicOption applied_metamagic) const
 {
+    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(bm.placedAgents().size())) return {};
+    const auto& spells = bm.getAgentSpells(action.caster_idx);
+    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return {};
+    return buildSpellAttackSpec(bm, action, actionSpell(spells, action), tgt_idx, applied_metamagic);
+}
+
+SpellAttackSpec CombatEngine::buildSpellAttackSpec(const BattleMap& bm, const SpellAction& action, const Spell& sp,
+                                                   int tgt_idx, MetamagicOption applied_metamagic) const
+{
     SpellAttackSpec s{};
     const auto& agents = bm.placedAgents();
     if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return s;
@@ -390,10 +399,6 @@ SpellAttackSpec CombatEngine::buildSpellAttackSpec(const BattleMap& bm, const Sp
     const PlacedAgent& caster_pa     = agents[static_cast<std::size_t>(action.caster_idx)];
     const Agent::Stats& caster_stats = caster_pa.agent->getStats();
     const Agent::Conditions& cc      = caster_pa.agent->getConditions();
-
-    const auto& spells = bm.getAgentSpells(action.caster_idx);
-    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return s;
-    const Spell& sp = actionSpell(spells, action);
     const PlacedAgent& target_pa     = agents[static_cast<std::size_t>(tgt_idx)];
     const Agent::Conditions& tc      = target_pa.agent->getConditions();
     s.valid = true;
@@ -586,16 +591,21 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
 SpellSaveSpec CombatEngine::buildSpellSaveSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
                                                MetamagicOption applied_metamagic) const
 {
+    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(bm.placedAgents().size())) return {};
+    const auto& spells = bm.getAgentSpells(action.caster_idx);
+    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return {};
+    return buildSpellSaveSpec(bm, action, actionSpell(spells, action), tgt_idx, applied_metamagic);
+}
+
+SpellSaveSpec CombatEngine::buildSpellSaveSpec(const BattleMap& bm, const SpellAction& action, const Spell& sp,
+                                               int tgt_idx, MetamagicOption applied_metamagic) const
+{
     SpellSaveSpec s{};
     const auto& agents = bm.placedAgents();
     if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return s;
     if (tgt_idx < 0 || tgt_idx >= static_cast<int>(agents.size())) return s;
     const PlacedAgent& caster_pa     = agents[static_cast<std::size_t>(action.caster_idx)];
     const Agent::Stats& caster_stats = caster_pa.agent->getStats();
-
-    const auto& spells = bm.getAgentSpells(action.caster_idx);
-    if (action.spell_idx < 0 || action.spell_idx >= static_cast<int>(spells.size())) return s;
-    const Spell& sp = actionSpell(spells, action);
 
     const PlacedAgent& target_pa         = agents[static_cast<std::size_t>(tgt_idx)];
     const Agent::Stats& tgt_stats        = target_pa.agent->getStats();

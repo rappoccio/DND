@@ -430,8 +430,8 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              &CombatEngine::npcAnalyzeAttack,
              py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("weapon_idx"),
              "NPC attack analysis: NpcAttackAnalysis (p_hit, p_drop_given_hit, advantage, disadvantage)\n"
-             "for attacker[weapon] vs target, computed as pure probability over the engine's own to-hit\n"
-             "and damage math. No dice are rolled and nothing mutates. The automated executors log this\n"
+             "for attacker[weapon] vs target, read from the Layer 1 forecast (W2c) as if the target were\n"
+             "in reach. No dice are rolled and nothing mutates. The automated executors log this\n"
              "as an 'Analysis:' combat-log line right before each swing.")
         .def("npc_command_word",
              &CombatEngine::npcCommandWord,
@@ -453,8 +453,7 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
              &CombatEngine::npcSaveChance,
              py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell"),
              "NPC cast analysis: P(target SAVES) vs caster's spell save DC for a Save-type spell —\n"
-             "deterministic saveModFor pieces + Bless d4 by convolution, save adv/dis, and the\n"
-             "Paralyzed/Stunned/Unconscious STR/DEX auto-fail. Logged per target on automated casts.")
+             "the Layer 1 save spec, exact (W2c). Logged per target on automated casts.")
         .def("npc_damage_per_round",
              &CombatEngine::npcDamagePerRound,
              py::arg("battle_map"), py::arg("agent_idx"),
@@ -466,8 +465,7 @@ void bindCombatTurn(py::class_<CombatEngine>& engine) {
         .def("npc_spell_hit_chance",
              &CombatEngine::npcSpellHitChance,
              py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell"),
-             "NPC cast analysis: P(hit) for an attack-roll spell — spellAttackMod (+Bless) vs\n"
-             "calculate_ac, with rollSpellAttack's advantage/disadvantage sources.")
+             "NPC cast analysis: P(hit) for an attack-roll spell — the Layer 1 spell attack spec (W2c).")
         .def("set_render_attack_hook",
              &CombatEngine::setRenderAttackHook,
              py::arg("hook"),

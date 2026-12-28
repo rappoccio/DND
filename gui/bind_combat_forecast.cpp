@@ -24,6 +24,8 @@ py::dict attackDict(const AttackForecast& f)
     d["p_proceed"]  = f.p_proceed;
     d["p_hit"]      = f.p_hit;
     d["p_crit"]     = f.p_crit;
+    d["advantage"]    = f.advantage;
+    d["disadvantage"] = f.disadvantage;
     d["hit_pmf"]    = f.hit_pmf;
     d["crit_pmf"]   = f.crit_pmf;
     d["miss_pmf"]   = f.miss_pmf;

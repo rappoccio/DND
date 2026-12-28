@@ -492,14 +492,11 @@ public:
     // The enemies a Harm spell could target from here: attackable, of a creature type it affects, in
     // range and in line of sight. What npcCoverCastSlot covers.
     [[nodiscard]] int  npcCoverTargetCount(const BattleMap& bm, int agent_idx, const Spell& sp) const noexcept;
-    // P(target SAVES) vs the caster's spell save DC for a Save-type spell: deterministic saveModFor
-    // pieces (ability mod + proficiency + Paladin aura) + Bless d4 by convolution, adv/dis from
-    // hasAdvantage/hasDisadvantage + saveAdvantageFor + curseSaveDisadvantage, and the
-    // Paralyzed/Stunned/Unconscious STR/DEX auto-fail. Mirrors rollSpellSave's core.
+    // P(target SAVES) vs the caster's spell save DC for a Save-type spell: buildSpellSaveSpec's exact
+    // result (W2c), automatic results included, no Metamagic, Legendary Resistance not spent.
     [[nodiscard]] double npcSaveChance(const BattleMap& bm, int caster_idx, int target_idx,
                                        const Spell& sp) const noexcept;
-    // P(hit) for an attack-roll spell — mirrors rollSpellAttack's core (rules::spellAttackMod + Bless,
-    // calculateAC, Innate Sorcery / blinded / threatened / target blinded+stunned adv-dis).
+    // P(hit) for an attack-roll spell: buildSpellAttackSpec's exact result (W2c), no Metamagic.
     [[nodiscard]] double npcSpellHitChance(const BattleMap& bm, int caster_idx, int target_idx,
                                            const Spell& sp) const noexcept;
     // W8c: a creature's expected Action damage this round, averaged over the enemies in play: the better
@@ -931,6 +928,12 @@ public:
                                                        MetamagicOption applied_metamagic) const;
     [[nodiscard]] SpellSaveSpec buildSpellSaveSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
                                                    MetamagicOption applied_metamagic) const;
+    // The same, for a spell given directly rather than by action.spell_idx (W2c: the old estimators'
+    // loose Spell, e.g. a probe for a save-forcing feature). The index forms delegate here.
+    [[nodiscard]] SpellAttackSpec buildSpellAttackSpec(const BattleMap& bm, const SpellAction& action, const Spell& sp,
+                                                       int tgt_idx, MetamagicOption applied_metamagic) const;
+    [[nodiscard]] SpellSaveSpec buildSpellSaveSpec(const BattleMap& bm, const SpellAction& action, const Spell& sp,
+                                                   int tgt_idx, MetamagicOption applied_metamagic) const;
     // The one-shots and species/subclass traits d20TestFor(bm, idx) will meet (held is left 0: the
     // caller decides whether the held grant folds in). trance is the caller's to set too.
     [[nodiscard]] D20Spec d20SpecFor(const BattleMap& bm, int idx) const noexcept;
@@ -951,8 +954,9 @@ public:
     // Spend Draconic Elemental Affinity on group g if the spec put it there: the CHA bonus, the
     // per-turn flag persisted, the log line. Returns the bonus (0 when it doesn't land here).
     int spendAffinity(BattleMap& bm, int caster_idx, const SpellDamageGroup& g, bool& available);
+    // ignore_reach skips the reach / line-of-sight and magical-darkness gates (forecast only).
     [[nodiscard]] AttackAdvSpec buildAttackAdvSpec(const BattleMap& bm, const Attack& action,
-                                                   bool with_log = true) const;
+                                                   bool with_log = true, bool ignore_reach = false) const;
     // W2b. The automatic on-hit riders of a weapon hit with `w` (the weapon as rolled), read before
     // the roll; resolveAttack and applyAttackResult gate on the same flags.
     [[nodiscard]] OnHitRiderSpec buildOnHitRiderSpec(const BattleMap& bm, const Attack& action,
@@ -966,7 +970,9 @@ public:
 
     // Layer 1 forecasts (WIN_PROB_PLAN W2b, L2-L5): exact distributions read from the specs above.
     // Reactions are not branched (L3); Legendary Resistance is not spent (L5); no Metamagic.
-    [[nodiscard]] AttackForecast forecastAttack(const BattleMap& bm, const Attack& action) const;
+    // ignore_reach: the roll as it would be made if the target were reachable (the old estimators).
+    [[nodiscard]] AttackForecast forecastAttack(const BattleMap& bm, const Attack& action,
+                                                bool ignore_reach = false) const;
     [[nodiscard]] AttackForecast forecastSpellAttack(const BattleMap& bm, int caster_idx, int target_idx,
                                                      int spell_idx, int slot_level) const;
     [[nodiscard]] SaveForecast   forecastSave(const BattleMap& bm, int caster_idx, int target_idx,

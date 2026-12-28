@@ -247,6 +247,8 @@ struct AttackForecast {
     double    p_proceed = 1.0;   // the attack happens (a Sanctuary ward's save passed)
     double    p_hit     = 0.0;   // crit included; given it proceeds
     double    p_crit    = 0.0;   // the hit deals crit damage (an automatic crit counts)
+    bool      advantage    = false;   // the roll's folded state (the held one-shot grant included)
+    bool      disadvantage = false;
     DamagePmf hit_pmf;           // on a normal hit
     DamagePmf crit_pmf;          // on a critical hit
     DamagePmf miss_pmf;          // on a miss (Graze, Potent Cantrip); {1.0} when nothing

@@ -1163,12 +1163,9 @@ struct NpcAoePlan {
 enum class CasterIntent { Control, Heal, Support, Blast };
 
 // Pre-attack probability analysis for one NPC-automation attack (reported to the combat log just
-// before the swing). An ESTIMATE mirroring the engine's core to-hit math (attackModifier + bonus_hit,
-// Sacred Weapon, exhaustion, Bless d4, crit threshold, nat-1 fumble, target base_ac) and the dominant
-// condition-driven advantage/disadvantage sources of performAttack; exotic feat/subclass riders
-// (Vex/Sap carries, Battle Master marks, flanking summons, …) are not folded in. Drop chance is the
-// exact damage distribution (dice ⊗ target resist/vuln/immune multipliers + scaled flat mod, crit
-// weighted) against hp_cur + temp_hp.
+// before the swing). Read from the Layer 1 forecast (WIN_PROB_PLAN W2c): the same to-hit, advantage
+// and damage specs the resolver rolls, with the automatic on-hit riders, as if the target were in
+// reach. Not in it: reactions, Legendary Resistance, and riders that need a choice (Layer 2).
 struct NpcAttackAnalysis {
     double p_hit{0.0};            // chance the attack hits (crit auto-hit and nat-1 auto-miss included)
     double p_drop_given_hit{0.0}; // chance a HIT drops the target to 0 HP
