@@ -59,6 +59,7 @@ pybind11_add_module(rpg_battle_map
     bind_combat_warlock.cpp
     bind_combat_wizard.cpp
     bind_combat_feats.cpp
+    bind_combat_forecast.cpp
     bind_battle_map.cpp
     battle_map.cpp
     class_resources.cpp
@@ -88,6 +89,7 @@ pybind11_add_module(rpg_battle_map
     combat_resources.cpp
     combat_spells.cpp
     combat_attack.cpp
+    combat_forecast.cpp
     combat_serialization.cpp
     battle_map_serialization.cpp
     map_configs.cpp

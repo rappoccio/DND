@@ -36,6 +36,7 @@ void bindCombatAttack(pybind11::class_<rpg::CombatEngine>& engine);
 void bindCombatSpells(pybind11::class_<rpg::CombatEngine>& engine);
 void bindCombatResources(pybind11::class_<rpg::CombatEngine>& engine);
 void bindCombatTurn(pybind11::class_<rpg::CombatEngine>& engine);
+void bindCombatForecast(pybind11::class_<rpg::CombatEngine>& engine);   // WIN_PROB_PLAN W2b
 
 // One per class file (COMBAT_CLASS_SPLIT_PLAN.md R6b).
 void bindCombatBarbarian(pybind11::class_<rpg::CombatEngine>& engine);

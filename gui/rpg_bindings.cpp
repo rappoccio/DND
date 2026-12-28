@@ -67,6 +67,7 @@ PYBIND11_MODULE(rpg_battle_map, m)
     bindCombatSorcerer(combat_engine_cls);
     bindCombatWarlock(combat_engine_cls);
     bindCombatWizard(combat_engine_cls);
+    bindCombatForecast(combat_engine_cls);
     bindCombatFeats(combat_engine_cls);
 
     bindBattleMap(m);

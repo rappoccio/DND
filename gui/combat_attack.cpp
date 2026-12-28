@@ -690,6 +690,109 @@ MarkRiderSpec CombatEngine::buildMarkRiderSpec(const Agent::Stats& attacker, con
     return m;
 }
 
+int CombatEngine::rageDamageBonusFor(const Weapon& w, const Agent::Stats& s, const Agent::Conditions& c) noexcept
+{
+    // Barbarian Rage damage bonus: STR-based attacks only (melee and thrown weapons).
+    if (!c.raging || !s.hasClass(CharacterClass::Barbarian) || !(w.type == WeaponType::Melee || w.thrown))
+        return 0;
+    return getRageDamageBonus(s.classLevel(CharacterClass::Barbarian));
+}
+
+OnHitRiderSpec CombatEngine::buildOnHitRiderSpec(const BattleMap& bm, const Attack& action, const Weapon& w) const
+{
+    OnHitRiderSpec s;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (action.attacker_idx < 0 || action.attacker_idx >= n || action.target_idx < 0 || action.target_idx >= n)
+        return s;
+    const PlacedAgent& atk_pt = agents[static_cast<std::size_t>(action.attacker_idx)];
+    const PlacedAgent& tgt_pt = agents[static_cast<std::size_t>(action.target_idx)];
+    const Agent::Stats& as = atk_pt.agent->getStats();
+    const Agent::Stats& ts = tgt_pt.agent->getStats();
+    const Agent::Conditions& ac = atk_pt.agent->getConditions();
+    const bool str_weapon    = w.type == WeaponType::Melee || w.thrown;
+    const bool is_weapon_atk = w.type == WeaponType::Melee || w.type == WeaponType::Ranged || w.thrown;
+    auto magicMult = [&](int type) {
+        return ts.magic_damage_multipliers[static_cast<std::size_t>(
+            std::clamp(type, 0, static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1))];
+    };
+
+    // resolveAttack's two flat pieces.
+    s.rage        = rageDamageBonusFor(w, as, ac);
+    s.inspiration = std::max(0, ctx_.pending_damage_bonus_);
+    // The general feats and fighting styles.
+    s.savage = as.hasFeat("Savage Attacker") && !ac.savage_attacker_used_this_turn;
+    if (as.hasFeat("Great Weapon Master") && w.heavy && str_weapon && action.attack_slot != "bonus")
+        s.gwm = as.prof_bonus;
+    // Dueling: a one-handed melee weapon and no other weapon (a Shield or an empty slot doesn't count).
+    if (as.hasFeat("Dueling") && w.type == WeaponType::Melee && !w.two_handed) {
+        bool another_weapon = false;
+        for (int i = 0; i < static_cast<int>(atk_pt.weapons.size()); ++i) {
+            if (i == action.weapon_idx) continue;
+            const Weapon& other = atk_pt.weapons[static_cast<std::size_t>(i)];
+            if (other.is_shield || other.name.find("Shield") != std::string::npos) continue;
+            if (!other.physicalDamageRolls.empty() || !other.magicDamageRolls.empty()) {
+                another_weapon = true;
+                break;
+            }
+        }
+        if (!another_weapon) s.dueling = 2;
+    }
+    if (as.hasFeat("Thrown Weapon Fighting") && w.thrown) s.thrown_style = 2;
+    // Heavy Armor Master on the target: Heavy armor is an equipped piece with a 0 DEX cap.
+    if (ts.hasFeat("Heavy Armor Master"))
+        for (const auto& piece : tgt_pt.armor)
+            if (!piece.name.empty() && piece.dex_mod_cap == 0) { s.ham = ts.prof_bonus; break; }
+
+    // The dice riders, in applyAttackResult's order.
+    const int barb = as.classLevel(CharacterClass::Barbarian);
+    s.divine_fury = as.hasClass(CharacterClass::Barbarian) && as.barbarian_subclass == ZealotPath &&
+                    ac.raging && !ac.zealot_divine_fury_used && str_weapon;
+    if (s.divine_fury) s.dice.push_back({"Divine Fury", 1, 2, 6, barb / 2, false, 1.0f});
+    s.frenzy = as.hasClass(CharacterClass::Barbarian) && as.barbarian_subclass == BerserkerPath &&
+               ac.raging && !ac.berserker_frenzy_used && str_weapon;
+    if (s.frenzy) {
+        const int nd = getRageDamageBonus(barb);
+        s.dice.push_back({"Frenzy", nd, 2 * nd, 6, 0, false, 1.0f});
+    }
+    if (const MarkRiderSpec hm = buildMarkRiderSpec(as, ts, action.target_idx, false); hm.applies) {
+        s.mark = true;
+        s.dice.push_back({"Hunter's Mark", hm.num_dice, 2 * hm.num_dice, hm.die_size, 0, true, hm.mult});
+    }
+    s.weapon_rider = as.weapon_rider_turns > 0 && as.weapon_rider_dice > 0 && w.droppable() && !w.is_shield;
+    if (s.weapon_rider)
+        s.dice.push_back({"weapon rider", as.weapon_rider_dice, 2 * as.weapon_rider_dice, as.weapon_rider_die_size,
+                          0, true, magicMult(as.weapon_rider_damage_type)});
+    s.absorb = w.type == WeaponType::Melee && !action.thrown && !w.is_shield && ac.absorb_rider_armed &&
+               ac.absorb_rider_dice > 0 && ac.absorb_rider_type >= 0;
+    if (s.absorb)
+        s.dice.push_back({"absorb elements", ac.absorb_rider_dice, 2 * ac.absorb_rider_dice, 6, 0, true,
+                          magicMult(ac.absorb_rider_type)});
+    if (!w.is_shield) {
+        const MagicDamageRoll aura = rules::weaponRiderAura(bm, action.attacker_idx);
+        s.aura = aura.num_dice > 0;
+        if (s.aura)
+            s.dice.push_back({"aura rider", aura.num_dice, 2 * aura.num_dice, aura.die_size, 0, true,
+                              magicMult(static_cast<int>(aura.type))});
+    }
+    s.colossus = is_weapon_atk && as.hasClass(CharacterClass::Ranger) && as.ranger_subclass == HunterPath &&
+                 as.classLevel(CharacterClass::Ranger) >= 3 && as.hunter_prey == HunterPrey::ColossusSlayer &&
+                 !ac.colossus_slayer_used && ts.hp_cur < ts.hp_max;
+    if (s.colossus) s.dice.push_back({"Colossus Slayer", 1, 2, 8, 0, false, 1.0f});
+    s.dreadful = is_weapon_atk && as.fey_dreadful_strikes && !ac.fey_dreadful_strikes_used;
+    if (s.dreadful)
+        s.dice.push_back({"Dreadful Strikes", 1, 2, as.fey_dreadful_strikes_die_size, 0, true,
+                          magicMult(static_cast<int>(MagicDamage_t::Psychic))});
+
+    if (as.weapon_mastery > 0 && w.proficient && w.mastery == WeaponMastery::Graze)
+        s.graze = std::max(0, damageAbilityMod(w, as));
+
+    // Automatic riders the forecast leaves out (memory/known_limitations.md, Layer 1 forecast).
+    if (as.hasFeat("Piercer")) s.unmodelled.emplace_back("Piercer");
+    if (as.hasFeat("Boon of Irresistible Offense")) s.unmodelled.emplace_back("Overwhelming Strike");
+    return s;
+}
+
 int CombatEngine::damageAgent(BattleMap& bm, int idx, int amount) noexcept
 {
     Agent::Stats s = bm.getAgentStats(idx);
@@ -939,10 +1042,8 @@ AttackResult CombatEngine::resolveAttack(const Weapon& w,
 
         // Barbarian Rage damage bonus (STR-based attacks only)
         // Applies to melee and thrown weapons (where STR is the primary damage ability)
-        if (attacker.getConditions().raging &&
-            attacker.getStats().hasClass(CharacterClass::Barbarian) &&
-            (w.type == WeaponType::Melee || w.thrown)) {
-            int rage_bonus = getRageDamageBonus(attacker.getStats().classLevel(CharacterClass::Barbarian));
+        if (const int rage_bonus = rageDamageBonusFor(w, attacker.getStats(), attacker.getConditions());
+            rage_bonus > 0) {
             r.total_damage += rage_bonus;
             r.damage_breakdown.push_back({"rage", rage_bonus});
             ctx_.rec_->addToRoll(ctx_.rec_->lastClosedRoll(), "Rage", rage_bonus);
@@ -3647,6 +3748,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     mv_.clearLastWalk(action.attacker_idx);
     Weapon w = s.w;
     AttackResult r = s.r;
+    // The automatic on-hit riders (W2b): every gate below reads this, as the forecast does.
+    const OnHitRiderSpec riders = buildOnHitRiderSpec(bm, action, w);
     // E20: rider damage rolls below belong to this hit's attack roll; flat pieces go on its weapon roll.
     RecHitScope rec_hit(*ctx_.rec_, r.rec_attack_roll, r.rec_damage_roll, action.target_idx);
     bool adv = s.adv, dis = s.dis;
@@ -4312,8 +4415,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // "weapon" entry in r.damage_breakdown); we reroll a fresh weapon-damage total and, if
     // higher, fold the delta into r.total_damage. Flat riders (Rage, etc.) are added equally
     // to both rolls, so comparing only the weapon portion picks the correct better roll.
-    if (r.hit && atk_stats.hasFeat("Savage Attacker") &&
-        !atk_cond.savage_attacker_used_this_turn) {
+    if (r.hit && riders.savage) {
         int orig_weapon = 0;
         for (const auto& kv : r.damage_breakdown)
             if (kv.first == "weapon") { orig_weapon = kv.second; break; }
@@ -4382,9 +4484,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
         // Great Weapon Master — Heavy Weapon Mastery: a hit with a Heavy melee weapon as part of
         // the Attack action deals +PB extra damage (every qualifying hit, not once/turn).
-        if (r.hit && atk_stats.hasFeat("Great Weapon Master") && w.heavy &&
-            (w.type == WeaponType::Melee || w.thrown) && action.attack_slot != "bonus") {
-            int pb = atk_stats.prof_bonus;
+        if (r.hit && riders.gwm > 0) {
+            int pb = riders.gwm;
             r.total_damage += pb;
             r.damage_breakdown.push_back({"GWM", pb});
             ctx_.rec_->hitFlat("Great Weapon Master", pb);
@@ -4394,19 +4495,8 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
         // Dueling fighting style: +2 damage when wielding a one-handed melee weapon and no
         // other weapon. A Shield does not count; empty slots (no damage dice) don't count.
-        if (r.hit && atk_stats.hasFeat("Dueling") &&
-            w.type == WeaponType::Melee && !w.two_handed) {
-            bool another_weapon = false;
-            for (int i = 0; i < static_cast<int>(atk_pt.weapons.size()); ++i) {
-                if (i == action.weapon_idx) continue;
-                const Weapon& other = atk_pt.weapons[static_cast<std::size_t>(i)];
-                if (other.is_shield || other.name.find("Shield") != std::string::npos) continue;
-                if (!other.physicalDamageRolls.empty() || !other.magicDamageRolls.empty()) {
-                    another_weapon = true;
-                    break;
-                }
-            }
-            if (!another_weapon) {
+        if (r.hit && riders.dueling > 0) {
+            {
                 r.total_damage += 2;
                 r.damage_breakdown.push_back({"Dueling", 2});
                 ctx_.rec_->hitFlat("Dueling", 2);
@@ -4415,7 +4505,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         }
 
         // Thrown Weapon Fighting style: +2 damage on a hit with a thrown weapon.
-        if (r.hit && atk_stats.hasFeat("Thrown Weapon Fighting") && w.thrown) {
+        if (r.hit && riders.thrown_style > 0) {
             r.total_damage += 2;
             r.damage_breakdown.push_back({"Thrown Weapon Fighting", 2});
             ctx_.rec_->hitFlat("Thrown Weapon Fighting", 2);
@@ -4468,13 +4558,9 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // Approximation: the −PB is taken off r.total_damage when the attack dealt any B/P/S type; on a
     // mixed physical+magical hit this can trim the magical part too. Weapon-attack path only (spell
     // attacks that deal B/P/S are not covered — see known_limitations.md).
-    if (r.hit && r.total_damage > 0 && tgt_stats.hasFeat("Heavy Armor Master") &&
-        !r.physical_damage_types.empty()) {
-        bool tgt_heavy_armor = false;
-        for (const auto& piece : tgt_pt.armor)
-            if (!piece.name.empty() && piece.dex_mod_cap == 0) { tgt_heavy_armor = true; break; }
-        if (tgt_heavy_armor) {
-            int pb = tgt_stats.prof_bonus;
+    if (r.hit && r.total_damage > 0 && riders.ham > 0 && !r.physical_damage_types.empty()) {
+        {
+            int pb = riders.ham;
             int reduced = std::min(pb, r.total_damage);
             r.total_damage -= reduced;
             ctx_.rec_->hitFlat("Heavy Armor Master", -reduced);
@@ -4567,11 +4653,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     }
 
     // Zealot Divine Fury: add extra 1d6 + floor(level/2) Necrotic damage on first hit when Raging
-    if (r.hit && atk_stats.hasClass(CharacterClass::Barbarian) &&
-        atk_stats.barbarian_subclass == ZealotPath &&
-        atk_cond.raging &&
-        !atk_cond.zealot_divine_fury_used &&
-        (w.type == WeaponType::Melee || w.thrown)) {
+    if (r.hit && riders.divine_fury) {
 
         // Roll 1d6 + floor(level/2)
         RecRollScope rec_df(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Divine Fury");   // Step 5d
@@ -4597,11 +4679,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     }
 
     // Berserker Frenzy bonus: add extra Nd6, where N is the rage damage bonus
-    if (r.hit && atk_stats.hasClass(CharacterClass::Barbarian) &&
-        atk_stats.barbarian_subclass == BerserkerPath &&
-        atk_cond.raging &&
-        !atk_cond.berserker_frenzy_used &&
-        (w.type == WeaponType::Melee || w.thrown)) {
+    if (r.hit && riders.frenzy) {
 
         // Roll 1d6 + floor(level/2)
         int berserker_frenzy_bonus = 0;
@@ -4634,9 +4712,10 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // roll (no once-per-turn flag), matching RAW. Must run AFTER the base-damage application so
     // it adds to the already-decremented tgt_stats. Spell-attack marks are deferred (this site
     // covers weapon attack rolls, the Ranger's primary use).
-    if (const MarkRiderSpec hm = r.hit ? buildMarkRiderSpec(atk_stats, tgt_stats, action.target_idx,
-                                                            r.critical && !r.crit_canceled)
-                                       : MarkRiderSpec{};
+    if (const MarkRiderSpec hm = (r.hit && riders.mark)
+                                     ? buildMarkRiderSpec(atk_stats, tgt_stats, action.target_idx,
+                                                          r.critical && !r.crit_canceled)
+                                     : MarkRiderSpec{};
         hm.applies) {
         const int type = hm.type;
         int raw = 0;
@@ -4788,15 +4867,12 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         log_("{} {}: +{} {} damage", agentName(bm, action.attacker_idx), label, wr_damage,
              magicDamageName(static_cast<MagicDamage_t>(type)));
     };
-    if (r.hit && atk_stats.weapon_rider_turns > 0 && atk_stats.weapon_rider_dice > 0 &&
-        w.droppable() && !w.is_shield)
+    if (r.hit && riders.weapon_rider)
         apply_rider(atk_stats.weapon_rider_dice, atk_stats.weapon_rider_die_size,
                     atk_stats.weapon_rider_damage_type, "weapon rider");
     // Absorb Elements (SP2, D5): the first melee hit on the caster's next turn carries the stored
     // energy — 1d6 per slot level of the absorbed type — and the spell ends.
-    if (r.hit && w.type == WeaponType::Melee && !action.thrown && !w.is_shield &&
-        updated_atk_cond.absorb_rider_armed && updated_atk_cond.absorb_rider_dice > 0 &&
-        updated_atk_cond.absorb_rider_type >= 0) {
+    if (r.hit && riders.absorb) {
         apply_rider(updated_atk_cond.absorb_rider_dice, 6, updated_atk_cond.absorb_rider_type,
                     "absorb elements");
         updated_atk_cond.absorb_rider_armed = false;
@@ -4804,7 +4880,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
         updated_atk_cond.absorb_rider_type  = -1;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
-    if (r.hit && !w.is_shield) {
+    if (r.hit && riders.aura) {
         const MagicDamageRoll aura = rules::weaponRiderAura(bm, action.attacker_idx);
         if (aura.num_dice > 0)
             apply_rider(aura.num_dice, aura.die_size, static_cast<int>(aura.type), "aura rider");
@@ -4924,8 +5000,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
         // Colossus Slayer (L3 prey): +1d8 once/turn if the target was already missing HP
         // *before* this attack (RAW timing — a full-HP target's first hit doesn't qualify).
-        if (atk_stats.classLevel(CharacterClass::Ranger) >= 3 && atk_stats.hunter_prey == HunterPrey::ColossusSlayer &&
-            !updated_atk_cond.colossus_slayer_used && r.hp_before < tgt_stats.hp_max) {
+        if (riders.colossus) {
             RecRollScope rec_cs(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Colossus Slayer");   // Step 5d
             int cs = roll(8);
             if (r.critical && !r.crit_canceled) cs += roll(8);   // a crit doubles the die
@@ -5019,8 +5094,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // L3: the first weapon hit each turn deals +1d4 Psychic (→1d6 at L11). No resource;
     // once/turn via fey_dreadful_strikes_used. Distinct from the Gloom Stalker rider above
     // (which is offered, and spends a Dread Ambusher use); a creature only ever has one of the two.
-    if (r.hit && is_weapon_atk && atk_stats.fey_dreadful_strikes &&
-        !updated_atk_cond.fey_dreadful_strikes_used) {
+    if (r.hit && riders.dreadful) {
         const int type = static_cast<int>(MagicDamage_t::Psychic);
         RecRollScope rec_ds(*ctx_.rec_, "damage", action.attacker_idx, action.target_idx, "Dreadful Strikes");   // Step 5d
         int raw = roll(atk_stats.fey_dreadful_strikes_die_size);
@@ -5171,7 +5245,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
                 }
             } else if (w.mastery == WeaponMastery::Graze) {
                 // A miss (including a natural 1) still deals the attack ability modifier.
-                int graze = std::max(0, damageAbilityMod(w, atk_stats));
+                int graze = riders.graze;
                 if (graze > 0) {
                     int overflow = std::max(0, graze - tgt_stats.temp_hp);
                     tgt_stats.temp_hp = std::max(0, tgt_stats.temp_hp - graze);

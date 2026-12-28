@@ -4497,51 +4497,11 @@ FlowStatus CombatEngine::runCasterTurn(BattleMap& bm, int agent_idx, CasterInten
 
 namespace {
 
-// Probability mass function over non-negative integer damage totals: pmf[v] = P(damage == v).
-using DamagePmf = std::vector<double>;
-
-// Distribution of `count` summed uniform dice with `size` faces (pmf[0] = 1 when count == 0).
-DamagePmf pmfDice(int count, int size)
-{
-    DamagePmf p{1.0};
-    if (size < 1) return p;
-    for (int i = 0; i < count; ++i) {
-        DamagePmf q(p.size() + static_cast<std::size_t>(size), 0.0);
-        for (std::size_t v = 0; v < p.size(); ++v) {
-            if (p[v] == 0.0) continue;
-            for (int f = 1; f <= size; ++f)
-                q[v + static_cast<std::size_t>(f)] += p[v] / static_cast<double>(size);
-        }
-        p = std::move(q);
-    }
-    return p;
-}
-
-// Map every value through a resist/vuln/immune multiplier exactly as rollDamage does:
-// modified = int(value * mult) — C truncation, not rounding.
-DamagePmf pmfScale(const DamagePmf& p, float mult)
-{
-    if (mult == 1.0f) return p;
-    DamagePmf q(1, 0.0);   // grown as mass lands
-    for (std::size_t v = 0; v < p.size(); ++v) {
-        if (p[v] == 0.0) continue;
-        const auto m = static_cast<std::size_t>(static_cast<float>(v) * mult);
-        if (q.size() <= m) q.resize(m + 1, 0.0);
-        q[m] += p[v];
-    }
-    return q;
-}
-
-// Distribution of the sum of two independent totals.
-DamagePmf pmfConvolve(const DamagePmf& a, const DamagePmf& b)
-{
-    DamagePmf q(a.size() + b.size() - 1, 0.0);
-    for (std::size_t i = 0; i < a.size(); ++i) {
-        if (a[i] == 0.0) continue;
-        for (std::size_t j = 0; j < b.size(); ++j) q[i + j] += a[i] * b[j];
-    }
-    return q;
-}
+// The PMF type and its dice / scale / convolve helpers are the Layer 1 forecast's
+// (combat_forecast.hpp, WIN_PROB_PLAN L7).
+using forecast::pmfDice;
+using forecast::pmfScale;
+using forecast::pmfConvolve;
 
 // P(max(0, total + flat_mod) >= threshold) — the std::max(0, …) mirrors rollDamage's clamp.
 double pmfAtLeast(const DamagePmf& p, int flat_mod, int threshold)

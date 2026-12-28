@@ -193,4 +193,91 @@ struct SpellDamageSpec {
     bool  interpose       = false;         // Interpose Shield ready: none on a made DEX save that dealt any
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+//  W2b: the automatic on-hit riders, the concentration save, and the forecast results.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// One automatic on-hit rider's dice. A normal hit rolls num_dice, a critical hit crit_dice; `flat`
+// adds to the roll, and the sum is scaled by `mult` (truncated) when `scaled`, else added as is.
+struct RiderDice {
+    const char* label     = "";
+    int         num_dice  = 0;
+    int         crit_dice = 0;
+    int         die_size  = 0;
+    int         flat      = 0;
+    bool        scaled    = false;
+    float       mult      = 1.0f;
+};
+
+// The damage a weapon hit adds without a choice (L2): what resolveAttack and applyAttackResult
+// gate on, read before the roll. Each roller site tests the same flag, so the two cannot drift.
+// Riders that need a choice (Smite, Sneak Attack, maneuvers) are Layer 2; the rare automatic ones
+// the forecast leaves out are listed in memory/known_limitations.md (Layer 1 forecast).
+struct OnHitRiderSpec {
+    int  rage         = 0;      // resolveAttack's Rage bonus (unscaled)
+    int  inspiration  = 0;      // Combat Inspiration's pending damage bonus (unscaled)
+    bool savage       = false;  // Savage Attacker: the weapon roll is the better of two
+    int  gwm          = 0;      // Great Weapon Master's +PB
+    int  dueling      = 0;      // +2
+    int  thrown_style = 0;      // Thrown Weapon Fighting +2
+    int  ham          = 0;      // the target's Heavy Armor Master: -PB off a hit that dealt B/P/S
+    bool divine_fury = false, frenzy = false, mark = false;
+    bool weapon_rider = false, absorb = false, aura = false;
+    bool colossus = false, dreadful = false;
+    std::vector<RiderDice> dice;  // the dice riders, in the order applyAttackResult rolls them
+    int  graze = 0;               // Graze mastery: a miss deals this
+    std::vector<std::string> unmodelled;   // automatic riders present that the forecast leaves out
+};
+
+// checkConcentrationOnDamage's spec: the CON save a damaged concentrator makes.
+struct ConcentrationSpec {
+    bool    applies = false;    // concentrating, and not Relentless Hunter on Hunter's Mark
+    int     con_mod = 0;        // CON modifier + proficiency (no Bless or aura: today's rule)
+    bool    war_caster = false; // War Caster or Eldritch Mind: Advantage
+    bool    mage_slayer = false;// the damager's Mage Slayer: Disadvantage
+    D20Spec d20;                // armed Portent and Luck (d20TestFor)
+};
+
+// A damage distribution: pmf[v] = P(damage == v), v >= 0.
+using DamagePmf = std::vector<double>;
+
+// Layer 1 results (L4). Probabilities are exact; the PMFs are after resistances, before temp HP.
+struct AttackForecast {
+    bool      valid     = false;
+    double    p_proceed = 1.0;   // the attack happens (a Sanctuary ward's save passed)
+    double    p_hit     = 0.0;   // crit included; given it proceeds
+    double    p_crit    = 0.0;   // the hit deals crit damage (an automatic crit counts)
+    DamagePmf hit_pmf;           // on a normal hit
+    DamagePmf crit_pmf;          // on a critical hit
+    DamagePmf miss_pmf;          // on a miss (Graze, Potent Cantrip); {1.0} when nothing
+    std::vector<std::string> unmodelled;
+};
+
+struct SaveForecast {
+    bool      valid          = false;
+    double    p_auto_fail    = 0.0;
+    double    p_auto_success = 0.0;
+    double    p_fail         = 0.0;   // automatic failure included
+    DamagePmf fail_pmf;
+    DamagePmf success_pmf;
+};
+
+namespace forecast {
+// Summed uniform dice; pmf[0] = 1 when count == 0.
+[[nodiscard]] DamagePmf pmfDice(int count, int size);
+// int(value * mult), C truncation, exactly as the rollers scale.
+[[nodiscard]] DamagePmf pmfScale(const DamagePmf& p, float mult);
+[[nodiscard]] DamagePmf pmfConvolve(const DamagePmf& a, const DamagePmf& b);
+// P(the HP pool is gone): damage >= hp_cur + temp_hp (replaces p_drop_given_hit, L4).
+[[nodiscard]] double pDrop(const DamagePmf& p, int hp_cur, int temp_hp) noexcept;
+// P(the CON save fails | one damage total d), DC max(10, d/2), for d >= 1.
+[[nodiscard]] double pConcentrationFails(const ConcentrationSpec& c, int damage);
+// P(concentration ends | damage PMF): a save fails, or (hp_cur >= 0) the pool is gone first.
+[[nodiscard]] double pConcentrationBreaks(const ConcentrationSpec& c, const DamagePmf& p,
+                                          int hp_cur = -1, int temp_hp = 0);
+// The kept d20 after Luck, advantage, an armed or pending Portent and Trance of Order:
+// out[k] = P(kept == k), k = 1..20 (out[0] unused). `adv` / `dis` are the folded flags.
+[[nodiscard]] std::vector<double> d20Faces(const D20Spec& d, bool adv, bool dis);
+}  // namespace forecast
+
 }  // namespace rpg

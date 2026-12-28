@@ -4960,40 +4960,49 @@ ConcentrationSaveResult CombatEngine::concentrationSave(
     return r;
 }
 
-bool CombatEngine::checkConcentrationOnDamage(BattleMap& bm, int target_idx, int damage, int damager_idx) noexcept
+ConcentrationSpec CombatEngine::buildConcentrationSpec(const BattleMap& bm, int target_idx,
+                                                       int damager_idx) const noexcept
 {
+    ConcentrationSpec c;
     const auto& agents = bm.placedAgents();
-    if (target_idx < 0 || static_cast<std::size_t>(target_idx) >= agents.size())
-        return false;
-
+    if (target_idx < 0 || static_cast<std::size_t>(target_idx) >= agents.size()) return c;
     const PlacedAgent& pa = agents[static_cast<std::size_t>(target_idx)];
     const Agent::Conditions& cond = pa.agent->getConditions();
-    if (!cond.concentrating)
-        return false;  // Not concentrating, no save needed
-
+    if (!cond.concentrating) return c;   // not concentrating, no save needed
+    const Agent::Stats& cs = pa.agent->getStats();
     // Relentless Hunter (Ranger L13+): taking damage can't break your concentration on Hunter's Mark.
-    {
-        const Agent::Stats& rs = pa.agent->getStats();
-        if (rs.hasClass(CharacterClass::Ranger) && rs.classLevel(CharacterClass::Ranger) >= 13 &&
-            cond.concentrating_on == "Hunter's Mark")
-            return false;  // Concentration automatically holds
-    }
+    if (cs.hasClass(CharacterClass::Ranger) && cs.classLevel(CharacterClass::Ranger) >= 13 &&
+        cond.concentrating_on == "Hunter's Mark")
+        return c;
+    c.applies = true;
+    c.con_mod = (cs.con - 10) / 2;
+    if (cs.con < 10 && (cs.con - 10) % 2 != 0) --c.con_mod;   // floor for odd negative scores
+    if (cs.save_prof_con) c.con_mod += cs.prof_bonus;         // CON save proficiency
+    // War Caster (feat) or the Eldritch Mind invocation → Advantage; Mage Slayer (feat) on the
+    // damager → Disadvantage (Concentration Breaker). They cancel if both apply.
+    c.war_caster  = cs.hasFeat("War Caster") || (cs.hasClass(CharacterClass::Warlock) && cs.hasInvocation(3));
+    c.mage_slayer = damager_idx >= 0 && static_cast<std::size_t>(damager_idx) < agents.size() &&
+                    bm.getAgentStats(damager_idx).hasFeat("Mage Slayer");
+    c.d20 = d20SpecFor(bm, target_idx);
+    // A reaction's pending Portent / Bardic bonus would reach this roll through roll(20) on the
+    // first die only; the forecast leaves those transient one-shots out (known_limitations).
+    c.d20.pending_portent = -1;
+    c.d20.roll_bonus      = 0;
+    return c;
+}
+
+bool CombatEngine::checkConcentrationOnDamage(BattleMap& bm, int target_idx, int damage, int damager_idx) noexcept
+{
+    const ConcentrationSpec spec = buildConcentrationSpec(bm, target_idx, damager_idx);
+    if (!spec.applies) return false;
+    const PlacedAgent& pa = bm.placedAgents()[static_cast<std::size_t>(target_idx)];
+    const Agent::Conditions& cond = pa.agent->getConditions();
+    const Agent::Stats& cstats = pa.agent->getStats();
 
     // DC is 10 or half damage, whichever is higher
     int dc = std::max(10, damage / 2);
-    const Agent::Stats& cstats = pa.agent->getStats();
-    int con_mod = (cstats.con - 10) / 2;
-    if (cstats.con < 10 && (cstats.con - 10) % 2 != 0) --con_mod;  // floor for odd negative scores
-    if (cstats.save_prof_con) con_mod += cstats.prof_bonus;       // CON save proficiency
-
-    // War Caster (feat) → Advantage on the save; Mage Slayer (feat) on the damager → Disadvantage
-    // (Concentration Breaker). Eldritch Mind invocation also grants Advantage. They cancel if both apply.
-    bool adv = cstats.hasFeat("War Caster") ||
-               (cstats.hasClass(CharacterClass::Warlock) && cstats.hasInvocation(3));
-    bool dis = false;
-    if (damager_idx >= 0 && static_cast<std::size_t>(damager_idx) < agents.size() &&
-        bm.getAgentStats(damager_idx).hasFeat("Mage Slayer"))
-        dis = true;
+    const int con_mod = spec.con_mod;
+    const bool adv = spec.war_caster, dis = spec.mage_slayer;
     // The encounter record (Step 5d): the Concentration save, caused by the damager.
     RecRollScope rec_roll(*ctx_.rec_, "concentration", target_idx, damager_idx, cond.concentrating_on);
     rec_roll.ability("CON");

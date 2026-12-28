@@ -1551,3 +1551,43 @@ Merfolk, Merrow, …).
   `habitats=` filter to `mob_groups.build_group`, and keep Underwater-only creatures out unless
   the caller asks for water. Recorded as a dated K7 amendment in `NPC_LEARNING_PLAN.md`.
 - Fallback if that stalls: Claude drafts the habitats for the user's review.
+
+## Layer 1 forecast (WIN_PROB_PLAN.md W2b)
+
+`forecastAttack` / `forecastSpellAttack` / `forecastSave` (`gui/combat_forecast.cpp`) read the
+rollers' own specs, so what they model is exact; `tests/test_forecast_l1.py` rolls the real
+resolver 20k times per case to keep it so. What they leave out:
+
+### Rare automatic on-hit riders not modelled [LIMITATION] (2026-12-28, W2b)
+The weapon forecast covers Rage, Combat Inspiration, Savage Attacker, Great Weapon Master,
+Dueling, Thrown Weapon Fighting, the target's Heavy Armor Master, Divine Fury, Frenzy, Hunter's
+Mark / Hex, the weapon rider (Helm of Brilliance), Absorb Elements, the aura rider (Crusader's
+Mantle), Colossus Slayer, Dreadful Strikes and Graze (`buildOnHitRiderSpec`; the roller gates on
+the same flags). Left out, each rare or tied to one creature:
+- **Piercer** (the lowest-die reroll and the crit die) and **Overwhelming Strike** (a natural 20 only).
+  These two are named in the result's `unmodelled` list when present.
+- **Create Thrall** (a GOO's Summon Aberration on the Hexed target), **Bestial Fury** (a Beast
+  Master's companion on the mark), **Conjure Minor Elementals** (a hit inside the caster's Emanation),
+  **Pull of Death** (Grave Domain), **Bugbear Surprise Attack**, **Aasimar Celestial Revelation**.
+- **Superior Hunter's Prey** splashes another creature, so it is not this target's damage.
+- **Unerring Strike** / **Peerless Aim** (a miss promoted to a hit) and a **save-delivered bite**
+  (a vampire's Bite vs a creature it has Grappled; named in `unmodelled`).
+- **Bastion of Law** and **Projected Ward** soak damage after the PMF (wards, like temp HP).
+
+### Choices and reactions are not in Layer 1 [BY DESIGN] (2026-12-28, W2b; L2, L3, L5)
+Smite, Sneak Attack, maneuvers, Stunning Strike, Reckless Attack's reroll, Metamagic (Empowered,
+Seeking, Heightened, …), Overchannel, Legendary Resistance, and reactions spent now (Shield, Uncanny
+Dodge, Silvery Barbs, Cutting Words, Sentinel at Death's Door's crit cancel) are W4 branches.
+Interpose Shield is modelled, because the engine takes it automatically.
+
+### One-shots the forecast reads only partly [LIMITATION] (2026-12-28, W2b)
+- A Sanctuary ward's save is forecast as a plain d20 + WIS save (Bless / Bane dice included); a
+  pending Portent or held Advantage that `roll(20)` would hand to that save is not.
+- The concentration save reads an armed Portent and Halfling Luck, not a reaction's pending
+  Portent / Bardic bonus (`roll(20)` would give those to its first die only).
+
+### Two concentration saves disagree [ENGINE QUIRK] (2026-12-28, found in W2b)
+`checkConcentrationOnDamage` (the damage path, which the forecast models) uses CON + proficiency
+with War Caster / Eldritch Mind / Mage Slayer only. `concentrationSave` (the other entry point) also
+applies the agent's advantage/disadvantage flags, a held one-shot, Trance of Order and Synaptic
+Static's −1d6. Neither adds Bless or an aura. Not changed in W2b (it would move the golden replay).

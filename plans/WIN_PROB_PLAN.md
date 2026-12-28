@@ -6,7 +6,8 @@ answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 9bb2a1e), and the learned-tree batch was re-recorded after it (NPC_LEARNING_PLAN, "As built:
 6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
 live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decisions L1–L9
-were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user); next step: W2a2.
+were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user); W2a2 committed
+17d5e94; W2b implemented 2026-12-28 (361/0, golden unchanged); next step: W2c.
 
 ## Why
 
@@ -382,6 +383,23 @@ needed a ruling:
 
 Order: **W2a2** the two builders (L10, L11), suite and golden unchanged; then the quirk fixes
 (L12); then W2b as above.
+
+**W2b as built (2026-12-28, 361/0, `test_determinism` golden and replay round-trip unchanged).**
+`gui/combat_forecast.cpp` + `gui/bind_combat_forecast.cpp`. Engine: `forecastAttack(bm, Attack)`,
+`forecastSpellAttack`, `forecastSave`, `forecastConcentrationBreak`, `resolvedCastSpell` (upcast and
+cantrip dice, as executeSpell resolves its copy); `forecast::pDrop`, `pConcentrationBreaks`,
+`d20Faces`, and `pmfDice` / `pmfScale` / `pmfConvolve`, moved out of `combat_turn.cpp` bit for bit so
+Level 4 can't move before W2c. Two new pure builders, read by their rollers: `buildOnHitRiderSpec`
+(every automatic rider's gate in `resolveAttack` / `applyAttackResult` now tests its flag; Rage via
+`rageDamageBonusFor`) and `buildConcentrationSpec` (`checkConcentrationOnDamage`). Python:
+`forecast_attack(bm, a, t, weapon_idx, thrown=, attack_slot=, no_ability_damage=, unarmed_strike=,
+pole_strike=)`, `forecast_spell_attack`, `forecast_save` (dicts: probabilities, PMFs as lists, and
+`unmodelled` naming automatic riders present that the forecast leaves out),
+`forecast_concentration_break`, and the static `forecast_p_drop`. Beyond L4: `p_proceed` (a
+Sanctuary ward), `miss_pmf` (Graze; Potent Cantrip). `tests/test_forecast_l1.py`: 20 cases, each
+with a 20k-roll drift guard (largest TV 0.018). The rare riders left out, the one-shots read only
+partly, and a disagreement between the two concentration saves are in `known_limitations.md`
+(*Layer 1 forecast*).
 
 ## Resolved 2026-12-23
 

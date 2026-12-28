@@ -953,6 +953,30 @@ public:
     int spendAffinity(BattleMap& bm, int caster_idx, const SpellDamageGroup& g, bool& available);
     [[nodiscard]] AttackAdvSpec buildAttackAdvSpec(const BattleMap& bm, const Attack& action,
                                                    bool with_log = true) const;
+    // W2b. The automatic on-hit riders of a weapon hit with `w` (the weapon as rolled), read before
+    // the roll; resolveAttack and applyAttackResult gate on the same flags.
+    [[nodiscard]] OnHitRiderSpec buildOnHitRiderSpec(const BattleMap& bm, const Attack& action,
+                                                     const Weapon& w) const;
+    // Rage's damage bonus on this weapon hit (0 when it doesn't apply).
+    [[nodiscard]] static int rageDamageBonusFor(const Weapon& w, const Agent::Stats& s,
+                                                const Agent::Conditions& c) noexcept;
+    // checkConcentrationOnDamage's save, read without rolling.
+    [[nodiscard]] ConcentrationSpec buildConcentrationSpec(const BattleMap& bm, int target_idx,
+                                                           int damager_idx = -1) const noexcept;
+
+    // Layer 1 forecasts (WIN_PROB_PLAN W2b, L2-L5): exact distributions read from the specs above.
+    // Reactions are not branched (L3); Legendary Resistance is not spent (L5); no Metamagic.
+    [[nodiscard]] AttackForecast forecastAttack(const BattleMap& bm, const Attack& action) const;
+    [[nodiscard]] AttackForecast forecastSpellAttack(const BattleMap& bm, int caster_idx, int target_idx,
+                                                     int spell_idx, int slot_level) const;
+    [[nodiscard]] SaveForecast   forecastSave(const BattleMap& bm, int caster_idx, int target_idx,
+                                              int spell_idx, int slot_level) const;
+    // P(target_idx's concentration ends | a damage PMF dealt by damager_idx). hp_cur >= 0 counts a
+    // drop to 0 HP as an end too.
+    [[nodiscard]] double forecastConcentrationBreak(const BattleMap& bm, int target_idx, const DamagePmf& pmf,
+                                                    int damager_idx = -1, int hp_cur = -1, int temp_hp = 0) const;
+    // executeSpell's resolved copy of the spell for a cast at slot_level: upcast and cantrip dice.
+    [[nodiscard]] Spell resolvedCastSpell(const BattleMap& bm, int caster_idx, int spell_idx, int slot_level) const;
 
     // ── G5b feats — caster resistance-ignore / treat-1-as-2 (Elemental Adept + Poisoner) ──
     // effectiveMagicDamageMult: the target's multiplier for `type`, but Resistance (0 < m < 1) is
