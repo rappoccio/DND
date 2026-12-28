@@ -230,6 +230,45 @@ def test_psi_warrior_takes_psionic_strike():
     print("✅ test_psi_warrior_takes_psionic_strike passed")
 
 
+# ── W3.0 (WIN_PROB_PLAN.md T1): Sneak Attack ─────────────────────────────────
+
+def _rogue(ally):
+    """An automated level-5 Rogue (3d6 Sneak Attack) with a Finesse blade and two swings a turn,
+    so a second qualifying hit shows the once-a-turn limit. An ally beside the foe qualifies it."""
+    b, me, foe = _duel(5, C.Rogue, ally_hp=40 if ally else None)
+    s = b.stats(me); s.num_attacks = 2; s.dex = 18
+    b.eng.set_agent_stats(b.bm, me, s)
+    w = b.eng.get_agent_weapons(b.bm, me)
+    w[0].name = "Shortsword"; w[0].finesse = True; w[0].damage_dice = 6
+    b.eng.set_agent_weapons(b.bm, me, w)
+    return b, me, foe
+
+
+def _sneak_lines(b, me):
+    log = rpg.MessageLogger(); b.eng.set_logger(log)
+    b.turn(me)
+    return [ln for ln in log.flush() if "Sneak Attack:" in ln]
+
+
+def test_automated_rogue_sneak_attacks_once_a_turn():
+    b, me, foe = _rogue(ally=True)
+    for turn in range(3):
+        lines = _sneak_lines(b, me)
+        assert len(lines) == 1, (turn, lines)
+        assert "3d6" in lines[0], lines
+        c = b.eng.get_agent_conditions(b.bm, me)
+        assert c.sneak_attack_used and not c.cunning_strike_available, "the offer must not linger"
+    print("✅ test_automated_rogue_sneak_attacks_once_a_turn passed")
+
+
+def test_no_sneak_attack_without_a_qualifier():
+    b, me, foe = _rogue(ally=False)       # no ally beside the foe, no Advantage
+    for _ in range(2):
+        assert _sneak_lines(b, me) == []
+        assert not b.eng.get_agent_conditions(b.bm, me).sneak_attack_used
+    print("✅ test_no_sneak_attack_without_a_qualifier passed")
+
+
 # ── 5c.2: Monk ───────────────────────────────────────────────────────────────
 
 M = rpg.MonkSubclass
@@ -977,6 +1016,8 @@ if __name__ == "__main__":
     test_no_smite_without_the_bonus_action()
     test_glory_paladin_follows_with_inspiring_smite()
     test_psi_warrior_takes_psionic_strike()
+    test_automated_rogue_sneak_attacks_once_a_turn()
+    test_no_sneak_attack_without_a_qualifier()
     test_open_hand_monk_stuns_then_flurries()
     test_monk_with_no_focus_uses_martial_arts()
     test_mercy_monk_harms_and_heals_in_the_flurry()

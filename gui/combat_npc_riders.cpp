@@ -274,6 +274,20 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         last_attack_result_ = r;
     }
 
+    // W3.0 (T1): Sneak Attack, the dice only, on the first qualifying hit of the turn (the attack set
+    // cunning_strike_available). A hit that already dropped its target keeps it for a later swing. The
+    // flag is consumed either way, so it never carries over to a swing that didn't qualify. No round
+    // counter here (round_num −1), so the Assassin's round-1 features stay off.
+    if (bm.getAgentConditions(idx).cunning_strike_available) {
+        if (r.hit && aliveInPlay(bm, t)) {
+            applyCunningStrikeEffect(bm, idx, t, {}, r);
+            last_attack_result_ = r;
+        }
+        Agent::Conditions c = bm.getAgentConditions(idx);
+        c.cunning_strike_available = false;
+        bm.setAgentConditions(idx, c);
+    }
+
     // Psionic Strike: every hit that offers it, while Psionic Energy lasts (once a turn).
     if (bm.getAgentConditions(idx).psionic_strike_available && aliveInPlay(bm, t)) {
         applyPsionicStrikeEffect(bm, idx, t, r);
