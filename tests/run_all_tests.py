@@ -296,6 +296,7 @@ test_scripts = [
     "test_npc_automation_slider.py",
     "test_npc_analysis.py",
     "test_forecast_l1.py",          # WIN_PROB_PLAN W2b: Layer 1 forecast, exact cases + drift guard
+    "test_forecast_probe.py",       # WIN_PROB_PLAN W2d: forecast probe + spec bindings (L9)
     "test_npc_visual_events.py",
     # NPC_LEARNING_PLAN.md Step 1: the per-fight simulation trace (gui/sim_trace.py).
     "test_sim_trace.py",

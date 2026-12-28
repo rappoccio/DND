@@ -12,6 +12,9 @@
 #include "combat.hpp"
 #include "bindings_internal.hpp"
 
+#include <algorithm>
+#include <climits>
+
 namespace py = pybind11;
 using namespace rpg;
 
@@ -31,6 +34,265 @@ py::dict attackDict(const AttackForecast& f)
     d["miss_pmf"]   = f.miss_pmf;
     d["unmodelled"] = f.unmodelled;
     return d;
+}
+
+// ── The specs as dicts (W2d, L9: tools/forecast_probe.py prints the pieces) ──
+
+const char* magicName(int t)
+{
+    static const char* n[] = {"Acid", "Cold", "Fire", "Force", "Lightning", "Necrotic", "Poison",
+                              "Psychic", "Radiant", "Thunder"};
+    return (t >= 0 && t < NumMagicDamage_t) ? n[t] : "?";
+}
+
+const char* physicalName(int t)
+{
+    static const char* n[] = {"Bludgeoning", "Piercing", "Slashing"};
+    return (t >= 0 && t < NumPhysicalDamage_t) ? n[t] : "?";
+}
+
+const char* saveName(SaveAbility_t a)
+{
+    static const char* n[] = {"STR", "DEX", "CON", "INT", "WIS", "CHA", "spellcasting"};
+    const int i = static_cast<int>(a);
+    return (i >= 0 && i < NumSaveAbility_t) ? n[i] : "?";
+}
+
+py::list sourcesList(const std::vector<AdvSource>& v)
+{
+    py::list out;
+    for (const auto& s : v) {
+        py::dict d;
+        d["sign"] = s.sign;
+        d["rec"]  = s.rec ? std::string(s.rec) : std::string();
+        d["log"]  = s.log;
+        out.append(d);
+    }
+    return out;
+}
+
+py::list bonusDiceList(const std::vector<BonusDie>& v)
+{
+    py::list out;
+    for (const auto& b : v) {
+        py::dict d;
+        d["sign"] = b.sign;
+        d["sides"] = b.sides;
+        d["rec"] = std::string(b.rec ? b.rec : "");
+        d["tag"] = std::string(b.tag ? b.tag : "");
+        d["target_side"] = b.target_side;
+        out.append(d);
+    }
+    return out;
+}
+
+py::dict d20Dict(const D20Spec& s)
+{
+    py::dict d;
+    d["advantage"] = s.advantage;
+    d["disadvantage"] = s.disadvantage;
+    d["held"] = s.held;
+    d["armed_portent"] = s.armed_portent;
+    d["pending_portent"] = s.pending_portent;
+    d["roll_bonus"] = s.roll_bonus;
+    d["luck"] = s.luck;
+    d["trance"] = s.trance;
+    return d;
+}
+
+py::dict damageDict(const DamageSpec& s)
+{
+    py::list groups;
+    for (const auto& g : s.groups) {
+        py::dict d;
+        d["num_dice"] = g.num_dice;
+        d["die_size"] = g.die_size;
+        d["gwf"] = g.gwf;
+        d["reroll_ones"] = g.reroll_ones;
+        d["type"] = std::string(g.magic ? magicName(g.type) : physicalName(g.type));
+        d["mult"] = g.mult;
+        d["primary"] = g.primary;
+        groups.append(d);
+    }
+    py::dict d;
+    d["critical"] = s.critical;
+    d["groups"] = groups;
+    d["ability_mod"] = s.ability_mod;
+    d["weapon_flat"] = s.weapon_flat;
+    d["damage_mod"] = s.damage_mod;
+    d["mod_mult"] = s.mod_mult;
+    d["size_die"] = s.size_die;
+    d["enfeebled"] = s.enfeebled;
+    return d;
+}
+
+py::dict ridersDict(const OnHitRiderSpec& r)
+{
+    py::list dice;
+    for (const auto& x : r.dice) {
+        py::dict d;
+        d["label"] = std::string(x.label ? x.label : "");
+        d["num_dice"] = x.num_dice;
+        d["crit_dice"] = x.crit_dice;
+        d["die_size"] = x.die_size;
+        d["flat"] = x.flat;
+        d["scaled"] = x.scaled;
+        d["mult"] = x.mult;
+        dice.append(d);
+    }
+    py::dict d;
+    d["rage"] = r.rage;
+    d["inspiration"] = r.inspiration;
+    d["savage"] = r.savage;
+    d["gwm"] = r.gwm;
+    d["dueling"] = r.dueling;
+    d["thrown_style"] = r.thrown_style;
+    d["ham"] = r.ham;
+    d["dice"] = dice;
+    d["graze"] = r.graze;
+    d["unmodelled"] = r.unmodelled;
+    return d;
+}
+
+py::dict spellDamageDict(const SpellDamageSpec& s)
+{
+    py::list groups;
+    for (const auto& g : s.groups) {
+        py::dict d;
+        d["type"] = std::string(g.magic ? magicName(g.type) : physicalName(g.type));
+        d["num_dice"] = g.num_dice;
+        d["die_size"] = g.die_size;
+        d["bonus"] = g.bonus;
+        d["adept"] = g.adept;
+        d["burst"] = g.burst;
+        d["affinity_bonus"] = g.affinity ? g.affinity_bonus : 0;
+        d["evocation_bonus"] = g.evocation ? g.evocation_bonus : 0;
+        d["mult"] = g.mult;
+        groups.append(d);
+    }
+    py::dict d;
+    d["harm"] = s.harm;
+    d["groups"] = groups;
+    d["burst_cap"] = s.burst_cap;
+    d["flat_unscaled"] = s.flat_unscaled;
+    d["halve_total"] = s.halve_total;
+    d["toll_wounded"] = s.toll_wounded;
+    d["halve_on_save"] = s.halve_on_save;
+    d["zero_on_save"] = s.zero_on_save;
+    d["dex_save"] = s.dex_save;
+    d["evasion"] = s.evasion;
+    d["interpose"] = s.interpose;
+    return d;
+}
+
+// A weapon attack's specs, built as forecastAttack builds them (same arguments, same order).
+py::dict attackSpecDict(const CombatEngine& e, const BattleMap& bm, const Attack& a)
+{
+    py::dict out;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    out["valid"] = false;
+    if (a.attacker_idx < 0 || a.attacker_idx >= n || a.target_idx < 0 || a.target_idx >= n ||
+        a.attacker_idx == a.target_idx)
+        return out;
+    const AttackAdvSpec adv = e.buildAttackAdvSpec(bm, a, true, false);
+    py::dict ad;
+    ad["events"] = sourcesList(adv.events);
+    ad["adv"] = adv.adv;
+    ad["dis"] = adv.dis;
+    ad["pre_blocked"] = adv.pre_blocked;
+    ad["blocked"] = adv.blocked;
+    ad["sanctuary_dc"] = adv.sanctuary_dc;
+    ad["auto_hit"] = adv.auto_hit;
+    ad["is_ranged"] = adv.is_ranged;
+    ad["weapon"] = adv.w.name;
+    ad["target_incapacitated"] = adv.tgt_incapacitated_at_attack;
+    out["adv"] = ad;
+    if (adv.pre_blocked || adv.blocked) return out;
+    out["valid"] = true;
+    const Agent::Stats& as = agents[static_cast<std::size_t>(a.attacker_idx)].agent->getStats();
+    const Agent::Stats& ts = agents[static_cast<std::size_t>(a.target_idx)].agent->getStats();
+    const ToHitSpec th = e.buildToHitSpec(adv.w, as, e.calculateAC(bm, a.target_idx), adv.adv, adv.dis,
+                                          agents[static_cast<std::size_t>(a.attacker_idx)]
+                                              .agent->getConditions().exhaustion_level,
+                                          ts.blade_warded);
+    py::dict hd;
+    hd["d20"] = d20Dict(th.d20);
+    hd["attack_mod"] = th.attack_mod;
+    hd["exhaustion_pen"] = th.exhaustion_pen;
+    hd["strengthen"] = std::max(0, as.vampiric_strengthen_bonus);
+    hd["bonus_dice"] = bonusDiceList(th.bonus_dice);
+    hd["crit_threshold"] = th.crit_threshold;
+    hd["target_ac"] = th.target_ac;
+    out["to_hit"] = hd;
+    out["damage"] = damageDict(e.buildDamageSpec(adv.w, as, ts, false, a.no_ability_damage, &bm, a.target_idx));
+    out["damage_crit"] = damageDict(e.buildDamageSpec(adv.w, as, ts, true, a.no_ability_damage, &bm, a.target_idx));
+    out["riders"] = ridersDict(e.buildOnHitRiderSpec(bm, a, adv.w));
+    return out;
+}
+
+// A spell's specs against one target, built as forecastSpellAttack / forecastSave build them.
+py::dict spellSpecDict(const CombatEngine& e, const BattleMap& bm, int caster_idx, int target_idx,
+                       int spell_idx, int slot_level)
+{
+    py::dict out;
+    out["valid"] = false;
+    const int n = static_cast<int>(bm.placedAgents().size());
+    if (caster_idx < 0 || caster_idx >= n || target_idx < 0 || target_idx >= n) return out;
+    const auto& spells = bm.getAgentSpells(caster_idx);
+    if (spell_idx < 0 || spell_idx >= static_cast<int>(spells.size())) return out;
+    const Spell& base = spells[static_cast<std::size_t>(spell_idx)];
+    SpellAction act;
+    act.caster_idx = caster_idx;
+    act.spell_idx  = spell_idx;
+    act.slot_level = slot_level;
+    act.target_indices = {target_idx};
+    const Spell sp = e.resolvedCastSpell(bm, caster_idx, spell_idx, slot_level);
+    const Agent::Stats cs = bm.getAgentStats(caster_idx);
+    const Agent::Stats ts = bm.getAgentStats(target_idx);
+    const bool aff = CombatEngine::freshAffinityAvailable(cs), evo = CombatEngine::freshEvocationAvailable(cs, sp);
+    out["spell"] = sp.name;
+    out["level"] = sp.level;
+    if (base.attack_type == Spell::AttackRoll) {
+        const SpellAttackSpec s = e.buildSpellAttackSpec(bm, act, target_idx, MetamagicNone);
+        out["kind"] = "attack";
+        out["valid"] = s.valid;
+        out["sources"] = sourcesList(s.sources);
+        out["d20"] = d20Dict(s.d20);
+        out["attack_mod"] = s.attack_mod;
+        out["bonus_dice"] = bonusDiceList(s.bonus_dice);
+        out["crit_threshold"] = s.crit_threshold;
+        out["target_ac"] = s.target_ac;
+        out["seeking"] = s.seeking;
+        out["damage"] = spellDamageDict(e.buildSpellDamageSpec(bm, sp, cs, &ts, target_idx,
+                                                               SpellDamageMode::AttackHit, false, aff, evo));
+        out["damage_crit"] = spellDamageDict(e.buildSpellDamageSpec(bm, sp, cs, &ts, target_idx,
+                                                                    SpellDamageMode::AttackHit, true, aff, evo));
+    } else if (base.attack_type == Spell::Save) {
+        const SpellSaveSpec s = e.buildSpellSaveSpec(bm, act, target_idx, MetamagicNone);
+        out["kind"] = "save";
+        out["valid"] = s.valid;
+        out["ability"] = std::string(saveName(s.ability));
+        out["dc"] = s.dc;
+        out["sources"] = sourcesList(s.sources);
+        out["auto_fail"] = s.auto_fail;
+        out["auto_success"] = s.auto_success;
+        out["d20"] = d20Dict(s.d20);
+        py::dict m;
+        m["ability"] = s.mod.ability;
+        m["proficiency"] = s.mod.proficiency;
+        m["aura"] = s.mod.aura;
+        m["items"] = s.mod.items;
+        m["blessed"] = s.mod.blessed;
+        m["baned"] = s.mod.baned;
+        out["mod"] = m;
+        out["min_total"] = s.min_total == INT_MIN ? py::object(py::none()) : py::object(py::int_(s.min_total));
+        out["damage"] = spellDamageDict(e.buildSpellDamageSpec(bm, sp, cs, &ts, target_idx,
+                                                               SpellDamageMode::Save, false, aff, evo));
+    } else {
+        out["kind"] = "other";
+    }
+    return out;
 }
 
 }  // namespace
@@ -94,6 +356,33 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              "P(target_idx's concentration ends | a damage PMF): the CON save checkConcentrationOnDamage\n"
              "makes (DC max(10, d/2), War Caster / Eldritch Mind, the damager's Mage Slayer). With\n"
              "hp_cur >= 0 a drop to 0 HP counts as an end too.")
+        .def("forecast_attack_spec",
+             [](const CombatEngine& e, const BattleMap& bm, int attacker_idx, int target_idx, int weapon_idx,
+                bool thrown, const std::string& attack_slot, bool no_ability_damage, bool unarmed_strike,
+                bool pole_strike) {
+                 Attack a;
+                 a.attacker_idx = attacker_idx;
+                 a.target_idx   = target_idx;
+                 a.weapon_idx   = weapon_idx;
+                 a.thrown       = thrown;
+                 a.attack_slot  = attack_slot;
+                 a.no_ability_damage = no_ability_damage;
+                 a.unarmed_strike = unarmed_strike;
+                 a.pole_strike  = pole_strike;
+                 return attackSpecDict(e, bm, a);
+             },
+             py::arg("battle_map"), py::arg("attacker_idx"), py::arg("target_idx"), py::arg("weapon_idx"),
+             py::arg("thrown") = false, py::arg("attack_slot") = "", py::arg("no_ability_damage") = false,
+             py::arg("unarmed_strike") = false, py::arg("pole_strike") = false,
+             "The specs forecast_attack reads, as dicts (W2d, L9): 'adv' (determineAdvantage's sources and\n"
+             "result), 'to_hit', 'damage' / 'damage_crit' (rollDamage's groups) and 'riders'. Pure.")
+        .def("forecast_spell_spec",
+             [](const CombatEngine& e, const BattleMap& bm, int caster_idx, int target_idx, int spell_idx,
+                int slot_level) { return spellSpecDict(e, bm, caster_idx, target_idx, spell_idx, slot_level); },
+             py::arg("battle_map"), py::arg("caster_idx"), py::arg("target_idx"), py::arg("spell_idx"),
+             py::arg("slot_level") = 0,
+             "The specs forecast_spell_attack / forecast_save read for one target, as dicts (W2d, L9):\n"
+             "kind 'attack' or 'save', the d20 pieces, and the spell-damage spec. Pure.")
         .def_static("forecast_p_drop",
              &forecast::pDrop,
              py::arg("pmf"), py::arg("hp_cur"), py::arg("temp_hp") = 0,

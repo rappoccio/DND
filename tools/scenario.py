@@ -35,7 +35,13 @@ round. A GUI trace has human turns and cannot be re-run.
         "hp": 4, "conditions": ["prone"], "initiative": 18},
        {"pc": "maps/TestDNDMap_agents.json#Laan", "cell": [3, 3],
         "slots_used": {"1": 2}, "initiative": 12},
+       {"build": {"subclass": "Barbarian.Berserker", "role": "ST", "level": 5},
+        "name": "Brak", "cell": [4, 4], "stats": {"feats": ["Great Weapon Fighting"]}},
        {"record": {...a save-format agent...}, "side": "pc", "cell": [2, 2]}]}
+
+``build`` is a PC from ``party_gen.build_pc`` (role defaults to the subclass's primary;
+``species`` optional). ``stats`` overrides fields of the creature's save-format ``stats``
+before it loads (``{"blessed": true}``, a whole ``feats`` list), so the GUI loads the same.
 
 ``conditions`` is a list of flag names, or ``{name: value}``, on the engine's Conditions.
 ``slots_used`` is ``{slot level: count}``. Paths are repo-relative or absolute.
@@ -299,10 +305,24 @@ def _creature_record(c: dict, mobs) -> dict:
             raise Refused(f"no {who!r} in {src}")
         a = copy.deepcopy(hit[0])
         a["faction"] = arena.PC_FACTION
+    elif "build" in c:
+        import party_gen
+        b = c["build"]
+        try:
+            a = party_gen.build_pc(b["subclass"], b.get("role") or party_gen.roles_of(b["subclass"])[0],
+                                   int(b.get("level", 5)), name=c.get("name"),
+                                   species=b.get("species"), species_option=b.get("species_option", ""))
+        except (KeyError, ValueError) as e:
+            raise Refused(f"creature {c.get('name', '?')}: build {b}: {e}") from None
+        a["faction"] = arena.PC_FACTION
     elif "record" in c:
         a = copy.deepcopy(c["record"])
     else:
-        raise Refused(f"creature {c.get('name', '?')}: give monster, pc or record")
+        raise Refused(f"creature {c.get('name', '?')}: give monster, pc, build or record")
+    for k, v in (c.get("stats") or {}).items():       # save-format stat overrides (Bless, feats)
+        if k not in a.setdefault("stats", {}) and not hasattr(rpg.Stats(), k):
+            raise Refused(f"creature {c.get('name', '?')}: no stat {k!r}")
+        a["stats"][k] = copy.deepcopy(v)
     for k in ("base_name", "formation_rank", "is_boss"):
         a.pop(k, None)
     if "name" in c:

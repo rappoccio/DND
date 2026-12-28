@@ -7,8 +7,9 @@ answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
 live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decisions L1–L9
 were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user); W2a2 committed
-17d5e94; W2b committed 45e42dc (361/0, golden unchanged); W2c implemented 2026-12-28 (361/0, golden
-re-bootstrapped: only the Analysis lines moved); next step: W2d.
+17d5e94; W2b committed 45e42dc (361/0, golden unchanged); W2c committed 9695e5e (361/0, golden
+re-bootstrapped: only the Analysis lines moved); W2d implemented 2026-12-28 (362/0), GUI check
+pending (user).
 
 ## Why
 
@@ -416,6 +417,19 @@ its `Analysis:` lines (no dice or choices): the old copy rolled against `base_ac
 `calculateAC` (Aria 35% → 25% vs AC 20). New test: `test_npc_analysis.test_estimators_are_layer1`
 (Synaptic Static, Magic Resistance, each estimator equal to its forecast). The learned-tree re-record
 stays deferred to W6/W7 (L6).
+
+**W2d as built (2026-12-28, 362/0).** `tools/forecast_probe.py <scenario> <attacker>
+<target>[,<target>…] [weapon|spell] [--slot L]` loads the folder through a headless App's Load…
+(the state the GUI has after the load) and prints each spec's pieces and the forecast numbers.
+New pure bindings: `forecast_attack_spec` (the adv sources, to-hit, damage groups normal / crit,
+riders) and `forecast_spell_spec` (spell attack or save, the spell-damage spec), built with the
+same calls as `forecastAttack` / `forecastSpellAttack` / `forecastSave`. `tools/scenario.py spec`
+gained a `build` source (`party_gen.build_pc`) and a `stats` override (`blessed`, `feats`). Check
+scenes (gitignored): `scenarios/w2d_bless_adv_resist.json`, `w2d_gwf_rage.json`,
+`w2d_fireball.json`. Test: `tests/test_forecast_probe.py`. The probe found three pre-existing
+bugs (not fixed in W2d): no weapon in `weapons.json` sets `two_handed`, so Great Weapon Fighting
+never applies; 99 of the 101 bestiary monsters with the Magic Resistance trait lack the
+`magic_resistance` stat flag; Berserker Frenzy applies without Reckless Attack.
 
 ## Resolved 2026-12-23
 
