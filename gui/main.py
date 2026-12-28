@@ -1578,6 +1578,10 @@ class App:
             sd["condition_immunities"] = list(meta.get("immunities_conditions") or [])
         stats = dict_to_stats(sd)
         apply_damage_multipliers(stats, sd)
+        # Magic Resistance from the stat block's traits too, so a bestiary entry that lists the
+        # trait without the stats flag still gets it ("Greater Magic Resistance" is not this rule).
+        if "Magic Resistance" in (meta.get("traits") or []):
+            stats.magic_resistance = True
         # Creature type from the stat block's meta.type (e.g. "Fiend (Devil)", "Undead", "Fey").
         # Drives the Magic Circle / Hallow movement wards (D4) and Divine Smite's +1d8 vs
         # Fiend/Undead. Substring match handles the parenthetical subtypes in the bestiary.

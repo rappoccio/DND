@@ -3755,6 +3755,7 @@
     "name": "Animal Lord",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 24,
       "con": 20,
@@ -4720,6 +4721,7 @@
     "name": "Arcanaloth",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 12,
       "con": 14,
@@ -4903,6 +4905,7 @@
     "name": "Arch-hag",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 14,
       "con": 22,
@@ -5131,6 +5134,7 @@
     "name": "Archmage",
     "size": "Medium or Smaller",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 14,
       "con": 12,
@@ -6180,6 +6184,7 @@
     "name": "Balor",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 26,
       "dex": 14,
       "con": 22,
@@ -6904,6 +6909,7 @@
     "name": "Barbed Devil",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 16,
       "con": 18,
@@ -7365,6 +7371,7 @@
     "name": "Bearded Devil",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 14,
       "con": 14,
@@ -7494,6 +7501,7 @@
     "name": "Beast of Malar",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 16,
       "con": 22,
@@ -8701,6 +8709,7 @@
     "name": "Blob of Annihilation",
     "size": "Gargantuan",
     "stats": {
+      "magic_resistance": true,
       "str": 26,
       "dex": 14,
       "con": 28,
@@ -9007,6 +9016,7 @@
     "name": "Blue Slaad",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 18,
@@ -9193,6 +9203,7 @@
     "name": "Bone Devil",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 18,
@@ -10654,6 +10665,7 @@
     "name": "Caldron Magen",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 12,
       "con": 16,
@@ -11514,6 +11526,7 @@
     "name": "Chain Devil",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 14,
       "con": 18,
@@ -11615,6 +11628,7 @@
     "name": "Chasme",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 14,
       "dex": 14,
       "con": 12,
@@ -11961,6 +11975,7 @@
     "name": "Clay Golem",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 8,
       "con": 18,
@@ -12526,6 +12541,7 @@
     "name": "Colossus",
     "size": "Gargantuan",
     "stats": {
+      "magic_resistance": true,
       "str": 30,
       "dex": 10,
       "con": 30,
@@ -14575,6 +14591,7 @@
     "name": "Dao",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 22,
       "dex": 12,
       "con": 24,
@@ -14901,6 +14918,7 @@
     "name": "Dead Three Scion",
     "size": "Medium or Small",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 18,
@@ -15249,6 +15267,7 @@
     "name": "Death Knight",
     "size": "Medium or Small",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 10,
       "con": 20,
@@ -15369,6 +15388,7 @@
     "name": "Death Knight Aspirant",
     "size": "Medium or Small",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 10,
       "con": 18,
@@ -15486,6 +15506,7 @@
     "name": "Death Slaad",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 18,
@@ -16508,6 +16529,7 @@
     "name": "Deva",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 18,
       "con": 18,
@@ -16718,6 +16740,7 @@
     "name": "Dire Worg",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 22,
       "dex": 14,
       "con": 18,
@@ -16935,6 +16958,7 @@
     "name": "Djinni",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 22,
@@ -17175,6 +17199,7 @@
     "name": "Dracolich",
     "size": "Huge or Gargantuan",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 10,
       "con": 22,
@@ -18577,6 +18602,7 @@
     "name": "Dryad",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 12,
       "con": 10,
@@ -19004,6 +19030,7 @@
     "name": "Efreeti",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 22,
       "dex": 12,
       "con": 24,
@@ -19138,6 +19165,7 @@
     "name": "Eldritch Eddy",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 12,
       "con": 16,
@@ -19943,6 +19971,7 @@
     "name": "Empyrean",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 30,
       "dex": 20,
       "con": 30,
@@ -20078,6 +20107,7 @@
     "name": "Empyrean Iota",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 0,
       "dex": 14,
       "con": 10,
@@ -20203,6 +20233,7 @@
     "name": "Erinyes",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 18,
@@ -20553,6 +20584,7 @@
     "name": "Faerie Dragon Adult",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 2,
       "dex": 20,
       "con": 12,
@@ -20859,6 +20891,7 @@
     "name": "Fiendish Icon",
     "size": "Small",
     "stats": {
+      "magic_resistance": true,
       "str": 14,
       "dex": 12,
       "con": 12,
@@ -21170,6 +21203,7 @@
     "name": "Flameskull",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 0,
       "dex": 16,
       "con": 14,
@@ -21423,6 +21457,7 @@
     "name": "Flesh Golem",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 8,
       "con": 18,
@@ -21526,6 +21561,7 @@
     "name": "Flizzlebin",
     "size": "Small",
     "stats": {
+      "magic_resistance": true,
       "str": 8,
       "dex": 14,
       "con": 14,
@@ -26722,6 +26758,7 @@
     "name": "Glabrezu",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 20,
@@ -27987,6 +28024,7 @@
     "name": "Goristro",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 10,
       "con": 24,
@@ -28327,6 +28365,7 @@
     "name": "Gray Slaad",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 16,
@@ -28666,6 +28705,7 @@
     "name": "Green Slaad",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 14,
       "con": 16,
@@ -29966,6 +30006,7 @@
     "name": "Harvester Devil",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 16,
       "con": 14,
@@ -30350,6 +30391,7 @@
     "name": "Helmed Horror",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 12,
       "con": 16,
@@ -30453,6 +30495,7 @@
     "name": "Hezrou",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 20,
@@ -31438,6 +31481,7 @@
     "name": "Horned Devil",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 22,
       "dex": 16,
       "con": 20,
@@ -31835,6 +31879,7 @@
     "name": "Ice Devil",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 18,
@@ -32082,6 +32127,7 @@
     "name": "Imp",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 6,
       "dex": 17,
       "con": 13,
@@ -32184,6 +32230,7 @@
     "name": "Imp Trickster",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 6,
       "dex": 16,
       "con": 12,
@@ -32286,6 +32333,7 @@
     "name": "Incarnation of Transience",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 20,
       "con": 16,
@@ -32402,6 +32450,7 @@
     "name": "Incarnation of Vibrance",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 16,
       "con": 20,
@@ -32829,6 +32878,7 @@
     "name": "Iron Golem",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 8,
       "con": 20,
@@ -34159,6 +34209,7 @@
     "name": "Kundarak Warden",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 14,
       "dex": 12,
       "con": 16,
@@ -36703,6 +36754,7 @@
     "name": "Manshoon",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 14,
       "con": 14,
@@ -37086,6 +37138,7 @@
     "name": "Marilith",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 20,
       "con": 20,
@@ -38085,6 +38138,7 @@
     "name": "Mezzoloth",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 10,
       "con": 16,
@@ -38374,6 +38428,7 @@
     "name": "Mind Flayer",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 12,
       "con": 12,
@@ -38487,6 +38542,7 @@
     "name": "Mind Flayer Arcanist",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 14,
       "con": 12,
@@ -39682,6 +39738,7 @@
     "name": "Mummy Lord",
     "size": "Medium or Small",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 10,
       "con": 16,
@@ -40185,6 +40242,7 @@
     "name": "Nalfeshnee",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 10,
       "con": 22,
@@ -40399,6 +40457,7 @@
     "name": "Night Hag",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 14,
       "con": 16,
@@ -40821,6 +40880,7 @@
     "name": "Nimblewrights Hulk",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 18,
       "con": 18,
@@ -41435,6 +41495,7 @@
     "name": "Nycaloth",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 10,
       "con": 18,
@@ -43201,6 +43262,7 @@
     "name": "Phaerimm Agent",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 18,
       "con": 12,
@@ -43335,6 +43397,7 @@
     "name": "Phaerimm Elder",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 16,
@@ -43495,6 +43558,7 @@
     "name": "Phaerimm Hatchling",
     "size": "Small",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 12,
       "con": 12,
@@ -43597,6 +43661,7 @@
     "name": "Phaerimm Scout",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 12,
       "con": 12,
@@ -43723,6 +43788,7 @@
     "name": "Phaerimn",
     "size": "Small",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 12,
       "con": 12,
@@ -43824,6 +43890,7 @@
     "name": "Phaerimn Agent",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 18,
       "con": 12,
@@ -44747,6 +44814,7 @@
     "name": "Pixie",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 2,
       "dex": 20,
       "con": 8,
@@ -44869,6 +44937,7 @@
     "name": "Pixie Wonderbringer",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 2,
       "dex": 20,
       "con": 10,
@@ -44993,6 +45062,7 @@
     "name": "Planetar",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 20,
       "con": 24,
@@ -45848,6 +45918,7 @@
     "name": "Primeval Owlbear",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 22,
       "dex": 14,
       "con": 18,
@@ -46546,6 +46617,7 @@
     "name": "Quasit",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 4,
       "dex": 16,
       "con": 10,
@@ -46645,6 +46717,7 @@
     "name": "Queen Forfallen",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 18,
@@ -47306,6 +47379,7 @@
     "name": "Red Slaad",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 12,
       "con": 16,
@@ -49247,6 +49321,7 @@
     "name": "Salamander Inferno Master",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 16,
       "con": 18,
@@ -49377,6 +49452,7 @@
     "name": "Sammaster (Dracolich Form)",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 24,
       "dex": 10,
       "con": 20,
@@ -49511,6 +49587,7 @@
     "name": "Sammaster (Lich Form)",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 14,
       "con": 16,
@@ -49696,6 +49773,7 @@
     "name": "Satyr",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 16,
       "con": 10,
@@ -49786,6 +49864,7 @@
     "name": "Satyr Revelmaster",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 18,
       "con": 12,
@@ -51736,6 +51815,7 @@
     "name": "Slaad Tadpole",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 6,
       "dex": 14,
       "con": 10,
@@ -51928,6 +52008,7 @@
     "name": "Solar",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 26,
       "dex": 22,
       "con": 26,
@@ -52074,6 +52155,7 @@
     "name": "Speaker Devil",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 18,
       "con": 20,
@@ -52526,6 +52608,7 @@
     "name": "Sphinx of Secrets",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 14,
       "con": 16,
@@ -52766,6 +52849,7 @@
     "name": "Sphinx of Wonder",
     "size": "Tiny",
     "stats": {
+      "magic_resistance": true,
       "str": 6,
       "dex": 16,
       "con": 12,
@@ -52953,6 +53037,7 @@
     "name": "Spined Devil",
     "size": "Small",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 14,
       "con": 12,
@@ -54528,6 +54613,7 @@
     "name": "Stone Golem",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 22,
       "dex": 8,
       "con": 20,
@@ -56603,6 +56689,7 @@
     "name": "Terran Magen",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 10,
       "con": 12,
@@ -58136,6 +58223,7 @@
     "name": "Ultroloth",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 18,
@@ -58474,6 +58562,7 @@
     "name": "Unicorn",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 14,
       "con": 14,
@@ -59827,6 +59916,7 @@
     "name": "Vampire Warden",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 14,
       "con": 18,
@@ -60448,6 +60538,7 @@
     "name": "Vircos Magen",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 12,
       "dex": 10,
       "con": 14,
@@ -60683,6 +60774,7 @@
     "name": "Vrock",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 14,
       "con": 18,
@@ -63970,6 +64062,7 @@
     "name": "Yochlol",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 14,
       "dex": 18,
       "con": 18,
@@ -65378,6 +65471,7 @@
     "name": "Yuan-ti Abomination",
     "size": "Large",
     "stats": {
+      "magic_resistance": true,
       "str": 18,
       "dex": 16,
       "con": 16,
@@ -65492,6 +65586,7 @@
     "name": "Yuan-ti Infiltrator",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 10,
       "dex": 12,
       "con": 10,
@@ -65617,6 +65712,7 @@
     "name": "Yuan-ti Malison (Type 1)",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 14,
       "con": 12,
@@ -65742,6 +65838,7 @@
     "name": "Yuan-ti Malison (Type 2)",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 14,
       "con": 12,
@@ -65849,6 +65946,7 @@
     "name": "Yuan-ti Malison (Type 3)",
     "size": "Medium",
     "stats": {
+      "magic_resistance": true,
       "str": 16,
       "dex": 14,
       "con": 12,
@@ -66194,6 +66292,7 @@
     "name": "Zlan",
     "size": "Huge",
     "stats": {
+      "magic_resistance": true,
       "str": 20,
       "dex": 12,
       "con": 18,

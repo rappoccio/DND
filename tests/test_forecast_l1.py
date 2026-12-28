@@ -324,7 +324,7 @@ def test_raging_barbarian():
     s.add_feat("Great Weapon Fighting")
     s.barbarian_subclass = rpg.BarbianSubclass.Berserker
     engine.set_agent_stats(bm, a, s)
-    _conds(engine, bm, a, raging=True)
+    _conds(engine, bm, a, raging=True, reckless_attack=True)   # Frenzy needs Reckless (2024)
     f = engine.forecast_attack(bm, a, t, 0)
     assert f["valid"] and not f["unmodelled"], f["unmodelled"]
     tv = _drift_weapon(engine, bm, a, t, f, "rage")

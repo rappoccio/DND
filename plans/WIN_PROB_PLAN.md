@@ -431,6 +431,13 @@ bugs (not fixed in W2d): no weapon in `weapons.json` sets `two_handed`, so Great
 never applies; 99 of the 101 bestiary monsters with the Magic Resistance trait lack the
 `magic_resistance` stat flag; Berserker Frenzy applies without Reckless Attack.
 
+**W2d fixes (2026-12-28, 362/0, no golden moved).** `two_handed` set on the 55 Two-Handed weapons
+in `weapons.json` (base, +1–3, Vicious), and `_dict_to_weapon` also sets it by name, so saved
+agents need no re-save. `magic_resistance` backfilled on the 99 bestiary entries, and
+`_mob_stats_to_d_d_stats` sets it from `meta.traits` (Rakshasa's *Greater* Magic Resistance is a
+different rule, left alone). Frenzy now needs `reckless_attack` this turn. Tests in
+`test_forecast_probe.py`; the w2d probes show GWF and the Mezzoloth's save advantage.
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**

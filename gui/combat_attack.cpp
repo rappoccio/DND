@@ -749,8 +749,10 @@ OnHitRiderSpec CombatEngine::buildOnHitRiderSpec(const BattleMap& bm, const Atta
     s.divine_fury = as.hasClass(CharacterClass::Barbarian) && as.barbarian_subclass == ZealotPath &&
                     ac.raging && !ac.zealot_divine_fury_used && str_weapon;
     if (s.divine_fury) s.dice.push_back({"Divine Fury", 1, 2, 6, barb / 2, false, 1.0f});
+    // Frenzy (2024): only on a turn the Berserker used Reckless Attack while raging. reckless_attack
+    // is set when it is used and cleared at the start of the Barbarian's own turn.
     s.frenzy = as.hasClass(CharacterClass::Barbarian) && as.barbarian_subclass == BerserkerPath &&
-               ac.raging && !ac.berserker_frenzy_used && str_weapon;
+               ac.raging && ac.reckless_attack && !ac.berserker_frenzy_used && str_weapon;
     if (s.frenzy) {
         const int nd = getRageDamageBonus(barb);
         s.dice.push_back({"Frenzy", nd, 2 * nd, 6, 0, false, 1.0f});

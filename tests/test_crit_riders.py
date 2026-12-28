@@ -277,7 +277,9 @@ def _raging_barbarian(subclass):
         s.crit_threshold = 2
         engine.set_agent_stats(bm, atk, s)
         engine.set_agent_weapons(bm, atk, [TR._weapon(), rpg.Weapon(), rpg.Weapon()])
-        c = engine.get_agent_conditions(bm, atk); c.raging = True; engine.set_agent_conditions(bm, atk, c)
+        c = engine.get_agent_conditions(bm, atk); c.raging = True
+        c.reckless_attack = True   # Frenzy (2024) needs Reckless Attack this turn; harmless for Divine Fury
+        engine.set_agent_conditions(bm, atk, c)
         engine.reseed(seed)
         return _land_crit(engine, bm, atk, tgt)
     return setup

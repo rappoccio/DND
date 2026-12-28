@@ -1681,7 +1681,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Light Crossbow +1",
@@ -1706,7 +1707,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Light Crossbow +2",
@@ -1731,7 +1733,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Light Crossbow +3",
@@ -1756,7 +1759,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Light Crossbow (Vicious)",
@@ -1787,6 +1791,7 @@
   "sprite_path": "",
   "heavy": false,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Light Crossbow. This magic weapon deals an extra 2d6 Piercing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -1813,7 +1818,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Shortbow +1",
@@ -1838,7 +1844,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Shortbow +2",
@@ -1863,7 +1870,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Shortbow +3",
@@ -1888,7 +1896,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": false,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Shortbow (Vicious)",
@@ -1919,6 +1928,7 @@
   "sprite_path": "",
   "heavy": false,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Shortbow. This magic weapon deals an extra 2d6 Piercing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -2341,7 +2351,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Glaive +1",
@@ -2366,7 +2377,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Glaive +2",
@@ -2391,7 +2403,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Glaive +3",
@@ -2416,7 +2429,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Glaive (Vicious)",
@@ -2447,6 +2461,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Glaive. This magic weapon deals an extra 2d6 Slashing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -2473,7 +2488,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greataxe +1",
@@ -2498,7 +2514,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greataxe +2",
@@ -2523,7 +2540,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greataxe +3",
@@ -2548,7 +2566,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greataxe (Vicious)",
@@ -2579,6 +2598,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Greataxe. This magic weapon deals an extra 2d6 Slashing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -2605,7 +2625,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greatsword +1",
@@ -2630,7 +2651,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greatsword +2",
@@ -2655,7 +2677,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greatsword +3",
@@ -2680,7 +2703,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Greatsword (Vicious)",
@@ -2711,6 +2735,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Greatsword. This magic weapon deals an extra 2d6 Slashing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -2737,7 +2762,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Halberd +1",
@@ -2762,7 +2788,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Halberd +2",
@@ -2787,7 +2814,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Halberd +3",
@@ -2812,7 +2840,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Halberd (Vicious)",
@@ -2843,6 +2872,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Halberd. This magic weapon deals an extra 2d6 Slashing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -2869,7 +2899,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Lance +1",
@@ -2894,7 +2925,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Lance +2",
@@ -2919,7 +2951,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Lance +3",
@@ -2944,7 +2977,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Lance (Vicious)",
@@ -2975,6 +3009,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Lance. This magic weapon deals an extra 2d6 Piercing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -3199,7 +3234,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Maul +1",
@@ -3224,7 +3260,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Maul +2",
@@ -3249,7 +3286,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Maul +3",
@@ -3274,7 +3312,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Maul (Vicious)",
@@ -3305,6 +3344,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Maul. This magic weapon deals an extra 2d6 Bludgeoning damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -3463,7 +3503,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Pike +1",
@@ -3488,7 +3529,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Pike +2",
@@ -3513,7 +3555,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Pike +3",
@@ -3538,7 +3581,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Pike (Vicious)",
@@ -3569,6 +3613,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Pike. This magic weapon deals an extra 2d6 Piercing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -4811,7 +4856,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Heavy Crossbow +1",
@@ -4836,7 +4882,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Heavy Crossbow +2",
@@ -4861,7 +4908,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Heavy Crossbow +3",
@@ -4886,7 +4934,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Heavy Crossbow (Vicious)",
@@ -4917,6 +4966,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Heavy Crossbow. This magic weapon deals an extra 2d6 Piercing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },
@@ -4943,7 +4993,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Longbow +1",
@@ -4968,7 +5019,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Longbow +2",
@@ -4993,7 +5045,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Longbow +3",
@@ -5018,7 +5071,8 @@
   "magic_damage_types": [],
   "sprite_path": "",
   "heavy": true,
-  "light": false
+  "light": false,
+  "two_handed": true
  },
  {
   "name": "Longbow (Vicious)",
@@ -5049,6 +5103,7 @@
   "sprite_path": "",
   "heavy": true,
   "light": false,
+  "two_handed": true,
   "description": "Vicious Longbow. This magic weapon deals an extra 2d6 Piercing damage to any creature it hits (the weapon's own damage type).",
   "rarity": "Rare"
  },

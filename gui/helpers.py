@@ -5,6 +5,7 @@
 import json
 import math
 import os
+import re
 
 import rpg_battle_map as rpg
 
@@ -504,6 +505,12 @@ def _weapon_to_dict(w) -> dict:
 # "Unnamed" is the placeholder a nameless stat-block attack loads as — never a real item.
 _NATURAL_WEAPON_NAMES = frozenset({"Bite", "Claw", "Unnamed"})
 
+# Two-Handed weapons (2024 PHB), with their +N and Vicious versions. Matched by name as well as by
+# the flag, because every weapon saved before weapons.json set two_handed stores it as False.
+_TWO_HANDED_RE = re.compile(
+    r"^(Glaive|Greataxe|Greatsword|Halberd|Maul|Pike|Lance|Heavy Crossbow|Light Crossbow|"
+    r"Longbow|Shortbow)( \+[1-3]| \(Vicious\))?$")
+
 
 def _dict_to_weapon(d: dict):
     """Convert a plain dict to an rpg.Weapon object."""
@@ -526,7 +533,8 @@ def _dict_to_weapon(d: dict):
     w.psychic_blade   = bool(d.get("psychic_blade",   False))
     w.proficient      = bool(d.get("proficient",      True))
     w.off_hand        = bool(d.get("off_hand",        False))
-    w.two_handed      = bool(d.get("two_handed",      False))
+    w.two_handed      = (bool(d.get("two_handed",      False))
+                         or bool(_TWO_HANDED_RE.match(w.name)))
     w.heavy           = bool(d.get("heavy",           False))
     w.light           = bool(d.get("light",           False))
     w.is_shield       = bool(d.get("is_shield",       False))

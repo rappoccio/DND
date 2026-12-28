@@ -82,5 +82,88 @@ def test_probe_prints_the_pieces():
     print("✅ test_probe_prints_the_pieces passed")
 
 
+# The three bugs W2d's probe found (fixed after W2d): GWF on a catalog Greataxe, Magic Resistance
+# on the Mezzoloth, and Frenzy only with Reckless Attack.
+FIX_SPEC = {"map": "gui/TestGrid12x12.png", "round": 1, "turn": "Brak", "creatures": [
+    {"build": {"subclass": "Barbarian.Berserker", "role": "ST", "level": 5}, "name": "Brak",
+     "cell": [5, 5], "initiative": 20, "conditions": ["raging"],
+     "stats": {"feats": ["Great Weapon Fighting"]}},
+    {"monster": "Mezzoloth", "name": "Mezzoloth", "side": "npc", "cell": [6, 5], "initiative": 5},
+    {"build": {"subclass": "Wizard.Evoker", "role": "MT", "level": 5}, "name": "Ilsa",
+     "cell": [1, 1], "initiative": 10}]}
+
+
+def _fix_scene(tmp):
+    path = os.path.join(tmp, "fixes.json")
+    with open(path, "w") as f:
+        json.dump(FIX_SPEC, f)
+    assert scenario.main(["spec", path]) == 0
+    app = forecast_probe.load_scene(os.path.join(tmp, "fixes"))
+    return (app, forecast_probe.agent_index(app.bm, "Brak"),
+            forecast_probe.agent_index(app.bm, "Mezzoloth"), forecast_probe.agent_index(app.bm, "Ilsa"))
+
+
+def test_gwf_on_a_greataxe():
+    from helpers import _dict_to_weapon
+    tmp = tempfile.mkdtemp()
+    try:
+        app, a, t, _ = _fix_scene(tmp)
+        bm, eng = app.bm, app.combat
+        w = eng.get_agent_weapons(bm, a)[0]
+        assert w.name.startswith("Greataxe") and w.two_handed, (w.name, w.two_handed)
+        spec = eng.forecast_attack_spec(bm, a, t, 0)
+        assert spec["valid"] and spec["damage"]["groups"][0]["gwf"], spec["damage"]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    # A weapon saved before weapons.json set the flag reads it back by name.
+    assert _dict_to_weapon({"name": "Greataxe +1", "two_handed": False}).two_handed
+    assert _dict_to_weapon({"name": "Longbow (Vicious)"}).two_handed
+    assert not _dict_to_weapon({"name": "Longsword"}).two_handed
+    print("✅ test_gwf_on_a_greataxe passed")
+
+
+def test_mezzoloth_magic_resistance():
+    tmp = tempfile.mkdtemp()
+    try:
+        app, _, t, c = _fix_scene(tmp)
+        bm, eng = app.bm, app.combat
+        assert eng.get_agent_stats(bm, t).magic_resistance
+        st = eng.get_agent_spells(bm, c)
+        fb = [i for i, s in enumerate(st) if s.name == "Fireball"][0]
+        ss = eng.forecast_spell_spec(bm, c, t, fb, 3)
+        assert ss["valid"] and ss["d20"]["advantage"], ss["d20"]
+        # The bestiary's traits set the flag even on a record whose stats block lacks it.
+        with open(os.path.join(_REPO, "gui", "DND2024_MonsterStats.json")) as f:
+            rec = json.load(f)["Mezzoloth"]
+        rec["stats"].pop("magic_resistance", None)
+        assert app._mob_stats_to_d_d_stats(rec).magic_resistance
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("✅ test_mezzoloth_magic_resistance passed")
+
+
+def test_no_frenzy_without_reckless():
+    tmp = tempfile.mkdtemp()
+    try:
+        app, a, t, _ = _fix_scene(tmp)
+        bm, eng = app.bm, app.combat
+
+        def frenzy():
+            return [d for d in eng.forecast_attack_spec(bm, a, t, 0)["riders"]["dice"] if d["label"] == "Frenzy"]
+
+        c = eng.get_agent_conditions(bm, a)
+        assert c.raging and not c.reckless_attack
+        assert not frenzy()
+        c.reckless_attack = True
+        eng.set_agent_conditions(bm, a, c)
+        assert len(frenzy()) == 1 and frenzy()[0]["num_dice"] == 2   # Rage +2 at L5 → 2d6
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("✅ test_no_frenzy_without_reckless passed")
+
+
 if __name__ == "__main__":
     test_probe_prints_the_pieces()
+    test_gwf_on_a_greataxe()
+    test_mezzoloth_magic_resistance()
+    test_no_frenzy_without_reckless()
