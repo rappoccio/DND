@@ -438,6 +438,44 @@ agents need no re-save. `magic_resistance` backfilled on the 99 bestiary entries
 different rule, left alone). Frenzy now needs `reckless_attack` this turn. Tests in
 `test_forecast_probe.py`; the w2d probes show GWF and the Mezzoloth's save advantage.
 
+## W3 — Layer 2: decisions (DRAFT 2026-12-28)
+
+What the code does today (read 2026-12-28):
+
+- `runWeaponTurn` (`combat_turn.cpp` ~2533) picks the target (`npcSelectTarget`, or a macro's
+  forced target), the weapon, the multiattack recipe segments (else `num_attacks` swings), and the
+  striking cell (`findPositionCell` over `reachableCells`: fewest steps, or the safest in-range cell
+  when kiting). Between swings it re-acquires a target that dropped, steps in with leftover movement,
+  skips a segment it can't reach, then Horde Breaker and the Monk's Bonus Action. None of those
+  choices reads a die, but they are interleaved with the mutating loop.
+- The choice riders are spent by fixed rules in `npcBeforeSwing` / `npcAfterSwing`
+  (`combat_npc_riders.cpp`): Reckless (always), Brutal Strike (first Reckless swing, effects at
+  random), Precision Attack (a miss the die can close), an on-hit maneuver (uniform among those that
+  do something), Bardic die on a miss, Psionic Strike, Stunning Strike (first hit, some subclasses),
+  Hand of Harm, Divine Smite (first hit with the Bonus Action free: lowest slot, highest on a crit),
+  Eldritch Smite, Lifedrinker, Hurl Through Hell. Action Surge (once, after the first Attack action),
+  War Magic, Metamagic (`npcPickMetamagic`: Careful, Extended, Empowered).
+- **Found while reading: automated creatures never deal Sneak Attack.** The attack flags
+  `cunning_strike_available`, and only the GUI's rider menu calls `applyCunningStrikeEffect`;
+  `npcAfterSwing` never does. Every arena Rogue, and every Rogue in the recorded batches, has fought
+  without it.
+
+| # | Decision |
+|---|---|
+| T1 | **Sneak Attack fix first (W3.0)**, like W8: `npcAfterSwing` applies Sneak Attack on the first qualifying hit of the turn. *Proposed:* the dice only, no Cunning Strike effect (a rule for those can follow). It changes Level 4 play, so it joins the deferred re-record (L6). **Fix agreed (user, 2026-12-28): "it's literally the point of rogues".** Whether Cunning Strike effects come with it is still open. |
+| T2 | **Scope.** One creature's own turn: a weapon turn (the Attack action with Extra Attack or the recipe, Action Surge, Horde Breaker, the bonus attacks the engine takes: Monk, War Priest, Psychic Blade) and a one-spell turn (Layer 1 per target, with the Metamagic `npcPickMetamagic` chooses). Reactions by others (OAs on the move, Shield, …) stay W4 branches (L3). Legendary actions and lair actions are W4 (they happen on other turns). |
+| T3 | **The turn's plan gets a pure builder** (the L1 argument again). `buildWeaponTurnPlan(bm, idx, policy)` returns what `runWeaponTurn` decides without dice: the target, weapon, segments, striking cell, and the retarget rule; `runWeaponTurn` reads it. Rejected: a hand copy (drift), and running the turn on a copy many times (that is W5's Monte Carlo check, not the forecast). |
+| T4 | **The rider rules get pure deciders.** Each rule in `npcBeforeSwing` / `npcAfterSwing` becomes a pure function of (state, this swing's outcome) → what it spends; the roller applies the choice. Random picks (the maneuver, Brutal Strike's effects) are forecast as the uniform mixture they are. Precision Attack and the Bardic die on a miss are conditioned on the d20 total, which Layer 1 already has (`d20Faces`). |
+| T5 | **Sequencing: an exact DP over the swings.** The state carries the current target's HP + temp HP left (an integer distribution), and what this turn has spent that changes a later swing (Smite / Bonus Action, Sneak Attack, maneuver, Stunning Strike, dice and slots left). A **discrete event** that changes later swings — the target drops (retarget by the plan's rule), a condition lands (Prone, Stunned, Frightened, pushed out of reach) — **branches**: a copy of the `BattleMap` with the event applied, and Layer 1 is rebuilt for the remaining swings on it (D6's copy-at-branch-points). |
+| T6 | **Reachability.** From the same `reachableCells` / `findPositionCell` the plan uses. A target the plan can't reach this turn gets 0 from that segment, as the engine skips it. The move's OAs are not in Layer 2 (T2). |
+| T7 | **Outputs.** Per creature touched: the damage PMF this turn, P(drops), P(each condition the turn applies), P(concentration breaks) (via L4's helper on the turn's total, per hit as the engine checks it). Per actor: the resources spent, as probabilities. And the **branch list** (events, probability, per-creature HP PMF) that W4 consumes. |
+| T8 | **What stays out, listed in `unmodelled`** like W2b: riders whose effect is a later-turn rule (Goading, Distracting, Menacing's flight) are reported as the condition applied, not valued; Empowered Spell is modelled exactly when the dice are few enough to enumerate, else per die (listed). |
+| T9 | **Bindings.** `forecast_turn(bm, idx)` → the dict of T7 (branches as a list). The probe (`tools/forecast_probe.py`) gains `--turn`. |
+| T10 | **Tests** (`tests/test_forecast_l2.py`). Hand-worked: two swings on a 5-HP target (retarget after a drop), Extra Attack + Divine Smite on the first hit (lowest slot; highest on a crit), Sneak Attack once a turn, Precision Attack on a near miss, Stunning Strike's branch. **Drift guard:** run the real turn 20k times on seeded copies and compare per-target damage and drop rates, TV ≤ 0.02. Golden replay unchanged by T3/T4 (refactor only); T1 moves it, reported before commit. |
+
+Order: **W3.0** Sneak Attack (T1); **W3a** the pure plan and rider deciders (T3, T4), golden unchanged;
+**W3b** the DP, branches and bindings (T5–T9); **W3c** tests and a check scene (T10).
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**
