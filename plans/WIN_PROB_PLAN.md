@@ -438,7 +438,7 @@ agents need no re-save. `magic_resistance` backfilled on the 99 bestiary entries
 different rule, left alone). Frenzy now needs `reckless_attack` this turn. Tests in
 `test_forecast_probe.py`; the w2d probes show GWF and the Mezzoloth's save advantage.
 
-## W3 — Layer 2: decisions (DRAFT 2026-12-28)
+## W3 — Layer 2: decisions (FROZEN 2026-12-28)
 
 What the code does today (read 2026-12-28):
 
