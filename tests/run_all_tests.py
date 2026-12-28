@@ -302,6 +302,8 @@ test_scripts = [
     "test_sim_playback.py",
     # NPC_LEARNING_PLAN.md Step 3: the headless arena (gui/arena.py).
     "test_arena.py",
+    # WIN_PROB_PLAN.md W1: scenario files (tools/scenario.py) and Playback's Fork here.
+    "test_scenario.py",
     # Step 5d.1: the encounter record's C++ recorder (every die on the record, E12/E13).
     "test_encounter_record.py",
     # Step 5d.2: the Parquet batch writer, manifest and reader (gui/encounter_store.py).

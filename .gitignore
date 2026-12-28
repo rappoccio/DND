@@ -35,3 +35,6 @@ ml_runs/
 
 # NPC_LEARNING_PLAN.md Step 5d: encounter-record batches (Parquet + manifest, regenerable).
 experiments/
+
+# WIN_PROB_PLAN W1: scenario folders (tools/scenario.py) Claude writes for checks.
+scenarios/

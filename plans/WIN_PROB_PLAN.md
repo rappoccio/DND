@@ -4,7 +4,8 @@
 answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 `NPC_RULES.md` against play and adjusted it. W8 (F1–F4) is done (2daf3e2, 7952c02,
 9bb2a1e), and the learned-tree batch was re-recorded after it (NPC_LEARNING_PLAN, "As built:
-6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25. Next step: implement W1.
+6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
+live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. Next step: W2.
 
 ## Why
 
@@ -288,7 +289,7 @@ What the code does today (read 2026-12-24):
 - A loose map already carries a whole fight in four sidecars beside it:
   `<base>_agents.json`, `<base>_terrain.json`, `<base>_combat.json` (engine snapshot, board
   snapshot, initiative order, `turn_idx`, `round_num`; `app_persist.save_combat_state`), plus
-  the lighting and effects files. **Table → Load…** on `<base>_agents.json` resumes the fight
+  the lighting and effects files. **Agents… → Load…** on `<base>_agents.json` resumes the fight
   (`on_load_path_chosen` → `_load_combat_state`). Opening a map at startup **never** resumes a
   fight: only Load…, an autosave restore and Load Save File do.
 - Campaign save files (`saves.py`) belong to a campaign run, and an arena fight has none.
@@ -302,13 +303,20 @@ What the code does today (read 2026-12-24):
 | # | Decision |
 |---|---|
 | S1 | **Form.** A scenario is a loose-encounter folder, `scenarios/<name>/`: a copy of the map PNG as `<name>.png`, and `<name>_agents.json`, `_terrain.json`, `_combat.json`. `scenarios/` is gitignored (Claude writes them there for checks). |
-| S2 | **Opening one** (user, 2026-12-24: by hand). `./run.sh scenarios/<name>/<name>.png` opens the board, then Table → Load… on `<name>_agents.json` resumes the fight. No startup change. |
+| S2 | **Opening one** (user, 2026-12-24: by hand). `./run.sh scenarios/<name>/<name>.png` opens the board, then Agents… → Load… on `<name>_agents.json` resumes the fight. No startup change. |
 | S3 | **Where the snapshot is taken.** At the start of the recorded turn, before `begin_turn_flow`, i.e. the state the trace snapshot shows for that turn. The load then plays that turn from its start. |
 | S4 | **Who drives after the load** (user, 2026-12-24). PCs come back DM-driven (not automated). NPCs stay automated, at Level 4 when the fight used a policy the GUI cannot run (`l4-macro`, `bc`, `ppo`). |
 | S5 | **Recorded source (D9 a).** `tools/scenario.py fork` takes an arena trace and a turn number, or a batch and an encounter id (scenario regenerated from `scenario_seed`). It re-runs the fight with the same seed and policies up to that turn and writes the folder. **Divergence check:** the re-run's positions and HP at that turn must match the trace's snapshot (or the scenario hash, for a record), otherwise it refuses: the trace came from another commit. The arena trace header gains the terrain path. |
 | S6 | **Hand-written source (D9 b).** `tools/scenario.py spec <file.json>`: map (+ terrain), and per creature a source (`monster: <name>`, `pc: <party file>#<name>`, or an inline record), name, side, cell, and optionally HP, conditions, slots used and initiative total. Plus `round` and whose turn it is. Built with the arena's loader, so monsters and PCs get the GUI's full stats. Specs Claude writes for checks sit next to the output in `scenarios/`. |
 | S7 | **Fork here (Playback).** Shown for arena traces only; on a GUI trace it is disabled with the reason. It runs `tools/scenario.py fork` as a subprocess (the arena needs its own `App`) and flashes the folder it wrote, `scenarios/fork_<trace>_t<N>/`. |
 | S8 | **Tests.** Spec → load → the engine shows the HP, conditions, slots and initiative asked for; fork of a seeded arena episode at turn N reproduces the trace snapshot; a changed seed is refused by the divergence check; the folder loads through `on_load_path_chosen` and the fight resumes on the right actor. |
+
+As built (2026-12-26): `arena.run_episode(fork_at=N, on_fork=…)` stops before turn N's
+`begin_turn_flow`; the trace header gains `terrain`, `round_cap`, `model`, `pc_model` (an
+older trace's terrain is recovered by matching the scenario hash). The written
+`_combat.json` carries `turn_start_pending`, and `load_combat_state` then runs
+`_proceed_to_new_turn`, so the load starts that turn (S3). A record fork checks the scenario
+hash and the turn's actor and round. Tests: `tests/test_scenario.py`.
 
 ## Resolved 2026-12-23
 

@@ -175,6 +175,29 @@ docker run --rm -v "$HOME":/home/user rpg_map \
   -c "cd /home/user/Claude/DND && python3 analysis/spell_analysis.py BATCH1 BATCH2 ..."
 ```
 
+## Scenario files
+
+A scenario is a fight frozen at the start of one turn, in `scenarios/<name>/`
+(gitignored). To open one:
+
+1. `./run.sh scenarios/<name>/<name>.png`
+2. **Agents… → Load…** → `<name>_agents.json`. The fight resumes on that turn.
+   PCs are DM-driven and NPCs are automated.
+
+To write one (in the container, like every command here):
+
+```bash
+# a recorded arena fight at turn N (Playback's "Turn N"):
+python3 tools/scenario.py fork path/to/trace.jsonl --turn N
+python3 tools/scenario.py fork --batch BATCH --encounter ID --turn N
+# a hand-written scene (format in the tool's docstring; example: scenarios/w1_check.json):
+python3 tools/scenario.py spec scenarios/<name>.json
+```
+
+In Playback, **Fork here** does the same for the turn on screen. It works on
+arena traces only. A fork refuses if the re-run doesn't match the recording,
+which means the recording came from another commit.
+
 ## Features
 
 - Full 2024 class/subclass features across every class, plus feats, weapon

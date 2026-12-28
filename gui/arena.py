@@ -405,7 +405,8 @@ class Arena:
                     round_cap: int = ROUND_CAP, model: str | None = None,
                     policy_factory=None, pc_model: str | None = None,
                     pc_policy_factory=None, record: bool = False,
-                    encounter_id: str | None = None) -> dict:
+                    encounter_id: str | None = None, fork_at: int | None = None,
+                    on_fork=None) -> dict:
         """``model``: the checkpoint a ``bc`` / ``ppo`` policy runs. ``policy_factory``: a
         factory (engine, battle map, seed) -> rank installed in place of ``npc_policy``'s own;
         the name still sets the NPCs' level and is what the outcome records.
@@ -417,7 +418,12 @@ class Arena:
         ``record``: the engine records the fight (Step 5d); ``self.last_record`` then holds
         ``{"record", "creatures", "decisions"}`` for ``encounter_store.encounter_tables``.
         Recording draws nothing from the RNG, so the fight is the same either way (E13).
-        ``encounter_id``: the recorded encounter's id, written into the trace header (E17)."""
+        ``encounter_id``: the recorded encounter's id, written into the trace header (E17).
+
+        ``fork_at`` / ``on_fork`` (WIN_PROB_PLAN W1, S3/S5): stop at the start of turn
+        ``fork_at`` (1-based, Playback's "Turn N"), before its ``begin_turn_flow``, and call
+        ``on_fork(fight)`` with the live ``_Fight``; the outcome's reason is then ``fork``.
+        A fight that ends first never calls it."""
         if npc_policy not in NPC_POLICIES:
             raise ValueError(f"unknown npc_policy {npc_policy!r} ({sorted(NPC_POLICIES)})")
         if pc_mode not in PC_MODES:
@@ -487,6 +493,7 @@ class Arena:
         t_loaded = time.perf_counter()
         fight = _Fight(self.app, eng, bm, round_cap)
         fight.band_draws = band_draws
+        fight.fork_at, fight.on_fork = fork_at, on_fork
         self.last_record = None
         if record:
             eng.record_start(bm)
@@ -498,6 +505,9 @@ class Arena:
                 trace_path, map_path=_abs(scenario.map), agents={"agents": agents}, seed=seed,
                 npc_policy=npc_policy, pc_mode=pc_mode, initiative=(),
                 extra={"arena": True, "scenario_hash": scenario.hash,
+                       # W1 (S5): what a fork needs to re-run the fight from the header.
+                       "terrain": scenario.terrain, "round_cap": int(round_cap),
+                       "model": model, "pc_model": pc_model,
                        "party": party_makeup(agents),
                        "scenario": {k: v for k, v in scenario.meta.items() if k != "party"},
                        "manual_grid": self.app._manual_grid,
@@ -993,6 +1003,8 @@ class _Fight:
         self.recording = False             # Step 5d: the engine records; keep rounds + decisions
         self.decisions: list[dict] = []
         self.band_draws: dict = {}           # 6b.1: turn -> the acting PC's band draw
+        self.fork_at: int | None = None      # W1: stop before this turn (1-based) ...
+        self.on_fork = None                  # ... and hand the fight to this callback
 
     # logging: the engine's logger, drained into the trace (no console, no files)
     def _flush(self):
@@ -1180,7 +1192,8 @@ class _Fight:
                 new_idx, bm.get_agent_npc_automation_difficulty(idx))
             self._adopt_spawned(idx)
 
-    def run(self) -> dict:
+    def start(self) -> None:
+        """Combat start: initiative, Beast Master companions, the start-of-fight features."""
         bm, eng = self.bm, self.eng
         self._trace_n = self._nagents
         if self.recording:
@@ -1194,6 +1207,9 @@ class _Fight:
         for i in range(len(bm.placed_agents)):
             eng.apply_armor_multipliers(bm, i)
         self._flush()
+
+    def run(self) -> dict:
+        self.start()
         reason = "victory"
         if not self.order:
             reason = "no_initiative"
@@ -1201,6 +1217,10 @@ class _Fight:
             while True:
                 standing = self._standing()
                 if not all(standing.values()):
+                    break
+                if self.fork_at is not None and self.turns + 1 >= self.fork_at:
+                    self.on_fork(self)
+                    reason = "fork"
                     break
                 if not self._take_turn(self.order[self.turn_idx].agent_idx):
                     reason = "stuck"

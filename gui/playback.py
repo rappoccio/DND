@@ -25,6 +25,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 
 import pygame
 import rpg_battle_map as rpg
@@ -139,6 +141,24 @@ def open_browser(app) -> None:
                           extensions={".jsonl"}, title="Load Playback")
 
 
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCENARIO_TOOL = os.path.join(_REPO, "tools", "scenario.py")
+
+
+def fork_blocked(trace: sim_trace.Trace, ti: int, n: int) -> str | None:
+    """Why "Fork here" (WIN_PROB_PLAN W1, S7) cannot fork turn ``ti``, or None."""
+    if not trace.header.get("arena"):
+        return "GUI trace: its human turns cannot be re-run"
+    if ti >= n:
+        return "at the end: step back to a turn"
+    return None
+
+
+def fork_command(path: str, turn: int) -> list[str]:
+    """The subprocess S7 runs: the arena needs its own App, so the fork runs apart."""
+    return [sys.executable, SCENARIO_TOOL, "fork", os.path.abspath(path), "--turn", str(turn)]
+
+
 def blocked(app) -> str | None:
     if getattr(app, "playback", None) is not None:
         return "already playing back"
@@ -199,6 +219,7 @@ class Playback:
         self._scrub_rect = pygame.Rect(0, 0, 0, 0)
         self._speed_rects: list[pygame.Rect] = []
         self._buttons: dict[str, Button] = {}
+        self._fork: subprocess.Popen | None = None   # S7: a running "Fork here"
 
     # ── Entering and leaving ─────────────────────────────────────────────
     def _enter(self) -> str | None:
@@ -373,9 +394,38 @@ class Playback:
         self._seed(self.ti)
         self._gap_until = 0
 
+    def fork_here(self) -> str | None:
+        """S7: fork the turn on screen into ``scenarios/fork_<trace>_t<N>/``, in a
+        subprocess. Returns why it did not start, or None (``tick`` flashes the result)."""
+        why = fork_blocked(self.trace, self.ti, len(self.turns))
+        if why is None and self._fork is not None and self._fork.poll() is None:
+            why = "a fork is already running"
+        if why is not None:
+            self.app._flash_status(f"Fork here: {why}")
+            return why
+        self.playing = False
+        self._fork = subprocess.Popen(fork_command(self.path, self.ti + 1), cwd=_REPO,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      text=True)
+        self.app._flash_status(f"Fork here: forking turn {self.ti + 1}…")
+        return None
+
+    def _poll_fork(self):
+        if self._fork is None or self._fork.poll() is None:
+            return
+        out, err = self._fork.communicate()
+        ok = self._fork.returncode == 0
+        self._fork = None
+        lines = [ln for ln in ((out if ok else err) or "").splitlines() if ln.strip()]
+        msg = lines[-1] if lines else ("done" if ok else "failed")
+        if ok and msg.startswith("wrote "):
+            msg = "wrote " + os.path.relpath(msg[len("wrote "):], _REPO) + "/"
+        self.app._flash_status(f"Fork here: {msg}")
+
     def tick(self):
         """Per frame: while playing, start the next turn once the last one and the gap
         between turns are done."""
+        self._poll_fork()
         if (self.playing and self.app._npc_anim is None
                 and pygame.time.get_ticks() >= self._gap_until):
             if self.ti < len(self.turns):
@@ -420,6 +470,8 @@ class Playback:
             self.step()
         elif b.get("back") and b["back"].rect.collidepoint(pos):
             self.step_back()
+        elif b.get("fork") and b["fork"].rect.collidepoint(pos):
+            self.fork_here()
         elif self._scrub_rect.collidepoint(pos):
             self._scrub(pos[0])
         else:
@@ -545,7 +597,20 @@ class Playback:
         }
         for b in self._buttons.values():
             b.draw(scr)
-        y += bh + 14
+        y += bh + 6
+        # S7: Fork here, for arena traces; shown disabled (and saying why) otherwise.
+        why = fork_blocked(self.trace, self.ti, len(self.turns))
+        running = self._fork is not None and self._fork.poll() is None
+        fork = Button(pygame.Rect(x, y, w, bh), "Forking…" if running else "Fork here",
+                      font=app.font_md)
+        if why is not None or running:
+            fork.color = fork.hcolor = COL_PANEL_BG
+        self._buttons["fork"] = fork
+        fork.draw(scr)
+        y += bh + 2
+        if why is not None:
+            scr.blit(app.font_sm.render(why, True, COL_LABEL), (x, y))
+        y += 18
 
         # Speed: a stepped slider, one stop per speed.
         scr.blit(app.font_sm.render(f"Speed {self._speed_label(self.speed)}", True,

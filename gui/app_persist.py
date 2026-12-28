@@ -854,6 +854,11 @@ def load_combat_state(app, path: str | None = None, keep_design: bool = False) -
     if app.combat_active:
         app.show_terrain = True           # matches how combat start leaves it
         gui_record.start(app, resumed=True)
+        # A scenario (tools/scenario.py, WIN_PROB_PLAN W1 S3) is snapshotted at the start
+        # of a turn, before its begin_turn_flow: the load starts that turn, as
+        # _advance_turn would have. The GUI's own saves never write the key.
+        if doc.get("turn_start_pending"):
+            app._proceed_to_new_turn()
     return True
 
 
