@@ -246,6 +246,140 @@ int CombatEngine::sorcerousBurstBonusDice(const Agent::Stats& caster, MagicDamag
 //  Casting
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── Spell damage spec (WIN_PROB_PLAN L11) ──────────────────────────────────────────────────────
+
+int CombatEngine::upcastExtraDice(const Spell& sp, int slot_level) noexcept
+{
+    // slot_level 0 = NPC / base-level cast → never scales.
+    if (slot_level <= sp.level || sp.upcast_dice_bonus <= 0) return 0;
+    return sp.upcast_dice_bonus * (slot_level - sp.level);
+}
+
+int CombatEngine::cantripExtraDice(const Spell& sp, const Agent::Stats& caster) noexcept
+{
+    // Opt-in per spell: monster pseudo-spells (breath weapons, auras) are level 0 too and don't scale.
+    if (sp.level != 0 || sp.cantrip_dice_per_tier <= 0) return 0;
+    return sp.cantrip_dice_per_tier * rules::cantripTier(caster);
+}
+
+void CombatEngine::addPrimaryDice(Spell& sp, int extra, bool heal) noexcept
+{
+    if (extra <= 0) return;
+    if (!sp.magic_damage_rolls.empty())
+        for (auto& r : sp.magic_damage_rolls) r.num_dice += extra;
+    else if (!sp.physical_damage_rolls.empty())
+        for (auto& r : sp.physical_damage_rolls) r.num_dice += extra;
+    else if (heal && sp.type == Spell::Heal)
+        sp.healing_type.num_dice += extra;
+}
+
+bool CombatEngine::freshAffinityAvailable(const Agent::Stats& c) noexcept
+{
+    return c.sorcerer_subclass == SorcererSubclass::DraconicPath &&
+           c.classLevel(CharacterClass::Sorcerer) >= 6 &&
+           c.draconic_affinity_type >= 0 &&
+           !c.draconic_affinity_used_this_turn;
+}
+
+bool CombatEngine::freshEvocationAvailable(const Agent::Stats& c, const Spell& sp) noexcept
+{
+    return c.hasClass(Wizard) && c.wizard_subclass == EvokerPath &&
+           c.classLevel(CharacterClass::Wizard) >= 10 && sp.school == Spell::Evocation &&
+           abilityMod(c.intel) != 0;
+}
+
+bool CombatEngine::potentCantrip(const Agent::Stats& c, const Spell& sp) noexcept
+{
+    return c.hasClass(Wizard) && c.wizard_subclass == EvokerPath &&
+           c.classLevel(CharacterClass::Wizard) >= 3 && sp.level == 0;
+}
+
+bool CombatEngine::saveZeroesDamage(const Agent::Stats& c, const Spell& sp) noexcept
+{
+    // A save cantrip deals no damage on a successful save (bar Potent Cantrip's half).
+    // cantrip_dice_per_tier marks a real cantrip: monster level-0 breath weapons and auras leave it
+    // at 0 and keep half; so does a level-0 feature paid from a resource (Breath Weapon).
+    const bool cantrip = sp.level == 0 && sp.cantrip_dice_per_tier > 0 && sp.type == Spell::Harm &&
+                         sp.resource_name.empty() && !potentCantrip(c, sp);
+    return cantrip || sp.no_damage_on_save;
+}
+
+int CombatEngine::spendAffinity(BattleMap& bm, int caster_idx, const SpellDamageGroup& g, bool& available)
+{
+    if (!g.affinity || !available) return 0;
+    available = false;
+    Agent::Stats mc = bm.getAgentStats(caster_idx);
+    mc.draconic_affinity_used_this_turn = true;
+    bm.setAgentStats(caster_idx, mc);
+    log_("Elemental Affinity: +{} {} damage (CHA mod)", g.affinity_bonus, g.type);
+    return g.affinity_bonus;
+}
+
+SpellDamageSpec CombatEngine::buildSpellDamageSpec(const BattleMap& bm, const Spell& sp,
+                                                   const Agent::Stats& caster, const Agent::Stats* target,
+                                                   int tgt_idx, SpellDamageMode mode, bool critical,
+                                                   bool affinity_avail, bool evocation_avail) const
+{
+    SpellDamageSpec d;
+    d.harm = sp.type == Spell::Harm;
+    if (!d.harm) return d;
+    const bool hit  = mode == SpellDamageMode::AttackHit;
+    const bool save = mode == SpellDamageMode::Save;
+    const bool dbl  = hit && critical;
+    d.toll_wounded  = save && target && sp.name == "Toll the Dead" && target->hp_cur < target->hp_max;
+    d.burst_cap     = std::max(0, rules::spellcastingAbilityMod(caster));
+    for (const auto& r : sp.magic_damage_rolls) {
+        SpellDamageGroup g;
+        g.magic    = true;
+        g.type     = static_cast<int>(r.type);
+        g.die_size = (d.toll_wounded && r.die_size == 8) ? 12 : r.die_size;
+        g.num_dice = dbl ? r.num_dice * 2 : r.num_dice;
+        g.bonus    = hit ? 0 : r.bonus;
+        g.adept    = caster.hasElementalAdeptType(g.type);
+        g.burst    = !save && sp.name == "Sorcerous Burst" && r.die_size == 8;
+        // Draconic Elemental Affinity (L6): the first matching-type roll this turn (not a Potent miss).
+        if (affinity_avail && mode != SpellDamageMode::AttackMiss && g.type == caster.draconic_affinity_type) {
+            g.affinity       = true;
+            g.affinity_bonus = abilityMod(caster.cha);
+            affinity_avail   = false;
+        }
+        // Empowered Evocation (L10): +INT to the first magic roll of the cast.
+        if (evocation_avail) {
+            g.evocation       = true;
+            g.evocation_bonus = abilityMod(caster.intel);
+            evocation_avail   = false;
+        }
+        // Elemental Adept / Poisoner lift the caster-relevant Resistance to 1.0.
+        g.mult = target ? effectiveMagicDamageMult(caster, *target, r.type, true, &bm, tgt_idx) : 1.0f;
+        d.groups.push_back(g);
+    }
+    for (const auto& r : sp.physical_damage_rolls) {
+        SpellDamageGroup g;
+        g.magic    = false;
+        g.type     = static_cast<int>(r.type);
+        g.die_size = r.die_size;
+        g.num_dice = dbl ? r.num_dice * 2 : r.num_dice;
+        g.bonus    = hit ? 0 : r.bonus;
+        g.mult     = target ? target->physical_damage_multipliers[static_cast<std::size_t>(r.type)] : 1.0f;
+        d.groups.push_back(g);
+    }
+    // Agonizing Blast: CHA on each Eldritch Blast beam that hits.
+    if (hit && sp.name == "Eldritch Blast" && caster.hasClass(CharacterClass::Warlock) && caster.hasInvocation(0))
+        d.flat_unscaled = std::max(0, abilityMod(caster.cha));
+    d.halve_total = mode == SpellDamageMode::AttackMiss;
+    if (save) {
+        d.halve_on_save = !sp.full_damage_on_save;
+        d.zero_on_save  = saveZeroesDamage(caster, sp);
+        d.dex_save      = sp.save_ability == SaveDex;
+        if (d.dex_save && tgt_idx >= 0) {
+            const rules::DexHalfFeatures f = rules::dexHalfFeatures(bm, tgt_idx);
+            d.evasion   = f.evasion;
+            d.interpose = f.interpose && !d.zero_on_save;
+        }
+    }
+    return d;
+}
+
 SpellAttackSpec CombatEngine::buildSpellAttackSpec(const BattleMap& bm, const SpellAction& action, int tgt_idx,
                                                    MetamagicOption applied_metamagic) const
 {
@@ -343,6 +477,7 @@ SpellAttackSpec CombatEngine::buildSpellAttackSpec(const BattleMap& bm, const Sp
     s.d20.advantage    = adv;
     s.d20.disadvantage = dis;
     s.d20.held         = ctx_.peekPendingAdvantageFor(action.caster_idx);   // Tides of Chaos, Lucky
+    s.d20.trance       = caster_stats.applyTranceFloor(1) != 1;     // L12: the spell attack floors too
     s.attack_mod       = rules::spellAttackModFor(caster_pa, sp);   // an item's spell_attack (ENSPELLED D1)
     // Bless / Bane / Synaptic Static / the target's Blade Ward, rolled after the d20.
     if (caster_stats.blessed)         s.bonus_dice.push_back({+1, 4, "Bless", "bless"});
@@ -388,9 +523,31 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
     foldHeldAdvantage(bm, action.caster_idx, caster_adv, caster_dis);   // Tides of Chaos, Lucky
 
     RecRollScope rec_roll(*ctx_.rec_, "attack", action.caster_idx, tgt_idx, sp.name);   // Step 5d
+    // A pending Portent die replaces the kept d20, and Bardic Inspiration adds to the total, not the
+    // die (no crit from it): both taken before the d20 is rolled, as rollToHit does (L12).
+    const int pending_portent = ctx_.pending_portent_die_;
+    if (pending_portent >= 0) ctx_.pending_portent_die_ = -1;
+    const int roll_bonus = consumePendingRollBonus();
     int d20_val = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);   // adv+dis cancel; Luck
+    if (pending_portent >= 0) {
+        ctx_.rec_->replaced(d20_val, pending_portent, "Portent");
+        log_("Portent Die: replacing roll {} with {}", d20_val, pending_portent);
+        d20_val = pending_portent;
+    }
+    // Clockwork L14 Trance of Order: a kept d20 of 9 or lower counts as a 10 (L12: spell attacks too).
+    auto trance = [&](int d) {
+        if (!spec.d20.trance || d >= 10) return d;
+        ctx_.rec_->replaced(d, 10, "Trance of Order");
+        return 10;
+    };
+    d20_val = trance(d20_val);
     int mod     = spec.attack_mod;
     rec_roll.modifier("spell attack", mod);
+    if (roll_bonus) {
+        mod += roll_bonus;
+        rec_roll.modifier("Bardic Inspiration", roll_bonus);
+        log_("Bardic Inspiration: {:+} to spell attack", roll_bonus);
+    }
     // The bonus dice fold into the mod, so the Seeking-reroll total below carries them too.
     for (const BonusDie& b : spec.bonus_dice) {
         const int d = roll(b.sides);
@@ -411,7 +568,7 @@ SpellToHit CombatEngine::rollSpellAttack(BattleMap& bm, const SpellAction& actio
 
     // Metamagic — Seeking Spell: reroll a missed spell attack once, keep the new roll.
     if (spec.seeking && !th.hit) {
-        int reroll = d20TestFor(bm, action.caster_idx, caster_adv, caster_dis);
+        int reroll = trance(d20TestFor(bm, action.caster_idx, caster_adv, caster_dis));
         ctx_.rec_->replaced(d20_val, reroll, "Seeking Spell", action.caster_idx);
         log_("Metamagic Seeking: reroll {} (was {})", reroll, d20_val);
         d20_val       = reroll;
@@ -624,6 +781,7 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     RecRollScope rec_roll(*ctx_.rec_, "save", tgt_idx, action.caster_idx, sp.name);   // Step 5d
     rec_roll.ability(rules::saveAbbrev(spec.ability));
     int save_d20;
+    int roll_bonus = 0;
     if (auto_fail) {
         save_d20 = 1;  // Automatic fail
         ctx_.rec_->replaced(0, 1, "automatic failure");
@@ -644,7 +802,17 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
         else
             log_("{} doesn't sleep: automatically succeeds on the save vs {}", agentName(bm, tgt_idx), sp.name);
     } else {
+        // A pending Portent die replaces the kept d20; Bardic Inspiration adds to the total, not the
+        // die (so it can't dodge Luck or Trance of Order). Both taken before the d20 (L12).
+        const int pending_portent = ctx_.pending_portent_die_;
+        if (pending_portent >= 0) ctx_.pending_portent_die_ = -1;
+        roll_bonus = consumePendingRollBonus();
         save_d20 = d20TestFor(bm, tgt_idx, target_adv, target_dis);   // adv+dis cancel; Luck
+        if (pending_portent >= 0) {
+            ctx_.rec_->replaced(save_d20, pending_portent, "Portent");
+            log_("Portent Die: replacing roll {} with {}", save_d20, pending_portent);
+            save_d20 = pending_portent;
+        }
     }
     // Clockwork L14 Trance of Order: floor the saver's own d20 (9-or-lower → 10). Never on an
     // automatic result (the spec leaves trance off then).
@@ -654,9 +822,10 @@ SpellSave CombatEngine::rollSpellSave(BattleMap& bm, const SpellAction& action, 
     }
     ss.d20       = save_d20;
     ss.save_mod  = saveModFor(bm, tgt_idx, spec.ability);
-    ss.bonus     = 0;
+    ss.bonus     = roll_bonus;   // Bardic Inspiration (L12)
+    if (roll_bonus) ctx_.rec_->modifier("Bardic Inspiration", roll_bonus);
     ss.auto_fail = auto_fail;
-    ss.total     = save_d20 + ss.save_mod;
+    ss.total     = save_d20 + ss.save_mod + ss.bonus;
     if (spec.min_total > ss.total) {   // Indomitable Might
         ctx_.rec_->modifier("Indomitable Might", spec.min_total - ss.total);   // the encounter record (Step 5d)
         ss.total = spec.min_total;
@@ -1439,34 +1608,19 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // resolution branch — and Chromatic Orb's leap-match check — sees the larger dice pool. The
     // extra dice are added to the spell's primary rolls: magic rolls, physical rolls, or healing
     // rolls. slot_level 0 = NPC / base-level cast → never scales.
-    if (action.slot_level > sp.level && sp.upcast_dice_bonus > 0) {
-        int extra = sp.upcast_dice_bonus * (action.slot_level - sp.level);
-        if (extra > 0) {
-            // Add to the spell's primary rolls (magic, physical, or healing)
-            if (!sp.magic_damage_rolls.empty())
-                for (auto& r : sp.magic_damage_rolls) r.num_dice += extra;
-            else if (!sp.physical_damage_rolls.empty())
-                for (auto& r : sp.physical_damage_rolls) r.num_dice += extra;
-            else if (sp.type == Spell::Heal)
-                sp.healing_type.num_dice += extra;
-            log_("Upcast: {} cast at level {} (+{} dice)",
-                 sp.name, action.slot_level, extra);
-        }
+    if (const int extra = upcastExtraDice(sp, action.slot_level); extra > 0) {
+        addPrimaryDice(sp, extra, /*heal=*/true);   // the spell's primary rolls (magic, physical, or healing)
+        log_("Upcast: {} cast at level {} (+{} dice)",
+             sp.name, action.slot_level, extra);
     }
 
     // Cantrip scaling by character level: cantrip_dice_per_tier more dice at levels 5, 11 and 17,
     // on the same primary rolls the upcast block grows. Opt-in per spell, because monster
     // pseudo-spells (breath weapons, auras) are stored as level 0 too and must not scale.
-    if (sp.level == 0 && sp.cantrip_dice_per_tier > 0) {
-        const int extra = sp.cantrip_dice_per_tier * rules::cantripTier(caster_stats);
-        if (extra > 0) {
-            if (!sp.magic_damage_rolls.empty())
-                for (auto& r : sp.magic_damage_rolls) r.num_dice += extra;
-            else if (!sp.physical_damage_rolls.empty())
-                for (auto& r : sp.physical_damage_rolls) r.num_dice += extra;
-            log_("Cantrip scaling: {} at character level {} (+{} dice)",
-                 sp.name, caster_stats.totalLevel(), extra);
-        }
+    if (const int extra = cantripExtraDice(sp, caster_stats); extra > 0) {
+        addPrimaryDice(sp, extra, /*heal=*/false);
+        log_("Cantrip scaling: {} at character level {} (+{} dice)",
+             sp.name, caster_stats.totalLevel(), extra);
     }
 
     // Concentration management: check if casting a concentration spell (a Call Lightning re-bolt is
@@ -1696,8 +1850,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // cast. A fresh executeSpell call is a fresh cast, so this local flag gives exactly-once-per-cast
     // semantics; empowerEvocation() consumes it on the first magic damage roll (works for AoE shared
     // rolls, single/save targets, and multi-beam spells alike).
-    bool empowered_evoc_available = is_evoker && caster_stats.classLevel(CharacterClass::Wizard) >= 10 &&
-                                    sp.school == Spell::Evocation && int_mod != 0;
+    bool empowered_evoc_available = freshEvocationAvailable(caster_stats, sp);
     auto empowerEvocation = [&](int base) -> int {
         if (!empowered_evoc_available) return base;
         empowered_evoc_available = false;
@@ -1707,12 +1860,10 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // Potent Cantrip (L3): a creature that succeeds on the save — or that the attack roll misses —
     // still takes half the cantrip's damage. The Save branch already halves on a success; the extra
     // work is dealing half on a *missed* attack cantrip (handled in the AttackRoll branch below).
-    const bool potent_cantrip = is_evoker && caster_stats.classLevel(CharacterClass::Wizard) >= 3 && sp.level == 0;
+    const bool potent_cantrip = potentCantrip(caster_stats, sp);
     // Does a successful save still take half? Not for a save cantrip (bar Potent Cantrip) or an
     // all-or-nothing spell, which zero the damage on a success below. Gates Interpose Shield (D4).
-    const bool dex_half_on_success =
-        !(sp.level == 0 && sp.cantrip_dice_per_tier > 0 && sp.type == Spell::Harm &&
-          sp.resource_name.empty() && !potent_cantrip) && !sp.no_damage_on_save;
+    const bool dex_half_on_success = !saveZeroesDamage(caster_stats, sp);
     // Overchannel (L14): deal maximum damage with a damaging Wizard spell of effective level 1–5.
     // First use per Long Rest is free; later uses inflict escalating Necrotic self-damage (applied
     // after the spell resolves, below). Honored only for a genuine Evoker L14+ damaging spell.
@@ -1725,11 +1876,7 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
     // Draconic Elemental Affinity (L6): +CHA mod to first damage roll of matching type this turn.
     // Local flag prevents double-application across multiple targets of the same AoE.
     // The per-turn gate (draconic_affinity_used_this_turn) is read once and persisted on first apply.
-    bool draconic_affinity_available =
-        caster_stats.sorcerer_subclass == SorcererSubclass::DraconicPath &&
-        caster_stats.classLevel(CharacterClass::Sorcerer) >= 6 &&
-        caster_stats.draconic_affinity_type >= 0 &&
-        !caster_stats.draconic_affinity_used_this_turn;
+    bool draconic_affinity_available = freshAffinityAvailable(caster_stats);
 
     // AoE damage spells (Fireball, etc.) make ONE damage roll for the whole area; every
     // creature in the area takes that same rolled total — full on a failed save, half on a
@@ -1749,29 +1896,23 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         // The encounter record (Step 5d): the area's one damage roll, for every target it reaches.
         RecRollScope rec_shared(*ctx_.rec_, "damage", action.caster_idx, -1, sp.name);
         int empower_budget = mmApplied(MetamagicEmpowered) ? std::max(1, cha_mod) : 0;
-        for (const auto& roll_info : sp.magic_damage_rolls) {
-            int type_damage = rollSpellTypeDamage(caster_stats, roll_info.type, roll_info.num_dice,
-                                                  roll_info.die_size, shared_dice, true, &empower_budget);
-            type_damage += roll_info.bonus;
-            // Draconic Elemental Affinity (L6): +CHA mod to first matching-type roll this turn.
-            if (draconic_affinity_available &&
-                static_cast<int>(roll_info.type) == caster_stats.draconic_affinity_type) {
-                int cha_bonus = abilityMod(caster_stats.cha);
-                type_damage += cha_bonus;
-                draconic_affinity_available = false;
-                Agent::Stats mc = bm.getAgentStats(action.caster_idx);
-                mc.draconic_affinity_used_this_turn = true;
-                bm.setAgentStats(action.caster_idx, mc);
-                log_("Elemental Affinity: +{} {} damage (CHA mod)", cha_bonus, static_cast<int>(roll_info.type));
+        // The area's dice (L11): no target, so no multiplier yet.
+        const SpellDamageSpec ds = buildSpellDamageSpec(bm, sp, caster_stats, nullptr, -1, SpellDamageMode::Save,
+                                                        false, draconic_affinity_available,
+                                                        empowered_evoc_available);
+        for (const SpellDamageGroup& g : ds.groups) {
+            if (!g.magic) {
+                int type_damage = rollDamageDice(g.num_dice, g.die_size, shared_dice, false, &empower_budget);
+                type_damage += g.bonus;
+                shared_phys_base.push_back(type_damage);
+                continue;
             }
-            type_damage = empowerEvocation(type_damage);  // Empowered Evocation: +INT to one roll
+            int type_damage = rollSpellTypeDamage(caster_stats, static_cast<MagicDamage_t>(g.type), g.num_dice,
+                                                  g.die_size, shared_dice, true, &empower_budget);
+            type_damage += g.bonus;
+            type_damage += spendAffinity(bm, action.caster_idx, g, draconic_affinity_available);
+            if (g.evocation) type_damage = empowerEvocation(type_damage);  // Empowered Evocation: +INT to one roll
             shared_magic_base.push_back(type_damage);
-        }
-        for (const auto& roll_info : sp.physical_damage_rolls) {
-            int type_damage = rollDamageDice(roll_info.num_dice, roll_info.die_size,
-                                             shared_dice, false, &empower_budget);
-            type_damage += roll_info.bonus;
-            shared_phys_base.push_back(type_damage);
         }
     }
 
@@ -2069,52 +2210,39 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                          n_dice, die_size, std::accumulate(dice.begin(), dice.end(), 0),
                          sp.healing_type.bonus, ability_mod, dmg);
                 } else if ( sp.type == Spell::Harm ) {
-                    // Damage spell: roll per-damage-type damage and apply target's multipliers
-                    for (const auto& roll_info : sp.magic_damage_rolls) {
-                        int n_dice = tr.critical ? roll_info.num_dice * 2 : roll_info.num_dice;
+                    // Damage spell: roll per-damage-type damage and apply target's multipliers. The
+                    // dice, bonus and multipliers are the spec's (L11).
+                    const SpellDamageSpec ds = buildSpellDamageSpec(bm, sp, caster_stats, &tgt_stats, tgt_idx,
+                                                                    SpellDamageMode::AttackHit, tr.critical,
+                                                                    draconic_affinity_available,
+                                                                    empowered_evoc_available);
+                    for (const SpellDamageGroup& g : ds.groups) {
+                        if (!g.magic) {
+                            int type_damage = rollDamageDice(g.num_dice, g.die_size, dice, false, &empower_budget);
+                            type_damage += g.bonus;
+                            dmg += static_cast<int>(static_cast<float>(type_damage) * g.mult);
+                            continue;
+                        }
                         // Elemental Adept: treat a 1 as a 2 on the caster's chosen elements (spells).
                         const std::size_t first_die = dice.size();
-                        int type_damage = rollSpellTypeDamage(caster_stats, roll_info.type, n_dice,
-                                                              roll_info.die_size, dice, true, &empower_budget);
-                        if (sp.name == "Sorcerous Burst" && roll_info.die_size == 8)
-                            type_damage += sorcerousBurstBonusDice(caster_stats, roll_info.type, dice, first_die);
-                        // Draconic Elemental Affinity (L6): add CHA mod to first matching-type roll this turn.
-                        if (draconic_affinity_available &&
-                            static_cast<int>(roll_info.type) == caster_stats.draconic_affinity_type) {
-                            int cha_bonus = abilityMod(caster_stats.cha);
-                            type_damage += cha_bonus;
-                            draconic_affinity_available = false;
-                            Agent::Stats mc = bm.getAgentStats(action.caster_idx);
-                            mc.draconic_affinity_used_this_turn = true;
-                            bm.setAgentStats(action.caster_idx, mc);
-                            log_("Elemental Affinity: +{} {} damage (CHA mod)", cha_bonus, static_cast<int>(roll_info.type));
-                        }
-                        type_damage = empowerEvocation(type_damage);  // Empowered Evocation: +INT to one roll
+                        int type_damage = rollSpellTypeDamage(caster_stats, static_cast<MagicDamage_t>(g.type), g.num_dice,
+                                                              g.die_size, dice, true, &empower_budget);
+                        if (g.burst)
+                            type_damage += sorcerousBurstBonusDice(caster_stats, static_cast<MagicDamage_t>(g.type), dice, first_die);
+                        type_damage += g.bonus;
+                        type_damage += spendAffinity(bm, action.caster_idx, g, draconic_affinity_available);
+                        if (g.evocation) type_damage = empowerEvocation(type_damage);  // Empowered Evocation: +INT to one roll
                         // Resistance/vuln/immunity multiplier — Elemental Adept / Poisoner lift the
                         // caster-relevant Resistance to 1.0.
-                        float multiplier = effectiveMagicDamageMult(caster_stats, tgt_stats, roll_info.type, true, &bm, tgt_idx);
-                        int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-                        log_("[DAMAGE] Spell attack: type={} base={} mult={} result={}", static_cast<int>(roll_info.type), type_damage, multiplier, modified_damage);
-                        dmg += modified_damage;
-                    }
-                    for (const auto& roll_info : sp.physical_damage_rolls) {
-                        int n_dice = tr.critical ? roll_info.num_dice * 2 : roll_info.num_dice;
-                        int type_damage = rollDamageDice(n_dice, roll_info.die_size, dice, false, &empower_budget);
-                        // Apply target's resistance/vulnerability/immunity multiplier
-                        float multiplier = tgt_stats.physical_damage_multipliers[roll_info.type];
-                        int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
+                        const int modified_damage = static_cast<int>(static_cast<float>(type_damage) * g.mult);
+                        log_("[DAMAGE] Spell attack: type={} base={} mult={} result={}", g.type, type_damage, g.mult, modified_damage);
                         dmg += modified_damage;
                     }
 
                     // Agonizing Blast: add CHA modifier to each Eldritch Blast beam's damage.
-                    if (sp.name == "Eldritch Blast" &&
-                        caster_stats.hasClass(CharacterClass::Warlock) &&
-                        caster_stats.hasInvocation(0)) {
-                        int chaMod = abilityMod(caster_stats.cha);
-                        if (chaMod > 0) {
-                            dmg += chaMod;
-                            log_("Agonizing Blast: +{} damage", chaMod);
-                        }
+                    if (ds.flat_unscaled > 0) {
+                        dmg += ds.flat_unscaled;
+                        log_("Agonizing Blast: +{} damage", ds.flat_unscaled);
                     }
                 }
 
@@ -2202,22 +2330,24 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 // the cantrip's damage, halve it, and apply it just like a hit.
                 std::vector<int> dice;
                 int dmg = 0;
-                for (const auto& roll_info : sp.magic_damage_rolls) {
+                const SpellDamageSpec ds = buildSpellDamageSpec(bm, sp, caster_stats, &tgt_stats, tgt_idx,
+                                                                SpellDamageMode::AttackMiss, false,
+                                                                false, empowered_evoc_available);
+                for (const SpellDamageGroup& g : ds.groups) {
+                    if (!g.magic) {
+                        int type_damage = rollDamageDice(g.num_dice, g.die_size, dice, false, nullptr);
+                        type_damage += g.bonus;
+                        dmg += static_cast<int>(static_cast<float>(type_damage) * g.mult);
+                        continue;
+                    }
                     const std::size_t first_die = dice.size();
-                    int type_damage = rollSpellTypeDamage(caster_stats, roll_info.type, roll_info.num_dice,
-                                                          roll_info.die_size, dice, true, nullptr);
-                    if (sp.name == "Sorcerous Burst" && roll_info.die_size == 8)
-                        type_damage += sorcerousBurstBonusDice(caster_stats, roll_info.type, dice, first_die);
-                    type_damage += roll_info.bonus;
-                    type_damage = empowerEvocation(type_damage);  // Empowered Evocation still applies
-                    float multiplier = effectiveMagicDamageMult(caster_stats, tgt_stats, roll_info.type, true, &bm, tgt_idx);
-                    dmg += static_cast<int>(static_cast<float>(type_damage) * multiplier);
-                }
-                for (const auto& roll_info : sp.physical_damage_rolls) {
-                    int type_damage = rollDamageDice(roll_info.num_dice, roll_info.die_size, dice, false, nullptr);
-                    type_damage += roll_info.bonus;
-                    float multiplier = tgt_stats.physical_damage_multipliers[roll_info.type];
-                    dmg += static_cast<int>(static_cast<float>(type_damage) * multiplier);
+                    int type_damage = rollSpellTypeDamage(caster_stats, static_cast<MagicDamage_t>(g.type), g.num_dice,
+                                                          g.die_size, dice, true, nullptr);
+                    if (g.burst)
+                        type_damage += sorcerousBurstBonusDice(caster_stats, static_cast<MagicDamage_t>(g.type), dice, first_die);
+                    type_damage += g.bonus;
+                    if (g.evocation) type_damage = empowerEvocation(type_damage);  // Empowered Evocation still applies
+                    dmg += static_cast<int>(static_cast<float>(type_damage) * g.mult);
                 }
                 dmg /= 2;  // half on a miss
                 tr.dice_results = dice;
@@ -2306,18 +2436,13 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 // AoE: reuse the single area-wide roll made before the loop. Only the target's
                 // own resistance multiplier and the half-on-save reduction vary per target.
                 dice = shared_dice;
-                for (std::size_t r = 0; r < sp.magic_damage_rolls.size(); ++r) {
-                    const auto& roll_info = sp.magic_damage_rolls[r];
-                    float multiplier = effectiveMagicDamageMult(caster_stats, tgt_stats, roll_info.type, true, &bm, tgt_idx);
-                    int modified_damage = static_cast<int>(static_cast<float>(shared_magic_base[r]) * multiplier);
-                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
-                    dmg += modified_damage;
-                }
-                for (std::size_t r = 0; r < sp.physical_damage_rolls.size(); ++r) {
-                    const auto& roll_info = sp.physical_damage_rolls[r];
-                    float multiplier = tgt_stats.physical_damage_multipliers[roll_info.type];
-                    int modified_damage = static_cast<int>(static_cast<float>(shared_phys_base[r]) * multiplier);
-                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
+                const SpellDamageSpec ds = buildSpellDamageSpec(bm, sp, caster_stats, &tgt_stats, tgt_idx,
+                                                                SpellDamageMode::Save, false, false, false);
+                std::size_t mi = 0, pi = 0;
+                for (const SpellDamageGroup& g : ds.groups) {
+                    const int base = g.magic ? shared_magic_base[mi++] : shared_phys_base[pi++];
+                    int modified_damage = static_cast<int>(static_cast<float>(base) * g.mult);
+                    if (tr.saved && ds.halve_on_save) modified_damage /= 2;
                     dmg += modified_damage;
                 }
 
@@ -2325,45 +2450,31 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
                 if (sp.save_ability == SaveDex)
                     dmg = applyDexSaveForHalf(bm, tgt_idx, tr.saved, dmg, dex_half_on_success);
             } else {
+                // Damage spell: roll per-damage-type damage and apply target's multipliers. The dice
+                // (Toll the Dead's d12s included), bonus and multipliers are the spec's (L11).
+                const SpellDamageSpec ds = buildSpellDamageSpec(bm, sp, caster_stats, &tgt_stats, tgt_idx,
+                                                                SpellDamageMode::Save, false,
+                                                                draconic_affinity_available,
+                                                                empowered_evoc_available);
                 // Toll the Dead: d12s instead of d8s when the target is missing any Hit Points.
-                const bool toll_wounded = sp.name == "Toll the Dead" && tgt_stats.hp_cur < tgt_stats.hp_max;
-                if (toll_wounded)
+                if (ds.toll_wounded)
                     log_("Toll the Dead: {} is wounded, d12s instead of d8s", agentName(bm, tgt_idx));
-                // Damage spell: roll per-damage-type damage and apply target's multipliers
-                for (const auto& roll_info : sp.magic_damage_rolls) {
-                    const int die_size = (toll_wounded && roll_info.die_size == 8) ? 12 : roll_info.die_size;
-                    // Elemental Adept: treat a 1 as a 2 on the caster's chosen elements (spells).
-                    int type_damage = rollSpellTypeDamage(caster_stats, roll_info.type, roll_info.num_dice,
-                                                          die_size, dice, true, &empower_budget);
-                    type_damage += roll_info.bonus;
-                    // Draconic Elemental Affinity (L6): add CHA mod to first matching-type roll this turn.
-                    if (draconic_affinity_available &&
-                        static_cast<int>(roll_info.type) == caster_stats.draconic_affinity_type) {
-                        int cha_bonus = abilityMod(caster_stats.cha);
-                        type_damage += cha_bonus;
-                        draconic_affinity_available = false;
-                        Agent::Stats mc = bm.getAgentStats(action.caster_idx);
-                        mc.draconic_affinity_used_this_turn = true;
-                        bm.setAgentStats(action.caster_idx, mc);
-                        log_("Elemental Affinity: +{} {} damage (CHA mod)", cha_bonus, static_cast<int>(roll_info.type));
+                for (const SpellDamageGroup& g : ds.groups) {
+                    int type_damage = 0;
+                    if (g.magic) {
+                        // Elemental Adept: treat a 1 as a 2 on the caster's chosen elements (spells).
+                        type_damage = rollSpellTypeDamage(caster_stats, static_cast<MagicDamage_t>(g.type), g.num_dice,
+                                                          g.die_size, dice, true, &empower_budget);
+                        type_damage += g.bonus;
+                        type_damage += spendAffinity(bm, action.caster_idx, g, draconic_affinity_available);
+                        if (g.evocation) type_damage = empowerEvocation(type_damage);  // Empowered Evocation: +INT to one roll
+                    } else {
+                        type_damage = rollDamageDice(g.num_dice, g.die_size, dice, false, &empower_budget);
+                        type_damage += g.bonus;
                     }
-                    type_damage = empowerEvocation(type_damage);  // Empowered Evocation: +INT to one roll
-                    // Resistance/vuln/immunity multiplier first (Elemental Adept / Poisoner lift the
-                    // caster-relevant Resistance to 1.0).
-                    float multiplier = effectiveMagicDamageMult(caster_stats, tgt_stats, roll_info.type, true, &bm, tgt_idx);
-                    int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-                    // Then apply half damage on successful save
-                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
-                    dmg += modified_damage;
-                }
-                for (const auto& roll_info : sp.physical_damage_rolls) {
-                    int type_damage = rollDamageDice(roll_info.num_dice, roll_info.die_size, dice, false, &empower_budget);
-                    type_damage += roll_info.bonus;
-                    // Apply target's resistance/vulnerability/immunity multiplier first
-                    float multiplier = tgt_stats.physical_damage_multipliers[roll_info.type];
-                    int modified_damage = static_cast<int>(static_cast<float>(type_damage) * multiplier);
-                    // Then apply half damage on successful save
-                    if (tr.saved && !sp.full_damage_on_save) modified_damage /= 2;
+                    // Resistance/vuln/immunity multiplier first, then half on a successful save.
+                    int modified_damage = static_cast<int>(static_cast<float>(type_damage) * g.mult);
+                    if (tr.saved && ds.halve_on_save) modified_damage /= 2;
                     dmg += modified_damage;
                 }
 
@@ -2378,11 +2489,8 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
             // auras leave it at 0 and keep half on a save.
             // A level-0 feature paid from a resource (Breath Weapon) scales like a cantrip but
             // is not one: it keeps half on a save.
-            if (sp.level == 0 && sp.cantrip_dice_per_tier > 0 && sp.type == Spell::Harm &&
-                sp.resource_name.empty() && tr.saved && !potent_cantrip)
-                dmg = 0;
-            // All or nothing (RAVENLOFT M8: Disruption).
-            if (sp.no_damage_on_save && sp.type == Spell::Harm && tr.saved)
+            // All or nothing (RAVENLOFT M8: Disruption) too. (saveZeroesDamage, shared with the spec.)
+            if (sp.type == Spell::Harm && tr.saved && saveZeroesDamage(caster_stats, sp))
                 dmg = 0;
 
             tr.dice_results = dice;

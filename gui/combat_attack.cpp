@@ -271,21 +271,21 @@ AttackResult CombatEngine::rollToHit(const Weapon& w,
                                           exhaustion_level, target_blade_warded);
     AttackResult r;
     r.attack_mod   = spec.attack_mod;
+    // A pending Portent die replaces the d20 (applied after advantage/disadvantage), and Bardic
+    // Inspiration adds to the total (never the die, so it never makes a crit). Both are taken before
+    // any die is rolled, so roll() can't hand them to a Bless d4 instead (L12).
+    int pending_portent = ctx_.pending_portent_die_;
+    if (pending_portent >= 0) {
+        ctx_.pending_portent_die_ = -1;  // Consume it now
+    }
+    int roll_bonus = consumePendingRollBonus();
+
     // The bonus dice, rolled fresh before the d20. Folded into total_roll (not attack_mod) so each
     // shows as its own piece on the to-hit line.
     std::vector<int> bonus_rolls;
     bonus_rolls.reserve(spec.bonus_dice.size());
     for (const BonusDie& b : spec.bonus_dice) bonus_rolls.push_back(b.sign * roll(b.sides));
     r.target_ac    = spec.target_ac;
-
-    // Check if portent die is pending (need to apply after advantage/disadvantage logic)
-    int pending_portent = ctx_.pending_portent_die_;
-    if (pending_portent >= 0) {
-        ctx_.pending_portent_die_ = -1;  // Consume it now
-    }
-    // Bardic Inspiration adds to the d20 Test total (not the natural die, so it never
-    // creates/removes a crit). Capture it before the inner rolls so they don't consume it.
-    int roll_bonus = consumePendingRollBonus();
 
     // Fold in any one-shot pending advantage/disadvantage (Tides of Chaos, etc.). Consumed
     // here so the inner roll(20) calls don't re-trigger it.
@@ -2614,6 +2614,801 @@ void CombatEngine::rollInFlightAttack(BattleMap& bm, InFlightAttack& s)
     s.rolled = true;
 }
 
+// The pure half of determineAdvantage (WIN_PROB_PLAN L10): validate the attack past the Sanctuary
+// save and work out advantage / disadvantage, the resolved weapon and the one-shot state the roll will
+// spend. No RNG and no state change: every record and log line it would emit is an event, replayed
+// in order by determineAdvantage; the forecast reads the result. `pre_blocked` and `sanctuary_dc` are
+// for the forecast only (determineAdvantage checks those gates itself, with their own lines, first).
+AttackAdvSpec CombatEngine::buildAttackAdvSpec(const BattleMap& bm, const Attack& action, bool with_log) const
+{
+    AttackAdvSpec spec;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (action.attacker_idx < 0 || action.attacker_idx >= n || action.target_idx < 0 ||
+        action.target_idx >= n || action.attacker_idx == action.target_idx) {
+        spec.blocked = true;
+        return spec;
+    }
+    const PlacedAgent& atk_pt = agents[static_cast<std::size_t>(action.attacker_idx)];
+    const PlacedAgent& tgt_pt = agents[static_cast<std::size_t>(action.target_idx)];
+
+    // The gates determineAdvantage passes before it calls this (forecast only).
+    if (atk_pt.agent->getConditions().charmed)
+        for (const auto& cond : conditions_.all())
+            if (cond.agent_idx == action.attacker_idx && cond.condition_name == "Charmed" &&
+                cond.caster_idx == action.target_idx)
+                spec.pre_blocked = true;
+    if (atk_pt.agent->hasSlippedThisTurn() || atk_pt.agent->getConditions().gaseous_form)
+        spec.pre_blocked = true;
+    if (const Agent::Conditions& tw = tgt_pt.agent->getConditions();
+        tw.sanctuary_active && !areAllies(bm, action.attacker_idx, action.target_idx))
+        spec.sanctuary_dc = tw.sanctuary_dc;
+
+#define AA_LOG(...) do { if (with_log) spec.events.push_back(AdvSource{0, nullptr, std::format(__VA_ARGS__)}); } while (0)
+#define AA_REC(sg, r) spec.events.push_back(AdvSource{(sg), (r), {}})
+    if (!action.unarmed_strike && (action.weapon_idx < 0 ||
+            action.weapon_idx >= static_cast<int>(atk_pt.weapons.size())))
+        { spec.blocked = true; return spec; }
+
+    Weapon w = action.unarmed_strike ? Weapon{} : atk_pt.weapons[static_cast<std::size_t>(action.weapon_idx)];
+
+    // Limited-use / Recharge gate (NPC breath-weapon-as-attack, N/day attacks). uses_max == 0 ⇒
+    // unlimited. A recharge weapon that has been spent (expended) can't be used until it recharges
+    // at the owner's turn start (beginTurn). The use itself is consumed in applyAttackResult once
+    // the attack commits. Block here so no use/economy is spent on an unavailable action.
+    if (w.expended) {
+        AA_LOG("{} can't use {} — it must recharge first", agentName(bm, action.attacker_idx), w.name);
+        { spec.blocked = true; return spec; }
+    }
+    if (w.uses_max > 0 && w.uses_remaining <= 0) {
+        AA_LOG("{} has no uses of {} remaining", agentName(bm, action.attacker_idx), w.name);
+        { spec.blocked = true; return spec; }
+    }
+    // Throwing it (Attack::thrown). Only a weapon with the Thrown property can be hurled, and only
+    // while a copy is still in hand — every javelin in the bundle may be thrown, but no more than
+    // that. The copy is spent in applyAttackResult once the attack commits.
+    if (action.thrown) {
+        if (!w.thrown) {
+            AA_LOG("{} can't throw {} — it has no Thrown property",
+                 agentName(bm, action.attacker_idx), w.name);
+            { spec.blocked = true; return spec; }
+        }
+        if (w.quantity <= 0) {
+            AA_LOG("{} has no {} left to throw", agentName(bm, action.attacker_idx), w.name);
+            { spec.blocked = true; return spec; }
+        }
+    }
+    // Polearm Master — Pole Strike (GF5, D7): a use-time override on this copy of the weapon, like
+    // Shillelagh — the stored weapon is never changed. The primary die becomes 1d4 Bludgeoning.
+    if (action.pole_strike) {
+        if (!atk_pt.agent->getStats().hasFeat("Polearm Master") || !rules::poleStrikeWeapon(w)) {
+            AA_LOG("{} can't Pole Strike with {} — it takes Polearm Master and a Quarterstaff, a Spear, "
+                 "or a Heavy Reach weapon", agentName(bm, action.attacker_idx), w.name);
+            { spec.blocked = true; return spec; }
+        }
+        if (w.physicalDamageRolls.empty()) w.physicalDamageRolls.emplace_back();
+        auto& primary    = w.physicalDamageRolls.front();
+        primary.num_dice = 1;
+        primary.die_size = 4;
+        primary.type     = Bludgeoning;
+        AA_LOG("{} makes a Pole Strike with the butt of the {} (1d4 Bludgeoning)",
+             agentName(bm, action.attacker_idx), w.name);
+    }
+
+    // Note: an off-hand (Two-Weapon Fighting) attack uses the same attack roll as any other —
+    // proficiency to-hit DOES apply (RAW). The only off-hand penalty is on damage (no positive
+    // ability mod unless the Two-Weapon Fighting style), handled in rollDamage via w.off_hand.
+
+    // Battle Master Disarming Attack: a disarmed creature dropped its weapon, so any real weapon
+    // attack resolves as an improvised Unarmed Strike (melee, 5 ft, proficient, ability-mod only)
+    // until the disarmer's next turn. Leave weapons with "Unarmed" in their name untouched, and also
+    // leave permanently_armed weapons untouched (they're part of the creature's nature, not equipped).
+    if (atk_pt.agent->getConditions().disarmed &&
+        w.name.find("Unarmed") == std::string::npos && !w.permanently_armed) {
+        Weapon improvised;            // default-constructed: melee "Unarmed", no damage dice → STR-mod only
+        improvised.proficient = true;
+        w = improvised;
+        AA_LOG("{} is Disarmed — attacking with an improvised Unarmed Strike", agentName(bm, action.attacker_idx));
+    }
+    // An Unarmed Strike's damage comes from the striker (Martial Arts die / 1 + STR), not the slot.
+    rules::resolveUnarmedStrike(w, atk_pt.agent->getStats());
+
+    int atk_sz = atk_pt.agent->getSize();
+    int tgt_sz = tgt_pt.agent->getSize();
+
+    // Warrior of Shadow L11 Improved Shadow Step: +5 ft reach on next attack after Shadow Step
+    if (w.type == WeaponType::Melee && atk_pt.agent->getConditions().bonus_reach_available) {
+        w.reach_ft += 5;
+    }
+
+    // Bugbear Long-Limbed (MORE_SPECIES_PLAN.md D12): +5 ft melee reach on its own turn only, so an
+    // Opportunity Attack (or any off-turn swing) keeps the weapon's reach. The OA/threat scans
+    // read reach_ft directly and are untouched.
+    if (w.type == WeaponType::Melee && atk_pt.agent->getStats().hasLongLimbed() && !action.opportunity &&
+        ctx_.turn_agent_idx_ == action.attacker_idx) {
+        w.reach_ft += 5;
+    }
+
+    // Warrior of the Elements L3 Elemental Attunement: +10 ft reach on unarmed strikes while active.
+    // Non-consuming — persists for every unarmed strike until a short/long rest ends the attunement.
+    if (w.name == "MonkUnarmed" && atk_pt.agent->getConditions().elemental_attunement_active) {
+        w.reach_ft += 10;
+    }
+
+    // Is this a real throw? Only now, AFTER the Disarmed substitution above: a Disarmed attacker
+    // swings an improvised Unarmed Strike (thrown == false), so it hurls nothing even if the DM
+    // declared a throw. applyAttackResult reads this to spend the copy and drop it on the ground.
+    spec.was_thrown = action.thrown && w.thrown;
+    spec.throw_decided = true;
+
+    if (!canAttack(w, bm, atk_pt.origin, atk_sz, tgt_pt.origin, tgt_sz, spec.was_thrown))
+        { spec.blocked = true; return spec; }
+
+    if (darknessConceals(bm, action.attacker_idx, atk_pt.origin, action.target_idx)) {
+        AA_LOG("{} can't see {} — hidden by magical darkness",
+             agentName(bm, action.attacker_idx), agentName(bm, action.target_idx));
+        { spec.blocked = true; return spec; }
+    }
+
+
+    // end of checking if it's mechanically possible to attack this round
+
+
+    // beginning of determination of advantage / disadvantage
+
+    bool disadv = hasDisadvantage(w, bm,
+                                   atk_pt.origin, atk_sz,
+                                   tgt_pt.origin, tgt_sz, spec.was_thrown);
+
+    // Sharpshooter (general feat) — Long Range: attacking at long range imposes no
+    // Disadvantage. hasDisadvantage returns only the long-range penalty here, so clearing
+    // disadv before the engagement check below removes exactly that benefit.
+    if (disadv && atk_pt.agent->getStats().hasFeat("Sharpshooter")) {
+        disadv = false;
+        AA_LOG("Sharpshooter: no Disadvantage at long range");
+    }
+
+    // Apply engagement disadvantage: ranged attacks suffer disadvantage if engaged. Hurling a
+    // Thrown weapon IS a ranged attack, so a thrown javelin is just as awkward with an enemy in
+    // your face as a fired bow.
+    bool is_ranged = (w.type == WeaponType::Ranged) || spec.was_thrown;
+    if (is_ranged && isThreatened(bm, action.attacker_idx)) {
+        // Firing in Melee — Sharpshooter (any ranged weapon) and Crossbow Expert (Crossbows
+        // only) negate the within-5-ft Disadvantage from a nearby enemy.
+        const Agent::Stats& fs = atk_pt.agent->getStats();
+        bool firing_in_melee_ok =
+            fs.hasFeat("Sharpshooter") ||
+            (fs.hasFeat("Crossbow Expert") && w.name.find("Crossbow") != std::string::npos);
+        if (firing_in_melee_ok)
+            AA_LOG("{}: no Disadvantage firing in melee (feat)",
+                 agentName(bm, action.attacker_idx));
+        else
+            { disadv = true; AA_REC(-1, "ranged attack in melee"); }
+    }
+
+    // Check agent conditions for advantage/disadvantage
+    bool adv = atk_pt.agent->hasAdvantage();
+    bool dis = disadv || atk_pt.agent->hasDisadvantage();
+
+    // Precise Hunter (Ranger L17+): Advantage on attack rolls against your Hunter's Mark target.
+    {
+        const Agent::Stats& as = atk_pt.agent->getStats();
+        if (as.hasClass(CharacterClass::Ranger) && as.classLevel(CharacterClass::Ranger) >= 17 &&
+            as.hunters_mark_target == action.target_idx) {
+            adv = true;
+            AA_REC(+1, "Precise Hunter");
+            AA_LOG("Precise Hunter: Advantage vs the marked target");
+        }
+    }
+
+    // Assassinate (Assassin Rogue L3+): Advantage on attack rolls against any creature that
+    // hasn't taken a turn in the current combat yet (flag set in beginTurn, reset at combat start).
+    {
+        const Agent::Stats& as = atk_pt.agent->getStats();
+        if (as.hasClass(CharacterClass::Rogue) && as.rogue_subclass == AssassinPath &&
+            as.classLevel(CharacterClass::Rogue) >= 3 && !tgt_pt.agent->getConditions().has_taken_turn_this_combat) {
+            adv = true;
+            AA_REC(+1, "Assassinate");
+            AA_LOG("Assassinate: Advantage vs a creature that hasn't acted yet");
+        }
+    }
+
+    // Versatile Trickster (Arcane Trickster Rogue L13+): if a creature is within 5 ft of the AT's
+    // Mage Hand summon, the AT has Advantage on attack rolls against it (which in turn drives Sneak
+    // Attack and enables the Trip Cunning Strike via that hit). The hand gives us a real position to
+    // measure from because Mage Hand Legerdemain is modeled as a summon.
+    {
+        const Agent::Stats& as = atk_pt.agent->getStats();
+        if (as.hasClass(CharacterClass::Rogue) && as.rogue_subclass == ArcaneTricksterPath &&
+            as.classLevel(CharacterClass::Rogue) >= 13) {
+            for (int i = 0; i < n; ++i) {
+                const PlacedAgent& h = agents[static_cast<std::size_t>(i)];
+                if (h.removed_from_play || h.summoner_idx != action.attacker_idx ||
+                    h.summon_spell != "Mage Hand")
+                    continue;
+                if (footprintDistance(h.origin, h.agent->getSize(),
+                                      tgt_pt.origin, tgt_pt.agent->getSize()) <= 1) {
+                    adv = true;
+                    AA_REC(+1, "Versatile Trickster");
+                    AA_LOG("Versatile Trickster: Advantage — target is next to your Mage Hand");
+                    break;
+                }
+            }
+        }
+    }
+
+    // Invoke Duplicity (Trickery Cleric L3+): the illusory duplicate is so distracting that when BOTH
+    // the cleric AND one of their duplicates are within 5 ft of the target, the cleric has Advantage on
+    // attack rolls against it (RAW: requires both, not just the duplicate). The duplicate is a
+    // positioned summon (summon_spell == "Invoke Duplicity"); L17 Improved Duplicity allows up to four,
+    // any of which satisfies the rule — the loop matches the first adjacent one.
+    {
+        const Agent::Stats& as = atk_pt.agent->getStats();
+        if (as.hasClass(CharacterClass::Cleric) && as.cleric_subclass == TrickeryDomain &&
+            as.classLevel(CharacterClass::Cleric) >= 3 &&
+            footprintDistance(atk_pt.origin, atk_sz, tgt_pt.origin, tgt_sz) <= 1) {
+            for (int i = 0; i < n; ++i) {
+                const PlacedAgent& d = agents[static_cast<std::size_t>(i)];
+                if (d.removed_from_play || d.summoner_idx != action.attacker_idx ||
+                    d.summon_spell != "Invoke Duplicity")
+                    continue;
+                if (footprintDistance(d.origin, d.agent->getSize(),
+                                      tgt_pt.origin, tgt_pt.agent->getSize()) <= 1) {
+                    adv = true;
+                    AA_REC(+1, "Invoke Duplicity");
+                    AA_LOG("Invoke Duplicity: Advantage — you and your duplicate flank the target");
+                    break;
+                }
+            }
+        }
+    }
+
+    // Clairvoyant Combatant (Great Old One Warlock L6): a directed mark from the warlock's bonus-action
+    // telepathic strike. While it persists (the bond, 10 × Warlock level rounds): the warlock
+    // (caster_idx) has Advantage attacking the marked creature (agent_idx); the marked creature has
+    // Disadvantage attacking the warlock.
+    for (const auto& ac : conditions_.all()) {
+        if (ac.condition_name != "ClairvoyantCombatant") continue;
+        if (ac.caster_idx == action.attacker_idx && ac.agent_idx == action.target_idx) {
+            adv = true;
+            AA_REC(+1, "Clairvoyant Combatant");
+            AA_LOG("Clairvoyant Combatant: Advantage vs the marked creature");
+        } else if (ac.agent_idx == action.attacker_idx && ac.caster_idx == action.target_idx) {
+            dis = true;
+            AA_REC(-1, "Clairvoyant Combatant");
+            AA_LOG("Clairvoyant Combatant: Disadvantage attacking the warlock");
+        }
+    }
+
+    // Taunting Step (Archfey Warlock L3, Steps of the Fey): a directed "FeyTaunt" mark on a creature
+    // caught near the warlock's departure square. Until it expires (start of the warlock's next turn),
+    // that creature attacks anyone OTHER than the warlock (caster_idx) with Disadvantage.
+    for (const auto& ac : conditions_.all()) {
+        if (ac.condition_name != "FeyTaunt") continue;
+        if (ac.agent_idx == action.attacker_idx && ac.caster_idx != action.target_idx) {
+            dis = true;
+            AA_REC(-1, "Taunting Step");
+            AA_LOG("Taunting Step: {} has Disadvantage attacking anyone but the Archfey warlock",
+                 agentName(bm, action.attacker_idx));
+        }
+    }
+
+    // Hunter L7 Defensive Tactics (defender = the target of this attack):
+    //   Escape the Horde — Opportunity Attacks against the Hunter have Disadvantage.
+    //   Multiattack Defense — a creature that already hit the Hunter this turn has Disadvantage
+    //   on its other attacks vs the Hunter.
+    {
+        const Agent::Stats& ds = tgt_pt.agent->getStats();
+        if (ds.hasClass(CharacterClass::Ranger) && ds.ranger_subclass == HunterPath &&
+            ds.classLevel(CharacterClass::Ranger) >= 7) {
+            if (ds.defensive_tactics == DefensiveTactics::EscapeTheHorde && action.opportunity) {
+                dis = true;
+                AA_REC(-1, "Escape the Horde");
+                AA_LOG("Escape the Horde: Opportunity Attack vs the Hunter has Disadvantage");
+            } else if (ds.defensive_tactics == DefensiveTactics::MultiattackDefense) {
+                const auto& hb = tgt_pt.agent->getConditions().multiattack_def_hit_by;
+                if (std::find(hb.begin(), hb.end(), action.attacker_idx) != hb.end()) {
+                    dis = true;
+                    AA_REC(-1, "Multiattack Defense");
+                    AA_LOG("Multiattack Defense: this attacker already hit the Hunter — Disadvantage");
+                }
+            }
+        }
+    }
+
+    // Attacker conditions
+    const Agent::Conditions& atk_cond = atk_pt.agent->getConditions();
+
+    // Barbarian Reckless Attack: give attacker advantage on STR-based melee attacks
+    if (atk_cond.reckless_attack && w.type != WeaponType::Ranged &&
+        (w.type == WeaponType::Melee || w.thrown)) {
+        adv = true;
+        AA_REC(+1, "Barbarian Reckless Attack");
+    }
+
+    // Zealot Zealous Presence (L10): creature with zealous_blessing gets Advantage on attacks
+    if (atk_cond.zealous_blessing) {
+        adv = true;
+        AA_REC(+1, "Zealous Presence");
+        AA_LOG("Advantage: Zealous Presence");
+    }
+
+    // Advantage emanation (Spell::grants_advantage_aura): a creature inside an allied advantage
+    // aura has Advantage on attack rolls. Continuous — re-checked on every attack.
+    if (hasAdvantageAura(bm, action.attacker_idx)) {
+        adv = true;
+        AA_REC(+1, "inside an advantage aura");
+        AA_LOG("Advantage: inside an advantage aura");
+    }
+
+    // Paladin Oath of Vengeance — Vow of Enmity (L3): the paladin has Advantage on attacks
+    // against the sworn creature while the vow is active.
+    {
+        const Agent::Stats& asv = atk_pt.agent->getStats();
+        if (asv.vow_of_enmity_turns > 0 && asv.vow_of_enmity_target == action.target_idx) {
+            adv = true;
+            AA_REC(+1, "Vow of Enmity");
+            AA_LOG("Advantage: Vow of Enmity");
+        }
+    }
+
+    // Pack Tactics (Wolf, Tough Boss, …): Advantage on an attack roll against a creature if at
+    // least one of the attacker's allies is within 5 ft of that creature and isn't Incapacitated.
+    // Allies are the attacker's faction (rules::alliedFactions); the downed and creatures off the
+    // map don't count, nor does the target itself.
+    if (atk_pt.agent->getStats().pack_tactics) {
+        for (int i = 0; i < n; ++i) {
+            if (i == action.attacker_idx || i == action.target_idx) continue;
+            if (!rules::alliedFactions(bm, action.attacker_idx, i)) continue;
+            const PlacedAgent& al = agents[static_cast<std::size_t>(i)];
+            if (al.removed_from_play || al.on_deck) continue;
+            const Agent::Conditions& alc = al.agent->getConditions();
+            if (alc.incapacitated || alc.unconscious || alc.dead || alc.petrified ||
+                alc.stunned || alc.paralyzed) continue;
+            if (al.agent->getStats().hp_cur <= 0) continue;
+            if (footprintDistance(al.origin, al.agent->getSize(), tgt_pt.origin, tgt_sz) > 1) continue;
+            adv = true;
+            AA_REC(+1, "Pack Tactics");
+            AA_LOG("Pack Tactics: Advantage — {} is next to the target", agentName(bm, i));
+            break;
+        }
+    }
+
+    // Attacker blinded: attacks have disadvantage
+    if (atk_cond.blinded) {
+        dis = true;
+        AA_REC(-1, "attacker is blinded");
+        AA_LOG("Disadvantage: attacker is blinded");
+    }
+
+    // Attacker poisoned: attacks have disadvantage
+    if (atk_cond.poisoned) {
+        dis = true;
+        AA_REC(-1, "attacker is poisoned");
+        AA_LOG("Disadvantage: attacker is poisoned");
+    }
+
+    // Power Word Pain (T7.1): Disadvantage on every D20 Test bar CON saves.
+    if (atk_cond.pained) {
+        dis = true;
+        AA_REC(-1, "attacker is in pain (Power Word Pain)");
+        AA_LOG("Disadvantage: attacker is in pain (Power Word Pain)");
+    }
+
+    // Wild Heart L14 Lion — Disadvantage aura. An enemy within 5 ft of a Lion-raging Barbarian has
+    // Disadvantage attacking anyone other than that Barbarian (or another Lion-active Barbarian). Scan
+    // for such a Lion adjacent to THIS attacker; if the current target isn't a protected Lion, impose it.
+    if (!dis) {
+        for (int i = 0; i < n; ++i) {
+            if (i == action.attacker_idx || i == action.target_idx) continue;
+            const PlacedAgent& lion = agents[static_cast<std::size_t>(i)];
+            if (!lion.agent->getConditions().lion_aura_active) continue;     // must be a Lion-active barbarian
+            if (areAllies(bm, i, action.attacker_idx)) continue;            // only the Lion's enemies are hampered
+            if (footprintDistance(lion.origin, lion.agent->getSize(),
+                                  atk_pt.origin, atk_sz) > 1) continue;      // attacker must be within 5 ft of the Lion
+            // The target is protected only if it IS this Lion or another Lion-active barbarian.
+            if (action.target_idx == i || tgt_pt.agent->getConditions().lion_aura_active) break;
+            dis = true;
+            AA_REC(-1, "Lion");
+            AA_LOG("Disadvantage: Lion (within 5 ft of {}, attacking someone else)", agentName(bm, i));
+            break;
+        }
+    }
+
+    // Speedy (general feat) — Opportunity Attacks made against you are made with Disadvantage.
+    // The OA path flags the attack via Attack::opportunity.
+    if (action.opportunity && tgt_pt.agent->getStats().hasFeat("Speedy")) {
+        dis = true;
+        AA_REC(-1, "has Speedy");
+        AA_LOG("Disadvantage: {} has Speedy (Opportunity Attack against them)",
+             agentName(bm, action.target_idx));
+    }
+
+    // Slasher (general feat) — Enhanced Critical: a creature crit by Slashing has Disadvantage on
+    // its own attack rolls until the feat-user's next turn (mark cleared in beginTurn).
+    if (atk_cond.slasher_marked) {
+        dis = true;
+        AA_REC(-1, "attacker was crit by Slasher");
+        AA_LOG("Disadvantage: attacker was crit by Slasher");
+    }
+
+    // Grave Domain Path to the Grave: a cursed creature has Disadvantage on attack rolls.
+    if (atk_cond.grave_cursed_by >= 0) {
+        dis = true;
+        AA_REC(-1, "attacker is cursed");
+        AA_LOG("Disadvantage: attacker is cursed (Path to the Grave)");
+    }
+    if (atk_cond.howled_by >= 0) {   // Lupin Howl (D8)
+        dis = true;
+        AA_REC(-1, "attacker is Howled");
+        AA_LOG("Disadvantage: attacker is Howled");
+    }
+
+    // Attacker frightened: disadvantage on attacks when fear source is in LOS
+    if (atk_cond.frightened) {
+        for (const auto& ac : conditions_.all()) {
+            if (ac.agent_idx == action.attacker_idx && ac.condition_name == "Frightened" && ac.caster_idx >= 0) {
+                if (bm.hasLineOfSight(atk_pt.origin, atk_sz, bm.placedAgents()[ac.caster_idx].origin, 1)) {
+                    dis = true;
+                    AA_REC(-1, "attacker is frightened and fear source is in LOS");
+                    AA_LOG("Disadvantage: attacker is frightened and fear source is in LOS");
+                }
+                break;
+            }
+        }
+    }
+
+    // Attacker grappled: disadvantage on attacks except against the grappler
+    if (atk_cond.grappled) {
+        if (action.target_idx != atk_cond.grappler_idx) {
+            dis = true;
+            AA_REC(-1, "attacker is grappled");
+            AA_LOG("Disadvantage: attacker is grappled");
+        }
+    }
+
+    // Attacker restrained: disadvantage on its attacks
+    if (atk_cond.restrained) {
+        dis = true;
+        AA_REC(-1, "attacker is restrained");
+        AA_LOG("Disadvantage: attacker is restrained");
+    }
+
+    // Ray of Enfeeblement: the enfeebled creature has Disadvantage on its weapon attack rolls
+    // (a STR-based-test approximation; the −1d8 damage rider is applied in rollDamage).
+    if (atk_pt.agent->getStats().enfeebled) {
+        dis = true;
+        AA_REC(-1, "attacker is enfeebled");
+        AA_LOG("Disadvantage: attacker is enfeebled (Ray of Enfeeblement)");
+    }
+
+    // Foresight: the seer has Advantage on its own attack rolls (and all saves — see saveAdvantageFor).
+    if (atk_pt.agent->getStats().has_foresight) {
+        adv = true;
+        AA_REC(+1, "attacker has Foresight");
+        AA_LOG("Advantage: attacker has Foresight");
+    }
+
+    // Attacker is hidden: attacks have advantage (will be revealed after attack)
+    bool attacker_was_hidden = atk_cond.hidden;
+    if (attacker_was_hidden) {
+        adv = true;
+        AA_REC(+1, "attacker is hidden");
+        AA_LOG("Advantage: attacker is hidden");
+    }
+
+    // Attacker is invisible: attacks have advantage (Invisibility ends after attacking) —
+    // UNLESS the target can still perceive the attacker (Truesight/Blindsight in range, or
+    // the Blind Fighting style's Blindsight 10 ft). canPerceiveTarget(viewer, perceived).
+    if (atk_cond.invisible &&
+        !canPerceiveTarget(bm, action.target_idx, action.attacker_idx)) {
+        adv = true;
+        AA_REC(+1, "attacker is invisible");
+        AA_LOG("Advantage: attacker is invisible");
+    }
+
+    // Gloom Stalker Umbral Sight: a Ranger entirely in Darkness is Invisible to a creature that relies
+    // on Darkvision to see it — Advantage on the Ranger's attacks against that creature, Disadvantage on
+    // that creature's attacks against the Ranger.
+    if (umbralSightHides(bm, action.target_idx, action.attacker_idx)) {
+        adv = true;
+        AA_REC(+1, "Umbral Sight");
+        AA_LOG("Advantage: Umbral Sight (unseen in Darkness by a creature relying on Darkvision)");
+    }
+    if (umbralSightHides(bm, action.attacker_idx, action.target_idx)) {
+        dis = true;
+        AA_REC(-1, "Umbral Sight");
+        AA_LOG("Disadvantage: Umbral Sight (the target is unseen in Darkness to the attacker's Darkvision)");
+    }
+
+    // Rogue Steady Aim: the bonus action grants advantage on this attack (consumed below).
+    if (atk_cond.steady_aim) {
+        adv = true;
+        AA_REC(+1, "Steady Aim");
+        AA_LOG("Advantage: Steady Aim");
+    }
+
+    // Warrior of Shadow Shadow Step (L6+): next attack after Shadow Step has Advantage
+    if (atk_cond.shadow_step_advantage) {
+        adv = true;
+        AA_REC(+1, "Shadow Step");
+        AA_LOG("Advantage: Shadow Step");
+    }
+
+    // Wild Heart Wolf Form: allies within 5ft of the Barbarian get advantage on attacks
+    // Check if there's a Wolf-form Wild Heart Barbarian within 5ft of the attacker
+    for (int i = 0; i < static_cast<int>(agents.size()); ++i) {
+        if (i == action.attacker_idx) continue;  // Skip self
+        const PlacedAgent& ally_pa = agents[static_cast<std::size_t>(i)];
+        const Agent::Stats& ally_stats = ally_pa.agent->getStats();
+        const Agent::Conditions& ally_cond = ally_pa.agent->getConditions();
+
+        // Check if ally is a Wolf-form Wild Heart Barbarian in Rage
+        if (ally_stats.barbarian_subclass == WildHeartPath &&
+            ally_stats.wild_heart_rage_choice == WolfForm &&
+            ally_cond.raging) {
+            // Check distance: within 5ft (1 cell on 5ft/cell grid = Chebyshev distance <= 1)
+            // Footprint to footprint: a Large/Huge creature is adjacent from every side.
+            int dist = footprintDistance(atk_pt.origin, atk_pt.agent->getSize(),
+                                         ally_pa.origin, ally_pa.agent->getSize());
+
+            if (dist <= 1) {
+                adv = true;
+                AA_REC(+1, "Wild Heart Wolf Form ally within 5 feet");
+                AA_LOG("Advantage: Wild Heart Wolf Form ally within 5 feet");
+                break;
+            }
+        }
+    }
+
+    // Target is paralyzed: attacker gets advantage
+    const Agent::Conditions& tgt_cond = tgt_pt.agent->getConditions();
+    // Snapshot incapacitation BEFORE this attack's own effects can change it. tgt_cond is a
+    // live reference, so a rider applied mid-resolution (e.g. Cunning Strike Knock Out) would
+    // otherwise leak into the post-resolution blocks below (auto-crit-on-unconscious and
+    // auto-wake) and act on the very hit that caused the condition.
+    const bool tgt_unconscious_at_attack   = tgt_cond.unconscious;
+    const bool tgt_incapacitated_at_attack = tgt_cond.paralyzed || tgt_unconscious_at_attack;
+    if (tgt_cond.paralyzed) {
+        adv = true;
+        AA_REC(+1, "target is paralyzed");
+        AA_LOG("Advantage: target is paralyzed");
+    }
+
+    // Faerie Fire: attacks against an Outlined creature have Advantage if the attacker can see it.
+    if (tgt_cond.outlined && canPerceiveTarget(bm, action.attacker_idx, action.target_idx)) {
+        adv = true;
+        AA_REC(+1, "target is outlined");
+        AA_LOG("Advantage: target is outlined (Faerie Fire)");
+    }
+
+    // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
+    if (tgt_cond.stunning_strike_exposed) {
+        adv = true;
+        AA_REC(+1, "target shook off a Stunning Strike");
+        spec.consume_strike_exposed = true;
+        AA_LOG("Advantage: target shook off a Stunning Strike (next attack against it)");
+    }
+
+    // Target is blinded: attacker gets advantage
+    if (tgt_cond.blinded) {
+        adv = true;
+        AA_REC(+1, "target is blinded");
+        AA_LOG("Advantage: target is blinded");
+    }
+
+    // Target is stunned: attacker gets advantage
+    if (tgt_cond.stunned) {
+        adv = true;
+        AA_REC(+1, "target is stunned");
+        AA_LOG("Advantage: target is stunned");
+    }
+
+    // Target is unconscious: attacker gets advantage
+    if (tgt_cond.unconscious) {
+        adv = true;
+        AA_REC(+1, "target is unconscious");
+        AA_LOG("Advantage: target is unconscious");
+    }
+
+    // Target is restrained: attacker gets advantage
+    if (tgt_cond.restrained) {
+        adv = true;
+        AA_REC(+1, "target is restrained");
+        AA_LOG("Advantage: target is restrained");
+    }
+
+    // Target has Reckless Attack active (Barbarian): attacker gets advantage
+    if (tgt_cond.reckless_attack) {
+        adv = true;
+        AA_REC(+1, "target has Reckless Attack active");
+        AA_LOG("Advantage: target has Reckless Attack active");
+    }
+
+    // Blur / Foresight: attack rolls against this creature have Disadvantage. (RAW Blur is
+    // negated by Blindsight/Truesight; that carve-out is not modeled — the flag applies flatly.)
+    if (tgt_pt.agent->getStats().attackers_disadvantage) {
+        dis = true;
+        AA_REC(-1, "target is blurred / has Foresight");
+        AA_LOG("Disadvantage: target is blurred / has Foresight");
+    }
+
+    // Investiture of Wind (T7.4): ranged weapon attacks against this creature have Disadvantage.
+    if (is_ranged && tgt_pt.agent->getStats().ranged_attackers_disadvantage) {
+        dis = true;
+        AA_REC(-1, "Investiture of Wind");
+        AA_LOG("Disadvantage: target is wrapped in Investiture of Wind");
+    }
+
+    // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
+    if (rules::holyAuraOver(bm, action.target_idx)) {
+        dis = true;
+        AA_REC(-1, "target is inside a Holy Aura");
+        AA_LOG("Disadvantage: target is inside a Holy Aura");
+    }
+
+    // Crusher (general feat) — Enhanced Critical: attack rolls against a creature crit by
+    // Bludgeoning have Advantage until the feat-user's next turn (mark cleared in beginTurn).
+    if (tgt_cond.crusher_marked) {
+        adv = true;
+        AA_REC(+1, "target was crit by Crusher");
+        AA_LOG("Advantage: target was crit by Crusher");
+    }
+
+    // Grappler feat — Advantage on attack rolls against a creature you are grappling.
+    if (tgt_cond.grappled && tgt_cond.grappler_idx == action.attacker_idx &&
+        atk_pt.agent->getStats().hasFeat("Grappler")) {
+        adv = true;
+        AA_REC(+1, "Grappler attacking a creature it has grappled");
+        AA_LOG("Advantage: Grappler attacking a creature it has grappled");
+    }
+
+    // Auto-hit weapons (e.g. a vampire's Bite) automatically hit a Grappled creature — held by
+    // ANY creature, not only this attacker — the roll is still made (a natural 20 still crits /
+    // OnD20 + Shield windows still open) but a miss is forced to a hit after the roll. Recorded
+    // here; applied in the caller. A creature it has Charmed is a willing victim and counts the same.
+    bool auto_hit = (w.auto_hit_if_grappled &&
+                     (tgt_cond.grappled ||
+                      (tgt_cond.charmed  && tgt_cond.charmed_by   == action.attacker_idx)));
+
+    // Target is prone: advantage for melee attacks within 5 feet, disadvantage for ranged
+    if (tgt_cond.prone) {
+        // Footprint to footprint: a Large/Huge creature is adjacent from every side.
+        int dist = footprintDistance(atk_pt.origin, atk_pt.agent->getSize(),
+                                     tgt_pt.origin, tgt_pt.agent->getSize());
+
+        // Within 5 feet (1 cell on 5ft/cell grid): attacker gets advantage (melee)
+        if (dist <= 1) {
+            adv = true;
+            AA_REC(+1, "target is prone and within 5 feet");
+            AA_LOG("Advantage: target is prone and within 5 feet");
+        } else if (is_ranged) {
+            // Beyond 5 feet with ranged attack: attacker gets disadvantage
+            dis = true;
+            AA_REC(-1, "target is prone and attacker is beyond 5 feet");
+            AA_LOG("Disadvantage: target is prone and attacker is beyond 5 feet");
+        }
+    }
+
+    // Log reasons for disadvantage
+    if (is_ranged && isThreatened(bm, action.attacker_idx))
+        AA_LOG("Disadvantage: threatened (within an enemy's melee reach)");
+    else if (disadv)  // long-range disadvantage
+        AA_LOG("Disadvantage: long range");
+    if (atk_pt.agent->hasDisadvantage())
+        AA_LOG("Disadvantage: condition");
+    if (atk_pt.agent->hasAdvantage())
+        AA_LOG("Advantage: condition");
+
+    // ── Weapon Mastery: Vex (advantage) / Sap (disadvantage) carried from a prior hit ──
+    // These were set on a previous attack and are consumed here (cleared after the roll
+    // via updated_atk_cond), independent of the weapon used for this attack.
+    bool consume_vex = false, consume_sap = false;
+    if (atk_cond.vex_target_idx == action.target_idx) {
+        adv = true; consume_vex = true;
+        AA_LOG("Advantage: Vex (your last hit on this target)");
+    }
+    if (atk_cond.sapped) {
+        dis = true; consume_sap = true;
+        AA_LOG("Disadvantage: attacker was Sapped");
+    }
+    // Vicious Mockery: the next attack roll this creature makes has Disadvantage (one-shot).
+    const bool consume_mocked = atk_cond.mocked;
+    if (consume_mocked) {
+        dis = true;
+        AA_REC(-1, "attacker was Mocked");
+        AA_LOG("Disadvantage: attacker was Mocked (Vicious Mockery)");
+    }
+
+    // ── Battle Master maneuvers carried from a prior hit ──
+    // Goading Attack: the attacker is Goaded and is striking someone other than the goader → Disadvantage.
+    if (atk_cond.goaded_by >= 0 && atk_cond.goaded_by != action.target_idx) {
+        dis = true;
+        AA_REC(-1, "Goaded");
+        AA_LOG("Disadvantage: Goaded (must attack {} or suffer Disadvantage)", agentName(bm, atk_cond.goaded_by));
+    }
+    // Distracting Strike: the target was Distracted by someone else — any other attacker gets Advantage (consumed).
+    bool consume_distracted = false;
+    if (tgt_cond.distracted_by >= 0 && tgt_cond.distracted_by != action.attacker_idx) {
+        adv = true; consume_distracted = true;
+        AA_LOG("Advantage: target was Distracted (Distracting Strike)");
+    }
+    // Feinting Attack: the attacker feinted this target as a Bonus Action — Advantage on this attack
+    // (consumed, and a superiority die added to damage on a hit, in applyAttackResult).
+    if (atk_cond.feint_target_idx == action.target_idx) {
+        adv = true;
+        AA_REC(+1, "Feinting Attack");
+        AA_LOG("Advantage: Feinting Attack (you feinted this target)");
+    }
+
+#undef AA_LOG
+#undef AA_REC
+
+    const Agent::Stats& atk_stats = atk_pt.agent->getStats();
+    const Agent::Stats& tgt_stats = tgt_pt.agent->getStats();
+    // Brutal Strike (Barbarian L9+, 2024 RAW): having used Reckless Attack, the Barbarian may forgo any
+    // Advantage on one Strength attack roll a turn that has no Disadvantage; if that roll hits, the
+    // Brutal Strike damage and effect apply (brutal_strike_available → applyBrutalStrikeEffect). It is
+    // declared before the roll (conditions.brutal_strike_declared, by the GUI's action or automation)
+    // and spent on the roll it is taken on, hit or miss (the roller spends it). A declaration waits
+    // while the roll would have Disadvantage.
+    if (atk_cond.brutal_strike_declared && !dis &&
+        atk_stats.hasClass(CharacterClass::Barbarian) &&
+        atk_stats.classLevel(CharacterClass::Barbarian) >= 9 &&
+        atk_cond.reckless_attack &&
+        !atk_cond.brutal_strike_used_this_turn &&
+        (w.type == WeaponType::Melee || w.thrown)) {
+        spec.brutal_strike = true;
+        adv = false;
+    }
+
+    // Rogue Elusive (L18+): no attack roll can have advantage against you unless Incapacitated.
+    if (adv && tgt_stats.hasClass(CharacterClass::Rogue) && tgt_stats.classLevel(CharacterClass::Rogue) >= 18 &&
+        !tgt_cond.incapacitated) {
+        adv = false;
+        spec.elusive_negates = true;
+    }
+
+    // Clockwork L14 Trance of Order: while active, attack rolls against the sorcerer can't benefit
+    // from Advantage (defender-side, mirrors Elusive). Composes harmlessly with Restore Balance.
+    if (adv && tgt_stats.hasClass(CharacterClass::Sorcerer) &&
+        tgt_stats.sorcerer_subclass == SorcererSubclass::ClockworkPath &&
+        tgt_stats.classLevel(CharacterClass::Sorcerer) >= 14 && tgt_stats.trance_of_order_turns > 0) {
+        adv = false;
+        spec.trance_negates = true;
+    }
+
+    // Beast Master L7 Exceptional Training: the Primal Companion's strikes may deal Force instead of
+    // their normal type (D9: Force unless the target takes less from Force than from the natural type).
+    if (const int owner = companionRanger(bm, action.attacker_idx);
+        owner >= 0 && bm.getAgentStats(owner).classLevel(CharacterClass::Ranger) >= 7 &&
+        !w.physicalDamageRolls.empty()) {
+        std::vector<PhysicalDamageRoll> keep;
+        for (const PhysicalDamageRoll& pr : w.physicalDamageRolls) {
+            const float natural = effectivePhysicalDamageMult(atk_stats, tgt_stats, pr.type, &bm, action.target_idx);
+            const float force   = effectiveMagicDamageMult(atk_stats, tgt_stats, Force, false, &bm, action.target_idx);
+            if (force >= natural)
+                w.magicDamageRolls.push_back(MagicDamageRoll{Force, pr.num_dice, pr.die_size, pr.bonus});
+            else
+                keep.push_back(pr);
+        }
+        w.physicalDamageRolls = std::move(keep);
+    }
+
+    spec.w   = std::move(w);
+    spec.adv = adv;
+    spec.dis = dis;
+    spec.is_ranged                   = is_ranged;
+    spec.auto_hit                    = auto_hit;
+    spec.tgt_incapacitated_at_attack = tgt_incapacitated_at_attack;
+    spec.tgt_unconscious_at_attack   = tgt_unconscious_at_attack;
+    spec.consume_vex = consume_vex; spec.consume_sap = consume_sap; spec.consume_mocked = consume_mocked;
+    spec.consume_distracted  = consume_distracted;
+    spec.attacker_was_hidden = attacker_was_hidden;
+    spec.atk_sz = atk_sz; spec.tgt_sz = tgt_sz;
+    return spec;
+}
+
 // ── determineAdvantage: phase A — validate the attack and compute advantage/disadvantage + the
 // pre-roll snapshots applyAttackResult will need, into `s`. Returns false for an illegal/blocked
 // attack (s.r stays valid==false). STOPS before the roll: the caller does s.r = resolveAttack(...).
@@ -2680,780 +3475,46 @@ bool CombatEngine::determineAdvantage(BattleMap& bm, InFlightAttack& s)
         }
     }
 
-    if (!action.unarmed_strike && (action.weapon_idx < 0 ||
-            action.weapon_idx >= static_cast<int>(atk_pt.weapons.size())))
-        return false;
-
-    Weapon w = action.unarmed_strike ? Weapon{} : atk_pt.weapons[static_cast<std::size_t>(action.weapon_idx)];
-
-    // Limited-use / Recharge gate (NPC breath-weapon-as-attack, N/day attacks). uses_max == 0 ⇒
-    // unlimited. A recharge weapon that has been spent (expended) can't be used until it recharges
-    // at the owner's turn start (beginTurn). The use itself is consumed in applyAttackResult once
-    // the attack commits. Block here so no use/economy is spent on an unavailable action.
-    if (w.expended) {
-        log_("{} can't use {} — it must recharge first", agentName(bm, action.attacker_idx), w.name);
-        return false;
+    // Everything below the Sanctuary save is the pure builder's (WIN_PROB_PLAN L10): replay its
+    // record and log lines in order, then spend what it says this roll spends.
+    const AttackAdvSpec spec = buildAttackAdvSpec(bm, action);
+    for (const AdvSource& e : spec.events) {
+        if (e.rec) ctx_.rec_->advSource(e.sign, e.rec);
+        if (!e.log.empty()) log_("{}", e.log);
     }
-    if (w.uses_max > 0 && w.uses_remaining <= 0) {
-        log_("{} has no uses of {} remaining", agentName(bm, action.attacker_idx), w.name);
-        return false;
-    }
-    // Throwing it (Attack::thrown). Only a weapon with the Thrown property can be hurled, and only
-    // while a copy is still in hand — every javelin in the bundle may be thrown, but no more than
-    // that. The copy is spent in applyAttackResult once the attack commits.
-    if (action.thrown) {
-        if (!w.thrown) {
-            log_("{} can't throw {} — it has no Thrown property",
-                 agentName(bm, action.attacker_idx), w.name);
-            return false;
-        }
-        if (w.quantity <= 0) {
-            log_("{} has no {} left to throw", agentName(bm, action.attacker_idx), w.name);
-            return false;
-        }
-    }
-    // Polearm Master — Pole Strike (GF5, D7): a use-time override on this copy of the weapon, like
-    // Shillelagh — the stored weapon is never changed. The primary die becomes 1d4 Bludgeoning.
-    if (action.pole_strike) {
-        if (!atk_pt.agent->getStats().hasFeat("Polearm Master") || !rules::poleStrikeWeapon(w)) {
-            log_("{} can't Pole Strike with {} — it takes Polearm Master and a Quarterstaff, a Spear, "
-                 "or a Heavy Reach weapon", agentName(bm, action.attacker_idx), w.name);
-            return false;
-        }
-        if (w.physicalDamageRolls.empty()) w.physicalDamageRolls.emplace_back();
-        auto& primary    = w.physicalDamageRolls.front();
-        primary.num_dice = 1;
-        primary.die_size = 4;
-        primary.type     = Bludgeoning;
-        log_("{} makes a Pole Strike with the butt of the {} (1d4 Bludgeoning)",
-             agentName(bm, action.attacker_idx), w.name);
-    }
-
-    // Note: an off-hand (Two-Weapon Fighting) attack uses the same attack roll as any other —
-    // proficiency to-hit DOES apply (RAW). The only off-hand penalty is on damage (no positive
-    // ability mod unless the Two-Weapon Fighting style), handled in rollDamage via w.off_hand.
-
-    // Battle Master Disarming Attack: a disarmed creature dropped its weapon, so any real weapon
-    // attack resolves as an improvised Unarmed Strike (melee, 5 ft, proficient, ability-mod only)
-    // until the disarmer's next turn. Leave weapons with "Unarmed" in their name untouched, and also
-    // leave permanently_armed weapons untouched (they're part of the creature's nature, not equipped).
-    if (atk_pt.agent->getConditions().disarmed &&
-        w.name.find("Unarmed") == std::string::npos && !w.permanently_armed) {
-        Weapon improvised;            // default-constructed: melee "Unarmed", no damage dice → STR-mod only
-        improvised.proficient = true;
-        w = improvised;
-        log_("{} is Disarmed — attacking with an improvised Unarmed Strike", agentName(bm, action.attacker_idx));
-    }
-    // An Unarmed Strike's damage comes from the striker (Martial Arts die / 1 + STR), not the slot.
-    rules::resolveUnarmedStrike(w, atk_pt.agent->getStats());
-
-    int atk_sz = atk_pt.agent->getSize();
-    int tgt_sz = tgt_pt.agent->getSize();
-
-    // Warrior of Shadow L11 Improved Shadow Step: +5 ft reach on next attack after Shadow Step
-    if (w.type == WeaponType::Melee && atk_pt.agent->getConditions().bonus_reach_available) {
-        w.reach_ft += 5;
-    }
-
-    // Bugbear Long-Limbed (MORE_SPECIES_PLAN.md D12): +5 ft melee reach on its own turn only, so an
-    // Opportunity Attack (or any off-turn swing) keeps the weapon's reach. The OA/threat scans
-    // read reach_ft directly and are untouched.
-    if (w.type == WeaponType::Melee && atk_pt.agent->getStats().hasLongLimbed() && !action.opportunity &&
-        ctx_.turn_agent_idx_ == action.attacker_idx) {
-        w.reach_ft += 5;
-    }
-
-    // Warrior of the Elements L3 Elemental Attunement: +10 ft reach on unarmed strikes while active.
-    // Non-consuming — persists for every unarmed strike until a short/long rest ends the attunement.
-    if (w.name == "MonkUnarmed" && atk_pt.agent->getConditions().elemental_attunement_active) {
-        w.reach_ft += 10;
-    }
-
-    // Is this a real throw? Only now, AFTER the Disarmed substitution above: a Disarmed attacker
-    // swings an improvised Unarmed Strike (thrown == false), so it hurls nothing even if the DM
-    // declared a throw. applyAttackResult reads this to spend the copy and drop it on the ground.
-    s.was_thrown = action.thrown && w.thrown;
-
-    if (!canAttack(w, bm, atk_pt.origin, atk_sz, tgt_pt.origin, tgt_sz, s.was_thrown))
-        return false;
-
-    if (darknessConceals(bm, action.attacker_idx, atk_pt.origin, action.target_idx)) {
-        log_("{} can't see {} — hidden by magical darkness",
-             agentName(bm, action.attacker_idx), agentName(bm, action.target_idx));
-        return false;
-    }
-
-
-    // end of checking if it's mechanically possible to attack this round
-
-
-    // beginning of determination of advantage / disadvantage
-
-    bool disadv = hasDisadvantage(w, bm,
-                                   atk_pt.origin, atk_sz,
-                                   tgt_pt.origin, tgt_sz, s.was_thrown);
-
-    // Sharpshooter (general feat) — Long Range: attacking at long range imposes no
-    // Disadvantage. hasDisadvantage returns only the long-range penalty here, so clearing
-    // disadv before the engagement check below removes exactly that benefit.
-    if (disadv && atk_pt.agent->getStats().hasFeat("Sharpshooter")) {
-        disadv = false;
-        log_("Sharpshooter: no Disadvantage at long range");
-    }
-
-    // Apply engagement disadvantage: ranged attacks suffer disadvantage if engaged. Hurling a
-    // Thrown weapon IS a ranged attack, so a thrown javelin is just as awkward with an enemy in
-    // your face as a fired bow.
-    bool is_ranged = (w.type == WeaponType::Ranged) || s.was_thrown;
-    if (is_ranged && isThreatened(bm, action.attacker_idx)) {
-        // Firing in Melee — Sharpshooter (any ranged weapon) and Crossbow Expert (Crossbows
-        // only) negate the within-5-ft Disadvantage from a nearby enemy.
-        const Agent::Stats& fs = atk_pt.agent->getStats();
-        bool firing_in_melee_ok =
-            fs.hasFeat("Sharpshooter") ||
-            (fs.hasFeat("Crossbow Expert") && w.name.find("Crossbow") != std::string::npos);
-        if (firing_in_melee_ok)
-            log_("{}: no Disadvantage firing in melee (feat)",
-                 agentName(bm, action.attacker_idx));
-        else
-            { disadv = true; ctx_.rec_->advSource(-1, "ranged attack in melee"); }
-    }
-
-    // Check agent conditions for advantage/disadvantage
-    bool adv = atk_pt.agent->hasAdvantage();
-    bool dis = disadv || atk_pt.agent->hasDisadvantage();
-
-    // Precise Hunter (Ranger L17+): Advantage on attack rolls against your Hunter's Mark target.
-    {
-        const Agent::Stats& as = atk_pt.agent->getStats();
-        if (as.hasClass(CharacterClass::Ranger) && as.classLevel(CharacterClass::Ranger) >= 17 &&
-            as.hunters_mark_target == action.target_idx) {
-            adv = true;
-            ctx_.rec_->advSource(+1, "Precise Hunter");
-            log_("Precise Hunter: Advantage vs the marked target");
-        }
-    }
-
-    // Assassinate (Assassin Rogue L3+): Advantage on attack rolls against any creature that
-    // hasn't taken a turn in the current combat yet (flag set in beginTurn, reset at combat start).
-    {
-        const Agent::Stats& as = atk_pt.agent->getStats();
-        if (as.hasClass(CharacterClass::Rogue) && as.rogue_subclass == AssassinPath &&
-            as.classLevel(CharacterClass::Rogue) >= 3 && !tgt_pt.agent->getConditions().has_taken_turn_this_combat) {
-            adv = true;
-            ctx_.rec_->advSource(+1, "Assassinate");
-            log_("Assassinate: Advantage vs a creature that hasn't acted yet");
-        }
-    }
-
-    // Versatile Trickster (Arcane Trickster Rogue L13+): if a creature is within 5 ft of the AT's
-    // Mage Hand summon, the AT has Advantage on attack rolls against it (which in turn drives Sneak
-    // Attack and enables the Trip Cunning Strike via that hit). The hand gives us a real position to
-    // measure from because Mage Hand Legerdemain is modeled as a summon.
-    {
-        const Agent::Stats& as = atk_pt.agent->getStats();
-        if (as.hasClass(CharacterClass::Rogue) && as.rogue_subclass == ArcaneTricksterPath &&
-            as.classLevel(CharacterClass::Rogue) >= 13) {
-            for (int i = 0; i < n; ++i) {
-                const PlacedAgent& h = agents[static_cast<std::size_t>(i)];
-                if (h.removed_from_play || h.summoner_idx != action.attacker_idx ||
-                    h.summon_spell != "Mage Hand")
-                    continue;
-                if (footprintDistance(h.origin, h.agent->getSize(),
-                                      tgt_pt.origin, tgt_pt.agent->getSize()) <= 1) {
-                    adv = true;
-                    ctx_.rec_->advSource(+1, "Versatile Trickster");
-                    log_("Versatile Trickster: Advantage — target is next to your Mage Hand");
-                    break;
-                }
-            }
-        }
-    }
-
-    // Invoke Duplicity (Trickery Cleric L3+): the illusory duplicate is so distracting that when BOTH
-    // the cleric AND one of their duplicates are within 5 ft of the target, the cleric has Advantage on
-    // attack rolls against it (RAW: requires both, not just the duplicate). The duplicate is a
-    // positioned summon (summon_spell == "Invoke Duplicity"); L17 Improved Duplicity allows up to four,
-    // any of which satisfies the rule — the loop matches the first adjacent one.
-    {
-        const Agent::Stats& as = atk_pt.agent->getStats();
-        if (as.hasClass(CharacterClass::Cleric) && as.cleric_subclass == TrickeryDomain &&
-            as.classLevel(CharacterClass::Cleric) >= 3 &&
-            footprintDistance(atk_pt.origin, atk_sz, tgt_pt.origin, tgt_sz) <= 1) {
-            for (int i = 0; i < n; ++i) {
-                const PlacedAgent& d = agents[static_cast<std::size_t>(i)];
-                if (d.removed_from_play || d.summoner_idx != action.attacker_idx ||
-                    d.summon_spell != "Invoke Duplicity")
-                    continue;
-                if (footprintDistance(d.origin, d.agent->getSize(),
-                                      tgt_pt.origin, tgt_pt.agent->getSize()) <= 1) {
-                    adv = true;
-                    ctx_.rec_->advSource(+1, "Invoke Duplicity");
-                    log_("Invoke Duplicity: Advantage — you and your duplicate flank the target");
-                    break;
-                }
-            }
-        }
-    }
-
-    // Clairvoyant Combatant (Great Old One Warlock L6): a directed mark from the warlock's bonus-action
-    // telepathic strike. While it persists (the bond, 10 × Warlock level rounds): the warlock
-    // (caster_idx) has Advantage attacking the marked creature (agent_idx); the marked creature has
-    // Disadvantage attacking the warlock.
-    for (const auto& ac : conditions_.all()) {
-        if (ac.condition_name != "ClairvoyantCombatant") continue;
-        if (ac.caster_idx == action.attacker_idx && ac.agent_idx == action.target_idx) {
-            adv = true;
-            ctx_.rec_->advSource(+1, "Clairvoyant Combatant");
-            log_("Clairvoyant Combatant: Advantage vs the marked creature");
-        } else if (ac.agent_idx == action.attacker_idx && ac.caster_idx == action.target_idx) {
-            dis = true;
-            ctx_.rec_->advSource(-1, "Clairvoyant Combatant");
-            log_("Clairvoyant Combatant: Disadvantage attacking the warlock");
-        }
-    }
-
-    // Taunting Step (Archfey Warlock L3, Steps of the Fey): a directed "FeyTaunt" mark on a creature
-    // caught near the warlock's departure square. Until it expires (start of the warlock's next turn),
-    // that creature attacks anyone OTHER than the warlock (caster_idx) with Disadvantage.
-    for (const auto& ac : conditions_.all()) {
-        if (ac.condition_name != "FeyTaunt") continue;
-        if (ac.agent_idx == action.attacker_idx && ac.caster_idx != action.target_idx) {
-            dis = true;
-            ctx_.rec_->advSource(-1, "Taunting Step");
-            log_("Taunting Step: {} has Disadvantage attacking anyone but the Archfey warlock",
-                 agentName(bm, action.attacker_idx));
-        }
-    }
-
-    // Hunter L7 Defensive Tactics (defender = the target of this attack):
-    //   Escape the Horde — Opportunity Attacks against the Hunter have Disadvantage.
-    //   Multiattack Defense — a creature that already hit the Hunter this turn has Disadvantage
-    //   on its other attacks vs the Hunter.
-    {
-        const Agent::Stats& ds = tgt_pt.agent->getStats();
-        if (ds.hasClass(CharacterClass::Ranger) && ds.ranger_subclass == HunterPath &&
-            ds.classLevel(CharacterClass::Ranger) >= 7) {
-            if (ds.defensive_tactics == DefensiveTactics::EscapeTheHorde && action.opportunity) {
-                dis = true;
-                ctx_.rec_->advSource(-1, "Escape the Horde");
-                log_("Escape the Horde: Opportunity Attack vs the Hunter has Disadvantage");
-            } else if (ds.defensive_tactics == DefensiveTactics::MultiattackDefense) {
-                const auto& hb = tgt_pt.agent->getConditions().multiattack_def_hit_by;
-                if (std::find(hb.begin(), hb.end(), action.attacker_idx) != hb.end()) {
-                    dis = true;
-                    ctx_.rec_->advSource(-1, "Multiattack Defense");
-                    log_("Multiattack Defense: this attacker already hit the Hunter — Disadvantage");
-                }
-            }
-        }
-    }
-
-    // Attacker conditions
-    const Agent::Conditions& atk_cond = atk_pt.agent->getConditions();
-
-    // Barbarian Reckless Attack: give attacker advantage on STR-based melee attacks
-    if (atk_cond.reckless_attack && w.type != WeaponType::Ranged &&
-        (w.type == WeaponType::Melee || w.thrown)) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Barbarian Reckless Attack");
-    }
-
-    // Zealot Zealous Presence (L10): creature with zealous_blessing gets Advantage on attacks
-    if (atk_cond.zealous_blessing) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Zealous Presence");
-        log_("Advantage: Zealous Presence");
-    }
-
-    // Advantage emanation (Spell::grants_advantage_aura): a creature inside an allied advantage
-    // aura has Advantage on attack rolls. Continuous — re-checked on every attack.
-    if (hasAdvantageAura(bm, action.attacker_idx)) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "inside an advantage aura");
-        log_("Advantage: inside an advantage aura");
-    }
-
-    // Paladin Oath of Vengeance — Vow of Enmity (L3): the paladin has Advantage on attacks
-    // against the sworn creature while the vow is active.
-    {
-        const Agent::Stats& asv = atk_pt.agent->getStats();
-        if (asv.vow_of_enmity_turns > 0 && asv.vow_of_enmity_target == action.target_idx) {
-            adv = true;
-            ctx_.rec_->advSource(+1, "Vow of Enmity");
-            log_("Advantage: Vow of Enmity");
-        }
-    }
-
-    // Pack Tactics (Wolf, Tough Boss, …): Advantage on an attack roll against a creature if at
-    // least one of the attacker's allies is within 5 ft of that creature and isn't Incapacitated.
-    // Allies are the attacker's faction (rules::alliedFactions); the downed and creatures off the
-    // map don't count, nor does the target itself.
-    if (atk_pt.agent->getStats().pack_tactics) {
-        for (int i = 0; i < n; ++i) {
-            if (i == action.attacker_idx || i == action.target_idx) continue;
-            if (!rules::alliedFactions(bm, action.attacker_idx, i)) continue;
-            const PlacedAgent& al = agents[static_cast<std::size_t>(i)];
-            if (al.removed_from_play || al.on_deck) continue;
-            const Agent::Conditions& alc = al.agent->getConditions();
-            if (alc.incapacitated || alc.unconscious || alc.dead || alc.petrified ||
-                alc.stunned || alc.paralyzed) continue;
-            if (al.agent->getStats().hp_cur <= 0) continue;
-            if (footprintDistance(al.origin, al.agent->getSize(), tgt_pt.origin, tgt_sz) > 1) continue;
-            adv = true;
-            ctx_.rec_->advSource(+1, "Pack Tactics");
-            log_("Pack Tactics: Advantage — {} is next to the target", agentName(bm, i));
-            break;
-        }
-    }
-
-    // Attacker blinded: attacks have disadvantage
-    if (atk_cond.blinded) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is blinded");
-        log_("Disadvantage: attacker is blinded");
-    }
-
-    // Attacker poisoned: attacks have disadvantage
-    if (atk_cond.poisoned) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is poisoned");
-        log_("Disadvantage: attacker is poisoned");
-    }
-
-    // Power Word Pain (T7.1): Disadvantage on every D20 Test bar CON saves.
-    if (atk_cond.pained) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is in pain (Power Word Pain)");
-        log_("Disadvantage: attacker is in pain (Power Word Pain)");
-    }
-
-    // Wild Heart L14 Lion — Disadvantage aura. An enemy within 5 ft of a Lion-raging Barbarian has
-    // Disadvantage attacking anyone other than that Barbarian (or another Lion-active Barbarian). Scan
-    // for such a Lion adjacent to THIS attacker; if the current target isn't a protected Lion, impose it.
-    if (!dis) {
-        for (int i = 0; i < n; ++i) {
-            if (i == action.attacker_idx || i == action.target_idx) continue;
-            const PlacedAgent& lion = agents[static_cast<std::size_t>(i)];
-            if (!lion.agent->getConditions().lion_aura_active) continue;     // must be a Lion-active barbarian
-            if (areAllies(bm, i, action.attacker_idx)) continue;            // only the Lion's enemies are hampered
-            if (footprintDistance(lion.origin, lion.agent->getSize(),
-                                  atk_pt.origin, atk_sz) > 1) continue;      // attacker must be within 5 ft of the Lion
-            // The target is protected only if it IS this Lion or another Lion-active barbarian.
-            if (action.target_idx == i || tgt_pt.agent->getConditions().lion_aura_active) break;
-            dis = true;
-            ctx_.rec_->advSource(-1, "Lion");
-            log_("Disadvantage: Lion (within 5 ft of {}, attacking someone else)", agentName(bm, i));
-            break;
-        }
-    }
-
-    // Speedy (general feat) — Opportunity Attacks made against you are made with Disadvantage.
-    // The OA path flags the attack via Attack::opportunity.
-    if (action.opportunity && tgt_pt.agent->getStats().hasFeat("Speedy")) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "has Speedy");
-        log_("Disadvantage: {} has Speedy (Opportunity Attack against them)",
-             agentName(bm, action.target_idx));
-    }
-
-    // Slasher (general feat) — Enhanced Critical: a creature crit by Slashing has Disadvantage on
-    // its own attack rolls until the feat-user's next turn (mark cleared in beginTurn).
-    if (atk_cond.slasher_marked) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker was crit by Slasher");
-        log_("Disadvantage: attacker was crit by Slasher");
-    }
-
-    // Grave Domain Path to the Grave: a cursed creature has Disadvantage on attack rolls.
-    if (atk_cond.grave_cursed_by >= 0) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is cursed");
-        log_("Disadvantage: attacker is cursed (Path to the Grave)");
-    }
-    if (atk_cond.howled_by >= 0) {   // Lupin Howl (D8)
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is Howled");
-        log_("Disadvantage: attacker is Howled");
-    }
-
-    // Attacker frightened: disadvantage on attacks when fear source is in LOS
-    if (atk_cond.frightened) {
-        for (const auto& ac : conditions_.all()) {
-            if (ac.agent_idx == action.attacker_idx && ac.condition_name == "Frightened" && ac.caster_idx >= 0) {
-                if (bm.hasLineOfSight(atk_pt.origin, atk_sz, bm.placedAgents()[ac.caster_idx].origin, 1)) {
-                    dis = true;
-                    ctx_.rec_->advSource(-1, "attacker is frightened and fear source is in LOS");
-                    log_("Disadvantage: attacker is frightened and fear source is in LOS");
-                }
-                break;
-            }
-        }
-    }
-
-    // Attacker grappled: disadvantage on attacks except against the grappler
-    if (atk_cond.grappled) {
-        if (action.target_idx != atk_cond.grappler_idx) {
-            dis = true;
-            ctx_.rec_->advSource(-1, "attacker is grappled");
-            log_("Disadvantage: attacker is grappled");
-        }
-    }
-
-    // Attacker restrained: disadvantage on its attacks
-    if (atk_cond.restrained) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is restrained");
-        log_("Disadvantage: attacker is restrained");
-    }
-
-    // Ray of Enfeeblement: the enfeebled creature has Disadvantage on its weapon attack rolls
-    // (a STR-based-test approximation; the −1d8 damage rider is applied in rollDamage).
-    if (atk_pt.agent->getStats().enfeebled) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker is enfeebled");
-        log_("Disadvantage: attacker is enfeebled (Ray of Enfeeblement)");
-    }
-
-    // Foresight: the seer has Advantage on its own attack rolls (and all saves — see saveAdvantageFor).
-    if (atk_pt.agent->getStats().has_foresight) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "attacker has Foresight");
-        log_("Advantage: attacker has Foresight");
-    }
-
-    // Attacker is hidden: attacks have advantage (will be revealed after attack)
-    bool attacker_was_hidden = atk_cond.hidden;
-    if (attacker_was_hidden) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "attacker is hidden");
-        log_("Advantage: attacker is hidden");
-    }
-
-    // Attacker is invisible: attacks have advantage (Invisibility ends after attacking) —
-    // UNLESS the target can still perceive the attacker (Truesight/Blindsight in range, or
-    // the Blind Fighting style's Blindsight 10 ft). canPerceiveTarget(viewer, perceived).
-    if (atk_cond.invisible &&
-        !canPerceiveTarget(bm, action.target_idx, action.attacker_idx)) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "attacker is invisible");
-        log_("Advantage: attacker is invisible");
-    }
-
-    // Gloom Stalker Umbral Sight: a Ranger entirely in Darkness is Invisible to a creature that relies
-    // on Darkvision to see it — Advantage on the Ranger's attacks against that creature, Disadvantage on
-    // that creature's attacks against the Ranger.
-    if (umbralSightHides(bm, action.target_idx, action.attacker_idx)) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Umbral Sight");
-        log_("Advantage: Umbral Sight (unseen in Darkness by a creature relying on Darkvision)");
-    }
-    if (umbralSightHides(bm, action.attacker_idx, action.target_idx)) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "Umbral Sight");
-        log_("Disadvantage: Umbral Sight (the target is unseen in Darkness to the attacker's Darkvision)");
-    }
-
-    // Rogue Steady Aim: the bonus action grants advantage on this attack (consumed below).
-    if (atk_cond.steady_aim) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Steady Aim");
-        log_("Advantage: Steady Aim");
-    }
-
-    // Warrior of Shadow Shadow Step (L6+): next attack after Shadow Step has Advantage
-    if (atk_cond.shadow_step_advantage) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Shadow Step");
-        log_("Advantage: Shadow Step");
-    }
-
-    // Wild Heart Wolf Form: allies within 5ft of the Barbarian get advantage on attacks
-    // Check if there's a Wolf-form Wild Heart Barbarian within 5ft of the attacker
-    for (int i = 0; i < static_cast<int>(agents.size()); ++i) {
-        if (i == action.attacker_idx) continue;  // Skip self
-        const PlacedAgent& ally_pa = agents[static_cast<std::size_t>(i)];
-        const Agent::Stats& ally_stats = ally_pa.agent->getStats();
-        const Agent::Conditions& ally_cond = ally_pa.agent->getConditions();
-
-        // Check if ally is a Wolf-form Wild Heart Barbarian in Rage
-        if (ally_stats.barbarian_subclass == WildHeartPath &&
-            ally_stats.wild_heart_rage_choice == WolfForm &&
-            ally_cond.raging) {
-            // Check distance: within 5ft (1 cell on 5ft/cell grid = Chebyshev distance <= 1)
-            // Footprint to footprint: a Large/Huge creature is adjacent from every side.
-            int dist = footprintDistance(atk_pt.origin, atk_pt.agent->getSize(),
-                                         ally_pa.origin, ally_pa.agent->getSize());
-
-            if (dist <= 1) {
-                adv = true;
-                ctx_.rec_->advSource(+1, "Wild Heart Wolf Form ally within 5 feet");
-                log_("Advantage: Wild Heart Wolf Form ally within 5 feet");
-                break;
-            }
-        }
-    }
-
-    // Target is paralyzed: attacker gets advantage
-    const Agent::Conditions& tgt_cond = tgt_pt.agent->getConditions();
-    // Snapshot incapacitation BEFORE this attack's own effects can change it. tgt_cond is a
-    // live reference, so a rider applied mid-resolution (e.g. Cunning Strike Knock Out) would
-    // otherwise leak into the post-resolution blocks below (auto-crit-on-unconscious and
-    // auto-wake) and act on the very hit that caused the condition.
-    const bool tgt_unconscious_at_attack   = tgt_cond.unconscious;
-    const bool tgt_incapacitated_at_attack = tgt_cond.paralyzed || tgt_unconscious_at_attack;
-    if (tgt_cond.paralyzed) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target is paralyzed");
-        log_("Advantage: target is paralyzed");
-    }
-
-    // Faerie Fire: attacks against an Outlined creature have Advantage if the attacker can see it.
-    if (tgt_cond.outlined && canPerceiveTarget(bm, action.attacker_idx, action.target_idx)) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target is outlined");
-        log_("Advantage: target is outlined (Faerie Fire)");
-    }
-
-    // Stunning Strike, saved: the next attack roll against the target has Advantage (spent by it).
-    if (tgt_cond.stunning_strike_exposed) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target shook off a Stunning Strike");
+    if (spec.throw_decided) s.was_thrown = spec.was_thrown;
+    if (spec.blocked) return false;
+    if (spec.consume_strike_exposed) {   // Stunning Strike's exposure is spent by this attack
         Agent::Conditions tc = bm.getAgentConditions(action.target_idx);
         tc.stunning_strike_exposed = false;
         bm.setAgentConditions(action.target_idx, tc);
-        log_("Advantage: target shook off a Stunning Strike (next attack against it)");
     }
 
-    // Target is blinded: attacker gets advantage
-    if (tgt_cond.blinded) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target is blinded");
-        log_("Advantage: target is blinded");
-    }
+    const Agent::Stats tgt_stats = bm.getAgentStats(action.target_idx);
+    log_("[ATTACK START] {} - unconscious={}, hp={}", agentName(bm, action.target_idx),
+         tgt_pt.agent->getConditions().unconscious, tgt_stats.hp_cur);
 
-    // Target is stunned: attacker gets advantage
-    if (tgt_cond.stunned) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target is stunned");
-        log_("Advantage: target is stunned");
-    }
-
-    // Target is unconscious: attacker gets advantage
-    if (tgt_cond.unconscious) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target is unconscious");
-        log_("Advantage: target is unconscious");
-    }
-
-    // Target is restrained: attacker gets advantage
-    if (tgt_cond.restrained) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target is restrained");
-        log_("Advantage: target is restrained");
-    }
-
-    // Target has Reckless Attack active (Barbarian): attacker gets advantage
-    if (tgt_cond.reckless_attack) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target has Reckless Attack active");
-        log_("Advantage: target has Reckless Attack active");
-    }
-
-    // Blur / Foresight: attack rolls against this creature have Disadvantage. (RAW Blur is
-    // negated by Blindsight/Truesight; that carve-out is not modeled — the flag applies flatly.)
-    if (tgt_pt.agent->getStats().attackers_disadvantage) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "target is blurred / has Foresight");
-        log_("Disadvantage: target is blurred / has Foresight");
-    }
-
-    // Investiture of Wind (T7.4): ranged weapon attacks against this creature have Disadvantage.
-    if (is_ranged && tgt_pt.agent->getStats().ranged_attackers_disadvantage) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "Investiture of Wind");
-        log_("Disadvantage: target is wrapped in Investiture of Wind");
-    }
-
-    // Holy Aura (SP6): attack rolls against a creature in the aura have Disadvantage.
-    if (rules::holyAuraOver(bm, action.target_idx)) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "target is inside a Holy Aura");
-        log_("Disadvantage: target is inside a Holy Aura");
-    }
-
-    // Crusher (general feat) — Enhanced Critical: attack rolls against a creature crit by
-    // Bludgeoning have Advantage until the feat-user's next turn (mark cleared in beginTurn).
-    if (tgt_cond.crusher_marked) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "target was crit by Crusher");
-        log_("Advantage: target was crit by Crusher");
-    }
-
-    // Grappler feat — Advantage on attack rolls against a creature you are grappling.
-    if (tgt_cond.grappled && tgt_cond.grappler_idx == action.attacker_idx &&
-        atk_pt.agent->getStats().hasFeat("Grappler")) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Grappler attacking a creature it has grappled");
-        log_("Advantage: Grappler attacking a creature it has grappled");
-    }
-
-    // Auto-hit weapons (e.g. a vampire's Bite) automatically hit a Grappled creature — held by
-    // ANY creature, not only this attacker — the roll is still made (a natural 20 still crits /
-    // OnD20 + Shield windows still open) but a miss is forced to a hit after the roll. Recorded
-    // here; applied in the caller. A creature it has Charmed is a willing victim and counts the same.
-    bool auto_hit = (w.auto_hit_if_grappled &&
-                     (tgt_cond.grappled ||
-                      (tgt_cond.charmed  && tgt_cond.charmed_by   == action.attacker_idx)));
-
-    // Target is prone: advantage for melee attacks within 5 feet, disadvantage for ranged
-    if (tgt_cond.prone) {
-        // Footprint to footprint: a Large/Huge creature is adjacent from every side.
-        int dist = footprintDistance(atk_pt.origin, atk_pt.agent->getSize(),
-                                     tgt_pt.origin, tgt_pt.agent->getSize());
-
-        // Within 5 feet (1 cell on 5ft/cell grid): attacker gets advantage (melee)
-        if (dist <= 1) {
-            adv = true;
-            ctx_.rec_->advSource(+1, "target is prone and within 5 feet");
-            log_("Advantage: target is prone and within 5 feet");
-        } else if (is_ranged) {
-            // Beyond 5 feet with ranged attack: attacker gets disadvantage
-            dis = true;
-            ctx_.rec_->advSource(-1, "target is prone and attacker is beyond 5 feet");
-            log_("Disadvantage: target is prone and attacker is beyond 5 feet");
-        }
-    }
-
-    // Log reasons for disadvantage
-    if (is_ranged && isThreatened(bm, action.attacker_idx))
-        log_("Disadvantage: threatened (within an enemy's melee reach)");
-    else if (disadv)  // long-range disadvantage
-        log_("Disadvantage: long range");
-    if (atk_pt.agent->hasDisadvantage())
-        log_("Disadvantage: condition");
-    if (atk_pt.agent->hasAdvantage())
-        log_("Advantage: condition");
-
-    // ── Weapon Mastery: Vex (advantage) / Sap (disadvantage) carried from a prior hit ──
-    // These were set on a previous attack and are consumed here (cleared after the roll
-    // via updated_atk_cond), independent of the weapon used for this attack.
-    bool consume_vex = false, consume_sap = false;
-    if (atk_cond.vex_target_idx == action.target_idx) {
-        adv = true; consume_vex = true;
-        log_("Advantage: Vex (your last hit on this target)");
-    }
-    if (atk_cond.sapped) {
-        dis = true; consume_sap = true;
-        log_("Disadvantage: attacker was Sapped");
-    }
-    // Vicious Mockery: the next attack roll this creature makes has Disadvantage (one-shot).
-    const bool consume_mocked = atk_cond.mocked;
-    if (consume_mocked) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "attacker was Mocked");
-        log_("Disadvantage: attacker was Mocked (Vicious Mockery)");
-    }
-
-    // ── Battle Master maneuvers carried from a prior hit ──
-    // Goading Attack: the attacker is Goaded and is striking someone other than the goader → Disadvantage.
-    if (atk_cond.goaded_by >= 0 && atk_cond.goaded_by != action.target_idx) {
-        dis = true;
-        ctx_.rec_->advSource(-1, "Goaded");
-        log_("Disadvantage: Goaded (must attack {} or suffer Disadvantage)", agentName(bm, atk_cond.goaded_by));
-    }
-    // Distracting Strike: the target was Distracted by someone else — any other attacker gets Advantage (consumed).
-    bool consume_distracted = false;
-    if (tgt_cond.distracted_by >= 0 && tgt_cond.distracted_by != action.attacker_idx) {
-        adv = true; consume_distracted = true;
-        log_("Advantage: target was Distracted (Distracting Strike)");
-    }
-    // Feinting Attack: the attacker feinted this target as a Bonus Action — Advantage on this attack
-    // (consumed, and a superiority die added to damage on a hit, in applyAttackResult).
-    if (atk_cond.feint_target_idx == action.target_idx) {
-        adv = true;
-        ctx_.rec_->advSource(+1, "Feinting Attack");
-        log_("Advantage: Feinting Attack (you feinted this target)");
-    }
-
-
-    // end of determination of advantage / disadvantage
-
-
-    
-    Agent::Stats atk_stats = bm.getAgentStats(action.attacker_idx);
-    Agent::Stats tgt_stats = bm.getAgentStats(action.target_idx);
-    log_("[ATTACK START] {} - unconscious={}, hp={}", agentName(bm, action.target_idx), tgt_cond.unconscious, tgt_stats.hp_cur);
-
-
-    
-    // Brutal Strike (Barbarian L9+, 2024 RAW): having used Reckless Attack, the Barbarian may forgo any
-    // Advantage on one Strength attack roll a turn that has no Disadvantage; if that roll hits, the
-    // Brutal Strike damage and effect apply (brutal_strike_available → applyBrutalStrikeEffect). It is
-    // declared before the roll (conditions.brutal_strike_declared, by the GUI's action or automation)
-    // and spent on the roll it is taken on, hit or miss. A declaration waits while the roll would
-    // have Disadvantage.
-    bool can_use_brutal_strike = false;
-    if (atk_cond.brutal_strike_declared && !dis &&
-        atk_stats.hasClass(CharacterClass::Barbarian) &&
-        atk_stats.classLevel(CharacterClass::Barbarian) >= 9 &&
-        atk_cond.reckless_attack &&
-        !atk_cond.brutal_strike_used_this_turn &&
-        (w.type == WeaponType::Melee || w.thrown)) {
-        can_use_brutal_strike = true;
-        adv = false;
+    if (spec.brutal_strike) {   // Brutal Strike: the declaration is spent on this roll
         Agent::Conditions bc = bm.getAgentConditions(action.attacker_idx);
         bc.brutal_strike_declared       = false;
         bc.brutal_strike_used_this_turn = true;
         bm.setAgentConditions(action.attacker_idx, bc);
         log_("Brutal Strike: {} forgoes Advantage on this attack", agentName(bm, action.attacker_idx));
     }
-
-    // Rogue Elusive (L18+): no attack roll can have advantage against you unless Incapacitated.
-    if (adv && tgt_stats.hasClass(CharacterClass::Rogue) && tgt_stats.classLevel(CharacterClass::Rogue) >= 18 &&
-        !tgt_cond.incapacitated) {
-        adv = false;
-        log_("Elusive: target is a L18+ Rogue — advantage negated");
-    }
-
-    // Clockwork L14 Trance of Order: while active, attack rolls against the sorcerer can't benefit
-    // from Advantage (defender-side, mirrors Elusive). Composes harmlessly with Restore Balance.
-    if (adv && tgt_stats.hasClass(CharacterClass::Sorcerer) &&
-        tgt_stats.sorcerer_subclass == SorcererSubclass::ClockworkPath &&
-        tgt_stats.classLevel(CharacterClass::Sorcerer) >= 14 && tgt_stats.trance_of_order_turns > 0) {
-        adv = false;
-        log_("Trance of Order: target's perfect order negates Advantage on the attack");
-    }
-
-
-    // Beast Master L7 Exceptional Training: the Primal Companion's strikes may deal Force instead of
-    // their normal type (D9: Force unless the target takes less from Force than from the natural type).
-    if (const int owner = companionRanger(bm, action.attacker_idx);
-        owner >= 0 && bm.getAgentStats(owner).classLevel(CharacterClass::Ranger) >= 7 &&
-        !w.physicalDamageRolls.empty()) {
-        std::vector<PhysicalDamageRoll> keep;
-        for (const PhysicalDamageRoll& pr : w.physicalDamageRolls) {
-            const float natural = effectivePhysicalDamageMult(atk_stats, tgt_stats, pr.type, &bm, action.target_idx);
-            const float force   = effectiveMagicDamageMult(atk_stats, tgt_stats, Force, false, &bm, action.target_idx);
-            if (force >= natural)
-                w.magicDamageRolls.push_back(MagicDamageRoll{Force, pr.num_dice, pr.die_size, pr.bonus});
-            else
-                keep.push_back(pr);
-        }
-        w.physicalDamageRolls = std::move(keep);
-    }
+    if (spec.elusive_negates) log_("Elusive: target is a L18+ Rogue — advantage negated");
+    if (spec.trance_negates)  log_("Trance of Order: target's perfect order negates Advantage on the attack");
 
     // Phase A done — carry the pre-roll state across the (possible) defender reaction window. The
     // caller rolls the attack (resolveAttack) and may open the Shield window before applyAttackResult.
-    s.w = w; s.adv = adv; s.dis = dis;
-    s.auto_hit                    = auto_hit;
-    s.can_use_brutal_strike       = can_use_brutal_strike;
-    s.tgt_incapacitated_at_attack = tgt_incapacitated_at_attack;
-    s.tgt_unconscious_at_attack   = tgt_unconscious_at_attack;
-    s.consume_vex = consume_vex; s.consume_sap = consume_sap; s.consume_mocked = consume_mocked;
-    s.consume_distracted = consume_distracted;
-    s.attacker_was_hidden = attacker_was_hidden;
-    s.atk_sz = atk_sz; s.tgt_sz = tgt_sz;
+    s.w = spec.w; s.adv = spec.adv; s.dis = spec.dis;
+    s.auto_hit                    = spec.auto_hit;
+    s.can_use_brutal_strike       = spec.brutal_strike;
+    s.tgt_incapacitated_at_attack = spec.tgt_incapacitated_at_attack;
+    s.tgt_unconscious_at_attack   = spec.tgt_unconscious_at_attack;
+    s.consume_vex = spec.consume_vex; s.consume_sap = spec.consume_sap; s.consume_mocked = spec.consume_mocked;
+    s.consume_distracted = spec.consume_distracted;
+    s.attacker_was_hidden = spec.attacker_was_hidden;
+    s.atk_sz = spec.atk_sz; s.tgt_sz = spec.tgt_sz;
     return true;
 }
 

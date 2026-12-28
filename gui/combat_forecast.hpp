@@ -14,6 +14,7 @@
 
 #include "agent.hpp"
 #include "combat_types.hpp"
+#include "weapon.hpp"
 
 #include <climits>
 #include <string>
@@ -132,6 +133,64 @@ struct SpellSaveSpec {
     D20Spec                d20;                          // advantage folds only when no auto result
     SaveModSpec            mod;
     int                    min_total = INT_MIN;          // Indomitable Might: the total is at least this
+};
+
+
+// determineAdvantage's spec (L10): a weapon attack's validation past the Sanctuary save, its
+// advantage / disadvantage, the resolved weapon, and the one-shot state the roll spends.
+struct AttackAdvSpec {
+    bool  pre_blocked  = false;     // charmed by the target / slipped / gaseous (forecast only)
+    int   sanctuary_dc = -1;        // the target's Sanctuary ward: a WIS save or the attack is lost (forecast only)
+    std::vector<AdvSource> events;  // record + log lines, in order (replayed by determineAdvantage)
+    bool  blocked       = false;    // the attack is illegal (range, LoS, uses, darkness, …)
+    bool  throw_decided = false;    // was_thrown was worked out (the roller copies it only then)
+    bool  was_thrown    = false;
+    Weapon w{};                     // the weapon as rolled (Pole Strike, Disarmed, reach, companion Force)
+    bool  adv = false, dis = false; // after Brutal Strike / Elusive / Trance of Order
+    bool  is_ranged = false;
+    bool  auto_hit  = false;        // a miss is forced to a hit (a vampire's Bite vs a Grappled target)
+    bool  brutal_strike   = false;  // the declared Brutal Strike is taken on this roll
+    bool  elusive_negates = false;  // log lines only
+    bool  trance_negates  = false;
+    bool  tgt_incapacitated_at_attack = false, tgt_unconscious_at_attack = false;
+    bool  consume_vex = false, consume_sap = false, consume_mocked = false, consume_distracted = false;
+    bool  consume_strike_exposed = false;
+    bool  attacker_was_hidden = false;
+    int   atk_sz = 1, tgt_sz = 1;
+};
+
+// executeSpell's damage, per target (L11). Which branch is rolling: a hit with a spell attack, a
+// Potent Cantrip miss (half), or a save (fail and success both come from the same dice).
+enum class SpellDamageMode { AttackHit, AttackMiss, Save };
+
+struct SpellDamageGroup {
+    bool  magic     = true;    // a MagicDamage_t roll, else a PhysicalDamage_t one
+    int   type      = 0;
+    int   num_dice  = 0;       // upcast / cantrip scaling, Toll the Dead and crit doubling applied
+    int   die_size  = 0;
+    int   bonus     = 0;       // the roll's flat bonus (the attack-hit branch adds none: today's rule)
+    bool  adept     = false;   // Elemental Adept: a 1 counts as a 2
+    bool  burst     = false;   // Sorcerous Burst: each 8 adds a d8 (a new 8 another), up to burst_cap
+    bool  affinity  = false;   // Draconic Elemental Affinity lands here (+affinity_bonus)
+    int   affinity_bonus = 0;
+    bool  evocation = false;   // Empowered Evocation lands here (+evocation_bonus)
+    int   evocation_bonus = 0;
+    float mult      = 1.0f;    // the target's multiplier (1 with no target: the shared area roll)
+};
+
+struct SpellDamageSpec {
+    bool  harm = false;                    // a damaging spell (else no damage)
+    std::vector<SpellDamageGroup> groups;  // magic rolls first, then physical, in roll order
+    int   burst_cap     = 0;               // Sorcerous Burst's extra d8s per roll (spellcasting mod)
+    int   flat_unscaled = 0;               // Agonizing Blast's CHA on a hit
+    bool  halve_total   = false;           // a Potent Cantrip miss: the sum is halved
+    bool  toll_wounded  = false;           // Toll the Dead rolled d12s (log line)
+    // A save's success side.
+    bool  halve_on_save   = false;         // each group is halved (after its multiplier) on a made save
+    bool  zero_on_save    = false;         // a save cantrip (bar Potent Cantrip), or all-or-nothing
+    bool  dex_save        = false;
+    bool  evasion         = false;         // the target's Evasion: none on a made DEX save, half on a failed one
+    bool  interpose       = false;         // Interpose Shield ready: none on a made DEX save that dealt any
 };
 
 }  // namespace rpg

@@ -698,20 +698,37 @@ struct DexHalfResult {
 // Callers decide that the save is a DEX save. `half_on_success` false (a save cantrip, an
 // all-or-nothing effect) keeps Interpose out: the success already costs nothing. Evasion still
 // runs there, as it did before this helper existed.
+// The pure half (WIN_PROB_PLAN L11): which of the two the target has right now. `interpose` is only
+// the readiness (feat, Shield held, reaction free); the save's result and the damage decide the rest.
+struct DexHalfFeatures {
+    bool evasion   = false;
+    bool interpose = false;
+};
+
+inline DexHalfFeatures dexHalfFeatures(const BattleMap& bm, int target_idx) noexcept
+{
+    DexHalfFeatures f;
+    if (target_idx < 0 || static_cast<std::size_t>(target_idx) >= bm.placedAgents().size()) return f;
+    const Agent::Stats s = bm.getAgentStats(target_idx);
+    const Agent::Conditions c = bm.getAgentConditions(target_idx);
+    f.evasion   = s.hasClass(CharacterClass::Rogue) && s.classLevel(CharacterClass::Rogue) >= 7 && !c.incapacitated;
+    f.interpose = s.hasFeat("Shield Master") && isHoldingShield(bm, target_idx) && canTakeReaction(c);
+    return f;
+}
+
 inline DexHalfResult dexSaveForHalf(BattleMap& bm, int target_idx, bool saved, int damage,
                                     bool half_on_success = true) noexcept
 {
     DexHalfResult res{damage, DexHalfOutcome::Normal};
     if (target_idx < 0 || static_cast<std::size_t>(target_idx) >= bm.placedAgents().size()) return res;
-    const Agent::Stats s = bm.getAgentStats(target_idx);
-    Agent::Conditions c = bm.getAgentConditions(target_idx);
-    if (s.hasClass(CharacterClass::Rogue) && s.classLevel(CharacterClass::Rogue) >= 7 && !c.incapacitated) {
+    const DexHalfFeatures f = dexHalfFeatures(bm, target_idx);
+    if (f.evasion) {
         res.damage = saved ? 0 : damage / 2;
         res.how    = DexHalfOutcome::Evasion;
         return res;
     }
-    if (saved && half_on_success && damage > 0 && s.hasFeat("Shield Master") && isHoldingShield(bm, target_idx) &&
-        canTakeReaction(c)) {
+    if (saved && half_on_success && damage > 0 && f.interpose) {
+        Agent::Conditions c = bm.getAgentConditions(target_idx);
         c.reaction_used = true;
         bm.setAgentConditions(target_idx, c);
         res.damage = 0;

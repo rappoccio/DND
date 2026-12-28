@@ -6,7 +6,7 @@ answered 2026-12-23 (see *Resolved 2026-12-23* at the end). The user reviewed
 9bb2a1e), and the learned-tree batch was re-recorded after it (NPC_LEARNING_PLAN, "As built:
 6b.5 bonuses + N10"). W1's decisions S1–S8 were frozen 2026-12-25; W1 is implemented (2026-12-26, 360/0,
 live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decisions L1–L9
-were frozen 2026-12-28; W2a done 2026-12-28 (uncommitted); next step: W2b.
+were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user); next step: W2a2.
 
 ## Why
 
@@ -363,13 +363,25 @@ on the engine: `buildToHitSpec`, `buildDamageSpec`, `buildMarkRiderSpec`, `build
 place) and the context's `peekPendingAdvantage[For]`. Each roller builds its spec and rolls it in the
 original RNG and log order; advantage sources are replayed from `spec.sources`.
 
-Quirks the specs carry faithfully and **W2b must model or fix** (each is today's behaviour):
+Quirks W2a carried faithfully (**fixed 2026-12-28 under L12**, golden unchanged):
 1. `rollToHit` rolls the Bless/Bane/Static/Ward dice *before* it takes the pending Portent and
    Bardic bonus, and `roll()` hands a pending Portent die / Bardic bonus to whatever die comes
    next, so a blessed attacker's Portent lands on the d4.
 2. The spell paths go through `d20TestFor` → `roll(20)`, which adds a pending Bardic bonus to the
    *die value*: on a spell attack it counts toward the crit threshold.
 3. `rollSpellAttack` has no Trance of Order floor (the weapon roll and the save do).
+
+**Added 2026-12-28 (user, before W2b).** W2a left two resolvers without a spec, and the quirks
+needed a ruling:
+
+| # | Decision |
+|---|---|
+| L10 | **Weapon advantage gets a pure builder.** `determineAdvantage` is split into a pure `AttackAdvSpec` builder (its sources, in order, like the spell specs) and the mutating rest (the Sanctuary save, spending Stunning Strike's exposure, Steady Aim, …), which replays the sources. The weapon forecast reads the builder. Rejected: adv/dis passed in by the caller (drift), and running the real code on a snapshot copy (too slow for D10). |
+| L11 | **Spell damage gets a pure builder.** `buildSpellDamageSpec` is pulled out of `executeSpell`'s attack and save damage branches (dice per type with upcast / cantrip scaling, Toll the Dead, Elemental Adept, Empowered Evocation, Elemental Affinity, the flat bonus, the target's multiplier, half / none on a save, Evasion). The roller reads it. A hand copy was rejected (L1). |
+| L12 | **The three quirks are fixed, not modelled.** A pending Portent replaces the d20, not a Bless die; Bardic Inspiration adds to the total, never the die (no crit from it); Trance of Order floors a spell attack's d20 too. The forecast models the corrected rules. If the golden replay moves, that is reported before commit. |
+
+Order: **W2a2** the two builders (L10, L11), suite and golden unchanged; then the quirk fixes
+(L12); then W2b as above.
 
 ## Resolved 2026-12-23
 

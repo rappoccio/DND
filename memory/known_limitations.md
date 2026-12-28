@@ -348,22 +348,6 @@ they stay covered by the Python suites that build a real map (`test_ac_dex.py`,
 
 ---
 
-### d20 roller quirks the Layer 1 specs carry [TODO] (found 2026-12-28, WIN_PROB W2a)
-The W2a refactor (`gui/combat_forecast.hpp` spec builders) kept these behaviours exactly, so the
-golden replay would stay unchanged. Each one is a rules bug. W2b's forecast has to model them or
-fix them, and a fix will move the golden.
-1. **A pending Portent / Bardic Inspiration lands on the first bonus die.** `rollToHit` rolls the
-   Bless / Bane / Synaptic Static / Blade Ward dice *before* it takes the pending Portent die and
-   Bardic bonus. `rules::roll()` hands either one to whatever die comes next, so for a blessed
-   attacker the d4 gets the Portent value or the Bardic bonus, not the d20.
-2. **On a spell, Bardic Inspiration counts toward a crit.** Spell attacks and saves roll through
-   `d20TestFor` → `roll(20)`, which adds a pending Bardic bonus to the *die value*. On a spell
-   attack, `d20 >= crit_threshold` then includes the bonus. (The weapon roll adds it to the total.)
-3. **No Trance of Order on spell attacks.** `rollSpellAttack` never applies the Clockwork L14
-   floor (a kept d20 of 9 or lower counts as 10). The weapon attack roll and the spell save do.
-
----
-
 # Known Limitations
 
 ## Battle Master Fighter

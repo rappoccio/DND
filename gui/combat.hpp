@@ -934,6 +934,25 @@ public:
     // The one-shots and species/subclass traits d20TestFor(bm, idx) will meet (held is left 0: the
     // caller decides whether the held grant folds in). trance is the caller's to set too.
     [[nodiscard]] D20Spec d20SpecFor(const BattleMap& bm, int idx) const noexcept;
+    // executeSpell's damage spec (L11). `sp` is the cast's resolved copy; `target` null for the
+    // area's shared roll (no multiplier). `affinity_avail` / `evocation_avail`: the cast's flags now.
+    [[nodiscard]] SpellDamageSpec buildSpellDamageSpec(const BattleMap& bm, const Spell& sp,
+                                                       const Agent::Stats& caster, const Agent::Stats* target,
+                                                       int tgt_idx, SpellDamageMode mode, bool critical,
+                                                       bool affinity_avail, bool evocation_avail) const;
+    // The cast-time pieces shared by executeSpell and the forecast.
+    [[nodiscard]] static int  upcastExtraDice(const Spell& sp, int slot_level) noexcept;
+    [[nodiscard]] static int  cantripExtraDice(const Spell& sp, const Agent::Stats& caster) noexcept;
+    static void addPrimaryDice(Spell& sp, int extra, bool heal) noexcept;
+    [[nodiscard]] static bool freshAffinityAvailable(const Agent::Stats& caster) noexcept;
+    [[nodiscard]] static bool freshEvocationAvailable(const Agent::Stats& caster, const Spell& sp) noexcept;
+    [[nodiscard]] static bool potentCantrip(const Agent::Stats& caster, const Spell& sp) noexcept;
+    [[nodiscard]] static bool saveZeroesDamage(const Agent::Stats& caster, const Spell& sp) noexcept;
+    // Spend Draconic Elemental Affinity on group g if the spec put it there: the CHA bonus, the
+    // per-turn flag persisted, the log line. Returns the bonus (0 when it doesn't land here).
+    int spendAffinity(BattleMap& bm, int caster_idx, const SpellDamageGroup& g, bool& available);
+    [[nodiscard]] AttackAdvSpec buildAttackAdvSpec(const BattleMap& bm, const Attack& action,
+                                                   bool with_log = true) const;
 
     // ── G5b feats — caster resistance-ignore / treat-1-as-2 (Elemental Adept + Poisoner) ──
     // effectiveMagicDamageMult: the target's multiplier for `type`, but Resistance (0 < m < 1) is
