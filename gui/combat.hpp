@@ -961,6 +961,29 @@ public:
     // the roll; resolveAttack and applyAttackResult gate on the same flags.
     [[nodiscard]] OnHitRiderSpec buildOnHitRiderSpec(const BattleMap& bm, const Attack& action,
                                                      const Weapon& w) const;
+    // W3b1 (T13). What a hit or a miss with `w` offers the attacker (see AttackOfferSpec), read
+    // before the roll; applyAttackResult sets the *_available flags from it. `brutal_strike` is the
+    // declared Brutal Strike this roll takes (AttackAdvSpec::brutal_strike).
+    [[nodiscard]] AttackOfferSpec buildAttackOfferSpec(const BattleMap& bm, const Attack& action,
+                                                       const Weapon& w, bool brutal_strike) const;
+    // W3b1 (T13). The choice riders' dice, one builder each, defined beside their appliers; each
+    // applier rolls from its builder through rollRiderDice. Sneak Attack's `cost` is the dice its
+    // Cunning Strike effects spend. The maneuver die takes the attack's first damage type
+    // (`first_type` < 0: none, so it is unscaled).
+    [[nodiscard]] RiderDice buildSneakAttackDice(const BattleMap& bm, int attacker_idx, int cost = 0) const;
+    [[nodiscard]] RiderDice buildDivineSmiteDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                                 int slot_level) const;
+    [[nodiscard]] RiderDice buildEldritchSmiteDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                                   int slot_level) const;
+    [[nodiscard]] RiderDice buildPsionicStrikeDice(const BattleMap& bm, int attacker_idx, int target_idx) const;
+    [[nodiscard]] RiderDice buildHandOfHarmDice(const BattleMap& bm, int attacker_idx, int target_idx) const;
+    [[nodiscard]] RiderDice buildLifedrinkerDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                                 int damage_type) const;
+    [[nodiscard]] RiderDice buildBrutalStrikeDice(const BattleMap& bm, int attacker_idx) const;
+    [[nodiscard]] RiderDice buildManeuverDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                              bool magic, int first_type) const;
+    // Roll a RiderDice: crit_dice on a critical hit, else num_dice, then flat, floor0 and the scale.
+    int rollRiderDice(const RiderDice& rd, bool crit) noexcept;
     // Rage's damage bonus on this weapon hit (0 when it doesn't apply).
     [[nodiscard]] static int rageDamageBonusFor(const Weapon& w, const Agent::Stats& s,
                                                 const Agent::Conditions& c) noexcept;

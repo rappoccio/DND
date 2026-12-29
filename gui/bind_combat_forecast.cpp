@@ -154,6 +154,45 @@ py::dict ridersDict(const OnHitRiderSpec& r)
     return d;
 }
 
+py::dict riderDiceDict(const RiderDice& x)
+{
+    py::dict d;
+    d["label"] = std::string(x.label ? x.label : "");
+    d["num_dice"] = x.num_dice;
+    d["crit_dice"] = x.crit_dice;
+    d["die_size"] = x.die_size;
+    d["flat"] = x.flat;
+    d["scaled"] = x.scaled;
+    d["mult"] = x.mult;
+    d["floor0"] = x.floor0;
+    d["pmf"] = forecast::pmfRiderDice(x, false);
+    d["crit_pmf"] = forecast::pmfRiderDice(x, true);
+    return d;
+}
+
+py::dict offersDict(const AttackOfferSpec& o)
+{
+    py::dict d;
+    d["brutal_strike"] = o.brutal_strike;
+    d["sneak_attack"] = o.sneak_attack;
+    d["sneak_ally"] = o.sneak_ally;
+    d["stunning_strike"] = o.stunning_strike;
+    d["open_hand_rider"] = o.open_hand_rider;
+    d["quivering_palm"] = o.quivering_palm;
+    d["hand_of_harm"] = o.hand_of_harm;
+    d["elemental_attunement_move"] = o.elemental_attunement_move;
+    d["maneuver"] = o.maneuver;
+    d["psionic_strike"] = o.psionic_strike;
+    d["divine_smite"] = o.divine_smite;
+    d["eldritch_smite"] = o.eldritch_smite;
+    d["hurl_through_hell"] = o.hurl_through_hell;
+    d["dreadful_strike"] = o.dreadful_strike;
+    d["lifedrinker"] = o.lifedrinker;
+    d["precision"] = o.precision;
+    d["horde_breaker"] = o.horde_breaker;
+    return d;
+}
+
 py::dict spellDamageDict(const SpellDamageSpec& s)
 {
     py::list groups;
@@ -228,6 +267,7 @@ py::dict attackSpecDict(const CombatEngine& e, const BattleMap& bm, const Attack
     out["damage"] = damageDict(e.buildDamageSpec(adv.w, as, ts, false, a.no_ability_damage, &bm, a.target_idx));
     out["damage_crit"] = damageDict(e.buildDamageSpec(adv.w, as, ts, true, a.no_ability_damage, &bm, a.target_idx));
     out["riders"] = ridersDict(e.buildOnHitRiderSpec(bm, a, adv.w));
+    out["offers"] = offersDict(e.buildAttackOfferSpec(bm, a, adv.w, adv.brutal_strike));
     return out;
 }
 
@@ -375,7 +415,8 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              py::arg("thrown") = false, py::arg("attack_slot") = "", py::arg("no_ability_damage") = false,
              py::arg("unarmed_strike") = false, py::arg("pole_strike") = false,
              "The specs forecast_attack reads, as dicts (W2d, L9): 'adv' (determineAdvantage's sources and\n"
-             "result), 'to_hit', 'damage' / 'damage_crit' (rollDamage's groups) and 'riders'. Pure.")
+             "result), 'to_hit', 'damage' / 'damage_crit' (rollDamage's groups), 'riders', and 'offers'\n"
+             "(the choice riders a hit or a miss would offer, W3b1). Pure.")
         .def("forecast_spell_spec",
              [](const CombatEngine& e, const BattleMap& bm, int caster_idx, int target_idx, int spell_idx,
                 int slot_level) { return spellSpecDict(e, bm, caster_idx, target_idx, spell_idx, slot_level); },
@@ -383,6 +424,32 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              py::arg("slot_level") = 0,
              "The specs forecast_spell_attack / forecast_save read for one target, as dicts (W2d, L9):\n"
              "kind 'attack' or 'save', the d20 pieces, and the spell-damage spec. Pure.")
+        .def("forecast_rider_dice",
+             [](const CombatEngine& e, const BattleMap& bm, const std::string& rider, int attacker_idx,
+                int target_idx, int slot_level, int damage_type, int cost, bool magic, int first_type) {
+                 const int n = static_cast<int>(bm.placedAgents().size());
+                 if (attacker_idx < 0 || attacker_idx >= n || target_idx < 0 || target_idx >= n)
+                     throw py::index_error("forecast_rider_dice: agent index out of range");
+                 RiderDice rd;
+                 if      (rider == "sneak_attack")   rd = e.buildSneakAttackDice(bm, attacker_idx, cost);
+                 else if (rider == "divine_smite")   rd = e.buildDivineSmiteDice(bm, attacker_idx, target_idx, slot_level);
+                 else if (rider == "eldritch_smite") rd = e.buildEldritchSmiteDice(bm, attacker_idx, target_idx, slot_level);
+                 else if (rider == "psionic_strike") rd = e.buildPsionicStrikeDice(bm, attacker_idx, target_idx);
+                 else if (rider == "hand_of_harm")   rd = e.buildHandOfHarmDice(bm, attacker_idx, target_idx);
+                 else if (rider == "lifedrinker")    rd = e.buildLifedrinkerDice(bm, attacker_idx, target_idx, damage_type);
+                 else if (rider == "brutal_strike")  rd = e.buildBrutalStrikeDice(bm, attacker_idx);
+                 else if (rider == "maneuver")       rd = e.buildManeuverDice(bm, attacker_idx, target_idx, magic, first_type);
+                 else throw py::value_error("forecast_rider_dice: unknown rider '" + rider + "'");
+                 return riderDiceDict(rd);
+             },
+             py::arg("battle_map"), py::arg("rider"), py::arg("attacker_idx"), py::arg("target_idx"),
+             py::arg("slot_level") = 1, py::arg("damage_type") = static_cast<int>(MagicDamage_t::Necrotic),
+             py::arg("cost") = 0, py::arg("magic") = false, py::arg("first_type") = -1,
+             "A choice rider's dice spec (W3b1, T13), as its applier rolls it: rider is one of\n"
+             "sneak_attack (cost: the Cunning Strike dice), divine_smite / eldritch_smite (slot_level),\n"
+             "psionic_strike, hand_of_harm, lifedrinker (damage_type), brutal_strike, maneuver (the\n"
+             "attack's first damage type: magic, first_type; -1 none). The dict carries num_dice,\n"
+             "crit_dice, die_size, flat, scaled, mult, floor0, and the damage PMFs 'pmf' / 'crit_pmf'.")
         .def_static("forecast_p_drop",
              &forecast::pDrop,
              py::arg("pmf"), py::arg("hp_cur"), py::arg("temp_hp") = 0,

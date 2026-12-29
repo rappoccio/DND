@@ -479,10 +479,17 @@ public:
     explicit BattleMap(std::filesystem::path mapImagePath);
     ~BattleMap();
 
-    BattleMap(const BattleMap&)            = delete;
     BattleMap& operator=(const BattleMap&) = delete;
     BattleMap(BattleMap&&)                 = default;
     BattleMap& operator=(BattleMap&&)      = default;
+
+    // W3b1 (WIN_PROB_PLAN.md T12). A deep copy of the board, for the forecast's branches: every
+    // member is copied, and each agent is rebuilt as a ConfiguredAgent with the same name, metadata,
+    // position, size, sprite, Stats, Conditions and movement budgets, so writing to the copy never
+    // touches the source. The encounter recorder is not carried (a copy records nothing). State the
+    // engine keeps off the board (the ConditionTracker store, the turn counter) is not on the board
+    // and is not copied.
+    [[nodiscard]] BattleMap clone() const;
 
     // ── Grid analysis ─────────────────────────────────────────────────────
     void analyzeGrid();
@@ -1167,6 +1174,9 @@ public:
     } params;
 
 private:
+    // Member-wise, so it shares the agents: only clone() calls it, and then replaces them.
+    BattleMap(const BattleMap&) = default;
+
     std::shared_ptr<EncounterRecorder> rec_observer_;   // Step 5d; see setRecordObserver
     // detectGridLines and classifyWalls take cv::Mat — they live entirely
     // in battle_map.cpp as static free functions to keep OpenCV out of this header.

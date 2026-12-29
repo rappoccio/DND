@@ -28,6 +28,15 @@
 
 namespace rpg {
 
+RiderDice CombatEngine::buildSneakAttackDice(const BattleMap& bm, int attacker_idx, int cost) const
+{
+    // 1d6 @ L1-2 … 10d6 @ L19-20, less the dice Cunning Strike spends. Today's rule: a Critical Hit
+    // does not double them, and they are not scaled by the target's multipliers.
+    const int lvl = bm.getAgentStats(attacker_idx).classLevel(CharacterClass::Rogue);
+    const int dice = (lvl + 1) / 2 - cost;
+    return {"sneak attack", dice, dice, 6, 0, false, 1.0f};
+}
+
 void CombatEngine::applyCunningStrikeEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                             const std::vector<int>& effects, AttackResult& result,
                                             int round_num) noexcept
@@ -70,9 +79,9 @@ void CombatEngine::applyCunningStrikeEffect(BattleMap& bm, int attacker_idx, int
     if (!effects_ok || cost > sneak_dice) { effects_ok = false; cost = 0; }
 
     // Roll the remaining Sneak Attack dice.
-    const int dmg_dice = sneak_dice - cost;
-    int sneak_bonus = 0;
-    for (int i = 0; i < dmg_dice; ++i) sneak_bonus += roll(6);
+    const RiderDice rd = buildSneakAttackDice(bm, attacker_idx, cost);
+    const int dmg_dice = rd.num_dice;
+    const int sneak_bonus = rollRiderDice(rd, result.critical && !result.crit_canceled);
 
     result.total_damage += sneak_bonus;
     result.damage_breakdown.push_back({"sneak attack", sneak_bonus});

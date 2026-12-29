@@ -189,6 +189,18 @@ Dist weaponDamage(const DamageSpec& s)
     return mapDist(total, [](int v) { return std::max(0, v); });
 }
 
+// One rider's dice, as CombatEngine::rollRiderDice rolls them.
+Dist riderDist(const RiderDice& rd, bool crit)
+{
+    Dist t = shift(sumOf(dieFaces(rd.die_size), crit ? rd.crit_dice : rd.num_dice), rd.flat);
+    if (rd.floor0) t = mapDist(t, [](int v) { return std::max(0, v); });
+    if (rd.scaled) {
+        const float m = rd.mult;
+        t = mapDist(t, [m](int v) { return scaleInt(v, m); });
+    }
+    return t;
+}
+
 // A weapon hit's whole damage: the weapon roll (the better of two under Savage Attacker), the flat
 // riders, Heavy Armor Master, then the dice riders.
 Dist weaponHitDamage(const DamageSpec& s, const DamageSpec& savage_alt, const OnHitRiderSpec& r, bool crit)
@@ -202,14 +214,7 @@ Dist weaponHitDamage(const DamageSpec& s, const DamageSpec& savage_alt, const On
         const int pb = r.ham;
         w = mapDist(w, [pb](int v) { return v > 0 ? v - std::min(pb, v) : v; });
     }
-    for (const RiderDice& rd : r.dice) {
-        Dist t = shift(sumOf(dieFaces(rd.die_size), crit ? rd.crit_dice : rd.num_dice), rd.flat);
-        if (rd.scaled) {
-            const float m = rd.mult;
-            t = mapDist(t, [m](int v) { return scaleInt(v, m); });
-        }
-        w = convolve(w, t);
-    }
+    for (const RiderDice& rd : r.dice) w = convolve(w, riderDist(rd, crit));
     return w;
 }
 
@@ -370,6 +375,8 @@ DamagePmf pmfDice(int count, int size)
     }
     return p;
 }
+
+DamagePmf pmfRiderDice(const RiderDice& rd, bool crit) { return toPmf(riderDist(rd, crit)); }
 
 DamagePmf pmfScale(const DamagePmf& p, float mult)
 {

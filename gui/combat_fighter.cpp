@@ -92,6 +92,36 @@ int CombatEngine::applyArcaneCharge(BattleMap& bm, int idx, int target_col, int 
     return feet;
 }
 
+RiderDice CombatEngine::buildPsionicStrikeDice(const BattleMap& bm, int attacker_idx, int target_idx) const
+{
+    const Agent::Stats& atk_stats = bm.placedAgents()[static_cast<std::size_t>(attacker_idx)].agent->getStats();
+    // Force damage = one Psionic Energy die + INT mod (floored for odd negative scores), at least 0.
+    // A Critical Hit rolls the Psionic Energy die twice: the damage is part of the attack.
+    int int_mod = (atk_stats.intel - 10) / 2;
+    if (atk_stats.intel < 10 && (atk_stats.intel - 10) % 2 != 0) --int_mod;
+    RiderDice rd{"psionic strike", 1, 2, atk_stats.psionic_die_size, int_mod, true,
+                 bm.getAgentStats(target_idx).magic_damage_multipliers[MagicDamage_t::Force]};
+    rd.floor0 = true;
+    return rd;
+}
+
+RiderDice CombatEngine::buildManeuverDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                          bool magic, int first_type) const
+{
+    // The die is added as the attack's first damage type (the weapon's rolls go on the result before
+    // any rider's), and a Critical Hit doubles it like every on-hit die; at least 0.
+    const Agent::Stats& as = bm.placedAgents()[static_cast<std::size_t>(attacker_idx)].agent->getStats();
+    const Agent::Stats& ts = bm.placedAgents()[static_cast<std::size_t>(target_idx)].agent->getStats();
+    float mult = 1.0f;
+    if (first_type >= 0 && !magic)
+        mult = effectivePhysicalDamageMult(as, ts, static_cast<PhysicalDamage_t>(first_type), &bm, target_idx);
+    else if (first_type >= 0)
+        mult = effectiveMagicDamageMult(as, ts, static_cast<MagicDamage_t>(first_type), false, &bm, target_idx);
+    RiderDice rd{"superiority die", 1, 2, as.superiority_die_size, 0, true, mult};
+    rd.floor0 = true;
+    return rd;
+}
+
 void CombatEngine::applyPsionicStrikeEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                             AttackResult& result) noexcept
 {
@@ -109,16 +139,8 @@ void CombatEngine::applyPsionicStrikeEffect(BattleMap& bm, int attacker_idx, int
 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
 
-    // Force damage = one Psionic Energy die + INT mod (floored for odd negative scores).
-    int int_mod = (atk_stats.intel - 10) / 2;
-    if (atk_stats.intel < 10 && (atk_stats.intel - 10) % 2 != 0) --int_mod;
-    // A Critical Hit rolls the Psionic Energy die twice: the damage is part of the attack.
-    int die_total = roll(atk_stats.psionic_die_size);
-    if (result.critical && !result.crit_canceled) die_total += roll(atk_stats.psionic_die_size);
-    int raw = std::max(0, die_total + int_mod);
-
-    const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Force];
-    const int ps_damage = static_cast<int>(static_cast<float>(raw) * mult);
+    const int ps_damage = rollRiderDice(buildPsionicStrikeDice(bm, attacker_idx, target_idx),
+                                        result.critical && !result.crit_canceled);
 
     result.damage_breakdown.push_back({"psionic strike", ps_damage});
     result.total_damage += ps_damage;
@@ -172,19 +194,18 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
                                                  "Goading Attack", "Distracting Strike", "Disarming Attack"};
         const char* label = (maneuver_type >= 0 && maneuver_type <= 5) ? kLabel[maneuver_type] : "Maneuver";
         RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, label);   // Step 5d
-        int die = roll(as.superiority_die_size);
-        if (result.critical && !result.crit_canceled) die += roll(as.superiority_die_size);
-        const Agent::Stats ts = bm.getAgentStats(target_idx);
-        float mult = 1.0f;
         unsigned magic_mask = 0u;
+        bool magic = false;
+        int first_type = -1;
         if (!result.physical_damage_types.empty()) {
-            mult = effectivePhysicalDamageMult(as, ts, result.physical_damage_types.front(), &bm, target_idx);
+            first_type = static_cast<int>(result.physical_damage_types.front());
         } else if (!result.magic_damage_types.empty()) {
-            const MagicDamage_t mt = result.magic_damage_types.front();
-            mult = effectiveMagicDamageMult(as, ts, mt, false, &bm, target_idx);
-            magic_mask = magicTypeBit(static_cast<int>(mt));
+            magic = true;
+            first_type = static_cast<int>(result.magic_damage_types.front());
+            magic_mask = magicTypeBit(first_type);
         }
-        const int dmg = std::max(0, static_cast<int>(static_cast<float>(die) * mult));
+        const int dmg = rollRiderDice(buildManeuverDice(bm, attacker_idx, target_idx, magic, first_type),
+                                      result.critical && !result.crit_canceled);
         if (magic_mask) result.magic_damage_dealt[static_cast<std::size_t>(result.magic_damage_types.front())] += dmg;
         result.damage_breakdown.push_back({"superiority die", dmg});
         result.total_damage += dmg;

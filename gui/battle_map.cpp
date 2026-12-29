@@ -656,6 +656,29 @@ int BattleMap::spawnAgent(const AgentConfig& cfg)
     return static_cast<int>(placedAgents_.size()) - 1;
 }
 
+BattleMap BattleMap::clone() const
+{
+    BattleMap c(*this);
+    c.rec_observer_.reset();
+    for (PlacedAgent& pa : c.placedAgents_) {
+        const Agent& src = *pa.agent;
+        auto tok = std::make_shared<ConfiguredAgent>(
+            std::string(src.name()), std::string(src.source()), std::string(src.mob_size()),
+            std::string(src.mob_type()), std::string(src.moral_alignment()), std::string(src.habitat()),
+            std::string(src.treasure()), std::string(src.languages()),
+            src.getX(), src.getY(), src.getSize(), src.getSprite());
+        tok->setPosition(src.getX(), src.getY(), src.getZ());
+        // The budgets first: initMovement halves them under Stunning Strike's slow, which the fresh
+        // agent's default Conditions don't have; the raw values go in as they are.
+        const std::array<int, 4> mv = src.rawMovement();
+        tok->initMovement(mv[0], mv[1], mv[2], mv[3]);
+        tok->setStats(src.getStats());
+        tok->setConditions(src.getConditions());
+        pa.agent = std::move(tok);
+    }
+    return c;
+}
+
 void BattleMap::clearAgents() { placedAgents_.clear(); agentConfigs_.clear(); }
 
 std::span<const PlacedAgent> BattleMap::placedAgents() const noexcept

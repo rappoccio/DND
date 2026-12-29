@@ -532,6 +532,10 @@ void bindBattleMap(py::module_& m) {
              "parseable, has the wrong shape, was written by a newer build, is for a\n"
              "different grid size, or its agent names/sizes don't match the placed agents\n"
              "one for one. A key the payload omits keeps the built value.")
+        .def("clone", &BattleMap::clone,
+             "A deep copy of the board (W3b1): every agent rebuilt with the same\n"
+             "stats, conditions, loadout, position and movement budgets, so a change to\n"
+             "the copy never reaches this board. No encounter recorder is carried.")
 
         // Persistent spell effects (AoE from spells)
         .def_property_readonly("active_spell_effects", &BattleMap::activeSpellEffects,

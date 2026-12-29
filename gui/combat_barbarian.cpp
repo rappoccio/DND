@@ -29,6 +29,14 @@
 
 namespace rpg {
 
+RiderDice CombatEngine::buildBrutalStrikeDice(const BattleMap& bm, int attacker_idx) const
+{
+    // 1d10 (2d10 from L17), doubled on a Critical Hit: it is part of the attack. Not scaled by the
+    // target's multipliers (today's rule).
+    const int d = bm.getAgentStats(attacker_idx).brutal_strike_damage_dice;
+    return {"brutal", d, 2 * d, 10, 0, false, 1.0f};
+}
+
 void CombatEngine::applyBrutalStrikeEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                           const std::vector<int>& effects, AttackResult& result) noexcept
 {
@@ -43,12 +51,8 @@ void CombatEngine::applyBrutalStrikeEffect(BattleMap& bm, int attacker_idx, int 
     Agent::Conditions tgt_cond = bm.getAgentConditions(target_idx);
 
     // Roll Brutal Strike damage (1d10 or 2d10), doubled on a Critical Hit: it is part of the attack.
-    int damage_dice = atk_stats.brutal_strike_damage_dice;
-    if (result.critical && !result.crit_canceled) damage_dice *= 2;
-    int bs_damage = 0;
-    for (int i = 0; i < damage_dice; ++i) {
-        bs_damage += roll(10);
-    }
+    const int bs_damage = rollRiderDice(buildBrutalStrikeDice(bm, attacker_idx),
+                                        result.critical && !result.crit_canceled);
 
     // Add brutal strike damage to result's breakdown
     result.damage_breakdown.push_back({"brutal", bs_damage});

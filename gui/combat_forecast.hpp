@@ -197,8 +197,10 @@ struct SpellDamageSpec {
 //  W2b: the automatic on-hit riders, the concentration save, and the forecast results.
 // ─────────────────────────────────────────────────────────────────────────────
 
-// One automatic on-hit rider's dice. A normal hit rolls num_dice, a critical hit crit_dice; `flat`
-// adds to the roll, and the sum is scaled by `mult` (truncated) when `scaled`, else added as is.
+// One on-hit rider's dice. A normal hit rolls num_dice, a critical hit crit_dice; `flat` adds to the
+// roll, a negative sum is raised to 0 when `floor0`, and the sum is scaled by `mult` (truncated) when
+// `scaled`, else added as is. The automatic riders are in OnHitRiderSpec::dice; the choice riders
+// (W3b1, T13) have one builder each, and their appliers roll through CombatEngine::rollRiderDice.
 struct RiderDice {
     const char* label     = "";
     int         num_dice  = 0;
@@ -207,6 +209,35 @@ struct RiderDice {
     int         flat      = 0;
     bool        scaled    = false;
     float       mult      = 1.0f;
+    bool        floor0    = false;
+};
+
+// What a hit or a miss with this attack offers its attacker (W3b1, T13): the gates applyAttackResult
+// tests before it sets each choice rider's *_available flag, read before the roll. The roller sets the
+// flags from this; Layer 2 reads it to know which riders a swing can spend. Only the offers Layer 2
+// reads are here; the rest (Arcane Shot, Psychic Blades, Shield Bash, …) stay inline.
+struct AttackOfferSpec {
+    // On a hit.
+    bool brutal_strike   = false;   // the Brutal Strike declared for this roll
+    bool sneak_attack    = false;   // a Rogue's Finesse / Ranged attack, Sneak Attack unused; it also
+                                    // needs no Disadvantage, and Advantage or sneak_ally
+    int  sneak_ally      = -1;      // the first ally of the Rogue within 5 ft of the target (-1: none)
+    bool stunning_strike = false;
+    bool open_hand_rider = false;
+    bool quivering_palm  = false;
+    bool hand_of_harm    = false;
+    bool elemental_attunement_move = false;
+    bool maneuver        = false;
+    bool psionic_strike  = false;
+    bool divine_smite    = false;
+    bool eldritch_smite  = false;
+    bool hurl_through_hell = false; // and the hit leaves the target up
+    bool dreadful_strike = false;   // Gloom Stalker
+    bool lifedrinker     = false;
+    // On a miss that isn't a natural 1.
+    bool precision       = false;
+    // Hit or miss.
+    bool horde_breaker   = false;
 };
 
 // The damage a weapon hit adds without a choice (L2): what resolveAttack and applyAttackResult
@@ -267,6 +298,8 @@ struct SaveForecast {
 namespace forecast {
 // Summed uniform dice; pmf[0] = 1 when count == 0.
 [[nodiscard]] DamagePmf pmfDice(int count, int size);
+// One rider's damage as CombatEngine::rollRiderDice rolls it (W3b1, T13).
+[[nodiscard]] DamagePmf pmfRiderDice(const RiderDice& rd, bool crit);
 // int(value * mult), C truncation, exactly as the rollers scale.
 [[nodiscard]] DamagePmf pmfScale(const DamagePmf& p, float mult);
 [[nodiscard]] DamagePmf pmfConvolve(const DamagePmf& a, const DamagePmf& b);

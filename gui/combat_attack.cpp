@@ -795,6 +795,118 @@ OnHitRiderSpec CombatEngine::buildOnHitRiderSpec(const BattleMap& bm, const Atta
     return s;
 }
 
+int CombatEngine::rollRiderDice(const RiderDice& rd, bool crit) noexcept
+{
+    const int dice = crit ? rd.crit_dice : rd.num_dice;
+    int raw = 0;
+    for (int i = 0; i < dice; ++i) raw += roll(rd.die_size);
+    raw += rd.flat;
+    if (rd.floor0) raw = std::max(0, raw);
+    return rd.scaled ? static_cast<int>(static_cast<float>(raw) * rd.mult) : raw;
+}
+
+AttackOfferSpec CombatEngine::buildAttackOfferSpec(const BattleMap& bm, const Attack& action, const Weapon& w,
+                                                   bool brutal_strike) const
+{
+    AttackOfferSpec o;
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    if (action.attacker_idx < 0 || action.attacker_idx >= n || action.target_idx < 0 || action.target_idx >= n)
+        return o;
+    const PlacedAgent& atk_pt = agents[static_cast<std::size_t>(action.attacker_idx)];
+    const PlacedAgent& tgt_pt = agents[static_cast<std::size_t>(action.target_idx)];
+    const Agent::Stats& as = atk_pt.agent->getStats();
+    const Agent::Conditions& ac = atk_pt.agent->getConditions();
+    const bool unarmed = w.name == "MonkUnarmed" || w.name == "Unarmed";
+    const bool is_weapon_atk = w.type == WeaponType::Melee || w.type == WeaponType::Ranged || w.thrown;
+    const bool own_turn = ctx_.turn_agent_idx_ < 0 || ctx_.turn_agent_idx_ == action.attacker_idx;
+    const int monk = as.classLevel(CharacterClass::Monk);
+
+    o.brutal_strike = brutal_strike;
+
+    // Sneak Attack: once per turn, a Finesse or Ranged weapon. The roll's Advantage, or an ally of the
+    // Rogue (an enemy of the target) within 5 ft of the target that isn't Incapacitated, qualifies it.
+    if (as.hasClass(CharacterClass::Rogue) && (w.finesse || w.type == WeaponType::Ranged) && !ac.sneak_attack_used) {
+        o.sneak_attack = true;
+        const int tgt_sz = tgt_pt.agent->getSize();
+        for (int i = 0; i < n; ++i) {
+            if (i == action.attacker_idx || i == action.target_idx) continue;
+            const PlacedAgent& ally = agents[static_cast<std::size_t>(i)];
+            if (ally.removed_from_play) continue;
+            if (!areAllies(bm, action.attacker_idx, i)) continue;   // must be the rogue's ally
+            const Agent::Conditions& c = ally.agent->getConditions();
+            if (c.dead || c.unconscious || c.incapacitated) continue;   // can't threaten
+            if (footprintDistance(ally.origin, ally.agent->getSize(), tgt_pt.origin, tgt_sz) <= 1) {
+                o.sneak_ally = i;
+                break;
+            }
+        }
+    }
+
+    // Stunning Strike (L5): a Monk weapon or an Unarmed Strike. The engine has no Simple/Martial
+    // category, so a Monk weapon is a melee weapon that is neither Heavy nor two-handed.
+    const bool monk_weapon_or_unarmed =
+        unarmed || (w.type == WeaponType::Melee && !w.heavy && !w.two_handed && !w.is_shield && !action.thrown);
+    o.stunning_strike = as.hasClass(CharacterClass::Monk) && monk >= 5 && monk_weapon_or_unarmed &&
+                        !ac.stunning_strike_used;
+    // Warrior of the Open Hand: a rider on a Flurry (bonus-slot) unarmed hit; Quivering Palm at L17.
+    const bool open_hand = as.hasClass(CharacterClass::Monk) && as.monk_subclass == WarriorOfTheOpenHandPath &&
+                           unarmed;
+    o.open_hand_rider = open_hand && action.attack_slot == "bonus";
+    o.quivering_palm  = open_hand && monk >= 17;
+    // Warrior of Mercy Hand of Harm (L3): once per turn below L11.
+    o.hand_of_harm = as.hasClass(CharacterClass::Monk) && as.monk_subclass == WarriorOfMercyPath && unarmed &&
+                     monk >= 3 && (monk >= 11 || !ac.hand_of_harm_used);
+    o.elemental_attunement_move = as.hasClass(CharacterClass::Monk) &&
+                                  as.monk_subclass == WarriorOfFourElementsPath && w.name == "MonkUnarmed" &&
+                                  ac.elemental_attunement_active;
+
+    // Battle Master: a maneuver on a hit, Precision Attack on a miss, while a Superiority Die is left.
+    if (as.hasClass(CharacterClass::Fighter) && as.fighter_subclass == BattleMasterPath) {
+        const Resource* sd = as.getResource("Superiority Dice");
+        o.maneuver = o.precision = sd && sd->current > 0;
+    }
+    // Psi Warrior Psionic Strike (L3): once per turn, a Psionic Energy die left.
+    if (as.hasClass(CharacterClass::Fighter) && as.fighter_subclass == PsiWarriorPath &&
+        as.classLevel(CharacterClass::Fighter) >= 3 && !ac.psionic_strike_used) {
+        const Resource* ped = as.getResource("Psionic Energy");
+        o.psionic_strike = ped && ped->current > 0;
+    }
+
+    // Divine Smite: a melee or unarmed hit, the Bonus Action free, no leveled spell this turn, a slot.
+    if (as.hasClass(CharacterClass::Paladin) &&
+        (w.type == WeaponType::Melee || unarmed) &&
+        !ac.divine_smite_used && !as.leveled_spell_cast_this_turn &&
+        hasBonusAction(bm, action.attacker_idx)) {
+        for (int lvl = 1; lvl <= 9 && !o.divine_smite; ++lvl)
+            if (as.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0) o.divine_smite = true;
+    }
+    // Eldritch Smite (L5, Pact of the Blade + the invocation): a pact-weapon hit, as Divine Smite, a pact slot.
+    if (as.hasClass(CharacterClass::Warlock) && as.classLevel(CharacterClass::Warlock) >= 5 && w.pact_weapon &&
+        as.hasInvocation(13) && as.hasInvocation(15) &&
+        !ac.eldritch_smite_used && !as.leveled_spell_cast_this_turn &&
+        hasBonusAction(bm, action.attacker_idx)) {
+        const int psl = as.pact_slot_level();
+        o.eldritch_smite = psl >= 1 && as.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] > 0;
+    }
+    o.hurl_through_hell = canHurlThroughHell(bm, action.attacker_idx, action.target_idx);
+
+    // Horde Breaker (Hunter L3): any weapon attack on the Ranger's own turn, until it is taken.
+    o.horde_breaker = is_weapon_atk && !action.opportunity && as.hasClass(CharacterClass::Ranger) &&
+                      as.ranger_subclass == HunterPath && as.classLevel(CharacterClass::Ranger) >= 3 &&
+                      as.hunter_prey == HunterPrey::HordeBreaker && !ac.horde_breaker_used && own_turn;
+    // Gloom Stalker Dreadful Strike (L3): a weapon hit, once per turn, a Dread Ambusher use left.
+    if (is_weapon_atk && as.hasClass(CharacterClass::Ranger) && as.ranger_subclass == GloomStalkerPath &&
+        as.classLevel(CharacterClass::Ranger) >= 3 && !ac.dreadful_strike_used) {
+        const Resource* da = as.getResource("Dread Ambusher");
+        o.dreadful_strike = da && da->current > 0;
+    }
+    // Lifedrinker (L9, Pact of the Blade + the invocation): a pact-weapon hit, once per turn.
+    o.lifedrinker = as.hasClass(CharacterClass::Warlock) && as.classLevel(CharacterClass::Warlock) >= 9 &&
+                    w.pact_weapon && as.hasInvocation(13) && as.hasInvocation(16) && !ac.lifedrinker_used;
+    return o;
+}
+
 int CombatEngine::damageAgent(BattleMap& bm, int idx, int amount) noexcept
 {
     Agent::Stats s = bm.getAgentStats(idx);
@@ -3754,10 +3866,11 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     AttackResult r = s.r;
     // The automatic on-hit riders (W2b): every gate below reads this, as the forecast does.
     const OnHitRiderSpec riders = buildOnHitRiderSpec(bm, action, w);
+    // The choice riders a hit or miss offers (W3b1, T13): every *_available gate below reads this.
+    const AttackOfferSpec offers = buildAttackOfferSpec(bm, action, w, s.can_use_brutal_strike);
     // E20: rider damage rolls below belong to this hit's attack roll; flat pieces go on its weapon roll.
     RecHitScope rec_hit(*ctx_.rec_, r.rec_attack_roll, r.rec_damage_roll, action.target_idx);
     bool adv = s.adv, dis = s.dis;
-    bool can_use_brutal_strike = s.can_use_brutal_strike;
     const bool tgt_incapacitated_at_attack = s.tgt_incapacitated_at_attack;
     const bool tgt_unconscious_at_attack   = s.tgt_unconscious_at_attack;
     bool consume_vex = s.consume_vex, consume_sap = s.consume_sap;
@@ -3887,7 +4000,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
 
     // Set Brutal Strike flag if eligible and attack hits
     Agent::Conditions updated_atk_cond = atk_cond;
-    if (r.hit && can_use_brutal_strike) {
+    if (r.hit && offers.brutal_strike) {
         updated_atk_cond.brutal_strike_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
@@ -3984,27 +4097,11 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // applyCunningStrikeEffect() AFTER this attack fully resolves — so a rider that sets a condition
     // (e.g. Knock Out) can never leak into this attack's own post-resolution logic. Here we only
     // flag availability. (areAllies now provides the faction check the original TODO lacked.)
-    if (r.hit && atk_stats.hasClass(CharacterClass::Rogue) &&
-        (w.finesse || w.type == WeaponType::Ranged) &&
-        !dis && !atk_cond.sneak_attack_used) {
+    if (r.hit && offers.sneak_attack && !dis) {
         bool qualifies = adv;
-        if (!qualifies) {
-            const int na = static_cast<int>(agents.size());
-            for (int i = 0; i < na; ++i) {
-                if (i == action.attacker_idx || i == action.target_idx) continue;
-                const PlacedAgent& ally = agents[static_cast<std::size_t>(i)];
-                if (ally.removed_from_play) continue;
-                if (!areAllies(bm, action.attacker_idx, i)) continue;   // must be the rogue's ally
-                const Agent::Conditions& ac = ally.agent->getConditions();
-                if (ac.dead || ac.unconscious || ac.incapacitated) continue;  // can't threaten
-                if (footprintDistance(ally.origin, ally.agent->getSize(),
-                                      tgt_pt.origin, tgt_sz) <= 1) {
-                    qualifies = true;
-                    log_("Sneak Attack enabled: {} is within 5 ft of the target",
-                         agentName(bm, i));
-                    break;
-                }
-            }
+        if (!qualifies && offers.sneak_ally >= 0) {
+            qualifies = true;
+            log_("Sneak Attack enabled: {} is within 5 ft of the target", agentName(bm, offers.sneak_ally));
         }
         if (qualifies) {
             updated_atk_cond.cunning_strike_available = true;
@@ -4017,12 +4114,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // 1 Focus Point to force a CON save. Applied out of band via applyStunningStrike. The engine has no
     // Simple/Martial category, so a Monk weapon is approximated as a melee weapon that is neither Heavy
     // nor two-handed (a Monk's Quarterstaff, Spear, Shortsword, Scimitar…).
-    const bool monk_weapon_or_unarmed =
-        w.name == "MonkUnarmed" || w.name == "Unarmed" ||
-        (w.type == WeaponType::Melee && !w.heavy && !w.two_handed && !w.is_shield && !action.thrown);
-    if (r.hit && atk_stats.hasClass(CharacterClass::Monk) &&
-        atk_stats.classLevel(CharacterClass::Monk) >= 5 && monk_weapon_or_unarmed &&
-        !atk_cond.stunning_strike_used) {
+    if (r.hit && offers.stunning_strike) {
         updated_atk_cond.stunning_strike_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
@@ -4031,10 +4123,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // Monks with Warrior of the Open Hand subclass can apply one of three riders to a
     // bonus-action Flurry of Blows hit (only on bonus-action attacks, not action attacks).
     // Riders: Knockdown (STR save or Prone), Push (5 ft), or Deny Reaction (1 FP each).
-    if (r.hit && atk_stats.hasClass(CharacterClass::Monk) &&
-        atk_stats.monk_subclass == WarriorOfTheOpenHandPath &&
-        (w.name == "MonkUnarmed" || w.name == "Unarmed") &&
-        action.attack_slot == "bonus") {
+    if (r.hit && offers.open_hand_rider) {
         updated_atk_cond.open_hand_rider_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
@@ -4045,10 +4134,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // (focus spend + condition setup) is applied out of band via plantQuiveringPalm(); here we only
     // flag availability so the GUI can offer it. Not gated once-per-turn — only one creature may be
     // affected at a time, which plantQuiveringPalm enforces by replacing any prior vibrations.
-    if (r.hit && atk_stats.hasClass(CharacterClass::Monk) &&
-        atk_stats.monk_subclass == WarriorOfTheOpenHandPath &&
-        (w.name == "MonkUnarmed" || w.name == "Unarmed") &&
-        atk_stats.classLevel(CharacterClass::Monk) >= 17) {
+    if (r.hit && offers.quivering_palm) {
         updated_atk_cond.quivering_palm_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
@@ -4058,11 +4144,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // other on-hit riders, the dice (and the L6 Poisoned rider) are applied out of band via
     // applyHandOfHarmEffect() AFTER this attack resolves. Below L11 it's once per turn; at L11 (Flurry of
     // Healing and Harm) the once-per-turn gate lifts (the effect itself enforces once-per-target).
-    if (r.hit && atk_stats.hasClass(CharacterClass::Monk) &&
-        atk_stats.monk_subclass == WarriorOfMercyPath &&
-        (w.name == "MonkUnarmed" || w.name == "Unarmed") &&
-        atk_stats.classLevel(CharacterClass::Monk) >= 3 &&
-        (atk_stats.classLevel(CharacterClass::Monk) >= 11 || !atk_cond.hand_of_harm_used)) {
+    if (r.hit && offers.hand_of_harm) {
         updated_atk_cond.hand_of_harm_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
@@ -4070,9 +4152,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // ── Monk Warrior of the Elements — Elemental Attunement push/pull eligibility ──────────────
     // While Elemental Attunement is active, an unarmed hit lets the Monk push or pull the target 10 ft
     // (no save). The direction is a player choice, so the GUI offers it; we only flag availability here.
-    if (r.hit && atk_stats.hasClass(CharacterClass::Monk) &&
-        atk_stats.monk_subclass == WarriorOfFourElementsPath &&
-        w.name == "MonkUnarmed" && atk_cond.elemental_attunement_active) {
+    if (r.hit && offers.elemental_attunement_move) {
         updated_atk_cond.elemental_attunement_move_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
@@ -4080,25 +4160,17 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // ── Battle Master Maneuver eligibility (on-hit) ───────────────────────────
     // On any hit, a Battle Master with Superiority Dice remaining can spend one die
     // for a Maneuver rider (Trip/Menacing/Pushing). Flagged here; applied out-of-band.
-    if (r.hit && atk_stats.hasClass(CharacterClass::Fighter) &&
-        atk_stats.fighter_subclass == BattleMasterPath) {
-        const Resource* sd = atk_stats.getResource("Superiority Dice");
-        if (sd && sd->current > 0) {
-            updated_atk_cond.maneuver_available = true;
-            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        }
+    if (r.hit && offers.maneuver) {
+        updated_atk_cond.maneuver_available = true;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
     // ── Battle Master Precision Attack eligibility (on-miss) ─────────────────
     // On a non-fumble miss, a Battle Master with Superiority Dice can spend one die
     // to add 1d8/d10 to the roll and potentially convert the miss to a hit.
-    if (!r.hit && !r.fumble && atk_stats.hasClass(CharacterClass::Fighter) &&
-        atk_stats.fighter_subclass == BattleMasterPath) {
-        const Resource* sd = atk_stats.getResource("Superiority Dice");
-        if (sd && sd->current > 0) {
-            updated_atk_cond.maneuver_precision_available = true;
-            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        }
+    if (!r.hit && !r.fumble && offers.precision) {
+        updated_atk_cond.maneuver_precision_available = true;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
     // ── Battle Master Riposte eligibility (on-miss, DEFENDER reaction) ────────
@@ -4159,14 +4231,9 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // ── Psi Warrior Psionic Strike eligibility (on-hit) ───────────────────
     // L3+ Psi Warriors can, once per turn, spend one Psionic Energy die to add Force damage to a
     // hit (die roll + INT mod). Applied out of band via applyPsionicStrikeEffect.
-    if (r.hit && atk_stats.hasClass(CharacterClass::Fighter) &&
-        atk_stats.fighter_subclass == PsiWarriorPath && atk_stats.classLevel(CharacterClass::Fighter) >= 3 &&
-        !atk_cond.psionic_strike_used) {
-        const Resource* ped = atk_stats.getResource("Psionic Energy");
-        if (ped && ped->current > 0) {
-            updated_atk_cond.psionic_strike_available = true;
-            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        }
+    if (r.hit && offers.psionic_strike) {
+        updated_atk_cond.psionic_strike_available = true;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
     // ── Arcane Archer Arcane Shot eligibility (on a ranged weapon hit) ────
@@ -4290,18 +4357,9 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // GUI offers a slot-level choice). Gated on: a free bonus action, no leveled spell already
     // cast this turn (the bonus-action-spell interlock), not already smited this turn, and at
     // least one spell slot available. (A L1 Paladin has no slots, so the slot check gates it.)
-    if (r.hit && atk_stats.hasClass(CharacterClass::Paladin) &&
-        (w.type == WeaponType::Melee || w.name == "Unarmed" || w.name == "MonkUnarmed") &&
-        !atk_cond.divine_smite_used && !atk_stats.leveled_spell_cast_this_turn &&
-        hasBonusAction(bm, action.attacker_idx)) {
-        bool has_slot = false;
-        for (int lvl = 1; lvl <= 9 && !has_slot; ++lvl)
-            if (atk_stats.spell_slots_remaining[static_cast<std::size_t>(lvl - 1)] > 0)
-                has_slot = true;
-        if (has_slot) {
-            updated_atk_cond.divine_smite_available = true;
-            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        }
+    if (r.hit && offers.divine_smite) {
+        updated_atk_cond.divine_smite_available = true;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
     // ── Warlock Eldritch Smite eligibility (on a pact-weapon hit) ─────────
@@ -4309,24 +4367,16 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // Pact Magic spell slot as a Bonus Action to add (slot+1)d8 Force + knock Prone. Like Divine
     // Smite: gated on a free bonus action, a pact slot, and no leveled spell already this turn.
     // Applied out of band via applyEldritchSmiteEffect (GUI offer / auto path).
-    if (r.hit && atk_stats.hasClass(CharacterClass::Warlock) &&
-        atk_stats.classLevel(CharacterClass::Warlock) >= 5 && w.pact_weapon &&
-        atk_stats.hasInvocation(13) && atk_stats.hasInvocation(15) &&
-        !atk_cond.eldritch_smite_used && !atk_stats.leveled_spell_cast_this_turn &&
-        hasBonusAction(bm, action.attacker_idx)) {
-        const int psl = atk_stats.pact_slot_level();
-        if (psl >= 1 && atk_stats.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] > 0) {
-            updated_atk_cond.eldritch_smite_available = true;
-            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        }
+    if (r.hit && offers.eldritch_smite) {
+        updated_atk_cond.eldritch_smite_available = true;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
     // ── Fiend Warlock L14 — Hurl Through Hell eligibility (on an attack-roll hit) ──
     // Once per turn (any turn) on a hit, if the use is left or a Pact slot can restore it, and the
     // target is still up and not already banished. Applied out of band via applyHurlThroughHell
     // (GUI offer, after Eldritch Smite on the same hit).
-    updated_atk_cond.hurl_through_hell_available = canHurlThroughHell(bm, action.attacker_idx, action.target_idx) &&
-                                                   r.hit && !r.target_down;
+    updated_atk_cond.hurl_through_hell_available = offers.hurl_through_hell && r.hit && !r.target_down;
     bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
 
     // ── Eldritch Knight — Eldritch Strike (on a weapon hit) ───────────────
@@ -5035,10 +5085,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // (so the latest attack is the "original target"); never on another creature's turn. The GUI
     // offers it (riders.offer_horde_breaker) and the NpcDriver takes it after its attack loop; both
     // set horde_breaker_used before the extra attack resolves, so it cannot re-arm itself.
-    if (is_weapon_atk && !action.opportunity && atk_stats.hasClass(CharacterClass::Ranger) &&
-        atk_stats.ranger_subclass == HunterPath && atk_stats.classLevel(CharacterClass::Ranger) >= 3 &&
-        atk_stats.hunter_prey == HunterPrey::HordeBreaker && !updated_atk_cond.horde_breaker_used &&
-        (ctx_.turn_agent_idx_ < 0 || ctx_.turn_agent_idx_ == action.attacker_idx)) {
+    if (offers.horde_breaker) {
         updated_atk_cond.horde_breaker_available = true;
         updated_atk_cond.horde_breaker_origin    = action.target_idx;
         updated_atk_cond.horde_breaker_weapon    = action.weapon_idx;
@@ -5064,16 +5111,11 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // (2d8 at L11), once per turn, WIS-mod uses ("Dread Ambusher") per Long Rest. The hit only offers
     // it: the GUI prompts (riders.offer_dreadful_strike → applyDreadfulStrikeEffect) and the NpcDriver
     // spends it (autoDreadfulStrike). The latest hit is the one on offer.
-    if (r.hit && is_weapon_atk && atk_stats.hasClass(CharacterClass::Ranger) &&
-        atk_stats.ranger_subclass == GloomStalkerPath && atk_stats.classLevel(CharacterClass::Ranger) >= 3 &&
-        !updated_atk_cond.dreadful_strike_used) {
-        const Resource* da = atk_stats.getResource("Dread Ambusher");
-        if (da && da->current > 0) {
-            updated_atk_cond.dreadful_strike_available = true;
-            updated_atk_cond.dreadful_strike_target    = action.target_idx;
-            updated_atk_cond.dreadful_strike_weapon    = action.weapon_idx;
-            bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
-        }
+    if (r.hit && offers.dreadful_strike) {
+        updated_atk_cond.dreadful_strike_available = true;
+        updated_atk_cond.dreadful_strike_target    = action.target_idx;
+        updated_atk_cond.dreadful_strike_weapon    = action.weapon_idx;
+        bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }
 
     // ── Goliath Giant Ancestry (SPECIES_PLAN.md D9) — OFFERED on a hit that deals damage ─
@@ -5124,10 +5166,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // L9+ Warlock with Pact of the Blade (13) + Lifedrinker (16): once per turn, a pact-weapon hit
     // may add 1d6 Necrotic, Psychic or Radiant (2d6 on a crit) and heal the warlock. Optional, so it
     // is applied out of band via applyLifedrinkerEffect (GUI offer / NPC policy), like Eldritch Smite.
-    if (r.hit && atk_stats.hasClass(CharacterClass::Warlock) &&
-        atk_stats.classLevel(CharacterClass::Warlock) >= 9 && w.pact_weapon &&
-        atk_stats.hasInvocation(13) && atk_stats.hasInvocation(16) &&
-        !atk_cond.lifedrinker_used) {
+    if (r.hit && offers.lifedrinker) {
         updated_atk_cond.lifedrinker_available = true;
         bm.setAgentConditions(action.attacker_idx, updated_atk_cond);
     }

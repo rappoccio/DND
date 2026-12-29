@@ -33,6 +33,20 @@ namespace rpg {
 // Monk Martial Arts die size: rules::martialArtsDieSize (shared with the Unarmed Strike resolver).
 using rules::martialArtsDieSize;
 
+RiderDice CombatEngine::buildHandOfHarmDice(const BattleMap& bm, int attacker_idx, int target_idx) const
+{
+    const Agent::Stats& atk_stats = bm.placedAgents()[static_cast<std::size_t>(attacker_idx)].agent->getStats();
+    // Necrotic damage = one Martial Arts die + WIS modifier (floored for odd negative scores), at
+    // least 0. A Critical Hit rolls the Martial Arts die twice: the damage is part of the attack.
+    int wis_mod = (atk_stats.wis - 10) / 2;
+    if (atk_stats.wis < 10 && (atk_stats.wis - 10) % 2 != 0) --wis_mod;
+    const int ma_die = martialArtsDieSize(atk_stats.classLevel(CharacterClass::Monk));
+    RiderDice rd{"hand of harm", 1, 2, ma_die, wis_mod, true,
+                 bm.getAgentStats(target_idx).magic_damage_multipliers[MagicDamage_t::Necrotic]};
+    rd.floor0 = true;
+    return rd;
+}
+
 void CombatEngine::applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                          AttackResult& result) noexcept
 {
@@ -60,17 +74,8 @@ void CombatEngine::applyHandOfHarmEffect(BattleMap& bm, int attacker_idx, int ta
 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
 
-    // Necrotic damage = one Martial Arts die + WIS modifier (floored for odd negative scores).
-    int wis_mod = (atk_stats.wis - 10) / 2;
-    if (atk_stats.wis < 10 && (atk_stats.wis - 10) % 2 != 0) --wis_mod;
-    // A Critical Hit rolls the Martial Arts die twice: the damage is part of the attack.
-    const int ma_die = martialArtsDieSize(atk_stats.classLevel(CharacterClass::Monk));
-    int die_total = roll(ma_die);
-    if (result.critical && !result.crit_canceled) die_total += roll(ma_die);
-    int raw = std::max(0, die_total + wis_mod);
-
-    const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Necrotic];
-    const int hoh_damage = static_cast<int>(static_cast<float>(raw) * mult);
+    const int hoh_damage = rollRiderDice(buildHandOfHarmDice(bm, attacker_idx, target_idx),
+                                         result.critical && !result.crit_canceled);
 
     result.damage_breakdown.push_back({"hand of harm", hoh_damage});
     result.total_damage += hoh_damage;

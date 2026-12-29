@@ -28,6 +28,19 @@
 
 namespace rpg {
 
+RiderDice CombatEngine::buildDivineSmiteDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                             int slot_level) const
+{
+    (void)attacker_idx;
+    const Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
+    // 2d8 base, +1d8 per slot level above 1st (capped at a 5th-level slot → 6d8),
+    // +1d8 if the target is an Undead or a Fiend. A Critical Hit doubles the dice (BT1).
+    int dice = 1 + std::min(slot_level, 5);
+    if (tgt_stats.is_undead || tgt_stats.is_fiend) dice += 1;
+    return {"divine smite", dice, 2 * dice, 8, 0, true,
+            tgt_stats.magic_damage_multipliers[MagicDamage_t::Radiant]};
+}
+
 int CombatEngine::applyDivineSmiteEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                          int slot_level, AttackResult& result) noexcept
 {
@@ -49,18 +62,11 @@ int CombatEngine::applyDivineSmiteEffect(BattleMap& bm, int attacker_idx, int ta
 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
 
-    // 2d8 base, +1d8 per slot level above 1st (capped at a 5th-level slot → 6d8),
-    // +1d8 if the target is an Undead or a Fiend.
-    int dice = 1 + std::min(slot_level, 5);
-    if (tgt_stats.is_undead || tgt_stats.is_fiend) dice += 1;
     // The smite's damage is part of the attack, so a Critical Hit doubles its dice (BT1).
+    const RiderDice rd = buildDivineSmiteDice(bm, attacker_idx, target_idx, slot_level);
     const bool crit = result.critical && !result.crit_canceled;
-    if (crit) dice *= 2;
-    int raw = 0;
-    for (int i = 0; i < dice; ++i) raw += roll(8);
-
-    const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Radiant];
-    const int smite_damage = static_cast<int>(static_cast<float>(raw) * mult);
+    const int dice = crit ? rd.crit_dice : rd.num_dice;
+    const int smite_damage = rollRiderDice(rd, crit);
 
     result.damage_breakdown.push_back({"divine smite", smite_damage});
     result.total_damage += smite_damage;

@@ -495,6 +495,59 @@ Strike / Hand of Harm gates read the same deciders. One guard was added: an on-h
 option left (a prone, frightened, goaded, distracted, Huge, disarmed target) is skipped, where it
 used to call `roll(0)`.
 
+## W3b — split and implementation decisions (agreed 2026-12-29)
+
+What the code does today (read 2026-12-29):
+
+- **`BattleMap` can't be copied**: its copy constructor is deleted, and agents are `unique_ptr`s to the
+  abstract `Agent`. T5's branch-on-a-copy needs a deep copy. Some state lives in the engine rather than on
+  the board (the `ConditionTracker` store, `npc_.turn()`), and a copy of the board doesn't carry it.
+- **The rider appliers can't run on a copy as they are.** `applyDivineSmiteEffect`,
+  `applyCunningStrikeEffect` and the rest are non-const engine methods that roll the live RNG, log,
+  record, and write HP.
+- **The riders' dice and offers are inline.** Each applier rolls its own arithmetic: Sneak Attack's dice
+  aren't doubled on a crit and aren't scaled; Smite's are doubled and scaled by the Radiant multiplier.
+  The offer gates (`*_available = true`) are inline in `applyAttackResult` (`combat_attack.cpp`
+  ~3890–4330, plus Horde Breaker, Dreadful Strike and Lifedrinker ~5040–5130).
+
+| # | Decision |
+|---|---|
+| T11 | **Events on a copy go through small pure event appliers** (user, 2026-12-29). Each writes an event's state onto the copied board: the target dropped, Prone, Stunned, Frightened, pushed; `sneak_attack_used`, the slot and Bonus Action spent, `maneuver_used`, and so on. That is a hand copy of the bookkeeping, never of dice. Rejected: a scratch engine per branch so the real appliers run unchanged (too heavy). |
+| T12 | **`BattleMap::clone()`**: a deep copy of the board, with each agent rebuilt as a `ConfiguredAgent` (same name, metadata, stats, conditions, weapons, spells, position). Engine-side state is not copied; the DP keeps what it needs from it (the turn's `maneuver_used`, …) in its own node state. |
+| T13 | **The riders' dice and offers become specs (L1).** Pure `RiderDice` builders for Sneak Attack, Divine Smite, Eldritch Smite, Psionic Strike, Hand of Harm, Lifedrinker, Brutal Strike and the maneuver die; each applier rolls from its builder. And an offer spec: what a hit or a miss with this attack would set `*_available` for, read before the roll; `applyAttackResult` sets the flags from it. |
+
+Order (user, 2026-12-29):
+- **W3b1:** refactor only (T12, T13), golden unchanged: `BattleMap::clone()`, the offer spec, the rider
+  dice builders read by their rollers. A test that a clone equals its source (board snapshot JSON) and
+  that each builder's PMF matches its roller (a drift guard, as in `test_forecast_l1.py`).
+- **W3b2:** the DP (T5–T7, T11). Damage riders; a branch when the target drops (retarget by the plan's
+  rule); Action Surge, Haste and Horde Breaker; Precision and the Bardic die on a near miss (the d20
+  total); concentration per damage chunk, as the engine checks it. `forecast_turn(bm, idx)` and the
+  probe's `--turn` (T9).
+- **W3b3:** the condition branches (Stunning Strike, the maneuvers, Brutal Strike's effects, Prone from
+  Eldritch Smite / Ram / Shield Bash), and the one-spell turn (T2), with `unmodelled` per T8.
+- Then **W3c** (T10).
+
+**W3b1 as built (2026-12-29).** T12: `BattleMap::clone()` (binding `clone`) copies the board
+member-wise through a private copy constructor and rebuilds each agent as a `ConfiguredAgent`
+(name, metadata, position, size, sprite, Stats, Conditions, the raw movement budgets, seeded before
+the Conditions so Stunning Strike's slow isn't applied twice); the encounter recorder is dropped.
+T13: `AttackOfferSpec` / `buildAttackOfferSpec(bm, action, w, brutal_strike)` holds the gates for the
+offers Layer 2 reads (Brutal Strike, Sneak Attack with its 5-ft ally, Stunning Strike, Open Hand
+rider, Quivering Palm, Hand of Harm, Elemental Attunement move, maneuver, Precision, Psionic Strike,
+Divine Smite, Eldritch Smite, Hurl Through Hell, Dreadful Strike, Lifedrinker, Horde Breaker);
+`applyAttackResult` builds it beside `buildOnHitRiderSpec` and each of those flags reads it. The
+rest (Arcane Shot, Psychic Blades, Curving Shot, Shield Bash, Charger, Giant Ancestry, …) stay
+inline. `forecast_attack_spec` returns it as `offers`. One `RiderDice` builder per choice rider,
+beside its applier (`buildSneakAttackDice`, `buildDivineSmiteDice`, `buildEldritchSmiteDice`,
+`buildPsionicStrikeDice`, `buildHandOfHarmDice`, `buildLifedrinkerDice`, `buildBrutalStrikeDice`,
+`buildManeuverDice`); each applier rolls through `rollRiderDice`, the same draws in the same order.
+`RiderDice` gained `floor0` (Psionic Strike and Hand of Harm floor die + modifier at 0);
+`forecast::pmfRiderDice` and the binding `forecast_rider_dice` give the PMFs. Test:
+`tests/test_rider_dice.py` (clone snapshot equality and independence, each builder by hand, a 30k-roll
+drift guard per applier on a hit and a crit, largest TV 0.0125, and the offer spec against a real hit).
+Found, kept as today's rule: Sneak Attack's dice are not doubled on a crit (RAW doubles them).
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**

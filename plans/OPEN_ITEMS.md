@@ -215,6 +215,13 @@ since both touch the RNG stream and so the determinism golden.
   attack, so Rage, Great Weapon Master, Savage Attacker, Divine Fury, Frenzy, Hunter's Mark and
   the other riders folded in before it are dropped (their dice were rolled). Found in NPC
   learning E20, 2026-12-15.
+- **[code] A crit doesn't double Sneak Attack's dice.** `applyCunningStrikeEffect`
+  (`gui/combat_rogue.cpp`) rolls the same (sneak dice − Cunning Strike cost)d6 on a crit as on a
+  hit, and `buildSneakAttackDice` keeps that (`crit_dice == num_dice`) so the forecast matches the
+  roller. SRD 5.2 doubles every damage die of a crit, Sneak Attack's included; the other choice
+  riders (Smites, Psionic Strike, Hand of Harm, Brutal Strike, Lifedrinker, the maneuver die)
+  already double. The fix is `crit_dice = 2 * dice` in the builder; it changes Level 4 play, so it
+  joins the deferred re-record (WIN_PROB_PLAN L6). Found in W3b1, 2026-12-29.
 - **[code] Graze after an undone hit keeps the undone damage in `r.total_damage`.** When a
   reaction turns a hit into a miss (Cutting Words, Shield) and the weapon has Graze, the Graze
   amount is added to the voided hit's `total_damage`. HP loss is right (only the Graze amount),

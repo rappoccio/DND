@@ -28,6 +28,25 @@
 
 namespace rpg {
 
+RiderDice CombatEngine::buildEldritchSmiteDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                               int slot_level) const
+{
+    (void)attacker_idx;
+    // (slot_level + 1)d8 Force damage, doubled on a Critical Hit: the smite is part of the attack (BT1).
+    return {"eldritch smite", slot_level + 1, (slot_level + 1) * 2, 8, 0, true,
+            bm.getAgentStats(target_idx).magic_damage_multipliers[MagicDamage_t::Force]};
+}
+
+RiderDice CombatEngine::buildLifedrinkerDice(const BattleMap& bm, int attacker_idx, int target_idx,
+                                             int damage_type) const
+{
+    (void)attacker_idx;
+    // 1d6 of the chosen type, doubled on a Critical Hit: the rider is part of the attack (BT1).
+    const int t = std::clamp(damage_type, 0, static_cast<int>(MagicDamage_t::NumMagicDamage_t) - 1);
+    return {"lifedrinker", 1, 2, 6, 0, true,
+            bm.getAgentStats(target_idx).magic_damage_multipliers[static_cast<std::size_t>(t)]};
+}
+
 int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int target_idx,
                                            int slot_level, AttackResult& result) noexcept
 {
@@ -49,14 +68,10 @@ int CombatEngine::applyEldritchSmiteEffect(BattleMap& bm, int attacker_idx, int 
 
     Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
 
-    // (slot_level + 1)d8 Force damage, doubled on a Critical Hit: the smite is part of the attack (BT1).
+    const RiderDice rd = buildEldritchSmiteDice(bm, attacker_idx, target_idx, slot_level);
     const bool crit = result.critical && !result.crit_canceled;
-    const int dice = crit ? (slot_level + 1) * 2 : slot_level + 1;
-    int raw = 0;
-    for (int i = 0; i < dice; ++i) raw += roll(8);
-
-    const float mult = tgt_stats.magic_damage_multipliers[MagicDamage_t::Force];
-    const int smite_damage = static_cast<int>(static_cast<float>(raw) * mult);
+    const int dice = crit ? rd.crit_dice : rd.num_dice;
+    const int smite_damage = rollRiderDice(rd, crit);
 
     result.damage_breakdown.push_back({"eldritch smite", smite_damage});
     result.total_damage += smite_damage;
@@ -114,16 +129,14 @@ int CombatEngine::applyLifedrinkerEffect(BattleMap& bm, int attacker_idx, int ta
     if (!atk_cond.lifedrinker_available || atk_cond.lifedrinker_used) return -1;   // once per turn
     const auto type = static_cast<MagicDamage_t>(damage_type);
 
-    // 1d6 of the chosen type, doubled on a Critical Hit: the rider is part of the attack (BT1).
+    const RiderDice rd = buildLifedrinkerDice(bm, attacker_idx, target_idx, damage_type);
     const bool crit = result.critical && !result.crit_canceled;
-    const int dice = crit ? 2 : 1;
+    const int dice = crit ? rd.crit_dice : rd.num_dice;
     int damage = 0;
     {
         RecRollScope rec_roll(*ctx_.rec_, "damage", attacker_idx, target_idx, "Lifedrinker");   // Step 5d
-        int raw = 0;
-        for (int i = 0; i < dice; ++i) raw += roll(6);
+        damage = rollRiderDice(rd, crit);
         Agent::Stats tgt_stats = bm.getAgentStats(target_idx);
-        damage = static_cast<int>(static_cast<float>(raw) * tgt_stats.magic_damage_multipliers[type]);
 
         result.damage_breakdown.push_back({"lifedrinker", damage});
         result.total_damage += damage;
