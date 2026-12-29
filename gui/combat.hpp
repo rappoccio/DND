@@ -964,6 +964,10 @@ public:
     // Rage's damage bonus on this weapon hit (0 when it doesn't apply).
     [[nodiscard]] static int rageDamageBonusFor(const Weapon& w, const Agent::Stats& s,
                                                 const Agent::Conditions& c) noexcept;
+    // W3a (T3). runWeaponTurn's decisions on the board as it stands (fresh turn): the stages the
+    // executor reads one at a time, composed. Mutating steps between them are named in `unmodelled`.
+    [[nodiscard]] WeaponTurnPlan buildWeaponTurnPlan(const BattleMap& bm, int agent_idx,
+                                                     const NpcStrategyPolicy& policy) const;
     // checkConcentrationOnDamage's save, read without rolling.
     [[nodiscard]] ConcentrationSpec buildConcentrationSpec(const BattleMap& bm, int target_idx,
                                                            int damager_idx = -1) const noexcept;
@@ -3313,6 +3317,57 @@ private:
     // After each swing resolves: Brutal Strike, a maneuver, Psionic Strike, Divine Smite (+ Inspiring
     // Smite). Spends only what the swing offered, then clears the offers it passed over.
     void npcAfterSwing(BattleMap& bm, int idx);
+    // W3a (T4): the rider rules as pure deciders, applied by npcBeforeSwing / npcAfterSwing in this order.
+    [[nodiscard]] NpcRecklessChoice npcDecideReckless(const BattleMap& bm, int idx, int weapon_idx) const;
+    [[nodiscard]] NpcSwingSnapshot  npcSwingSnapshot(const BattleMap& bm, int idx, int t) const;
+    [[nodiscard]] static bool npcDecidePrecision(const NpcSwingSnapshot& sn, const AttackResult& r) noexcept;
+    // The on-hit maneuvers that would do something to `t` (0 Trip … 5 Disarming), picked uniformly;
+    // empty when no maneuver is taken.
+    [[nodiscard]] std::vector<int> npcManeuverOptions(const BattleMap& bm, int idx, int t,
+                                                      const NpcSwingSnapshot& sn) const;
+    [[nodiscard]] static bool npcDecideBardicOnMiss(const Agent::Stats& s, const AttackResult& r) noexcept;
+    [[nodiscard]] NpcBrutalStrikeChoice npcDecideBrutalStrike(const BattleMap& bm, int idx, int t) const;
+    [[nodiscard]] NpcSneakChoice npcDecideSneakAttack(const BattleMap& bm, int idx, int t,
+                                                      const AttackResult& r) const;
+    [[nodiscard]] bool npcDecidePsionicStrike(const BattleMap& bm, int idx, int t) const;
+    [[nodiscard]] bool npcDecideStunningStrike(const BattleMap& bm, int idx, int t) const;
+    [[nodiscard]] bool npcDecideHandOfHarm(const BattleMap& bm, int idx, int t) const;
+    // The slot Divine Smite spends (lowest; highest on a crit), 0 for none.
+    [[nodiscard]] int  npcDecideDivineSmiteSlot(const BattleMap& bm, int idx, int t, const AttackResult& r) const;
+    // Inspiring Smite's ally (Glory: the most-wounded within 30 ft), -1 for none.
+    [[nodiscard]] int  npcInspiringSmiteTarget(const BattleMap& bm, int idx) const;
+    // The pact slot Eldritch Smite spends, 0 for none.
+    [[nodiscard]] int  npcDecideEldritchSmiteSlot(const BattleMap& bm, int idx, int t, const AttackResult& r) const;
+    [[nodiscard]] NpcLifedrinkerChoice npcDecideLifedrinker(const BattleMap& bm, int idx, int t,
+                                                            const AttackResult& r) const;
+    [[nodiscard]] bool npcDecideHurlThroughHell(const BattleMap& bm, int idx, int t, const AttackResult& r) const;
+    // W3a (T3): the weapon turn's decisions, as pure builders runWeaponTurn reads (combat_turn.cpp).
+    // Geometry (cells; budget < 0 = the live remaining budget, else a hypothetical one).
+    [[nodiscard]] int  npcMoveBudget(const BattleMap& bm, int idx, MovementType mt) const;
+    [[nodiscard]] int  npcMoveSpeed(const BattleMap& bm, int idx, MovementType mt) const;
+    [[nodiscard]] bool npcCanAttackFrom(const BattleMap& bm, int idx, Cell from, int t, int w) const;
+    [[nodiscard]] bool npcInReachOf(const BattleMap& bm, int idx, int t, int w) const;
+    [[nodiscard]] bool npcFindStrikeCell(const BattleMap& bm, int idx, int t, int w, MovementType mt,
+                                         bool kite, Cell& out, int budget = -1) const;
+    [[nodiscard]] bool npcFindApproachCell(const BattleMap& bm, int idx, int t, MovementType mt,
+                                           Cell& out, int budget = -1) const;
+    [[nodiscard]] int  npcNearestReachableTarget(const BattleMap& bm, int idx, int w, MovementType mt,
+                                                 bool kite, int budget) const;
+    // The target rule: the forced target while attackable, else the policy's priority.
+    [[nodiscard]] int  npcWeaponTurnTarget(const BattleMap& bm, int idx, const NpcStrategyPolicy& policy) const;
+    // Pop the next deliverable (slot, count) off `segs`; false when none is left.
+    [[nodiscard]] static bool npcNextSegment(const std::vector<Weapon>& weapons,
+                                             std::vector<std::pair<int,int>>& segs, int& slot, int& count);
+    [[nodiscard]] WeaponTurnPick npcPickWeaponTurn(const BattleMap& bm, int idx,
+                                                   const NpcStrategyPolicy& policy) const;
+    [[nodiscard]] WeaponApproachPlan npcPlanWeaponApproach(const BattleMap& bm, int idx,
+                                                           const NpcStrategyPolicy& policy, bool kite,
+                                                           MovementType mt, int target, int weapon) const;
+    [[nodiscard]] WeaponNoReachPlan npcPlanNoReach(const BattleMap& bm, int idx, MovementType mt, int target,
+                                                   bool burst_cast, int dashed_budget) const;
+    // Between swings: the grapple bite's victim, else re-acquire a dropped target (target in/out).
+    [[nodiscard]] WeaponSegmentStep npcSegmentTarget(const BattleMap& bm, int idx, const NpcStrategyPolicy& policy,
+                                                     int weapon, int& target) const;
     // The Attack action has run out: a Fighter's once-a-combat Action Surge (C5). True if surged.
     bool npcTryActionSurge(BattleMap& bm, int idx);
     // Monk (5c.2): Elemental Burst as the turn's Action when two or more enemies fit (true if cast);

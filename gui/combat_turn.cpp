@@ -2530,6 +2530,320 @@ NpcConcealRoute CombatEngine::npcClassifyConceal(const BattleMap& bm, int agent_
     return NpcConcealRoute::RouteD;
 }
 
+// ── The weapon turn's plan (WIN_PROB_PLAN W3a, T3) ───────────────────────────
+// runWeaponTurn's decisions that read no die, as pure builders. The executor calls each stage when it
+// takes that decision, on the state it then has; buildWeaponTurnPlan composes them for the forecast.
+
+// The movement budget the finders read (the agent's own, by movement type) and the speed a Dash adds.
+int CombatEngine::npcMoveBudget(const BattleMap& bm, int idx, MovementType mt) const
+{
+    const Agent* a = bm.placedAgents()[static_cast<std::size_t>(idx)].agent.get();
+    switch (mt) {
+        case MovementType::Fly:  return a->getFlyRemaining();
+        case MovementType::Swim: return a->getSwimRemaining();
+        default:                 return a->getWalkRemaining();
+    }
+}
+
+int CombatEngine::npcMoveSpeed(const BattleMap& bm, int idx, MovementType mt) const
+{
+    const Agent::Stats s = bm.getAgentStats(idx);
+    switch (mt) {
+        case MovementType::Fly:  return s.speed_fly;
+        case MovementType::Swim: return s.speed_swim;
+        default:                 return s.speed_walk;
+    }
+}
+
+// Can `idx`, standing at cell `from`, attack `t` with weapon slot `w` (in reach + LoS)? Melee uses
+// reach_ft, ranged normal_range_ft, in CELLS (footprintDistance units); melee needs LoS too, as in
+// canAttack: an edge wall can stand between two adjacent creatures.
+bool CombatEngine::npcCanAttackFrom(const BattleMap& bm, int idx, Cell from, int t, int w) const
+{
+    const auto& pa = bm.placedAgents();
+    const Weapon wp = bm.getAgentWeapons(idx)[static_cast<std::size_t>(std::clamp(w, 0, 2))];
+    const int rangeFt = (wp.type == WeaponType::Melee) ? wp.reach_ft : wp.normal_range_ft;
+    const int reach = std::max(1, rangeFt / 5);
+    const int  ms = pa[static_cast<std::size_t>(idx)].agent->getSize();
+    const Cell tg = pa[static_cast<std::size_t>(t)].origin;
+    const int  ts = pa[static_cast<std::size_t>(t)].agent->getSize();
+    const int  d  = footprintDistance(from, ms, tg, ts);
+    if (d < 1 || d > reach) return false;
+    if (!bm.hasLineOfSight(from, ms, tg, ts)) return false;
+    if (darknessConceals(bm, idx, from, t)) return false;   // stepping out of the darkness loses sight
+    return true;
+}
+
+bool CombatEngine::npcInReachOf(const BattleMap& bm, int idx, int t, int w) const
+{
+    return npcCanAttackFrom(bm, idx, bm.placedAgents()[static_cast<std::size_t>(idx)].origin, t, w);
+}
+
+// Reachable cell from which `t` can be attacked with weapon `w`. Not kiting: fewest steps moved (close
+// in, least OA exposure). Kiting: MAXIMISE distance from the nearest attackable enemy among in-range
+// cells (ties → fewest steps). reachableCells includes the current origin, so "stay put" is an option.
+bool CombatEngine::npcFindStrikeCell(const BattleMap& bm, int idx, int t, int w, MovementType mt,
+                                     bool kite, Cell& out, int budget) const
+{
+    const auto& pa = bm.placedAgents();
+    const int  n  = static_cast<int>(pa.size());
+    const Cell me = pa[static_cast<std::size_t>(idx)].origin;
+    const int  ms = pa[static_cast<std::size_t>(idx)].agent->getSize();
+    const int  bud = budget >= 0 ? budget : npcMoveBudget(bm, idx, mt);
+    const auto enemyMinDist = [&](Cell c) -> int {
+        int mn = std::numeric_limits<int>::max();
+        for (int j = 0; j < n; ++j) {
+            if (!npcAttackable(bm, idx, j)) continue;
+            const Cell eo = pa[static_cast<std::size_t>(j)].origin;
+            const int  es = pa[static_cast<std::size_t>(j)].agent->getSize();
+            mn = std::min(mn, footprintDistance(c, ms, eo, es));
+        }
+        return mn;
+    };
+    bool found = false; int bestSteps = std::numeric_limits<int>::max();
+    int  bestSafety = std::numeric_limits<int>::min();
+    for (const Cell& c : bm.reachableCells(me, ms, bud, mt, idx)) {
+        if (!npcCanAttackFrom(bm, idx, c, t, w)) continue;
+        const int steps = std::max(std::abs(c.col - me.col), std::abs(c.row - me.row));
+        if (kite) {
+            const int safety = enemyMinDist(c);
+            if (safety > bestSafety || (safety == bestSafety && steps < bestSteps)) {
+                bestSafety = safety; bestSteps = steps; out = c; found = true;
+            }
+        } else if (steps < bestSteps) {
+            bestSteps = steps; out = c; found = true;
+        }
+    }
+    return found;
+}
+
+// Closest reachable approach toward `t` (minimise footprint distance) when no attack cell is reachable.
+bool CombatEngine::npcFindApproachCell(const BattleMap& bm, int idx, int t, MovementType mt,
+                                       Cell& out, int budget) const
+{
+    const auto& pa = bm.placedAgents();
+    const Cell me = pa[static_cast<std::size_t>(idx)].origin;
+    const int  ms = pa[static_cast<std::size_t>(idx)].agent->getSize();
+    const Cell tg = pa[static_cast<std::size_t>(t)].origin;
+    const int  ts = pa[static_cast<std::size_t>(t)].agent->getSize();
+    const int  bud = budget >= 0 ? budget : npcMoveBudget(bm, idx, mt);
+    bool found = false; int bestDist = footprintDistance(me, ms, tg, ts);
+    for (const Cell& c : bm.reachableCells(me, ms, bud, mt, idx)) {
+        if (c == me) continue;
+        const int d = footprintDistance(c, ms, tg, ts);
+        if (d >= 1 && d < bestDist) { bestDist = d; out = c; found = true; }
+    }
+    return found;
+}
+
+// Nearest attackable enemy for which weapon `w` has a reachable striking cell within `budget`
+// (npcFindStrikeCell semantics). The retarget when the nearest enemy is boxed in or walled off, so a
+// melee NPC bites whoever it can reach. -1 if nobody is reachable.
+int CombatEngine::npcNearestReachableTarget(const BattleMap& bm, int idx, int w, MovementType mt,
+                                            bool kite, int budget) const
+{
+    const auto& pa = bm.placedAgents();
+    const int   n  = static_cast<int>(pa.size());
+    const Cell  me = pa[static_cast<std::size_t>(idx)].origin;
+    const int   ms = pa[static_cast<std::size_t>(idx)].agent->getSize();
+    int best = -1; int bestDist = std::numeric_limits<int>::max();
+    for (int j = 0; j < n; ++j) {
+        if (!npcAttackable(bm, idx, j)) continue;
+        Cell d{};
+        if (!npcFindStrikeCell(bm, idx, j, w, mt, kite, d, budget)) continue;
+        const Cell tg = pa[static_cast<std::size_t>(j)].origin;
+        const int  ts = pa[static_cast<std::size_t>(j)].agent->getSize();
+        const int  dist = footprintDistance(me, ms, tg, ts);
+        if (dist < bestDist) { bestDist = dist; best = j; }
+    }
+    return best;
+}
+
+// A macro-action's forced target is the pick while it is attackable; once it drops, the policy's
+// priority re-acquires as usual.
+int CombatEngine::npcWeaponTurnTarget(const BattleMap& bm, int idx, const NpcStrategyPolicy& policy) const
+{
+    if (policy.forced_target >= 0 && npcAttackable(bm, idx, policy.forced_target))
+        return policy.forced_target;
+    return npcSelectTarget(bm, idx, policy.prefer_caster, policy.priority);
+}
+
+// Skips segments whose slot is invalid or whose weapon is empty (the empty-slot ruling). The slot
+// indexes the variable-length weapon list (extra attacks live at index 3+, e.g. Pit Fiend's Fiery Mace).
+bool CombatEngine::npcNextSegment(const std::vector<Weapon>& weapons, std::vector<std::pair<int,int>>& segs,
+                                  int& slot, int& count)
+{
+    while (!segs.empty()) {
+        const auto [s, c] = segs.front();
+        segs.erase(segs.begin());
+        if (s < 0 || s >= static_cast<int>(weapons.size()) || c <= 0) continue;
+        if (weapons[static_cast<std::size_t>(s)].name.empty()) continue;
+        slot = s; count = c;
+        return true;
+    }
+    return false;
+}
+
+// The target, the weapon, and the multiattack recipe. A non-empty, deliverable recipe overrides the
+// prefer_ranged weapon choice. With none, the creature makes num_attacks swings with the selected weapon,
+// and a creature already grappling (MONSTER_AUTO_EFFECTS_PLAN.md CP2) adds one grapple-bite segment,
+// unless the selected weapon is the bite.
+WeaponTurnPick CombatEngine::npcPickWeaponTurn(const BattleMap& bm, int idx, const NpcStrategyPolicy& policy) const
+{
+    WeaponTurnPick p;
+    p.target_idx = npcWeaponTurnTarget(bm, idx, policy);
+    if (p.target_idx < 0) return p;
+    p.weapon_idx = policy.prefer_ranged ? npcSelectRangedWeapon(bm, idx) : npcSelectWeapon(bm, idx);
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.multiattack.empty()) {
+        std::vector<std::pair<int,int>> segs(s.multiattack.begin(), s.multiattack.end());
+        int slot = 0, cnt = 0;
+        if (npcNextSegment(bm.getAgentWeapons(idx), segs, slot, cnt)) {
+            p.has_recipe = true;
+            p.weapon_idx = slot;
+            p.attacks    = cnt;
+            p.pending_segments = std::move(segs);
+        }
+    }
+    if (!p.has_recipe) {
+        p.attacks = std::max(1, s.num_attacks);
+        const auto [biteSlot, biteVictim] = pendingAutoGrappleStrike(bm, idx);
+        if (biteVictim >= 0 && biteSlot != p.weapon_idx)
+            p.pending_segments.push_back({biteSlot, 1});
+    }
+    return p;
+}
+
+// How the creature gets to strike `target` with `weapon`. Non-kiters in reach swing where they stand;
+// kiters look for a better-spaced cell first. An unreachable pick is swapped for the nearest reachable
+// enemy (never a forced target); failing that, a Cunning Action Dash that buys a striking cell.
+WeaponApproachPlan CombatEngine::npcPlanWeaponApproach(const BattleMap& bm, int idx, const NpcStrategyPolicy& policy,
+                                                       bool kite, MovementType mt, int target, int weapon) const
+{
+    WeaponApproachPlan ap;
+    ap.target_idx = target;
+    const Cell me = bm.placedAgents()[static_cast<std::size_t>(idx)].origin;
+    const bool reachNow = npcInReachOf(bm, idx, target, weapon);
+    if (reachNow && !kite) { ap.kind = WeaponApproachKind::SwingInPlace; return ap; }
+    Cell dest{};
+    if (npcFindStrikeCell(bm, idx, target, weapon, mt, kite, dest)) {
+        ap.kind = WeaponApproachKind::MoveThenSwing;
+        ap.dest = dest; ap.move = dest != me;
+        return ap;
+    }
+    if (reachNow) { ap.kind = WeaponApproachKind::SwingInPlace; return ap; }   // a kiter with nowhere to go
+    Cell altDest{};
+    const int altTgt = policy.forced_target >= 0 ? -1 : npcNearestReachableTarget(bm, idx, weapon, mt, kite, -1);
+    if (altTgt >= 0 && npcFindStrikeCell(bm, idx, altTgt, weapon, mt, kite, altDest)) {
+        ap.kind = WeaponApproachKind::Retarget;
+        ap.target_idx = altTgt; ap.dest = altDest; ap.move = altDest != me;
+        return ap;
+    }
+    // Only spend a Dash that BUYS something: probe the dashed budget first.
+    ap.dashed_budget = npcMoveBudget(bm, idx, mt) + npcMoveSpeed(bm, idx, mt);
+    const bool bonusDashAvail = bm.getAgentStats(idx).has_cunning_action && hasBonusAction(bm, idx);
+    int bonusTgt = -1;
+    if (bonusDashAvail) {
+        if (policy.forced_target < 0) {
+            bonusTgt = npcNearestReachableTarget(bm, idx, weapon, mt, kite, ap.dashed_budget);
+        } else {
+            Cell probe{};
+            if (npcFindStrikeCell(bm, idx, target, weapon, mt, kite, probe, ap.dashed_budget)) bonusTgt = target;
+        }
+    }
+    if (bonusTgt >= 0) {
+        ap.kind = WeaponApproachKind::BonusDash;
+        ap.target_idx = bonusTgt;
+        Cell d{};
+        if (npcFindStrikeCell(bm, idx, bonusTgt, weapon, mt, kite, d, ap.dashed_budget)) {
+            ap.dest = d; ap.move = d != me;
+        }
+        return ap;
+    }
+    ap.kind = WeaponApproachKind::NoReach;
+    return ap;
+}
+
+// Nobody reachable: Dash with the Action toward the target if that buys a closer cell; else a teleport
+// spell (npcTeleportEscape), else hold. After Elemental Burst the Action is gone: the plain move only.
+WeaponNoReachPlan CombatEngine::npcPlanNoReach(const BattleMap& bm, int idx, MovementType mt, int target,
+                                               bool burst_cast, int dashed_budget) const
+{
+    WeaponNoReachPlan nr;
+    Cell adv{};
+    if (burst_cast) {
+        if (npcFindApproachCell(bm, idx, target, mt, adv)) { nr.kind = WeaponNoReachKind::PlainApproach; nr.dest = adv; }
+        else nr.kind = WeaponNoReachKind::Hold;
+    } else if (npcFindApproachCell(bm, idx, target, mt, adv, dashed_budget)) {
+        nr.kind = WeaponNoReachKind::ActionDash; nr.dest = adv;
+    } else {
+        nr.kind = WeaponNoReachKind::TeleportOrHold;
+    }
+    return nr;
+}
+
+// Between swings: if THIS segment's weapon is a grapple bite (auto_use_when_grappling) and the creature
+// is grappling a legal victim, the bite goes to that victim; with nobody held the bite segment is
+// skipped ("makes two attacks and uses Bite" — the Bite is not a free swing). Then, if the target
+// dropped (or became invalid), re-acquire by the turn's target rule; nobody left ends the Attack action.
+WeaponSegmentStep CombatEngine::npcSegmentTarget(const BattleMap& bm, int idx, const NpcStrategyPolicy& policy,
+                                                 int weapon, int& target) const
+{
+    const auto [biteSlot, biteVictim] = pendingAutoGrappleStrike(bm, idx);
+    if (biteVictim >= 0 && biteSlot == weapon) {
+        target = biteVictim;
+    } else if (const auto ws = bm.getAgentWeapons(idx);
+               weapon >= 0 && weapon < static_cast<int>(ws.size()) &&
+               ws[static_cast<std::size_t>(weapon)].auto_use_when_grappling) {
+        return WeaponSegmentStep::SkipSegment;
+    }
+    if (!npcAttackable(bm, idx, target)) {
+        const int nt = npcWeaponTurnTarget(bm, idx, policy);
+        if (nt < 0) return WeaponSegmentStep::EndTurn;
+        target = nt;
+    }
+    return WeaponSegmentStep::Swing;
+}
+
+WeaponTurnPlan CombatEngine::buildWeaponTurnPlan(const BattleMap& bm, int agent_idx,
+                                                 const NpcStrategyPolicy& policy) const
+{
+    WeaponTurnPlan plan;
+    if (agent_idx < 0 || agent_idx >= static_cast<int>(bm.placedAgents().size())) return plan;
+    plan.move_type = npcMovementType(bm, agent_idx);
+    plan.kite      = policy.kite;
+    if (policy.conceal) {
+        const NpcConcealRoute route = npcClassifyConceal(bm, agent_idx);
+        if (route == NpcConcealRoute::RouteD) plan.kite = true;
+        const int t = npcWeaponTurnTarget(bm, agent_idx, policy);
+        if (t < 0) return plan;   // ambush / hold in concealment
+        if (route == NpcConcealRoute::RouteC && !bm.getAgentConditions(agent_idx).invisible) {
+            plan.kind = WeaponTurnPlanKind::ConcealCast;
+            plan.pick.target_idx = t;
+            return plan;
+        }
+    }
+    const Agent::Stats s = bm.getAgentStats(agent_idx);
+    if (policy.prefer_ranged && s.hasClass(CharacterClass::Ranger) && s.ranger_subclass == FeyWandererPath &&
+        s.classLevel(CharacterClass::Ranger) >= 15)
+        plan.unmodelled.emplace_back("Misty Wanderer");
+    const bool monk6 = s.hasClass(CharacterClass::Monk) && s.classLevel(CharacterClass::Monk) >= 6;
+    const bool burst = !policy.conceal && monk6 && s.monk_subclass == WarriorOfFourElementsPath;
+    if (burst) plan.unmodelled.emplace_back("Elemental Burst");
+    if (!policy.prefer_ranged && !plan.kite && monk6 && s.monk_subclass == WarriorOfShadowPath)
+        plan.unmodelled.emplace_back("Shadow Step");
+
+    plan.pick = npcPickWeaponTurn(bm, agent_idx, policy);
+    if (plan.pick.target_idx < 0) return plan;
+    plan.kind = WeaponTurnPlanKind::Attack;
+    plan.approach = npcPlanWeaponApproach(bm, agent_idx, policy, plan.kite, plan.move_type,
+                                          plan.pick.target_idx, plan.pick.weapon_idx);
+    if (plan.approach.kind == WeaponApproachKind::NoReach)
+        plan.no_reach = npcPlanNoReach(bm, agent_idx, plan.move_type, plan.pick.target_idx,
+                                       /*burst_cast=*/false, plan.approach.dashed_budget);
+    return plan;
+}
+
 FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcStrategyPolicy& policy)
 {
     const int n = static_cast<int>(bm.placedAgents().size());
@@ -2553,165 +2867,16 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
     }
 
     // Live kite flag: usually just policy.kite, but a PreferHide Route-D agent (no stealth tools) flips this
-    // on below so it runs the plain PreferRange kiting path. Kept as a local (policy is const&) that the
-    // positioning lambdas capture by reference and read at call time — after the Route-D override runs.
+    // on below so it runs the plain PreferRange kiting path. Passed to the positioning builders at call time,
+    // after the Route-D override runs.
     bool kite = policy.kite;
 
     // Movement type for the whole turn (Step 14): a flying-only or aquatic monster (walk == 0) must fly/swim
     // to close, not sit still. Every positioning/approach step and beginMove below uses this type and its
     // matching remaining budget, so the driver moves by whatever means the creature actually has.
     const MovementType moveType = npcMovementType(bm, agent_idx);
-    auto moveBudget = [&]() -> int {
-        const Agent* a = bm.placedAgents()[static_cast<std::size_t>(agent_idx)].agent.get();
-        switch (moveType) {
-            case MovementType::Fly:  return a->getFlyRemaining();
-            case MovementType::Swim: return a->getSwimRemaining();
-            default:                 return a->getWalkRemaining();
-        }
-    };
-    auto moveSpeed = [&]() -> int {
-        const Agent::Stats s = bm.getAgentStats(agent_idx);
-        switch (moveType) {
-            case MovementType::Fly:  return s.speed_fly;
-            case MovementType::Swim: return s.speed_swim;
-            default:                 return s.speed_walk;
-        }
-    };
-
-    // Reach of weapon slot `w`, in CELLS (footprintDistance units): melee uses reach_ft, ranged uses
-    // normal_range_ft. reachableCells/footprintDistance are the single geometry source — never re-derived.
-    auto reachCellsFor = [&](int w) -> int {
-        const Weapon wp = bm.getAgentWeapons(agent_idx)[static_cast<std::size_t>(std::clamp(w, 0, 2))];
-        const int rangeFt = (wp.type == WeaponType::Melee) ? wp.reach_ft : wp.normal_range_ft;
-        return std::max(1, rangeFt / 5);
-    };
-    // Can the agent, standing at cell `from`, attack `t` with weapon slot `w` (in reach + LoS)?
-    // Melee needs LoS too, as in canAttack: an edge wall can stand between two adjacent creatures.
-    auto canAttackFrom = [&](Cell from, int t, int w) -> bool {
-        const auto& pa = bm.placedAgents();
-        const int  ms = pa[static_cast<std::size_t>(agent_idx)].agent->getSize();
-        const Cell tg = pa[static_cast<std::size_t>(t)].origin;
-        const int  ts = pa[static_cast<std::size_t>(t)].agent->getSize();
-        const int  d  = footprintDistance(from, ms, tg, ts);
-        if (d < 1 || d > reachCellsFor(w)) return false;
-        if (!bm.hasLineOfSight(from, ms, tg, ts)) return false;
-        if (darknessConceals(bm, agent_idx, from, t)) return false;   // stepping out of the darkness loses sight
-        return true;
-    };
-    auto inReachOf = [&](int t, int w) -> bool {
-        return canAttackFrom(bm.placedAgents()[static_cast<std::size_t>(agent_idx)].origin, t, w);
-    };
-    // Min footprint distance from `c` to ANY attackable enemy — the "safety" a kiter maximises (back away
-    // from the nearest threat while staying in weapon range). Larger = safer.
-    auto enemyMinDist = [&](Cell c) -> int {
-        const auto& pa = bm.placedAgents();
-        const int  ms  = pa[static_cast<std::size_t>(agent_idx)].agent->getSize();
-        int mn = std::numeric_limits<int>::max();
-        for (int j = 0; j < n; ++j) {
-            if (!npcAttackable(bm, agent_idx, j)) continue;
-            const Cell eo = pa[static_cast<std::size_t>(j)].origin;
-            const int  es = pa[static_cast<std::size_t>(j)].agent->getSize();
-            mn = std::min(mn, footprintDistance(c, ms, eo, es));
-        }
-        return mn;
-    };
-    // Reachable cell from which `t` can be attacked with weapon `w`. With kite=false: fewest steps moved
-    // (close in, least OA exposure). With kite=true: MAXIMISE distance from the nearest enemy among in-range
-    // cells (ties → fewest steps), so a ranged attacker establishes AND maintains range from one finder.
-    // reachableCells includes the current origin, so when already in range this can legitimately "stay put".
-    // budgetOverride >= 0 tests a HYPOTHETICAL budget (e.g. "what could I reach WITH a Dash?") without
-    // mutating the agent; < 0 uses the agent's live remaining budget.
-    auto findPositionCell = [&](int t, int w, Cell& out, int budgetOverride = -1) -> bool {
-        const auto& pa = bm.placedAgents();
-        const Cell me = pa[static_cast<std::size_t>(agent_idx)].origin;
-        const int  ms = pa[static_cast<std::size_t>(agent_idx)].agent->getSize();
-        const int  budget = budgetOverride >= 0 ? budgetOverride : moveBudget();
-        bool found = false; int bestSteps = std::numeric_limits<int>::max();
-        int  bestSafety = std::numeric_limits<int>::min();
-        for (const Cell& c : bm.reachableCells(me, ms, budget, moveType, agent_idx)) {
-            if (!canAttackFrom(c, t, w)) continue;
-            const int steps = std::max(std::abs(c.col - me.col), std::abs(c.row - me.row));
-            if (kite) {
-                const int safety = enemyMinDist(c);
-                if (safety > bestSafety || (safety == bestSafety && steps < bestSteps)) {
-                    bestSafety = safety; bestSteps = steps; out = c; found = true;
-                }
-            } else if (steps < bestSteps) {
-                bestSteps = steps; out = c; found = true;
-            }
-        }
-        return found;
-    };
-    // Closest reachable approach toward `t` (minimise footprint distance) when no attack cell is reachable.
-    auto findApproachCell = [&](int t, Cell& out, int budgetOverride = -1) -> bool {
-        const auto& pa = bm.placedAgents();
-        const Cell me = pa[static_cast<std::size_t>(agent_idx)].origin;
-        const int  ms = pa[static_cast<std::size_t>(agent_idx)].agent->getSize();
-        const Cell tg = pa[static_cast<std::size_t>(t)].origin;
-        const int  ts = pa[static_cast<std::size_t>(t)].agent->getSize();
-        const int  budget = budgetOverride >= 0 ? budgetOverride : moveBudget();
-        bool found = false; int bestDist = footprintDistance(me, ms, tg, ts);
-        for (const Cell& c : bm.reachableCells(me, ms, budget, moveType, agent_idx)) {
-            if (c == me) continue;
-            const int d = footprintDistance(c, ms, tg, ts);
-            if (d >= 1 && d < bestDist) { bestDist = d; out = c; found = true; }
-        }
-        return found;
-    };
     auto curOrigin = [&]() -> Cell {
         return bm.placedAgents()[static_cast<std::size_t>(agent_idx)].origin;
-    };
-    // A macro-action's forced target is the pick while it is attackable; once it drops, the policy's
-    // priority re-acquires as usual.
-    const auto selectTarget = [&]() {
-        if (policy.forced_target >= 0 && npcAttackable(bm, agent_idx, policy.forced_target))
-            return policy.forced_target;
-        return npcSelectTarget(bm, agent_idx, policy.prefer_caster, policy.priority);
-    };
-    // Nearest attackable enemy for which weapon `w` has a reachable striking cell within `budget`
-    // (findPositionCell semantics; budget<0 = live budget, >=0 = a hypothetical Dash budget). Used to
-    // RETARGET when the nearest enemy is boxed in / walled off so a melee NPC bites whoever it can reach
-    // rather than burning its turn dashing at an unreachable body. Returns -1 if nobody is reachable.
-    auto nearestReachableTarget = [&](int w, int budget) -> int {
-        const auto& pa = bm.placedAgents();
-        const Cell  me = pa[static_cast<std::size_t>(agent_idx)].origin;
-        const int   ms = pa[static_cast<std::size_t>(agent_idx)].agent->getSize();
-        int best = -1; int bestDist = std::numeric_limits<int>::max();
-        for (int j = 0; j < n; ++j) {
-            if (!npcAttackable(bm, agent_idx, j)) continue;
-            Cell d{};
-            if (!findPositionCell(j, w, d, budget)) continue;
-            const Cell tg = pa[static_cast<std::size_t>(j)].origin;
-            const int  ts = pa[static_cast<std::size_t>(j)].agent->getSize();
-            const int  dist = footprintDistance(me, ms, tg, ts);
-            if (dist < bestDist) { bestDist = dist; best = j; }
-        }
-        return best;
-    };
-    // Seed the turn from an NPC multiattack recipe (ordered (slot,count) segments). Returns true if a
-    // non-empty, deliverable recipe was applied — sets st.weapon_idx / attacks_remaining to the FIRST
-    // valid segment and st.pending_segments to the rest. Skips leading segments whose slot is invalid or
-    // whose weapon is empty (empty-slot ruling). Empty recipe (or nothing deliverable) → false ⇒ caller
-    // falls back to legacy num_attacks with the already-selected weapon.
-    auto seedFromRecipe = [&](NpcTurnState& s) -> bool {
-        // getAgentStats returns by VALUE — copy the recipe vector out, never bind a reference into the
-        // destroyed temporary (that dangles).
-        const auto ma = bm.getAgentStats(agent_idx).multiattack;
-        if (ma.empty()) return false;
-        const auto weapons = bm.getAgentWeapons(agent_idx);
-        s.pending_segments.assign(ma.begin(), ma.end());
-        while (!s.pending_segments.empty()) {
-            auto [slot, cnt] = s.pending_segments.front();
-            s.pending_segments.erase(s.pending_segments.begin());
-            // Recipe slot indexes the variable-length weapon list (may exceed the base 3 slots,
-            // e.g. Pit Fiend's Fiery Mace at index 3), so bound against the actual list size.
-            if (slot < 0 || slot >= static_cast<int>(weapons.size()) || cnt <= 0) continue;
-            if (weapons[static_cast<std::size_t>(slot)].name.empty()) continue;
-            s.weapon_idx = slot;
-            s.attacks_remaining = cnt;
-            return true;
-        }
-        return false;
     };
 
     // ── PreferHide (Step 7): up-front conceal-route classification + Route-C skip-attack ────────────
@@ -2729,7 +2894,7 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
         // nearest no-LoS cover and Hide as an ACTION (free — no attack was made, so no cunning action needed).
         // st.target_idx == -1 flags the ambush for the Conceal tail (which runs the cover-move + Hide). Takes
         // precedence over the Route-C cast: with nobody to hide from there is nothing to cast Invisibility for.
-        if (selectTarget() < 0) {
+        if (npcWeaponTurnTarget(bm, agent_idx, policy) < 0) {
             st.target_idx = -1;
             if (cond.hidden || cond.invisible) {       // already concealed — hold position and stay hidden
                 log_("NPC {} has no target — holding in concealment", agentName(bm, agent_idx));
@@ -2739,14 +2904,14 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
             st.phase = NpcTurnState::Conceal;          // ambush: cover-move + action Hide run in the tail
         } else if (static_cast<NpcConcealRoute>(st.conceal_route) == NpcConcealRoute::RouteC
                    && !cond.invisible) {
-            st.target_idx        = selectTarget();
+            st.target_idx        = npcWeaponTurnTarget(bm, agent_idx, policy);
             st.conceal_spell_idx = npcFindSelfInvisSpell(bm, agent_idx, Spell::Action);
             st.phase = NpcTurnState::Conceal;          // no attack this round — cast + retreat run in the tail
         }
     }
     // Route D (no stealth tools): behave as a plain PreferRange kiter for the whole turn. Guarded on
     // st.conceal_route (set on the fresh turn above) so a park→resume keeps kiting. Set BEFORE the PickAndMove
-    // positioning path reads `kite` via findPositionCell.
+    // positioning path reads `kite`.
     if (policy.conceal && static_cast<NpcConcealRoute>(st.conceal_route) == NpcConcealRoute::RouteD)
         kite = true;
 
@@ -2755,149 +2920,99 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
         // enemies fit in it, then still closes in for its Bonus Action (no Attack action follows).
         if (!policy.conceal && !st.elemental_burst_cast)
             st.elemental_burst_cast = npcTryElementalBurst(bm, agent_idx);
-        st.target_idx = selectTarget();
+        // W3a: the pick (target, weapon, recipe segments) — npcPickWeaponTurn. A recipe's first segment
+        // is the weapon positioning below reaches for.
+        const WeaponTurnPick pick = npcPickWeaponTurn(bm, agent_idx, policy);
+        st.target_idx = pick.target_idx;
         if (st.target_idx < 0) {                       // no enemies on the field
             log_("NPC {} has no target — passing", agentName(bm, agent_idx));
             st.active = false;
             return FlowStatus::Completed;
         }
-        st.weapon_idx = policy.prefer_ranged ? npcSelectRangedWeapon(bm, agent_idx)
-                                             : npcSelectWeapon(bm, agent_idx);
-
-        // A non-empty multiattack recipe overrides prefer_ranged weapon selection (kite ignored when a
-        // recipe is present) and sets st.weapon_idx to the first deliverable segment + queues the rest in
-        // st.pending_segments BEFORE positioning runs below, so reachNow / findPositionCell already target
-        // the recipe's first weapon. When hasRecipe, seedFromRecipe already set attacks_remaining.
-        const bool hasRecipe = seedFromRecipe(st);
-        // Auto-use-when-grappling (MONSTER_AUTO_EFFECTS_PLAN.md CP2): a vampire that is ALREADY
-        // grappling a creature coming into its turn with NO multiattack recipe would otherwise never
-        // bite (legacy selection picks a single weapon by proximity). Append one grapple-bite segment
-        // so the Bite is attempted regardless of statblock recipe; the loop below forces its target to
-        // the grappled victim. Skip when the legacy weapon IS the bite (avoid a double bite).
-        if (!hasRecipe) {
-            const auto [biteSlot, biteVictim] = pendingAutoGrappleStrike(bm, agent_idx);
-            if (biteVictim >= 0 && biteSlot != st.weapon_idx)
-                st.pending_segments.push_back({biteSlot, 1});
-        }
+        st.weapon_idx       = pick.weapon_idx;
+        st.pending_segments = pick.pending_segments;
+        if (pick.has_recipe) st.attacks_remaining = pick.attacks;
         // Step 5c.2: a Warrior of Shadow Shadow Steps beside its target (Bonus Action) for the Advantage.
         if (!policy.prefer_ranged && !kite && !st.elemental_burst_cast)
             (void)npcTryShadowStep(bm, agent_idx, st.target_idx, st.weapon_idx);
-        const bool reachNow = inReachOf(st.target_idx, st.weapon_idx);
-        // Non-kiters already in reach swing where they stand. Kiters always look for a better-spaced cell
-        // first (findPositionCell includes the current cell, so "stay put" remains an option).
-        if (reachNow && !kite) {
+        // W3a: the approach, on the board as it now stands — npcPlanWeaponApproach. Each branch commits
+        // the phase BEFORE beginMove, so a move that provokes an OA and parks resumes in Attacking.
+        const WeaponApproachPlan ap =
+            npcPlanWeaponApproach(bm, agent_idx, policy, kite, moveType, st.target_idx, st.weapon_idx);
+        switch (ap.kind) {
+        case WeaponApproachKind::SwingInPlace:
             st.phase = NpcTurnState::Attacking;
-            if (!hasRecipe) st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
-        } else {
-            Cell dest{};
-            if (findPositionCell(st.target_idx, st.weapon_idx, dest)) {
-                // Commit the phase BEFORE beginMove so that if the move provokes an OA and parks, the resume
-                // re-enters in Attacking (the move is already in flight, not restarted).
+            st.attacks_remaining = pick.attacks;
+            break;
+        case WeaponApproachKind::MoveThenSwing:
+            st.phase = NpcTurnState::Attacking;
+            st.attacks_remaining = pick.attacks;
+            if (ap.move && beginMove(bm, agent_idx, ap.dest, moveType) == FlowStatus::AwaitingDecision)
+                return FlowStatus::AwaitingDecision;
+            break;                                     // move resolved inline → the attack loop
+        case WeaponApproachKind::Retarget:
+            log_("NPC {} can't reach {} — retargeting to reachable {}",
+                 agentName(bm, agent_idx), agentName(bm, st.target_idx), agentName(bm, ap.target_idx));
+            st.target_idx = ap.target_idx;
+            st.phase = NpcTurnState::Attacking;
+            st.attacks_remaining = pick.attacks;
+            if (ap.move && beginMove(bm, agent_idx, ap.dest, moveType) == FlowStatus::AwaitingDecision)
+                return FlowStatus::AwaitingDecision;
+            break;                                     // Action + bonus intact
+        case WeaponApproachKind::BonusDash: {
+            // The Action stays free to swing this same turn. The striking cell is re-found on the
+            // budget the Dash actually gave (Charger, Power Word Pain).
+            bm.applyDash(agent_idx);
+            (void)spendBonusAction(bm, agent_idx);
+            st.target_idx = ap.target_idx;
+            log_("NPC {} Dashes as a bonus action to close on {}",
+                 agentName(bm, agent_idx), agentName(bm, st.target_idx));
+            Cell bonusDest{};
+            if (npcFindStrikeCell(bm, agent_idx, st.target_idx, st.weapon_idx, moveType, kite, bonusDest)) {
                 st.phase = NpcTurnState::Attacking;
-                if (!hasRecipe) st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
-                if (dest != curOrigin()) {             // a kiter may already be on the best cell → no move
-                    if (beginMove(bm, agent_idx, dest, moveType) == FlowStatus::AwaitingDecision)
-                        return FlowStatus::AwaitingDecision;
-                }
-                // move resolved inline → fall through to the attack loop
-            } else if (reachNow) {
-                // Kiter with no reachable cell at all (e.g. 0 movement budget) but already in range: swing.
-                st.phase = NpcTurnState::Attacking;
-                if (!hasRecipe) st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
-            } else {
-                // The nearest enemy (st.target_idx) is unreachable with a normal move — it may be boxed in
-                // by other creatures or walled off. Before spending any Dash, RETARGET to the nearest OTHER
-                // enemy we can reach a striking cell for this turn (a vampire ringed by commoners should just
-                // bite whoever it can reach rather than starve over the one that looked at it funny).
-                // A forced target (macro-action) is never swapped: close on it with a Dash instead.
-                Cell altDest{};
-                const int altTgt = policy.forced_target >= 0
-                                 ? -1 : nearestReachableTarget(st.weapon_idx, /*budget=*/-1);
-                if (altTgt >= 0 && findPositionCell(altTgt, st.weapon_idx, altDest)) {
-                    log_("NPC {} can't reach {} — retargeting to reachable {}",
-                         agentName(bm, agent_idx), agentName(bm, st.target_idx), agentName(bm, altTgt));
-                    st.target_idx = altTgt;
-                    st.phase = NpcTurnState::Attacking;
-                    if (!hasRecipe) st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
-                    if (altDest != curOrigin()) {
-                        if (beginMove(bm, agent_idx, altDest, moveType) == FlowStatus::AwaitingDecision)
-                            return FlowStatus::AwaitingDecision;
-                    }
-                    // reached a reachable target → fall through to the swing loop (Action + bonus intact)
-                } else {
-                    // Nobody is reachable with a normal move. Close the gap by Dashing — but only spend a
-                    // Dash that actually BUYS something (a striking cell, or at least a cell closer to the
-                    // target). Probe the hypothetical dashed budget first so we never burn an Action/bonus on
-                    // a Dash that changes nothing (the old bug: a vampire boxed out of its target spent BOTH
-                    // dashes and moved nowhere).
-                    const int dashStep = moveSpeed();
-                    const int walkNow  = moveBudget();
-                    const int dashedBudget = walkNow + dashStep;
-                    const bool bonusDashAvail =
-                        bm.getAgentStats(agent_idx).has_cunning_action && hasBonusAction(bm, agent_idx);
-
-                    // 1) BONUS-ACTION Dash — only if the doubled budget makes SOME target reachable, so the
-                    //    Action stays free to swing this same turn.
-                    const auto bonusReach = [&]() -> int {
-                        if (policy.forced_target < 0) return nearestReachableTarget(st.weapon_idx, dashedBudget);
-                        Cell probe{};
-                        return findPositionCell(st.target_idx, st.weapon_idx, probe, dashedBudget)
-                             ? st.target_idx : -1;
-                    };
-                    const int bonusReachTgt = bonusDashAvail ? bonusReach() : -1;
-                    if (bonusReachTgt >= 0) {
-                        bm.applyDash(agent_idx);
-                        (void)spendBonusAction(bm, agent_idx);
-                        st.target_idx = bonusReachTgt;
-                        log_("NPC {} Dashes as a bonus action to close on {}",
-                             agentName(bm, agent_idx), agentName(bm, st.target_idx));
-                        Cell bonusDest{};
-                        if (findPositionCell(st.target_idx, st.weapon_idx, bonusDest)) {
-                            st.phase = NpcTurnState::Attacking;
-                            if (!hasRecipe)
-                                st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
-                            if (bonusDest != curOrigin()) {
-                                if (beginMove(bm, agent_idx, bonusDest, moveType) == FlowStatus::AwaitingDecision)
-                                    return FlowStatus::AwaitingDecision;
-                            }
-                            // fall through to the swing loop (Action stays free)
-                        }
-                    } else {
-                        // 2) No Dash reaches anyone → spend the ACTION to Dash and merely close on the nearest
-                        //    target, but only if that actually gets us a cell closer (else don't waste the
-                        //    Action either — just hold position).
-                        // Step 5c.2: nobody is in reach this turn, so the Monk's Bonus Action (a Mercy
-                        // Monk's Hand of Healing on a wounded ally beside it) goes first, before it moves
-                        // away. No Attack action swings, so no Martial Arts.
-                        if (!st.monk_bonus_done) {
-                            st.monk_bonus_done = true;
-                            npcMonkBonusAction(bm, agent_idx, st.target_idx, /*attacked=*/false);
-                        }
-                        // After an Elemental Burst the Action is gone: close in on the plain move only.
-                        Cell adv{};
-                        if (st.elemental_burst_cast) {
-                            if (findApproachCell(st.target_idx, adv) &&
-                                beginMove(bm, agent_idx, adv, moveType) == FlowStatus::AwaitingDecision)
-                                return FlowStatus::AwaitingDecision;
-                        } else if (findApproachCell(st.target_idx, adv, dashedBudget)) {
-                            bm.applyDash(agent_idx);
-                            log_("NPC {} dashes toward {}", agentName(bm, agent_idx), agentName(bm, st.target_idx));
-                            if (beginMove(bm, agent_idx, adv, moveType) == FlowStatus::AwaitingDecision)
-                                return FlowStatus::AwaitingDecision;
-                        } else if (npcTeleportEscape(bm, agent_idx)) {
-                            // Step 14 last resort: no movement type (walk/fly/swim, even with a Dash) closes
-                            // on any enemy — walled off, too far, or Forcecaged. Teleport toward the nearest
-                            // enemy if a teleportation spell is available (turn spent inside the helper).
-                        } else {
-                            log_("NPC {} can't reach or approach any enemy — holding position",
-                                 agentName(bm, agent_idx));
-                        }
-                        st.phase  = NpcTurnState::Done;
-                        st.active = false;
-                        return FlowStatus::Completed;
-                    }
-                }
+                st.attacks_remaining = pick.attacks;
+                if (bonusDest != curOrigin() &&
+                    beginMove(bm, agent_idx, bonusDest, moveType) == FlowStatus::AwaitingDecision)
+                    return FlowStatus::AwaitingDecision;
             }
+            break;
+        }
+        case WeaponApproachKind::NoReach: {
+            // Step 5c.2: nobody is in reach this turn, so the Monk's Bonus Action (a Mercy Monk's Hand of
+            // Healing on a wounded ally beside it) goes first, before it moves away. No Attack action
+            // swings, so no Martial Arts.
+            if (!st.monk_bonus_done) {
+                st.monk_bonus_done = true;
+                npcMonkBonusAction(bm, agent_idx, st.target_idx, /*attacked=*/false);
+            }
+            const WeaponNoReachPlan nr = npcPlanNoReach(bm, agent_idx, moveType, st.target_idx,
+                                                        st.elemental_burst_cast, ap.dashed_budget);
+            switch (nr.kind) {
+            case WeaponNoReachKind::PlainApproach:
+                if (beginMove(bm, agent_idx, nr.dest, moveType) == FlowStatus::AwaitingDecision)
+                    return FlowStatus::AwaitingDecision;
+                break;
+            case WeaponNoReachKind::ActionDash:
+                bm.applyDash(agent_idx);
+                log_("NPC {} dashes toward {}", agentName(bm, agent_idx), agentName(bm, st.target_idx));
+                if (beginMove(bm, agent_idx, nr.dest, moveType) == FlowStatus::AwaitingDecision)
+                    return FlowStatus::AwaitingDecision;
+                break;
+            case WeaponNoReachKind::TeleportOrHold:
+                // Step 14 last resort: no movement type (walk/fly/swim, even with a Dash) closes on any
+                // enemy — walled off, too far, or Forcecaged. Teleport toward the nearest enemy if a
+                // teleportation spell is available (turn spent inside the helper).
+                if (!npcTeleportEscape(bm, agent_idx))
+                    log_("NPC {} can't reach or approach any enemy — holding position",
+                         agentName(bm, agent_idx));
+                break;
+            case WeaponNoReachKind::Hold:
+                break;
+            }
+            st.phase  = NpcTurnState::Done;
+            st.active = false;
+            return FlowStatus::Completed;
+        }
         }
     }
 
@@ -2989,58 +3104,33 @@ FlowStatus CombatEngine::runWeaponTurn(BattleMap& bm, int agent_idx, const NpcSt
                     st.attacks_remaining = std::max(1, bm.getAgentStats(agent_idx).num_attacks);
                     continue;
                 }
-                if (st.pending_segments.empty()) break;   // recipe exhausted (or legacy single-weapon done)
-                // Advance to the next recipe segment; skip invalid slots / empty weapons (empty-slot ruling).
-                const auto weapons = bm.getAgentWeapons(agent_idx);
-                bool advanced = false;
-                while (!st.pending_segments.empty()) {
-                    auto [slot, cnt] = st.pending_segments.front();
-                    st.pending_segments.erase(st.pending_segments.begin());
-                    // slot indexes the variable-length weapon list (extra attacks live at index 3+).
-                    if (slot < 0 || slot >= static_cast<int>(weapons.size()) || cnt <= 0) continue;
-                    if (weapons[static_cast<std::size_t>(slot)].name.empty()) continue;
-                    st.weapon_idx = slot;
-                    st.attacks_remaining = cnt;
-                    advanced = true;
-                    break;
-                }
-                if (!advanced) break;
+                // Advance to the next deliverable recipe segment (recipe exhausted, or legacy
+                // single-weapon done → the Attack action is over).
+                int slot = 0, cnt = 0;
+                if (!npcNextSegment(bm.getAgentWeapons(agent_idx), st.pending_segments, slot, cnt)) break;
+                st.weapon_idx = slot;
+                st.attacks_remaining = cnt;
                 continue;   // re-evaluate reach for the NEW weapon
             }
-            // Auto-use-when-grappling (MONSTER_AUTO_EFFECTS_PLAN.md CP2): if THIS segment's weapon is a
-            // grapple-bite (auto_use_when_grappling) and this agent is currently grappling a legal victim,
-            // force the segment onto that victim — the Bite lands on the thing being held, overriding the
-            // proximity/lowest-HP pick. Resolution (CON save via save_for_damage / forceAutoHit) is
-            // unchanged. Runs before re-acquire so the forced (valid) victim survives the drop-check below.
-            // With nobody grappled or Charmed by this agent, the Bite has no legal victim and the
-            // segment is skipped ("makes two attacks and uses Bite" — the Bite is not a free swing).
+            // W3a: this segment's target — npcSegmentTarget (the grapple bite's victim; a dropped
+            // target re-acquired by the turn's target rule; a bite with nobody held is skipped).
             {
-                const auto [biteSlot, biteVictim] = pendingAutoGrappleStrike(bm, agent_idx);
-                if (biteVictim >= 0 && biteSlot == st.weapon_idx) {
-                    st.target_idx = biteVictim;
-                } else if (const auto ws = bm.getAgentWeapons(agent_idx);
-                           st.weapon_idx >= 0 && st.weapon_idx < static_cast<int>(ws.size()) &&
-                           ws[static_cast<std::size_t>(st.weapon_idx)].auto_use_when_grappling) {
-                    st.attacks_remaining = 0;
-                    continue;
-                }
-            }
-            // Re-acquire if the current target dropped (or became invalid) mid-multiattack — move to next.
-            if (!npcAttackable(bm, agent_idx, st.target_idx)) {
-                const int nt = selectTarget();
-                if (nt < 0) break;                     // nobody left to hit
-                st.target_idx = nt;
+                int tgt = st.target_idx;
+                const WeaponSegmentStep step = npcSegmentTarget(bm, agent_idx, policy, st.weapon_idx, tgt);
+                st.target_idx = tgt;
+                if (step == WeaponSegmentStep::SkipSegment) { st.attacks_remaining = 0; continue; }
+                if (step == WeaponSegmentStep::EndTurn) break;   // nobody left to hit
             }
             // Step in with leftover movement if out of reach for THIS segment's weapon.
-            if (!inReachOf(st.target_idx, st.weapon_idx)) {
+            if (!npcInReachOf(bm, agent_idx, st.target_idx, st.weapon_idx)) {
                 Cell dest{};
-                if (findPositionCell(st.target_idx, st.weapon_idx, dest)) {
+                if (npcFindStrikeCell(bm, agent_idx, st.target_idx, st.weapon_idx, moveType, kite, dest)) {
                     if (dest != curOrigin()) {
                         if (beginMove(bm, agent_idx, dest, moveType) == FlowStatus::AwaitingDecision)
                             return FlowStatus::AwaitingDecision;
                     }
                 }
-                if (!inReachOf(st.target_idx, st.weapon_idx)) {
+                if (!npcInReachOf(bm, agent_idx, st.target_idx, st.weapon_idx)) {
                     st.attacks_remaining = 0;   // SKIP this segment (skip-unreachable policy), try next
                     continue;
                 }

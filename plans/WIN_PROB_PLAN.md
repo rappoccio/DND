@@ -476,6 +476,25 @@ What the code does today (read 2026-12-28):
 Order: **W3.0** Sneak Attack (T1); **W3a** the pure plan and rider deciders (T3, T4), golden unchanged;
 **W3b** the DP, branches and bindings (T5–T9); **W3c** tests and a check scene (T10).
 
+**W3a as built (2026-12-28, 362/0, golden unchanged, no new warnings).** T3: `runWeaponTurn`'s
+positioning lambdas became const members (`npcFindStrikeCell`, `npcFindApproachCell`,
+`npcNearestReachableTarget`, `npcCanAttackFrom`, `npcMoveBudget` / `npcMoveSpeed`), and its
+decisions became staged pure builders the executor reads at the point it takes each one:
+`npcPickWeaponTurn` (target, weapon, recipe, grapple bite), `npcPlanWeaponApproach` (swing in
+place / move / retarget / Cunning-Action Dash / no reach), `npcPlanNoReach` (Action Dash, teleport
+or hold), and between swings `npcSegmentTarget` (grapple victim, retarget rule `npcWeaponTurnTarget`)
+and `npcNextSegment`. They are staged, not one plan, because Elemental Burst, Shadow Step, Misty
+Wanderer, the Monk's Bonus Action and a Dash change the board between the stages.
+`buildWeaponTurnPlan(bm, idx, policy)` (public) composes them on the board as it stands and names
+those steps in `unmodelled`. After a Bonus-Action Dash the cell is re-found on the budget the Dash
+really gave, because the probe uses `budget + speed`, which leaves out Charger and Power Word Pain.
+T4: every rule in `npcBeforeSwing` / `npcAfterSwing` is a pure `npcDecide*` (plus
+`npcManeuverOptions`, `npcInspiringSmiteTarget`, and `npcSwingSnapshot` for the values read once
+before any rider is spent); the rollers apply them in the same order. Martial Arts's Stunning
+Strike / Hand of Harm gates read the same deciders. One guard was added: an on-hit maneuver with no
+option left (a prone, frightened, goaded, distracted, Huge, disarmed target) is skipped, where it
+used to call `roll(0)`.
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**

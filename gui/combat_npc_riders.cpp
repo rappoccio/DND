@@ -182,26 +182,222 @@ AttackResult CombatEngine::useWarPriest(BattleMap& bm, int idx, int target_idx, 
     return r;
 }
 
+// ── The rider rules as pure deciders (WIN_PROB_PLAN W3a, T4) ─────────────────
+// Each reads the state (and this swing's result) and says what the rule spends; npcBeforeSwing /
+// npcAfterSwing below apply the choice, in the order listed. The forecast reads the same deciders.
+
+NpcRecklessChoice CombatEngine::npcDecideReckless(const BattleMap& bm, int idx, int weapon_idx) const
+{
+    NpcRecklessChoice ch;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    if (!s.hasClass(CharacterClass::Barbarian) || s.classLevel(CharacterClass::Barbarian) < 2) return ch;
+    const auto weapons = bm.getAgentWeapons(idx);
+    if (weapon_idx < 0 || weapon_idx >= static_cast<int>(weapons.size())) return ch;
+    const Weapon& w = weapons[static_cast<std::size_t>(weapon_idx)];
+    if (w.type != WeaponType::Melee && !w.thrown) return ch;   // Reckless needs a Strength attack
+    ch.applies = true;
+    // C3 (amended 2026-12-15): from level 9, Brutal Strike on the first Reckless attack of the turn,
+    // giving up its Advantage (the engine spends the declaration on that roll; a roll with
+    // Disadvantage keeps it for the next swing).
+    ch.declare_brutal = s.classLevel(CharacterClass::Barbarian) >= 9 &&
+                        !bm.getAgentConditions(idx).brutal_strike_used_this_turn;
+    return ch;
+}
+
+NpcSwingSnapshot CombatEngine::npcSwingSnapshot(const BattleMap& bm, int idx, int t) const
+{
+    NpcSwingSnapshot sn;
+    sn.c0            = bm.getAgentConditions(idx);
+    sn.s0            = bm.getAgentStats(idx);
+    sn.target_up     = aliveInPlay(bm, t);
+    sn.turn_state    = npc_.turnActiveFor(idx);
+    sn.maneuver_done = sn.turn_state && npc_.turn().maneuver_used;
+    sn.dice_left     = resourceLeftR(sn.s0, "Superiority Dice") > 0;
+    return sn;
+}
+
+// C4: a miss offers Precision Attack, taken when the die can still close the gap.
+bool CombatEngine::npcDecidePrecision(const NpcSwingSnapshot& sn, const AttackResult& r) noexcept
+{
+    return sn.c0.maneuver_precision_available && !sn.maneuver_done && sn.dice_left && !r.hit && !r.fumble &&
+           r.target_ac - r.total_roll <= sn.s0.superiority_die_size;
+}
+
+// C4: a hit offers the on-hit set, one picked at random among those that do something to this target.
+std::vector<int> CombatEngine::npcManeuverOptions(const BattleMap& bm, int idx, int t,
+                                                  const NpcSwingSnapshot& sn) const
+{
+    std::vector<int> opts;
+    if (!(sn.c0.maneuver_available && !sn.maneuver_done && sn.dice_left && sn.target_up)) return opts;
+    const Agent::Conditions tc = bm.getAgentConditions(t);
+    const auto tw = bm.getAgentWeapons(t);
+    const bool armed = std::any_of(tw.begin(), tw.end(), [](const Weapon& w) {
+        return !w.name.empty() && !w.is_shield; });
+    if (!tc.prone)                  opts.push_back(0);   // Trip
+    if (!tc.frightened)             opts.push_back(1);   // Menacing
+    if (bm.placedAgents()[static_cast<std::size_t>(t)].agent->getSize() <= 2)
+        opts.push_back(2);                               // Pushing (Large or smaller)
+    if (tc.goaded_by != idx)        opts.push_back(3);   // Goading
+    if (tc.distracted_by != idx)    opts.push_back(4);   // Distracting
+    if (armed && !tc.disarmed)      opts.push_back(5);   // Disarming
+    return opts;
+}
+
+// 5c.3: a held Bardic Inspiration die on a miss it can still turn.
+bool CombatEngine::npcDecideBardicOnMiss(const Agent::Stats& s, const AttackResult& r) noexcept
+{
+    const int die = s.bardic_inspiration_die;
+    return die > 0 && !r.hit && !r.fumble && r.target_ac - r.total_roll <= die;
+}
+
+// C3: Brutal Strike's effects at random among those known (L9 Forceful / Hamstring, L13 adds
+// Staggering / Sundering, L17 two different ones).
+NpcBrutalStrikeChoice CombatEngine::npcDecideBrutalStrike(const BattleMap& bm, int idx, int t) const
+{
+    NpcBrutalStrikeChoice ch;
+    if (!bm.getAgentConditions(idx).brutal_strike_available || !aliveInPlay(bm, t)) return ch;
+    const int lvl = bm.getAgentStats(idx).classLevel(CharacterClass::Barbarian);
+    ch.take  = true;
+    ch.known = {0, 1};
+    if (lvl >= 13) { ch.known.push_back(2); ch.known.push_back(3); }
+    ch.want  = lvl >= 17 ? 2 : 1;
+    return ch;
+}
+
+// W3.0 (T1): Sneak Attack's dice on the first qualifying hit of the turn; a hit that already dropped
+// its target keeps nothing (the offer lapses either way).
+NpcSneakChoice CombatEngine::npcDecideSneakAttack(const BattleMap& bm, int idx, int t,
+                                                  const AttackResult& r) const
+{
+    if (!bm.getAgentConditions(idx).cunning_strike_available) return NpcSneakChoice::None;
+    return (r.hit && aliveInPlay(bm, t)) ? NpcSneakChoice::Apply : NpcSneakChoice::Lapse;
+}
+
+// Psionic Strike: every hit that offers it, while Psionic Energy lasts (once a turn).
+bool CombatEngine::npcDecidePsionicStrike(const BattleMap& bm, int idx, int t) const
+{
+    return bm.getAgentConditions(idx).psionic_strike_available && aliveInPlay(bm, t);
+}
+
+// 5c.2 Stunning Strike: the first hit each turn while Focus lasts, for the subclasses whose script
+// uses it (Open Hand, Shadow) and a Monk with none; Mercy and Elements keep their Focus for Hand of
+// Harm and Flurry / Elemental Burst. Not on a creature already Stunned or immune to it.
+bool CombatEngine::npcDecideStunningStrike(const BattleMap& bm, int idx, int t) const
+{
+    const MonkSubclass sub = bm.getAgentStats(idx).monk_subclass;
+    return bm.getAgentConditions(idx).stunning_strike_available && aliveInPlay(bm, t) &&
+           (sub == MonkSubclassNone || sub == WarriorOfTheOpenHandPath || sub == WarriorOfShadowPath) &&
+           !bm.getAgentConditions(t).stunned && !conditionImmune(bm, t, "Stunned");
+}
+
+// 5c.2 Hand of Harm (Mercy): on a hit while it is offered (once a turn below L11, for a Focus Point).
+bool CombatEngine::npcDecideHandOfHarm(const BattleMap& bm, int idx, int t) const
+{
+    return bm.getAgentConditions(idx).hand_of_harm_available && aliveInPlay(bm, t);
+}
+
+// C7: Divine Smite on the first hit while the bonus action is free. The lowest slot, the highest on a
+// critical hit.
+int CombatEngine::npcDecideDivineSmiteSlot(const BattleMap& bm, int idx, int t, const AttackResult& r) const
+{
+    if (!bm.getAgentConditions(idx).divine_smite_available || !aliveInPlay(bm, t) || !hasBonusAction(bm, idx))
+        return 0;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    int slot = 0;
+    if (r.critical && !r.crit_canceled) {
+        for (int l = 9; l >= 1 && slot == 0; --l)
+            if (s.spell_slots_remaining[static_cast<std::size_t>(l - 1)] > 0) slot = l;
+    } else {
+        for (int l = 1; l <= 9 && slot == 0; ++l)
+            if (s.spell_slots_remaining[static_cast<std::size_t>(l - 1)] > 0) slot = l;
+    }
+    return slot;
+}
+
+// Glory's Inspiring Smite follows the smite, to the most-wounded ally (or self) within 30 ft.
+int CombatEngine::npcInspiringSmiteTarget(const BattleMap& bm, int idx) const
+{
+    if (bm.getAgentStats(idx).paladin_oath != OathOfGloryPath) return -1;
+    const auto& agents = bm.placedAgents();
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    int best = -1, bestMissing = -1;
+    for (int j = 0; j < static_cast<int>(agents.size()); ++j) {
+        if (j != idx && !areAllies(bm, idx, j)) continue;
+        if (!aliveInPlay(bm, j)) continue;
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        if (footprintDistance(me.origin, me.agent->getSize(), p.origin, p.agent->getSize()) * 5 > 30)
+            continue;
+        const Agent::Stats js = bm.getAgentStats(j);
+        const int missing = js.hp_max - js.hp_cur;
+        if (missing > bestMissing) { best = j; bestMissing = missing; }
+    }
+    return best;
+}
+
+// B5 P1: Eldritch Smite on a pact-weapon hit while the Bonus Action is free, when the hit is a
+// critical, when the smite's average ((slot + 1) × 4.5 Force) would drop the target, or when more
+// than one pact slot is left (the last one is kept for the turn script's spell).
+int CombatEngine::npcDecideEldritchSmiteSlot(const BattleMap& bm, int idx, int t, const AttackResult& r) const
+{
+    if (!bm.getAgentConditions(idx).eldritch_smite_available || !r.hit || !aliveInPlay(bm, t) ||
+        !hasBonusAction(bm, idx)) return 0;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    const int psl = s.pact_slot_level();
+    const int left = psl >= 1 ? s.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] : 0;
+    const Agent::Stats ts = bm.getAgentStats(t);
+    const float mult = ts.magic_damage_multipliers[MagicDamage_t::Force];
+    const bool drops = mult > 0.0f &&
+        static_cast<float>(psl + 1) * 4.5f * mult >= static_cast<float>(ts.hp_cur + ts.temp_hp);
+    const bool crit = r.critical && !r.crit_canceled;
+    return (left > 0 && (crit || drops || left > 1)) ? psl : 0;
+}
+
+// BT2 Lifedrinker: it costs nothing, so take it whenever it's offered and the target is still in
+// play. Always Necrotic; heal when hurt (D5 L9).
+NpcLifedrinkerChoice CombatEngine::npcDecideLifedrinker(const BattleMap& bm, int idx, int t,
+                                                        const AttackResult& r) const
+{
+    NpcLifedrinkerChoice ch;
+    if (!bm.getAgentConditions(idx).lifedrinker_available || !r.hit || !aliveInPlay(bm, t)) return ch;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    ch.take = true;
+    ch.heal = s.hp_cur < s.hp_max;
+    return ch;
+}
+
+// B5 P3: Hurl Through Hell with the free use only (never a Pact slot to restore it), at a target that
+// still has 25+ HP, passes the CHA save at most 60% of the time, and is the enemy with the most
+// current HP (the engine's stand-in for "most dangerous").
+bool CombatEngine::npcDecideHurlThroughHell(const BattleMap& bm, int idx, int t, const AttackResult& r) const
+{
+    if (!bm.getAgentConditions(idx).hurl_through_hell_available || !r.hit || !aliveInPlay(bm, t) ||
+        resourceLeftR(bm.getAgentStats(idx), "Hurl Through Hell") <= 0 || !canHurlThroughHell(bm, idx, t))
+        return false;
+    const int thp = bm.getAgentStats(t).hp_cur;
+    bool biggest = thp >= 25;
+    for (int j = 0; biggest && j < static_cast<int>(bm.placedAgents().size()); ++j)
+        if (j != idx && j != t && !areAllies(bm, idx, j) && aliveInPlay(bm, j) &&
+            bm.getAgentStats(j).hp_cur > thp)
+            biggest = false;
+    if (!biggest) return false;
+    Spell probe{};
+    probe.save_ability  = SaveCha;
+    probe.fixed_save_dc = rules::spellSaveDcFromAbility(bm.getAgentStats(idx), SaveCha);
+    return npcSaveChance(bm, idx, t, probe) <= 0.60;
+}
+
 // ── Before a swing: Reckless Attack (C3) ─────────────────────────────────────
 void CombatEngine::npcBeforeSwing(BattleMap& bm, int idx, int weapon_idx)
 {
-    const Agent::Stats s = bm.getAgentStats(idx);
-    if (!s.hasClass(CharacterClass::Barbarian) || s.classLevel(CharacterClass::Barbarian) < 2) return;
+    const NpcRecklessChoice ch = npcDecideReckless(bm, idx, weapon_idx);
+    if (!ch.applies) return;
     Agent::Conditions c = bm.getAgentConditions(idx);
-    const auto weapons = bm.getAgentWeapons(idx);
-    if (weapon_idx < 0 || weapon_idx >= static_cast<int>(weapons.size())) return;
-    const Weapon& w = weapons[static_cast<std::size_t>(weapon_idx)];
-    if (w.type != WeaponType::Melee && !w.thrown) return;   // Reckless needs a Strength attack
     if (!c.reckless_attack) {
         c.reckless_attack = true;
         log_("{} attacks recklessly (Advantage on Strength attacks; attacks against them have Advantage)",
              agentName(bm, idx));
     }
-    // C3 (amended 2026-12-15): from level 9, Brutal Strike on the first Reckless attack of the turn,
-    // giving up its Advantage (the engine spends the declaration on that roll; a roll with
-    // Disadvantage keeps it for the next swing).
-    if (s.classLevel(CharacterClass::Barbarian) >= 9 && !c.brutal_strike_used_this_turn)
-        c.brutal_strike_declared = true;
+    if (ch.declare_brutal) c.brutal_strike_declared = true;
     bm.setAgentConditions(idx, c);
 }
 
@@ -212,74 +408,47 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
     if (action.attacker_idx != idx) return;          // the last attack wasn't this creature's
     const int t = action.target_idx;
     AttackResult r = last_attack_result_;
-    const Agent::Conditions c0 = bm.getAgentConditions(idx);
-    const bool targetUp = aliveInPlay(bm, t);
-    const bool turnState = npc_.turnActiveFor(idx);
+    const NpcSwingSnapshot sn = npcSwingSnapshot(bm, idx, t);
 
-    // C4: Battle Master, one maneuver a turn while dice last. A miss offers Precision Attack, taken
-    // when the die can still close the gap; a hit offers the on-hit set, one picked at random among
-    // those that do something to this target.
-    const bool maneuverDone = turnState && npc_.turn().maneuver_used;
-    const Agent::Stats s0 = bm.getAgentStats(idx);
-    const bool diceLeft = resourceLeftR(s0, "Superiority Dice") > 0;
-    if (c0.maneuver_precision_available && !maneuverDone && diceLeft && !r.hit && !r.fumble &&
-        r.target_ac - r.total_roll <= s0.superiority_die_size) {
+    // C4: Battle Master, one maneuver a turn while dice last.
+    if (npcDecidePrecision(sn, r)) {
         applyPrecisionAttackEffect(bm, action, r);
         last_attack_result_ = r;
-        if (turnState) npc_.turn().maneuver_used = true;
+        if (sn.turn_state) npc_.turn().maneuver_used = true;
     }
-    if (c0.maneuver_available && !maneuverDone && diceLeft && targetUp) {
-        const Agent::Conditions tc = bm.getAgentConditions(t);
-        const auto tw = bm.getAgentWeapons(t);
-        const bool armed = std::any_of(tw.begin(), tw.end(), [](const Weapon& w) {
-            return !w.name.empty() && !w.is_shield; });
-        std::vector<int> opts;
-        if (!tc.prone)                  opts.push_back(0);   // Trip
-        if (!tc.frightened)             opts.push_back(1);   // Menacing
-        if (bm.placedAgents()[static_cast<std::size_t>(t)].agent->getSize() <= 2)
-            opts.push_back(2);                               // Pushing (Large or smaller)
-        if (tc.goaded_by != idx)        opts.push_back(3);   // Goading
-        if (tc.distracted_by != idx)    opts.push_back(4);   // Distracting
-        if (armed && !tc.disarmed)      opts.push_back(5);   // Disarming
+    if (const std::vector<int> opts = npcManeuverOptions(bm, idx, t, sn); !opts.empty()) {
         std::optional<RecRollScope> rec_ch;   // the encounter record (Step 5d): a random pick
         rec_ch.emplace(*ctx_.rec_, "choice", idx, t, "Maneuver pick");
         const int pick = opts[static_cast<std::size_t>(roll(static_cast<int>(opts.size())) - 1)];
         rec_ch.reset();
         const ManeuverResult mr = applyManeuverEffect(bm, idx, t, pick, r);
         if (mr.valid) last_attack_result_ = r;
-        if (mr.valid && turnState) npc_.turn().maneuver_used = true;
+        if (mr.valid && sn.turn_state) npc_.turn().maneuver_used = true;
     }
 
     // 5c.3: a held Bardic Inspiration die on a miss it can still turn.
-    if (!r.hit && !r.fumble && targetUp && npcSpendBardicDieOnMiss(bm, action, r))
+    if (!r.hit && !r.fumble && sn.target_up && npcSpendBardicDieOnMiss(bm, action, r))
         last_attack_result_ = r;
 
-    // C3: Brutal Strike's damage and effect on the declared roll's hit, effects at random among those known
-    // (L9 Forceful / Hamstring, L13 adds Staggering / Sundering, L17 two different ones).
-    if (bm.getAgentConditions(idx).brutal_strike_available && aliveInPlay(bm, t)) {
-        const int lvl = s0.classLevel(CharacterClass::Barbarian);
-        std::vector<int> known = {0, 1};
-        if (lvl >= 13) { known.push_back(2); known.push_back(3); }
+    // C3: Brutal Strike's damage and effect on the declared roll's hit.
+    if (NpcBrutalStrikeChoice bs = npcDecideBrutalStrike(bm, idx, t); bs.take) {
         std::vector<int> effects;
-        const int want = lvl >= 17 ? 2 : 1;
         {
             RecRollScope rec_ch2(*ctx_.rec_, "choice", idx, -1, "Brutal Strike pick");   // Step 5d: random picks
-            for (int k = 0; k < want && !known.empty(); ++k) {
-                const auto at = static_cast<std::size_t>(roll(static_cast<int>(known.size())) - 1);
-                effects.push_back(known[at]);
-                known.erase(known.begin() + static_cast<std::ptrdiff_t>(at));
+            for (int k = 0; k < bs.want && !bs.known.empty(); ++k) {
+                const auto at = static_cast<std::size_t>(roll(static_cast<int>(bs.known.size())) - 1);
+                effects.push_back(bs.known[at]);
+                bs.known.erase(bs.known.begin() + static_cast<std::ptrdiff_t>(at));
             }
         }
         applyBrutalStrikeEffect(bm, idx, t, effects, r);
         last_attack_result_ = r;
     }
 
-    // W3.0 (T1): Sneak Attack, the dice only, on the first qualifying hit of the turn (the attack set
-    // cunning_strike_available). A hit that already dropped its target keeps it for a later swing. The
-    // flag is consumed either way, so it never carries over to a swing that didn't qualify. No round
-    // counter here (round_num −1), so the Assassin's round-1 features stay off.
-    if (bm.getAgentConditions(idx).cunning_strike_available) {
-        if (r.hit && aliveInPlay(bm, t)) {
+    // W3.0 (T1): Sneak Attack, the dice only. No round counter here (round_num −1), so the Assassin's
+    // round-1 features stay off.
+    if (const NpcSneakChoice sa = npcDecideSneakAttack(bm, idx, t, r); sa != NpcSneakChoice::None) {
+        if (sa == NpcSneakChoice::Apply) {
             applyCunningStrikeEffect(bm, idx, t, {}, r);
             last_attack_result_ = r;
         }
@@ -288,103 +457,40 @@ void CombatEngine::npcAfterSwing(BattleMap& bm, int idx)
         bm.setAgentConditions(idx, c);
     }
 
-    // Psionic Strike: every hit that offers it, while Psionic Energy lasts (once a turn).
-    if (bm.getAgentConditions(idx).psionic_strike_available && aliveInPlay(bm, t)) {
+    if (npcDecidePsionicStrike(bm, idx, t)) {
         applyPsionicStrikeEffect(bm, idx, t, r);
         last_attack_result_ = r;
     }
 
-    // 5c.2 Stunning Strike: the first hit each turn while Focus lasts, for the subclasses whose script
-    // uses it (Open Hand, Shadow) and a Monk with none; Mercy and Elements keep their Focus for Hand of
-    // Harm and Flurry / Elemental Burst. Not on a creature already Stunned or immune to it.
-    if (bm.getAgentConditions(idx).stunning_strike_available && aliveInPlay(bm, t) &&
-        (s0.monk_subclass == MonkSubclassNone || s0.monk_subclass == WarriorOfTheOpenHandPath ||
-         s0.monk_subclass == WarriorOfShadowPath) &&
-        !bm.getAgentConditions(t).stunned && !conditionImmune(bm, t, "Stunned"))
+    if (npcDecideStunningStrike(bm, idx, t))
         (void)applyStunningStrike(bm, idx, t);
 
-    // 5c.2 Hand of Harm (Mercy): on a hit while it is offered (once a turn below L11, for a Focus Point).
-    if (bm.getAgentConditions(idx).hand_of_harm_available && aliveInPlay(bm, t)) {
+    if (npcDecideHandOfHarm(bm, idx, t)) {
         applyHandOfHarmEffect(bm, idx, t, r);
         last_attack_result_ = r;
     }
 
-    // C7: Divine Smite on the first hit while the bonus action is free. The lowest slot, the highest
-    // on a critical hit. Glory's Inspiring Smite follows it, to the most-wounded ally within 30 ft.
-    if (bm.getAgentConditions(idx).divine_smite_available && aliveInPlay(bm, t) && hasBonusAction(bm, idx)) {
-        const Agent::Stats s = bm.getAgentStats(idx);
-        int slot = 0;
-        if (r.critical && !r.crit_canceled) {
-            for (int l = 9; l >= 1 && slot == 0; --l)
-                if (s.spell_slots_remaining[static_cast<std::size_t>(l - 1)] > 0) slot = l;
-        } else {
-            for (int l = 1; l <= 9 && slot == 0; ++l)
-                if (s.spell_slots_remaining[static_cast<std::size_t>(l - 1)] > 0) slot = l;
-        }
-        if (slot > 0 && applyDivineSmiteEffect(bm, idx, t, slot, r) >= 0) {
-            last_attack_result_ = r;
-            const auto& agents = bm.placedAgents();
-            const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
-            int best = -1, bestMissing = -1;
-            for (int j = 0; j < static_cast<int>(agents.size()); ++j) {
-                if (j != idx && !areAllies(bm, idx, j)) continue;
-                if (!aliveInPlay(bm, j)) continue;
-                const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
-                if (footprintDistance(me.origin, me.agent->getSize(), p.origin, p.agent->getSize()) * 5 > 30)
-                    continue;
-                const Agent::Stats js = bm.getAgentStats(j);
-                const int missing = js.hp_max - js.hp_cur;
-                if (missing > bestMissing) { best = j; bestMissing = missing; }
-            }
-            if (best >= 0 && s.paladin_oath == OathOfGloryPath)
-                (void)activateInspiringSmite(bm, idx, best);
-        }
+    // C7: Divine Smite, then Glory's Inspiring Smite.
+    if (const int slot = npcDecideDivineSmiteSlot(bm, idx, t, r);
+        slot > 0 && applyDivineSmiteEffect(bm, idx, t, slot, r) >= 0) {
+        last_attack_result_ = r;
+        if (const int best = npcInspiringSmiteTarget(bm, idx); best >= 0)
+            (void)activateInspiringSmite(bm, idx, best);
     }
 
-    // B5 P1: Eldritch Smite on a pact-weapon hit while the Bonus Action is free, when the hit is a
-    // critical, when the smite's average ((slot + 1) × 4.5 Force) would drop the target, or when more
-    // than one pact slot is left (the last one is kept for the turn script's spell).
-    if (bm.getAgentConditions(idx).eldritch_smite_available && r.hit && aliveInPlay(bm, t) &&
-        hasBonusAction(bm, idx)) {
-        const Agent::Stats s = bm.getAgentStats(idx);
-        const int psl = s.pact_slot_level();
-        const int left = psl >= 1 ? s.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] : 0;
-        const Agent::Stats ts = bm.getAgentStats(t);
-        const float mult = ts.magic_damage_multipliers[MagicDamage_t::Force];
-        const bool drops = mult > 0.0f &&
-            static_cast<float>(psl + 1) * 4.5f * mult >= static_cast<float>(ts.hp_cur + ts.temp_hp);
-        const bool crit = r.critical && !r.crit_canceled;
-        if (left > 0 && (crit || drops || left > 1) && applyEldritchSmiteEffect(bm, idx, t, psl, r) >= 0)
-            last_attack_result_ = r;
-    }
+    // B5 P1: Eldritch Smite.
+    if (const int psl = npcDecideEldritchSmiteSlot(bm, idx, t, r);
+        psl > 0 && applyEldritchSmiteEffect(bm, idx, t, psl, r) >= 0)
+        last_attack_result_ = r;
 
-    // BT2 Lifedrinker, after Eldritch Smite and before Hurl Through Hell: it costs nothing, so take it
-    // whenever it's offered and the target is still in play. Always Necrotic; heal when hurt (D5 L9).
-    if (bm.getAgentConditions(idx).lifedrinker_available && r.hit && aliveInPlay(bm, t)) {
-        const Agent::Stats s = bm.getAgentStats(idx);
-        if (applyLifedrinkerEffect(bm, idx, t, MagicDamage_t::Necrotic, s.hp_cur < s.hp_max, r) >= 0)
-            last_attack_result_ = r;
-    }
+    // BT2 Lifedrinker, after Eldritch Smite and before Hurl Through Hell.
+    if (const NpcLifedrinkerChoice ld = npcDecideLifedrinker(bm, idx, t, r);
+        ld.take && applyLifedrinkerEffect(bm, idx, t, MagicDamage_t::Necrotic, ld.heal, r) >= 0)
+        last_attack_result_ = r;
 
-    // B5 P3: Hurl Through Hell, after any smite on the same hit, with the free use only (never a Pact
-    // slot to restore it), at a target that still has 25+ HP, passes the CHA save at most 60% of the
-    // time, and is the enemy with the most current HP (the engine's stand-in for "most dangerous").
-    if (bm.getAgentConditions(idx).hurl_through_hell_available && r.hit && aliveInPlay(bm, t) &&
-        resourceLeftR(bm.getAgentStats(idx), "Hurl Through Hell") > 0 && canHurlThroughHell(bm, idx, t)) {
-        const int thp = bm.getAgentStats(t).hp_cur;
-        bool biggest = thp >= 25;
-        for (int j = 0; biggest && j < static_cast<int>(bm.placedAgents().size()); ++j)
-            if (j != idx && j != t && !areAllies(bm, idx, j) && aliveInPlay(bm, j) &&
-                bm.getAgentStats(j).hp_cur > thp)
-                biggest = false;
-        if (biggest) {
-            Spell probe{};
-            probe.save_ability  = SaveCha;
-            probe.fixed_save_dc = rules::spellSaveDcFromAbility(bm.getAgentStats(idx), SaveCha);
-            if (npcSaveChance(bm, idx, t, probe) <= 0.60 && applyHurlThroughHell(bm, idx, t, r) != -1)
-                last_attack_result_ = r;
-        }
-    }
+    // B5 P3: Hurl Through Hell, after any smite on the same hit.
+    if (npcDecideHurlThroughHell(bm, idx, t, r) && applyHurlThroughHell(bm, idx, t, r) != -1)
+        last_attack_result_ = r;
 
     // Whatever this swing offered and the rules above passed over lapses with it.
     Agent::Conditions c = bm.getAgentConditions(idx);
@@ -598,11 +704,9 @@ void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bo
         renderAttack(idx, tgt);
         AttackResult r = executeAction(bm, a);
         // Its riders, as npcAfterSwing spends them for an Attack-action swing.
-        if (r.hit && aliveInPlay(bm, tgt) && bm.getAgentConditions(idx).stunning_strike_available &&
-            s.monk_subclass != WarriorOfMercyPath && s.monk_subclass != WarriorOfFourElementsPath &&
-            !bm.getAgentConditions(tgt).stunned && !conditionImmune(bm, tgt, "Stunned"))
+        if (r.hit && npcDecideStunningStrike(bm, idx, tgt))
             (void)applyStunningStrike(bm, idx, tgt);
-        if (r.hit && aliveInPlay(bm, tgt) && bm.getAgentConditions(idx).hand_of_harm_available)
+        if (r.hit && npcDecideHandOfHarm(bm, idx, tgt))
             applyHandOfHarmEffect(bm, idx, tgt, r);
         Agent::Conditions c = bm.getAgentConditions(idx);
         c.stunning_strike_available = false;
@@ -623,7 +727,7 @@ bool CombatEngine::npcSpendBardicDieOnMiss(BattleMap& bm, const Attack& action, 
     const int idx = action.attacker_idx;
     Agent::Stats s = bm.getAgentStats(idx);
     const int die = s.bardic_inspiration_die;
-    if (die <= 0 || r.hit || r.fumble || r.target_ac - r.total_roll > die) return false;
+    if (!npcDecideBardicOnMiss(s, r)) return false;
     const int v = roll(die);
     s.bardic_inspiration_die = 0;
     bm.setAgentStats(idx, s);

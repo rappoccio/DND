@@ -1148,6 +1148,94 @@ struct NpcStrategyPolicy {
     int  forced_target      = -1;
 };
 
+// ── The weapon turn's plan (WIN_PROB_PLAN W3a, T3) ───────────────────────────
+// What runWeaponTurn decides without a die, as pure builders it reads. Each stage is built at the
+// moment the executor takes it, on the state it then has (Elemental Burst, Shadow Step, Misty
+// Wanderer, a Dash and the Monk's Bonus Action may mutate the board between stages);
+// buildWeaponTurnPlan composes them on the state as it stands, for the forecast.
+
+// The pick: target, weapon, and the multiattack segments.
+struct WeaponTurnPick {
+    int  target_idx{-1};
+    int  weapon_idx{-1};          // the first segment's weapon (recipe), else the selected weapon
+    bool has_recipe{false};       // a deliverable multiattack recipe seeded the turn
+    int  attacks{0};              // swings in the first segment: the recipe's count, else num_attacks ≥ 1
+    std::vector<std::pair<int,int>> pending_segments;   // (slot, count) after the first; may hold the
+                                                        // grapple-bite segment (no recipe)
+};
+
+// How the creature gets to a striking cell.
+enum class WeaponApproachKind {
+    SwingInPlace,    // in reach (or a kiter with no better cell): swing where it stands
+    MoveThenSwing,   // move to `dest` (or stay, a kiter already on it) then swing at `target_idx`
+    Retarget,        // the pick is unreachable: move to `dest` and swing at the reachable `target_idx`
+    BonusDash,       // Cunning Action Dash, then swing at `target_idx` (dest re-found on the dashed budget)
+    NoReach,         // nobody reachable even with a Bonus-Action Dash: see WeaponNoReachPlan
+};
+struct WeaponApproachPlan {
+    WeaponApproachKind kind{WeaponApproachKind::SwingInPlace};
+    int  target_idx{-1};
+    Cell dest{0, 0};
+    bool move{false};             // dest differs from where it stands
+    int  dashed_budget{0};        // BonusDash / NoReach: the budget the Dash probe used
+};
+
+// No striking cell this turn: spend the Action on a Dash toward the target if it buys a closer cell,
+// else a teleport spell, else hold. After Elemental Burst (the Action is gone) only a plain approach.
+enum class WeaponNoReachKind { PlainApproach, ActionDash, TeleportOrHold, Hold };
+struct WeaponNoReachPlan {
+    WeaponNoReachKind kind{WeaponNoReachKind::Hold};
+    Cell dest{0, 0};
+};
+
+enum class WeaponTurnPlanKind {
+    NoTarget,        // nobody attackable: pass (or, concealing, ambush / hold hidden)
+    ConcealCast,     // PreferHide Route C, not yet invisible: the Action casts Invisibility, no attack
+    Attack,          // the pick + approach below
+};
+struct WeaponTurnPlan {
+    WeaponTurnPlanKind kind{WeaponTurnPlanKind::NoTarget};
+    bool               kite{false};          // policy.kite, or a PreferHide Route D creature
+    MovementType       move_type{};             // value-init = Walk (only fwd-declared here)
+    WeaponTurnPick     pick;
+    WeaponApproachPlan approach;
+    WeaponNoReachPlan  no_reach;             // approach.kind == NoReach
+    // Turn steps that mutate the board before the approach is decided, and that this composition
+    // does not apply (it reads the state as it stands): "Elemental Burst", "Shadow Step", "Misty Wanderer".
+    std::vector<std::string> unmodelled;
+};
+
+// One segment's swing target, decided between swings (the retarget rule and the grapple bite).
+enum class WeaponSegmentStep { Swing, SkipSegment, EndTurn };
+
+// ── The rider rules (W3a, T4) ────────────────────────────────────────────────
+// npcBeforeSwing / npcAfterSwing spend riders by fixed rules; each rule is a pure decider of (state,
+// this swing's outcome) that the roller applies. Random picks are returned as the set drawn from
+// uniformly.
+struct NpcRecklessChoice {
+    bool applies{false};          // a Barbarian 2+ with a Strength (melee or thrown) weapon: Reckless on
+    bool declare_brutal{false};   // level 9+, Brutal Strike not yet used this turn
+};
+// What npcAfterSwing reads once, before any rider is spent.
+struct NpcSwingSnapshot {
+    Agent::Conditions c0;
+    Agent::Stats      s0;
+    bool target_up{false};        // the target is alive and in play
+    bool turn_state{false};       // this creature's automated turn is running (tracks maneuver_used)
+    bool maneuver_done{false};    // a maneuver was already spent this turn
+    bool dice_left{false};        // Superiority Dice remain
+};
+struct NpcBrutalStrikeChoice {
+    bool take{false};
+    std::vector<int> known;       // effects drawn from, uniformly without replacement
+    int  want{1};                 // how many (2 from level 17)
+};
+enum class NpcSneakChoice { None, Lapse, Apply };   // no offer / offer lapses unused / dice on this hit
+struct NpcLifedrinkerChoice {
+    bool take{false};
+    bool heal{false};             // spend a Hit Die to heal (hurt)
+};
+
 // The chosen AoE cast for a PreferAOE turn (NPC_AUTOMATION_PLAN.md Step 6): which spell to cast and the
 // aim cell that maximizes the net enemies caught in its area. spell_idx == -1 means no AoE was worth
 // casting (no available area spell catches at least one net enemy) → the turn falls back to weapons.
