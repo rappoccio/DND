@@ -525,7 +525,8 @@ Order (user, 2026-12-29):
   total); concentration per damage chunk, as the engine checks it. `forecast_turn(bm, idx)` and the
   probe's `--turn` (T9).
 - **W3b3:** the condition branches (Stunning Strike, the maneuvers, Brutal Strike's effects, Prone from
-  Eldritch Smite / Ram / Shield Bash), and the one-spell turn (T2), with `unmodelled` per T8.
+  Eldritch Smite / Ram / Shield Bash), the one-spell turn (T2), and T2's bonus attacks (the Monk's
+  Bonus Action, War Priest, the second Psychic Blade; user, 2026-12-29), with `unmodelled` per T8.
 - Then **W3c** (T10).
 
 **W3b1 as built (2026-12-29).** T12: `BattleMap::clone()` (binding `clone`) copies the board
@@ -572,7 +573,7 @@ Action Surge and Horde Breaker (no rider pass after it) follow the executor. Pro
 11 scenes (`tools/debug/_w3b2_drift.py`, 20-40k seeded turns): drops, HP PMFs, means and resources
 agree within noise; the Battle Master reads 2% low because the Trip's Prone is W3b3. Under 1 ms a
 turn on the test scenes. Left out: `known_limitations.md`, *Layer 2 turn forecast*. The bonus
-attacks T2 names (the Monk's, War Priest, Psychic Blade) have no W3b step yet.
+attacks T2 names (the Monk's, War Priest, Psychic Blade) have no W3b step yet; they go into W3b3 (user, 2026-12-29).
 
 ## Resolved 2026-12-23
 
