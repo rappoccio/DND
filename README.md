@@ -198,6 +198,63 @@ In Playback, **Fork here** does the same for the turn on screen. It works on
 arena traces only. A fork refuses if the re-run doesn't match the recording,
 which means the recording came from another commit.
 
+## Forecasts: exact odds for an attack or a turn
+
+The engine can calculate exactly what an attack or a whole weapon turn will
+do, without rolling anything. It works out every possible result and how likely
+each one is. The plan is [plans/WIN_PROB_PLAN.md](plans/WIN_PROB_PLAN.md). What
+the forecasts leave out is listed under "Layer 2 turn forecast" in
+[memory/known_limitations.md](memory/known_limitations.md).
+
+- **Layer 1, one roll.** `forecast_attack`, `forecast_spell_attack` and
+  `forecast_save` give the chance to hit, crit or fail the save, plus the damage
+  distribution of each outcome. That distribution is a PMF: a list where entry
+  *d* is the chance of dealing exactly *d* damage. They read the same
+  modifiers the engine uses when it rolls: advantage and its sources, Bless,
+  Rage, Great Weapon Fighting, Graze, resistance and so on.
+  `forecast_concentration_break` gives the chance a damage PMF ends a
+  creature's concentration.
+- **Layer 2, one weapon turn.** `forecast_turn(bm, idx, strategy=None,
+  forced_target=-1)` follows the creature's turn swing by swing, on copies of
+  the board, using the same decisions the automated NPC makes. The NPC picks
+  its target, picks a new one when a target drops, and steps in to reach it.
+  The forecast also covers Action Surge, Haste's extra action, Horde Breaker,
+  on-hit riders and smites, Precision Attack and Bardic Inspiration on a near
+  miss, and a concentration check on each damage chunk. It returns:
+
+  | Key | Meaning |
+  |---|---|
+  | `kind` | `weapon` for a forecast turn. Otherwise it says why there is no forecast: `no_target`, `no_reach`, `conceal_cast`, `not_weapon_turn` or `cannot_act` |
+  | `strategy` | the NPC strategy the turn was forecast under |
+  | `creatures` | per creature it touches: `damage` and `hp` PMFs, `p_drop`, `p_concentration_break` |
+  | `resources` | chance the turn spends each resource (Action Surge, a smite slot, a superiority die, …) |
+  | `branches` | how the turn can end, most likely first: `p`, the `events` along the way, and the HP PMFs at the end |
+  | `expected_swings` | mean number of attacks made |
+  | `unmodelled` | features this turn has that the forecast leaves out, so you know what the numbers ignore |
+
+To print a forecast for a scenario, use `tools/forecast_probe.py`. It loads the
+scene the way **Agents… → Load…** does, so it sees what the GUI sees:
+
+```bash
+docker run --rm -v "$HOME":/home/user rpg_map -c "cd /home/user/Claude/DND && \
+  python3 tools/forecast_probe.py scenarios/w2d_gwf_rage Brak Ogre"          # one attack
+docker run --rm -v "$HOME":/home/user rpg_map -c "cd /home/user/Claude/DND && \
+  python3 tools/forecast_probe.py scenarios/w2d_gwf_rage Brak --turn"       # Brak's whole turn
+```
+
+| Argument | Meaning |
+|---|---|
+| `scenario` | a scenario folder or its `_agents.json` |
+| `attacker` / `creature` | who attacks, by name |
+| `targets` | one target, or several comma-separated (one forecast each, for an area spell) |
+| weapon or spell | the fourth argument: a weapon slot number or name (default the first weapon), or a spell name |
+| `--slot L` | spell slot level |
+| `--turn` | forecast the creature's whole weapon turn instead of one attack |
+| `--strategy NAME` | with `--turn`, the NPC strategy to use (default: the one the engine would pick) |
+
+To check a forecast against play, make the same attack in the GUI: the combat
+log's to-hit and damage lines should show the same pieces the probe prints.
+
 ## Features
 
 - Full 2024 class/subclass features across every class, plus feats, weapon

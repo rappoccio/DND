@@ -77,6 +77,7 @@ enum class NpcAutomationStrategy;  // defined in battle_map.hpp (NPC automation 
 // COMBAT_REFACTOR_PLAN.md.
 
 class CombatEngine;
+class TurnForecaster;   // combat_forecast_turn.cpp (W3b2)
 
 // A pluggable NPC policy (NPC_LEARNING_PLAN.md Step 5): given an agent's macro-action candidates, rank
 // them. The engine executes the first LEGAL candidate in the ranking (rung 1 = the top entry, rung 2 = a
@@ -116,6 +117,7 @@ private:
 //  class-flavoured declaration elsewhere is implemented in a shared TU (spells, attack, core, …).
 // ─────────────────────────────────────────────────────────────────────────────
 class CombatEngine {
+    friend class TurnForecaster;   // Layer 2 (W3b2) reads the NPC deciders and builders
 public:
     // Pass seed = 0 to use a non-deterministic seed from std::random_device.
     explicit CombatEngine(uint32_t seed = 0);
@@ -998,8 +1000,17 @@ public:
     // Layer 1 forecasts (WIN_PROB_PLAN W2b, L2-L5): exact distributions read from the specs above.
     // Reactions are not branched (L3); Legendary Resistance is not spent (L5); no Metamagic.
     // ignore_reach: the roll as it would be made if the target were reachable (the old estimators).
+    // one_shots_spent (W3b2): a later swing of a turn, after the first roll spent the engine-side
+    // one-shots (held advantage, a pending Portent / roll bonus, an armed Portent, Combat Inspiration).
     [[nodiscard]] AttackForecast forecastAttack(const BattleMap& bm, const Attack& action,
-                                                bool ignore_reach = false) const;
+                                                bool ignore_reach = false, bool one_shots_spent = false) const;
+    // Layer 2 (W3b2, T5-T7): one creature's weapon turn on the board as it stands (after its turn-start
+    // features and buff phase, movement seeded), as an exact DP over the swings. The strategy is
+    // `strategy`, else the one npcDecide picks, routed as dispatchNpcTurn routes a fresh turn;
+    // `forced_target` is a macro-action's target (-1: none). combat_forecast_turn.cpp.
+    [[nodiscard]] TurnForecast forecastTurn(const BattleMap& bm, int agent_idx,
+                                            std::optional<NpcAutomationStrategy> strategy = std::nullopt,
+                                            int forced_target = -1) const;
     [[nodiscard]] AttackForecast forecastSpellAttack(const BattleMap& bm, int caster_idx, int target_idx,
                                                      int spell_idx, int slot_level) const;
     [[nodiscard]] SaveForecast   forecastSave(const BattleMap& bm, int caster_idx, int target_idx,
@@ -3303,6 +3314,11 @@ private:
     // policy dispatch). Split out so runNpcTurn can stamp the resolved strategy onto npc_.turn() when the
     // dispatched turn parks — the resume then reuses it instead of re-resolving (see resolveStrategy).
     FlowStatus dispatchNpcTurn(BattleMap& bm, int agent_idx, NpcAutomationStrategy strategy);
+    // Where dispatchNpcTurn sends a FRESH turn of `strategy` (W3b2: the forecast routes the same way),
+    // and for a weapon turn the policy runWeaponTurn gets.
+    enum class NpcTurnRoute { NoOp, Aoe, Caster, Weapon };
+    [[nodiscard]] NpcTurnRoute npcFreshTurnRoute(const BattleMap& bm, int agent_idx, NpcAutomationStrategy strategy,
+                                                 NpcStrategyPolicy& policy) const noexcept;
     // True when the agent owns any stealth tool PreferHide's conceal routes A-C can use: a castable
     // self-invisibility spell (bonus OR action) or Cunning Action. Gates the L4 Ranged→PreferHide upgrade.
     // Deliberately ignores Route B's cover-cell reachability — that needs the live walk budget, which is

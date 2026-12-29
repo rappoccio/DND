@@ -2180,15 +2180,38 @@ FlowStatus CombatEngine::dispatchNpcTurn(BattleMap& bm, int agent_idx, NpcAutoma
         }
     }
 
-    // No-op (bystander): take no action and no movement — cower in place and end the turn. Intercept
-    // BEFORE the Bucket D recharge route so a cowering monster never fires a breath either. Clear any
-    // parked turn state defensively (a No-op turn never parks a decision window).
-    if (strategy == NpcAutomationStrategy::NoOp) {
+    NpcStrategyPolicy policy;
+    switch (npcFreshTurnRoute(bm, agent_idx, strategy, policy)) {
+    case NpcTurnRoute::NoOp:
+        // No-op (bystander): take no action and no movement — cower in place and end the turn. Clear any
+        // parked turn state defensively (a No-op turn never parks a decision window).
         log_("{} cowers in place and takes no action.", agentName(bm, agent_idx));
         if (npc_.turnActiveFor(agent_idx))
             npc_.turn() = NpcTurnState{};
         return FlowStatus::Completed;
+    case NpcTurnRoute::Aoe:
+        return runAoeTurn(bm, agent_idx);
+    case NpcTurnRoute::Caster:
+        switch (strategy) {
+            case NpcAutomationStrategy::PreferControl: return runCasterTurn(bm, agent_idx, CasterIntent::Control);
+            case NpcAutomationStrategy::PreferHeal:    return runCasterTurn(bm, agent_idx, CasterIntent::Heal);
+            case NpcAutomationStrategy::PreferSupport: return runCasterTurn(bm, agent_idx, CasterIntent::Support);
+            default:                                   return runCasterTurn(bm, agent_idx, CasterIntent::Blast);
+        }
+    case NpcTurnRoute::Weapon:
+        break;
     }
+    return runWeaponTurn(bm, agent_idx, policy);
+}
+
+CombatEngine::NpcTurnRoute CombatEngine::npcFreshTurnRoute(const BattleMap& bm, int agent_idx,
+                                                           NpcAutomationStrategy strategy,
+                                                           NpcStrategyPolicy& policy) const noexcept
+{
+    policy = NpcStrategyPolicy{};   // defaults == Simple (preferMelee): Nearest target, best melee weapon, no kite
+    // No-op (bystander): intercepted BEFORE the Bucket D recharge route so a cowering monster never
+    // fires a breath either.
+    if (strategy == NpcAutomationStrategy::NoOp) return NpcTurnRoute::NoOp;
 
     // Bucket D — rechargeable features (dragon breath etc.): whatever the base strategy, a monster with a
     // currently-available recharge AoE action should spend it as often as it recharges. Route through the
@@ -2201,11 +2224,10 @@ FlowStatus CombatEngine::dispatchNpcTurn(BattleMap& bm, int agent_idx, NpcAutoma
         strategy != NpcAutomationStrategy::PreferHeal &&
         strategy != NpcAutomationStrategy::PreferSupport &&
         npcHasAvailableRechargeAoe(bm, agent_idx))
-        return runAoeTurn(bm, agent_idx);
+        return NpcTurnRoute::Aoe;
 
     // Each strategy is just a policy fed to the one shared executor (runWeaponTurn). New strategies add a
     // case + a policy, not a new turn driver. Until a strategy has a policy it falls through to Simple.
-    NpcStrategyPolicy policy;   // defaults == Simple (preferMelee): Nearest target, best melee weapon, no kite
     switch (strategy) {
         case NpcAutomationStrategy::PreferTargetCaster:
             // Step 4: same executor, but target selection prioritises enemy spellcasters.
@@ -2228,25 +2250,19 @@ FlowStatus CombatEngine::dispatchNpcTurn(BattleMap& bm, int agent_idx, NpcAutoma
         case NpcAutomationStrategy::PreferAOE:
             // Step 6: cast the available area spell that catches the most enemies; this is NOT a weapon
             // turn — it has its own executor (and falls back to a Simple weapon turn when nothing is worth
-            // blasting). Dispatch straight to it and skip the shared runWeaponTurn below.
-            return runAoeTurn(bm, agent_idx);
-        case NpcAutomationStrategy::PreferControl:
-            // Step 8: crowd-control enemies. Caster turn — plan a control spell, cast once, weapon fallback.
-            return runCasterTurn(bm, agent_idx, CasterIntent::Control);
-        case NpcAutomationStrategy::PreferHeal:
-            // Step 9: heal the most-wounded ally (downed first). Caster turn with the Heal planner.
-            return runCasterTurn(bm, agent_idx, CasterIntent::Heal);
-        case NpcAutomationStrategy::PreferSupport:
-            // Step 10: buff allies that don't already carry the buff. Caster turn with the Support planner.
-            return runCasterTurn(bm, agent_idx, CasterIntent::Support);
-        case NpcAutomationStrategy::PreferBlast:
-            // C17 (Step 5c.7a): a damage spell at an enemy. Caster turn with the Blast planner, weapon fallback.
-            return runCasterTurn(bm, agent_idx, CasterIntent::Blast);
+            // blasting).
+            return NpcTurnRoute::Aoe;
+        case NpcAutomationStrategy::PreferControl:   // Step 8: crowd-control enemies
+        case NpcAutomationStrategy::PreferHeal:      // Step 9: heal the most-wounded ally (downed first)
+        case NpcAutomationStrategy::PreferSupport:   // Step 10: buff allies that don't already carry the buff
+        case NpcAutomationStrategy::PreferBlast:     // C17 (Step 5c.7a): a damage spell at an enemy
+            // Caster turn — plan a spell, cast once, weapon fallback.
+            return NpcTurnRoute::Caster;
         case NpcAutomationStrategy::Simple:
         default:
             break;   // Simple == "preferMelee" (NPC_AUTOMATION_PLAN.md Step 3)
     }
-    return runWeaponTurn(bm, agent_idx, policy);
+    return NpcTurnRoute::Weapon;
 }
 
 // ── Simple strategy (= "preferMelee") ────────────────────────────────────────

@@ -482,7 +482,8 @@ Spell CombatEngine::resolvedCastSpell(const BattleMap& bm, int caster_idx, int s
     return sp;
 }
 
-AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& action, bool ignore_reach) const
+AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& action, bool ignore_reach,
+                                            bool one_shots_spent) const
 {
     AttackForecast f;
     const auto& agents = bm.placedAgents();
@@ -517,7 +518,14 @@ AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& a
     // The attack roll (resolveAttack → rollToHit): the attacker's held grant folds in first.
     ToHitSpec th = buildToHitSpec(adv.w, as, calculateAC(bm, action.target_idx), adv.adv, adv.dis,
                                   atk_pt.agent->getConditions().exhaustion_level, ts.blade_warded);
-    const int held = ctx_.peekPendingAdvantageFor(action.attacker_idx);
+    // W3b2: a later swing of the same turn finds the engine-side one-shots spent by the first roll.
+    if (one_shots_spent) {
+        th.d20.held = 0;
+        th.d20.pending_portent = -1;
+        th.d20.armed_portent   = -1;
+        th.d20.roll_bonus      = 0;
+    }
+    const int held = one_shots_spent ? 0 : ctx_.peekPendingAdvantageFor(action.attacker_idx);
     const bool a = th.d20.advantage || held > 0, d = th.d20.disadvantage || held < 0;
     f.advantage = a; f.disadvantage = d;
     const int roll_bonus = th.d20.roll_bonus + std::max(0, as.vampiric_strengthen_bonus);   // Strengthen
@@ -535,9 +543,27 @@ AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& a
     if (auto_crit) pc = ph;
     f.p_hit  = ph;
     f.p_crit = pc;
+    // How a miss misses (W3b2): a natural 1, or the total m short of the AC.
+    if (!adv.auto_hit) {
+        const Dist b = bonusDiceDist(th.bonus_dice);
+        const int mod = th.attack_mod - th.exhaustion_pen + roll_bonus;
+        f.p_fumble = faces[1];
+        for (int k = 2; k < std::min(20, th.crit_threshold); ++k) {
+            const double pk = faces[static_cast<std::size_t>(k)];
+            if (pk == 0.0) continue;
+            for (std::size_t i = 0; i < b.p.size(); ++i) {
+                if (b.p[i] == 0.0) continue;
+                const int m = th.target_ac - (k + mod + b.lo + static_cast<int>(i));
+                if (m < 1) continue;
+                if (f.miss_margin.size() <= static_cast<std::size_t>(m)) f.miss_margin.resize(static_cast<std::size_t>(m) + 1, 0.0);
+                f.miss_margin[static_cast<std::size_t>(m)] += pk * b.p[i];
+            }
+        }
+    }
 
     // The damage: rollDamage, the flat pieces, the riders.
-    const OnHitRiderSpec riders = buildOnHitRiderSpec(bm, action, adv.w);
+    OnHitRiderSpec riders = buildOnHitRiderSpec(bm, action, adv.w);
+    if (one_shots_spent) riders.inspiration = 0;
     auto hitPmf = [&](bool crit) {
         const DamageSpec s   = buildDamageSpec(adv.w, as, ts, crit, action.no_ability_damage, &bm, action.target_idx);
         const DamageSpec alt = buildDamageSpec(adv.w, as, ts, crit, action.no_ability_damage);   // Savage's reroll
@@ -546,6 +572,14 @@ AttackForecast CombatEngine::forecastAttack(const BattleMap& bm, const Attack& a
     f.crit_pmf = hitPmf(true);
     f.hit_pmf  = auto_crit ? f.crit_pmf : hitPmf(false);
     f.miss_pmf = toPmf(Dist::point(riders.graze));
+    // landMissedAttack: the raw weapon slot, rollDamage alone (no bm, so no Shadowy Form), never a crit.
+    {
+        const auto ws = bm.getAgentWeapons(action.attacker_idx);
+        if (!ws.empty()) {
+            const Weapon& raw = ws[static_cast<std::size_t>(std::clamp(action.weapon_idx, 0, static_cast<int>(ws.size()) - 1))];
+            f.landed_pmf = toPmf(weaponDamage(buildDamageSpec(raw, as, ts, false, false)));
+        }
+    }
     for (const auto& u : riders.unmodelled) f.unmodelled.push_back(u);
     return f;
 }

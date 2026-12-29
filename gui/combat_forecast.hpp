@@ -283,6 +283,12 @@ struct AttackForecast {
     DamagePmf hit_pmf;           // on a normal hit
     DamagePmf crit_pmf;          // on a critical hit
     DamagePmf miss_pmf;          // on a miss (Graze, Potent Cantrip); {1.0} when nothing
+    // W3b2 (weapon attacks only): how a miss misses, for the riders that turn one (Precision Attack,
+    // a held Bardic die). p_fumble = P(natural 1); miss_margin[m] = P(not a natural 1, and the total
+    // falls m short of the AC), m >= 1. landed_pmf: the damage landMissedAttack deals (rollDamage only).
+    double              p_fumble = 0.0;
+    std::vector<double> miss_margin;
+    DamagePmf           landed_pmf;
     std::vector<std::string> unmodelled;
 };
 
@@ -293,6 +299,39 @@ struct SaveForecast {
     double    p_fail         = 0.0;   // automatic failure included
     DamagePmf fail_pmf;
     DamagePmf success_pmf;
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  W3b2: Layer 2, one creature's weapon turn (WIN_PROB_PLAN T5-T7, T11).
+// ─────────────────────────────────────────────────────────────────────────────
+
+// One creature the turn touched. `damage` is what it took this turn (after resistances, before temp
+// HP), counted until it dropped; `hp` its hp_cur after the turn. P(drops) is P(hp_cur == 0).
+struct TurnCreatureForecast {
+    int       idx = -1;
+    DamagePmf damage;
+    DamagePmf hp;
+    double    p_drop = 0.0;
+    double    p_concentration_break = 0.0;   // a failed save on a damage chunk, or the drop
+};
+
+// One way the turn can end (T7's branch list, W4 reads it): its probability, the events that made it
+// (in order: drops, riders and resources spent, moves), and each touched creature's HP PMF given it.
+struct TurnBranch {
+    double p = 0.0;
+    std::vector<std::string> events;
+    std::vector<std::pair<int, DamagePmf>> hp;
+};
+
+struct TurnForecast {
+    bool        valid = false;
+    std::string kind;        // "weapon", "no_target", "no_reach", "conceal_cast", "not_weapon_turn", "cannot_act"
+    std::string strategy;    // the strategy the turn was forecast under
+    std::vector<TurnCreatureForecast> creatures;              // by agent index
+    std::vector<std::pair<std::string, double>> resources;    // P(the turn spends it), by name
+    std::vector<TurnBranch>  branches;                        // most likely first
+    double      expected_swings = 0.0;
+    std::vector<std::string> unmodelled;   // steps and riders present that the forecast leaves out (T8)
 };
 
 namespace forecast {

@@ -1591,3 +1591,36 @@ Interpose Shield is modelled, because the engine takes it automatically.
 with War Caster / Eldritch Mind / Mage Slayer only. `concentrationSave` (the other entry point) also
 applies the agent's advantage/disadvantage flags, a held one-shot, Trance of Order and Synaptic
 Static's −1d6. Neither adds Bless or an aura. Not changed in W2b (it would move the golden replay).
+
+## Layer 2 turn forecast (WIN_PROB_PLAN.md W3b2)
+
+`forecastTurn` (`gui/combat_forecast_turn.cpp`, binding `forecast_turn`) runs runWeaponTurn's
+swings as an exact DP on copies of the board, with the engine's own rider deciders. Checked against
+the real turn (`tools/debug/_w3b2_drift.py`, 20-40k seeded turns per scene): drops, HP PMFs (TV
+≤ 0.016 bar the Battle Master, below), mean damage and resources agree within noise. What it leaves out:
+
+### Turn steps outside the swing loop [LIMITATION] (2026-12-29, W3b2; named in `unmodelled`)
+The Monk's Bonus Action (Flurry of Blows, Martial Arts), npcSpareBonusAction's attacks (War Priest,
+the second Psychic Blade, Clairvoyant Combatant), Dreadful Strike / Sudden Strike, the Beast
+Master's strikes, Giant Ancestry, Shield Bash, Charger, War Magic, Sacred Weapon / Vow of Enmity on
+the Attack action, and Elemental Burst / Shadow Step / Misty Wanderer (W3a's list). T2 puts the
+bonus attacks in Layer 2 scope, but no W3b step owns them yet.
+
+### Rider effects and the spell turn are W3b3 [BY DESIGN] (2026-12-29, W3b2)
+Maneuvers, Brutal Strike, Stunning Strike and Eldritch Smite deal their damage and spend their
+resource, but the condition they apply (Prone, Stunned, pushed, Frightened, …) doesn't change the
+later swings yet, so a Battle Master's turn reads about 2% low (the Trip's Advantage). Hurl
+Through Hell is not taken. A spell, area, no-op or macro-action turn returns `not_weapon_turn`.
+
+### What the board must already show [BY DESIGN] (2026-12-29, W3b2)
+The forecast reads the board as it stands: the turn-start features and the buff phase (Rage,
+Hunter's Mark, …) have run and the movement is seeded (the probe's `--turn` calls `begin_turn` and
+`init_movement` on a copy). The move's Opportunity Attacks and every reaction are W4 branches (T2).
+
+### Approximations kept [LIMITATION] (2026-12-29, W3b2)
+- Vex is granted on any hit (the engine also needs damage > 0; it differs only against immunity).
+- The damage PMF stops at the drop: overkill from a later chunk of the same swing isn't added.
+- A creature attacked again after the turn moved off it standing (a grapple bite on someone else)
+  adds its two stretches as if independent; named in `unmodelled` when it happens.
+- A target's Relentless Endurance / Relentless Rage / Bastion ward on the rider chunks (they go
+  through `damageAgent`) and the damage-ended conditions (Sleep, Hypnotic Pattern) are not modelled.

@@ -2,6 +2,7 @@
 """Print the Layer 1 forecast of one attack or spell, piece by piece (WIN_PROB_PLAN.md W2d, L9).
 
     python3 tools/forecast_probe.py <scenario> <attacker> <target>[,<target>...] [weapon|spell] [--slot L]
+    python3 tools/forecast_probe.py <scenario> <creature> --turn [--strategy NAME]
 
 ``<scenario>`` is a scenario folder (``tools/scenario.py spec`` / ``fork``) or its
 ``_agents.json``. It is loaded the way the DM console loads it (a headless ``App``, then
@@ -13,6 +14,12 @@ For each target it prints the spec's pieces (advantage / disadvantage sources, t
 modifier, the bonus dice, the dice per damage type, the multipliers, the riders) and the
 summary numbers. Make the same attack in the GUI and check that the combat log's to-hit
 and damage lines show the same pieces.
+
+``--turn`` (W3b2) forecasts the creature's whole weapon turn instead (Layer 2,
+``forecast_turn``): on a copy of the board with its turn begun and its movement seeded, the
+chance each creature it touches drops, its damage and HP after, the resources the turn spends,
+and the most likely ways the turn ends. ``--strategy`` names the NPC strategy (default: the one
+the engine would pick).
 """
 
 from __future__ import annotations
@@ -383,15 +390,71 @@ def probe(scene: str, attacker: str, targets: str, what: str | None = None, slot
     return "\n".join(out)
 
 
+def probe_turn(scene: str, actor: str, strategy: str | None = None, top: int = 8) -> str:
+    import rpg_battle_map as rpg
+    app = load_scene(scene)
+    eng = app.combat
+    bm = app.bm.clone()
+    a = agent_index(bm, actor)
+    eng.begin_turn(bm, a)
+    st = eng.get_agent_stats(bm, a)
+    bm.placed_agents[a].init_movement(st.speed_walk, st.speed_fly, st.speed_swim, st.speed_burrow)
+    strat = None
+    if strategy:
+        try:
+            strat = getattr(rpg.NpcAutomationStrategy, strategy)
+        except AttributeError:
+            raise ProbeError(f"no strategy {strategy!r}")
+    cwd = os.getcwd()
+    os.chdir(_GUI)
+    try:
+        f = eng.forecast_turn(bm, a, strat)
+    finally:
+        os.chdir(cwd)
+    name = lambda i: bm.placed_agents[i].name
+    out = [f"{name(a)}'s turn: {f['kind']} (strategy {f['strategy']}), expected swings "
+           f"{f['expected_swings']:.2f}"]
+    for i, c in sorted(f["creatures"].items()):
+        s = eng.get_agent_stats(bm, i)
+        hp_mean = sum(v * p for v, p in enumerate(c["hp"]))
+        line = (f"  {name(i)} (HP {s.hp_cur}{'+' + str(s.temp_hp) if s.temp_hp else ''}): "
+                f"P(drops) {c['p_drop']:.3f}, damage {pmf_summary(c['damage'])}, HP after mean {hp_mean:.2f}")
+        if eng.get_agent_conditions(bm, i).concentrating:
+            line += f", P(concentration ends) {c['p_concentration_break']:.3f}"
+        out.append(line)
+    if f["resources"]:
+        out.append("  spends: " + ", ".join(f"{k} {v:.3f}" for k, v in sorted(f["resources"].items())))
+    out.append(f"  branches ({len(f['branches'])}; the {min(top, len(f['branches']))} most likely):")
+    for br in f["branches"][:top]:
+        ev = []
+        for e in br["events"]:
+            head, _, arg = e.partition(":")
+            if head in ("drop", "target", "retarget", "horde_breaker") and arg.isdigit():
+                ev.append(f"{head} {name(int(arg))}")
+            else:
+                ev.append(e.replace(":", " "))
+        out.append(f"    {br['p']:.4f}  {', '.join(ev) or '(no event)'}")
+    if f["unmodelled"]:
+        out.append("  not modelled: " + "; ".join(f["unmodelled"]))
+    return "\n".join(out)
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="forecast_probe.py", description=__doc__.split("\n\n")[0])
     ap.add_argument("scenario", help="a scenario folder or its _agents.json")
     ap.add_argument("attacker")
-    ap.add_argument("targets", help="a target, or several comma-separated")
+    ap.add_argument("targets", nargs="?", help="a target, or several comma-separated (not with --turn)")
     ap.add_argument("what", nargs="?", help="weapon slot / weapon name / spell name (default: weapon 0)")
     ap.add_argument("--slot", type=int, default=0, help="spell slot level (0 = the spell's own)")
+    ap.add_argument("--turn", action="store_true", help="forecast the attacker's whole weapon turn (W3b2)")
+    ap.add_argument("--strategy", help="with --turn: the NPC strategy (default: the engine's pick)")
     a = ap.parse_args(argv)
     try:
+        if a.turn:
+            print(probe_turn(a.scenario, a.attacker, a.strategy))
+            return 0
+        if not a.targets:
+            raise ProbeError("a target is needed (or --turn)")
         print(probe(a.scenario, a.attacker, a.targets, a.what, a.slot))
     except ProbeError as e:
         print(f"probe: {e}", file=sys.stderr)

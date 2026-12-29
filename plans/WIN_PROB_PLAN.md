@@ -548,6 +548,32 @@ beside its applier (`buildSneakAttackDice`, `buildDivineSmiteDice`, `buildEldrit
 drift guard per applier on a hit and a crit, largest TV 0.0125, and the offer spec against a real hit).
 Found, kept as today's rule: Sneak Attack's dice are not doubled on a crit (RAW doubles them).
 
+**W3b2 as built (2026-12-29, 363/0, golden unchanged).** `CombatEngine::forecastTurn(bm, idx,
+strategy, forced_target)` in `gui/combat_forecast_turn.cpp` (binding `forecast_turn`; types
+`TurnForecast` / `TurnCreatureForecast` / `TurnBranch` in `combat_forecast.hpp`). The strategy is
+the given one or `npcDecide`'s, routed by `npcFreshTurnRoute`, a pure helper factored out of
+`dispatchNpcTurn` (which now reads it); a spell, area, no-op or macro turn returns
+`not_weapon_turn`. The plan is `buildWeaponTurnPlan`; the approach move, a Bonus-Action Dash and
+every step-in are applied to the copy with `moveAgent`. A DP node holds a clone, the executor
+state, and the current target's damage D split by concentration held / ended; a swing is
+`forecastAttack` on the node's board (two classes, hurt or not, for Colossus Slayer), then the
+choice riders through the engine's own `npcDecide*` in `npcAfterSwing`'s order, each a damage chunk
+with its own concentration check as the engine makes it (none for Sneak Attack; Mage Slayer only on
+the hit and the maneuver). Eldritch Smite's rule reads the target's HP, so that stage splits by D.
+T11's appliers write the bookkeeping: what the attack spends (Vex, Sap, Mockery, Distracting, the
+Brutal Strike declaration, hidden, Invisibility, Sanctuary), `attacked_this_turn`, the Horde
+Breaker offer, a hit's once-a-turn riders and Vex, every rider's resource and flag, the drop. The
+offers are set on the copy only while the deciders read them. Children with the same events and
+executor state merge; leaves merge by their visible events into the branch list. Precision Attack
+and a held Bardic die use the miss margin (`AttackForecast` gained `p_fumble`, `miss_margin`,
+`landed_pmf`, and `forecastAttack` a `one_shots_spent` flag for the later swings). Haste's action,
+Action Surge and Horde Breaker (no rider pass after it) follow the executor. Probe:
+`forecast_probe.py <scene> <creature> --turn [--strategy NAME]`. Checked against the real turn on
+11 scenes (`tools/debug/_w3b2_drift.py`, 20-40k seeded turns): drops, HP PMFs, means and resources
+agree within noise; the Battle Master reads 2% low because the Trip's Prone is W3b3. Under 1 ms a
+turn on the test scenes. Left out: `known_limitations.md`, *Layer 2 turn forecast*. The bonus
+attacks T2 names (the Monk's, War Priest, Psychic Blade) have no W3b step yet.
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**

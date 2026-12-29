@@ -32,6 +32,44 @@ py::dict attackDict(const AttackForecast& f)
     d["hit_pmf"]    = f.hit_pmf;
     d["crit_pmf"]   = f.crit_pmf;
     d["miss_pmf"]   = f.miss_pmf;
+    d["p_fumble"]    = f.p_fumble;
+    d["miss_margin"] = f.miss_margin;
+    d["landed_pmf"]  = f.landed_pmf;
+    d["unmodelled"] = f.unmodelled;
+    return d;
+}
+
+py::dict turnDict(const TurnForecast& f)
+{
+    py::dict d;
+    d["valid"]    = f.valid;
+    d["kind"]     = f.kind;
+    d["strategy"] = f.strategy;
+    py::dict cr;
+    for (const TurnCreatureForecast& c : f.creatures) {
+        py::dict x;
+        x["damage"] = c.damage;
+        x["hp"]     = c.hp;
+        x["p_drop"] = c.p_drop;
+        x["p_concentration_break"] = c.p_concentration_break;
+        cr[py::int_(c.idx)] = x;
+    }
+    d["creatures"] = cr;
+    py::dict res;
+    for (const auto& [name, p] : f.resources) res[py::str(name)] = p;
+    d["resources"] = res;
+    py::list br;
+    for (const TurnBranch& b : f.branches) {
+        py::dict x;
+        x["p"] = b.p;
+        x["events"] = b.events;
+        py::dict hp;
+        for (const auto& [i, pmf] : b.hp) hp[py::int_(i)] = pmf;
+        x["hp"] = hp;
+        br.append(x);
+    }
+    d["branches"] = br;
+    d["expected_swings"] = f.expected_swings;
     d["unmodelled"] = f.unmodelled;
     return d;
 }
@@ -362,6 +400,22 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              "p_hit (crit included), p_crit, and the exact damage PMFs on a hit, a crit and a miss\n"
              "(Graze), with the automatic on-hit riders. 'unmodelled' names automatic riders present that\n"
              "the forecast leaves out. Reads the same specs the roller rolls; nothing mutates.")
+        .def("forecast_turn",
+             [](const CombatEngine& e, const BattleMap& bm, int agent_idx,
+                std::optional<NpcAutomationStrategy> strategy, int forced_target) {
+                 if (agent_idx < 0 || agent_idx >= static_cast<int>(bm.placedAgents().size()))
+                     throw py::index_error("forecast_turn: agent index out of range");
+                 return turnDict(e.forecastTurn(bm, agent_idx, strategy, forced_target));
+             },
+             py::arg("battle_map"), py::arg("agent_idx"), py::arg("strategy") = py::none(),
+             py::arg("forced_target") = -1,
+             "Layer 2 forecast of one creature's weapon turn (WIN_PROB_PLAN W3b2, T5-T7): an exact DP over\n"
+             "runWeaponTurn's swings on copies of the board, the choice riders by the engine's own rules.\n"
+             "Reads the board as it stands (turn-start features and buffs done, movement seeded). Returns\n"
+             "kind ('weapon', 'no_target', 'no_reach', 'conceal_cast', 'not_weapon_turn', 'cannot_act'),\n"
+             "strategy, creatures {idx: {damage, hp, p_drop, p_concentration_break}}, resources {name:\n"
+             "P(spent)}, branches [{p, events, hp {idx: pmf}}] most likely first, expected_swings, and\n"
+             "unmodelled (the steps and riders present that the forecast leaves out). Nothing mutates.")
         .def("forecast_spell_attack",
              [](const CombatEngine& e, const BattleMap& bm, int caster_idx, int target_idx, int spell_idx,
                 int slot_level) {
