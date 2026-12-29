@@ -1236,6 +1236,25 @@ struct NpcLifedrinkerChoice {
     bool heal{false};             // spend a Hit Die to heal (hurt)
 };
 
+// W3b3b (U6): the Monk's Bonus Action after its Attack action, as npcMonkBonusAction takes it.
+enum class NpcMonkBonusKind { None, Flurry, HandOfHealing, MartialArts };
+struct NpcMonkBonusChoice {
+    NpcMonkBonusKind kind{NpcMonkBonusKind::None};
+    int target{-1};               // the strikes' target (Flurry, Martial Arts)
+    int heal{-1};                 // Mercy: who Hand of Healing heals (in a Flurry, in place of a strike)
+    int rider{-1};                // the Flurry's Open Hand rider option (-1: none)
+};
+
+// W3b3b (U7): the spare Bonus Action's first four options, in npcSpareBonusAction's order. None: none
+// of them; the executor then tries the rest (Bardic Inspiration, Mantle of Majesty, …) as before.
+enum class NpcSpareBonusKind { None, HealingLight, Clairvoyant, WarPriest, PsychicBlade };
+struct NpcSpareBonusChoice {
+    NpcSpareBonusKind kind{NpcSpareBonusKind::None};
+    int target{-1};               // who it heals, bonds, or attacks
+    int weapon{-1};               // War Priest / the Psychic Blade: the weapon slot
+    int dice{0};                  // Healing Light: the dice asked for
+};
+
 // The chosen AoE cast for a PreferAOE turn (NPC_AUTOMATION_PLAN.md Step 6): which spell to cast and the
 // aim cell that maximizes the net enemies caught in its area. spell_idx == -1 means no AoE was worth
 // casting (no available area spell catches at least one net enemy) → the turn falls back to weapons.

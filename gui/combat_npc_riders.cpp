@@ -637,10 +637,13 @@ bool CombatEngine::npcTryShadowStep(BattleMap& bm, int idx, int target_idx, int 
 // Hand Monk Toppling (Pushing a Prone target), a Mercy Monk replacing a strike with Hand of Healing on
 // the most-wounded creature in reach below half HP; a Mercy Monk with no enemy in reach heals with a
 // standalone Hand of Healing; otherwise one Martial Arts strike when the Attack action swung.
-void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bool attacked)
+// W3b3b (U6): the rule is the pure decider; npcMonkBonusAction takes what it chose.
+NpcMonkBonusChoice CombatEngine::npcDecideMonkBonusAction(const BattleMap& bm, int idx, int target_idx,
+                                                          bool attacked) const
 {
+    NpcMonkBonusChoice ch;
     const Agent::Stats s = bm.getAgentStats(idx);
-    if (!isMonk(s) || !hasBonusAction(bm, idx) || !aliveInPlay(bm, idx)) return;
+    if (!isMonk(s) || !hasBonusAction(bm, idx) || !aliveInPlay(bm, idx)) return ch;
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
 
@@ -672,8 +675,28 @@ void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bo
         }
     }
 
+    ch.target = tgt;
+    ch.heal   = heal;
     if (tgt >= 0 && resourceLeftR(s, "Focus Points") > 0) {
-        const int rider = s.monk_subclass == WarriorOfTheOpenHandPath ? OpenHandToppleElsePush : -1;
+        ch.kind  = NpcMonkBonusKind::Flurry;
+        ch.rider = s.monk_subclass == WarriorOfTheOpenHandPath ? OpenHandToppleElsePush : -1;
+    } else if (heal >= 0 && tgt < 0) {
+        ch.kind = NpcMonkBonusKind::HandOfHealing;
+    } else if (tgt >= 0 && attacked) {
+        ch.kind = NpcMonkBonusKind::MartialArts;
+    }
+    return ch;
+}
+
+void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bool attacked)
+{
+    const NpcMonkBonusChoice ch = npcDecideMonkBonusAction(bm, idx, target_idx, attacked);
+    if (ch.kind == NpcMonkBonusKind::None) return;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    const int tgt = ch.target, heal = ch.heal;
+
+    if (ch.kind == NpcMonkBonusKind::Flurry) {
+        const int rider = ch.rider;
         log_("{}: Flurry of Blows on {}", agentName(bm, idx), agentName(bm, tgt));
         recordNpcAnnounce(idx, tgt, std::format("{} unleashes a Flurry of Blows on {}!",
                                                 agentName(bm, idx), agentName(bm, tgt)));
@@ -689,12 +712,13 @@ void CombatEngine::npcMonkBonusAction(BattleMap& bm, int idx, int target_idx, bo
         c.quivering_palm_available  = false;
         c.elemental_attunement_move_available = false;
         bm.setAgentConditions(idx, c);
-        if (fr.valid) return;
+        return;
     }
-    if (heal >= 0 && tgt < 0) {
-        if (handOfHealing(bm, idx, heal).valid) return;
+    if (ch.kind == NpcMonkBonusKind::HandOfHealing) {
+        (void)handOfHealing(bm, idx, heal);
+        return;
     }
-    if (tgt >= 0 && attacked) {
+    if (ch.kind == NpcMonkBonusKind::MartialArts) {
         // Martial Arts: one Unarmed Strike as a Bonus Action after the Attack action.
         (void)spendBonusAction(bm, idx);
         Attack a(idx, tgt, 0);
@@ -1210,11 +1234,14 @@ std::string CombatEngine::npcTurnStartFeatures(BattleMap& bm, int idx)
     return {};
 }
 
-// The Bonus Action a completed turn left unspent, in a fixed order; each takes it only when it has a
-// use for it (Turn scripts; where a script is silent, see the plan's 5c.3 as-built notes).
-void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
+// W3b3b (U7): the spare Bonus Action's first four options, from option `from` on, as a pure decider:
+// Healing Light, Clairvoyant Combatant, War Priest, the second Psychic Blade. Each is chosen only when
+// it has a use; npcSpareBonusAction takes the choice, and asks again past it when the use fails.
+NpcSpareBonusChoice CombatEngine::npcDecideSpareBonusAction(const BattleMap& bm, int idx, int last_target,
+                                                            int from) const
 {
-    if (!aliveInPlay(bm, idx) || !canActR(bm, idx) || !hasBonusAction(bm, idx)) return;
+    NpcSpareBonusChoice ch;
+    if (!aliveInPlay(bm, idx) || !canActR(bm, idx) || !hasBonusAction(bm, idx)) return ch;
     const Agent::Stats s = bm.getAgentStats(idx);
     const auto& agents = bm.placedAgents();
     const int n = static_cast<int>(agents.size());
@@ -1242,7 +1269,7 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
 
     // Celestial Warlock, Healing Light ("on an ally below half HP"): the most-wounded creature on its
     // side within 60 ft (itself included; a downed one counts), as many dice as one use allows.
-    if (s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == CelestialPath &&
+    if (from <= 0 && s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == CelestialPath &&
         s.classLevel(CharacterClass::Warlock) >= 3 && resourceLeftR(s, "Healing Light") > 0) {
         int heal = -1;
         float worst = 0.5f;
@@ -1256,14 +1283,10 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
             if (frac < worst) { worst = frac; heal = j; }
         }
         if (heal >= 0) {
-            const int before = resourceLeftR(s, "Healing Light");
-            (void)useHealingLight(bm, idx, heal, std::max(1, chaModR(s)));
-            if (resourceLeftR(bm.getAgentStats(idx), "Healing Light") < before) {
-                (void)spendBonusAction(bm, idx);
-                recordNpcAnnounce(idx, heal, std::format("{} sends Healing Light to {}!", agentName(bm, idx),
-                                                         agentName(bm, heal)));
-                return;
-            }
+            ch.kind = NpcSpareBonusKind::HealingLight;
+            ch.target = heal;
+            ch.dice = std::max(1, chaModR(s));
+            return ch;
         }
     }
 
@@ -1271,7 +1294,7 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
     // while the warlock holds no live bond. The target: the creature it last attacked, else the nearest
     // attackable enemy, within 60 ft in sight; skipped when that creature passes the WIS save 75%+ of
     // the time.
-    if (s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == GreatOldOnePath &&
+    if (from <= 1 && s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == GreatOldOnePath &&
         s.classLevel(CharacterClass::Warlock) >= 6 && resourceLeftR(s, "Clairvoyant Combatant") > 0) {
         bool bonded = false;
         for (const auto& ac : activeAgentConditions())
@@ -1281,8 +1304,7 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
             return j >= 0 && j < n && j != idx && npcAttackable(bm, idx, j) && cells(j) * 5 <= 60 && sees(j);
         };
         int tgt = -1;
-        const Attack last = rx_.attack().action;
-        if (last.attacker_idx == idx && inReach(last.target_idx)) tgt = last.target_idx;
+        if (inReach(last_target)) tgt = last_target;
         if (tgt < 0) {
             int bestD = std::numeric_limits<int>::max();
             for (int j = 0; j < n; ++j)
@@ -1292,33 +1314,33 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
             Spell probe{};
             probe.save_ability  = SaveWis;
             probe.fixed_save_dc = rules::spellSaveDcFromAbility(s, SaveCha);
-            if (npcSaveChance(bm, idx, tgt, probe) < 0.75 && activateClairvoyantCombatant(bm, idx, tgt)) {
-                recordNpcAnnounce(idx, tgt, std::format("{} reaches into {}'s mind (Clairvoyant Combatant)!",
-                                                        agentName(bm, idx), agentName(bm, tgt)));
-                return;
+            if (npcSaveChance(bm, idx, tgt, probe) < 0.75) {
+                ch.kind = NpcSpareBonusKind::Clairvoyant;
+                ch.target = tgt;
+                return ch;
             }
         }
     }
 
     // War Domain, War Priest ("Melee Attacks → War Priest bonus-action attack"): its best melee weapon,
     // at the weakest enemy in reach.
-    if (canWarPriest(bm, idx)) {
+    if (from <= 2 && canWarPriest(bm, idx)) {
         const int w = npcSelectWeapon(bm, idx);
         const auto ws = bm.getAgentWeapons(idx);
         if (w >= 0 && w < static_cast<int>(ws.size()) && ws[static_cast<std::size_t>(w)].type == WeaponType::Melee) {
             const int t = weakestInReach(std::max(5, ws[static_cast<std::size_t>(w)].reach_ft), 0);
             if (t >= 0) {
-                renderAttack(idx, t);
-                recordNpcAnnounce(idx, t, std::format("{} strikes {} again (War Priest)!", agentName(bm, idx),
-                                                      agentName(bm, t)));
-                if (useWarPriest(bm, idx, t, w).valid) return;
+                ch.kind = NpcSpareBonusKind::WarPriest;
+                ch.target = t;
+                ch.weapon = w;
+                return ch;
             }
         }
     }
 
     // Soulknife, the second Psychic Blade (a Bonus Action attack): when the turn left the Bonus Action
     // unspent (no Cunning Action Hide or Disengage), at the weakest enemy in reach or within 60 ft.
-    if (s.hasClass(CharacterClass::Rogue) && s.rogue_subclass == SoulknifePath &&
+    if (from <= 3 && s.hasClass(CharacterClass::Rogue) && s.rogue_subclass == SoulknifePath &&
         s.classLevel(CharacterClass::Rogue) >= 3 && !bm.getAgentConditions(idx).offhand_attack_used) {
         const auto ws = bm.getAgentWeapons(idx);
         int w = -1;
@@ -1328,21 +1350,90 @@ void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
             const Weapon& blade = ws[static_cast<std::size_t>(w)];
             const int t = weakestInReach(std::max(5, blade.reach_ft), blade.thrown ? blade.normal_range_ft : 0);
             if (t >= 0) {
-                Attack a(idx, t, w);
-                a.attack_slot = "bonus";
-                log_("{}: the second Psychic Blade against {}", agentName(bm, idx), agentName(bm, t));
-                renderAttack(idx, t);
-                recordNpcAnnounce(idx, t, std::format("{} throws a second Psychic Blade at {}!",
-                                                      agentName(bm, idx), agentName(bm, t)));
-                const AttackResult r = executeAction(bm, a);
-                if (r.valid) {
-                    (void)spendBonusAction(bm, idx);
-                    Agent::Conditions c = bm.getAgentConditions(idx);
-                    c.offhand_attack_used = true;
-                    bm.setAgentConditions(idx, c);
-                    return;
-                }
+                ch.kind = NpcSpareBonusKind::PsychicBlade;
+                ch.target = t;
+                ch.weapon = w;
+                return ch;
             }
+        }
+    }
+    return ch;
+}
+
+// The Bonus Action a completed turn left unspent, in a fixed order; each takes it only when it has a
+// use for it (Turn scripts; where a script is silent, see the plan's 5c.3 as-built notes). The first
+// four come from npcDecideSpareBonusAction; a use that fails hands on to the options after it.
+void CombatEngine::npcSpareBonusAction(BattleMap& bm, int idx)
+{
+    if (!aliveInPlay(bm, idx) || !canActR(bm, idx) || !hasBonusAction(bm, idx)) return;
+    const Agent::Stats s = bm.getAgentStats(idx);
+    const auto& agents = bm.placedAgents();
+    const int n = static_cast<int>(agents.size());
+    const PlacedAgent& me = agents[static_cast<std::size_t>(idx)];
+    const int ms = me.agent->getSize();
+    const auto cells = [&](int j) {
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        return footprintDistance(me.origin, ms, p.origin, p.agent->getSize());
+    };
+    const auto sees = [&](int j) {
+        const PlacedAgent& p = agents[static_cast<std::size_t>(j)];
+        return bm.hasLineOfSight(me.origin, ms, p.origin, p.agent->getSize());
+    };
+
+    const Attack last = rx_.attack().action;
+    const int last_target = last.attacker_idx == idx ? last.target_idx : -1;
+    for (int from = 0; from <= 3;) {
+        const NpcSpareBonusChoice ch = npcDecideSpareBonusAction(bm, idx, last_target, from);
+        const int t = ch.target;
+        switch (ch.kind) {
+        case NpcSpareBonusKind::None:
+            from = 4;
+            continue;
+        case NpcSpareBonusKind::HealingLight: {
+            const int before = resourceLeftR(s, "Healing Light");
+            (void)useHealingLight(bm, idx, t, ch.dice);
+            if (resourceLeftR(bm.getAgentStats(idx), "Healing Light") < before) {
+                (void)spendBonusAction(bm, idx);
+                recordNpcAnnounce(idx, t, std::format("{} sends Healing Light to {}!", agentName(bm, idx),
+                                                      agentName(bm, t)));
+                return;
+            }
+            from = 1;
+            continue;
+        }
+        case NpcSpareBonusKind::Clairvoyant:
+            if (activateClairvoyantCombatant(bm, idx, t)) {
+                recordNpcAnnounce(idx, t, std::format("{} reaches into {}'s mind (Clairvoyant Combatant)!",
+                                                      agentName(bm, idx), agentName(bm, t)));
+                return;
+            }
+            from = 2;
+            continue;
+        case NpcSpareBonusKind::WarPriest:
+            renderAttack(idx, t);
+            recordNpcAnnounce(idx, t, std::format("{} strikes {} again (War Priest)!", agentName(bm, idx),
+                                                  agentName(bm, t)));
+            if (useWarPriest(bm, idx, t, ch.weapon).valid) return;
+            from = 3;
+            continue;
+        case NpcSpareBonusKind::PsychicBlade: {
+            Attack a(idx, t, ch.weapon);
+            a.attack_slot = "bonus";
+            log_("{}: the second Psychic Blade against {}", agentName(bm, idx), agentName(bm, t));
+            renderAttack(idx, t);
+            recordNpcAnnounce(idx, t, std::format("{} throws a second Psychic Blade at {}!",
+                                                  agentName(bm, idx), agentName(bm, t)));
+            const AttackResult r = executeAction(bm, a);
+            if (r.valid) {
+                (void)spendBonusAction(bm, idx);
+                Agent::Conditions c = bm.getAgentConditions(idx);
+                c.offhand_attack_used = true;
+                bm.setAgentConditions(idx, c);
+                return;
+            }
+            from = 4;
+            continue;
+        }
         }
     }
 

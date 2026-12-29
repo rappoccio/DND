@@ -635,6 +635,30 @@ and without Legendary Resistance, Ram + Brutal Strike, Brutal Strike L17, Fiend 
 real turns each: every condition within noise. Found, kept as today's rule: `rollFixedDcSave` returns on an automatic failure before its Legendary Resistance check, so a Stunned creature can't spend one on a STR / DEX save (RAW it can); the spec matches. Found: consecutive engine seeds correlate (a Hurl
 banish rate read 1% low over three runs); the drift scripts now spread their seeds (`7919 * k`). Rerunnable as `tools/forecast_drift.py` (tracked; the W3b2 and W3b3a scenes in one registry, `run [scenes] --n --seed`, JSON + HP-after histograms + a pull summary in `drift_out/`, gitignored): at N = 4000 all 66 quantities over 18 scenes sit within ±2σ.
 
+**W3b3b as built (2026-12-29).** U6: `NpcMonkBonusChoice npcDecideMonkBonusAction(bm, idx, target,
+attacked)` (Flurry + target + Mercy's heal + Open Hand rider, Hand of Healing, Martial Arts, none);
+`npcMonkBonusAction` takes its choice. U7: `NpcSpareBonusChoice npcDecideSpareBonusAction(bm, idx,
+last_target, from)` (Healing Light + dice, Clairvoyant Combatant, War Priest + weapon, the second
+Psychic Blade + weapon), `from` the first option to consider; `npcSpareBonusAction` loops over it,
+asking again past an option whose use fails, then runs the rest (Bardic Inspiration, …) as before.
+`last_target` is `rx_.attack()`'s target when this creature made it. Golden unchanged (364/0). In
+the DP, after the loop and Horde Breaker (whose children now carry on instead of ending), the Exec
+gains a Bonus Action stage: the Monk's choice (Focus Point and Bonus Action spent on the copy), its
+strikes one swing each (`SwingMode::Flurry` / `MartialArts`: an Unarmed Strike in the bonus slot;
+a dropped target loses the strikes left), after a Flurry the turn's Stunning Strike when a Flurry hit
+offered it, then the spare Bonus Action, split by the current target's D because War Priest and the
+blade go at the weakest enemy in reach (`SwingMode::BonusAttack`, no rider pass). A Flurry hit: the
+Open Hand rider (Topple, or Push a Prone target, a Plain save each), then from Mercy L11 a free Hand
+of Harm; a Martial Arts hit: Stunning Strike, then Hand of Harm, by the Attack action's deciders.
+Stunning Strike's save and Hand of Harm became members (`stunningSave`, `handOfHarm`) that the
+Attack-action pipeline shares. Events: `flurry:<t>`, `martial_arts:<t>`, `open_hand:topple|push`,
+`hand_of_healing:<i>`, `healing_light:<i>`, `clairvoyant:<i>`, `war_priest:<t>`, `psychic_blade:<t>`.
+`tools/forecast_drift.py` gained `flurry`, `martial` (1 Focus Point: Stunning Strike, else Flurry,
+then Martial Arts), `mercy` (L11, three strikes, a heal), `war_priest`, `soulknife`; at N = 10000 on
+a fresh seed each sits within 1σ, and the full registry at N = 4000 has 2 of 78 quantities past 2σ
+(both +2.2σ, the same one in `plain` and `stepin`). Left out: `known_limitations.md`, *The Bonus
+Action after the loop*. Next: W3b3c (U8–U10), then the U11 tests in W3c.
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**

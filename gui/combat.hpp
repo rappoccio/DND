@@ -3388,6 +3388,14 @@ private:
     [[nodiscard]] NpcLifedrinkerChoice npcDecideLifedrinker(const BattleMap& bm, int idx, int t,
                                                             const AttackResult& r) const;
     [[nodiscard]] bool npcDecideHurlThroughHell(const BattleMap& bm, int idx, int t, const AttackResult& r) const;
+    // W3b3b (U6, U7): the Monk's Bonus Action (`target_idx`: the executor's target; `attacked`: the
+    // Attack action swung), and the spare Bonus Action's first four options from option `from` on
+    // (0: Healing Light, 1: Clairvoyant Combatant, 2: War Priest, 3: the second Psychic Blade).
+    // `last_target`: the creature this one last attacked (-1: none), Clairvoyant Combatant's first pick.
+    [[nodiscard]] NpcMonkBonusChoice npcDecideMonkBonusAction(const BattleMap& bm, int idx, int target_idx,
+                                                              bool attacked) const;
+    [[nodiscard]] NpcSpareBonusChoice npcDecideSpareBonusAction(const BattleMap& bm, int idx, int last_target,
+                                                                int from = 0) const;
     // W3a (T3): the weapon turn's decisions, as pure builders runWeaponTurn reads (combat_turn.cpp).
     // Geometry (cells; budget < 0 = the live remaining budget, else a hypothetical one).
     [[nodiscard]] int  npcMoveBudget(const BattleMap& bm, int idx, MovementType mt) const;

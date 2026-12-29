@@ -13,8 +13,14 @@
 //
 //  W3b3a: the conditions the riders apply branch on their saves (U1-U5): Prone, Stunned, Frightened,
 //  pushed, banished; Goading, Distracting, Disarming and Brutal Strike's debuffs are written on the
-//  copy but not valued (T8). Not here (`unmodelled`): the one-spell turn and the bonus attacks
-//  (W3b3b-c), reactions and the move's Opportunity Attacks (T2, W4), and the turn steps listed below.
+//  copy but not valued (T8).
+//
+//  W3b3b: after the Attack action and Horde Breaker, the Monk's Bonus Action (U6: Flurry of Blows,
+//  Hand of Healing, Martial Arts, through npcDecideMonkBonusAction), then the spare Bonus Action (U7:
+//  Healing Light, Clairvoyant Combatant, War Priest, the second Psychic Blade, through
+//  npcDecideSpareBonusAction). Their strikes are swings with the riders the executor spends on them.
+//  Not here (`unmodelled`): the one-spell turn (W3b3c), reactions and the move's Opportunity Attacks
+//  (T2, W4), and the turn steps listed below.
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "combat.hpp"
@@ -28,6 +34,7 @@
 #include <numeric>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace rpg {
@@ -177,7 +184,14 @@ private:
         bool loop_done       = false;   // the Attack action is over: Horde Breaker, then the end
         bool hb_done         = false;
         bool cur_live        = false;   // `cur` is `target`'s D (else the bare mass: dropped, or none yet)
+        // W3b3b: the Bonus Action after the loop. ba_stage 0: the Monk's not yet decided; 1: its
+        // strikes running (ba_kind, ba_strikes left); 2: the spare Bonus Action next; 3: done.
+        int  ba_stage = 0, ba_kind = 0, ba_strikes = 0;
+        int  ba_target   = -1;          // the executor's st.target_idx when the loop ended
+        bool ba_attacked = false;       // the Attack action swung (Martial Arts needs it)
+        int  last_attacked = -1;        // the creature last attacked (Clairvoyant Combatant's pick)
     };
+    enum class SwingMode { Action, HordeBreaker, Flurry, MartialArts, BonusAttack };
 
     struct Node {
         std::unique_ptr<BattleMap> bm;
@@ -228,7 +242,10 @@ private:
                         std::to_string(n.ex.attacks) + "," + std::to_string(n.ex.swings) + "," +
                         (n.ex.one_shots_spent ? "1" : "0") + (n.ex.maneuver_used ? "1" : "0") +
                         (n.ex.loop_done ? "1" : "0") + (n.ex.hb_done ? "1" : "0") +
-                        (n.ex.cur_live ? "1" : "0") + "|";
+                        (n.ex.cur_live ? "1" : "0") + "," + std::to_string(n.ex.ba_stage) + "," +
+                        std::to_string(n.ex.ba_kind) + "," + std::to_string(n.ex.ba_strikes) + "," +
+                        std::to_string(n.ex.ba_target) + (n.ex.ba_attacked ? "1" : "0") + "," +
+                        std::to_string(n.ex.last_attacked) + "|";
         for (const auto& [s, c] : n.ex.segs) k += std::to_string(s) + "x" + std::to_string(c) + ",";
         return k + "|" + joinLabels(n.labels);
     }
@@ -414,14 +431,29 @@ private:
     void maneuverEffect(Path&& q, int t, int kind, std::vector<Path>& out);
     void brutalEffects(Path& q, int t, const std::vector<int>& effects);
 
+    // Stunning Strike's CON save (applyStunningStrike, after its Focus Point): Stunned, else slowed
+    // and exposed. Hand of Harm's dice and bookkeeping on `q` (empty: it doesn't fire).
+    void stunningSave(Path&& x, int t, std::vector<Path>& next);
+    DamagePmf handOfHarm(Path& q, int t, bool crit);
+
     // ── One swing ────────────────────────────────────────────────────────────
-    void swing(const Node& n, int t, int w, std::vector<Path>& out, bool riders);
+    void swing(const Node& n, int t, int w, std::vector<Path>& out, SwingMode mode);
+    // W3b3b: a Flurry or Martial Arts hit's riders, as executeFlurryOfBlows / npcMonkBonusAction spend them.
+    void bonusHitRiders(Path p, int t, bool crit, const AttackOfferSpec& offers, SwingMode mode,
+                        std::vector<Path>& out);
     void hitPipeline(Path p, int t, bool crit, const AttackOfferSpec& offers, bool sneak, const Weapon& w,
                      std::vector<Path>& out);
     void afterChunk(Path& p, const DamagePmf& chunk, int t, int damager, std::vector<Path>& out);
 
     // ── The executor ─────────────────────────────────────────────────────────
     void step(Node n, std::map<std::string, Node>& next);
+    // A swing's (or a rider step's) outcomes as `n`'s children at `t`.
+    void spawn(const Node& n, std::vector<Path>& outs, int t, std::map<std::string, Node>& next);
+    Node forkNode(const Node& n, const TgtDist& cur) const;
+    void focusOn(Node& n, int t, const std::string& label);
+    void monkBonus(Node n, std::map<std::string, Node>& next);
+    void monkBonusEnd(Node n, std::map<std::string, Node>& next);
+    void spareBonus(Node n, std::map<std::string, Node>& next);
     void insert(Node n, std::map<std::string, Node>& into);
     void finish(Node n);
     void settle(Node& n, int t, const TgtDist& d);
@@ -577,6 +609,39 @@ void TurnForecaster::brutalEffects(Path& q, int t, const std::vector<int>& effec
     unmodelled_.insert("Brutal Strike's Hamstring / Staggering / Sundering: applied, not valued");
 }
 
+void TurnForecaster::stunningSave(Path&& x, int t, std::vector<Path>& next)
+{
+    const int dc = rules::spellSaveDcFromAbility(x.bm->getAgentStats(a_), SaveWis);
+    saveBranch(x, t, e_.buildFixedSaveSpec(*x.bm, t, SaveCon, dc, FixedSaveRoller::Plain),
+               [&](Path&& f) { evStunned(f, t); next.push_back(std::move(f)); },
+               [&](Path&& sv) {
+                   Agent::Conditions c = sv.bm->getAgentConditions(t);
+                   c.stunning_strike_slowed = c.stunning_strike_exposed = true;
+                   sv.bm->setAgentConditions(t, c);
+                   sv.labels.push_back(on("stun_saved", t));
+                   next.push_back(std::move(sv));
+               });
+}
+
+// applyHandOfHarmEffect's gates (free from L11, once per target), its dice and bookkeeping.
+DamagePmf TurnForecaster::handOfHarm(Path& q, int t, bool crit)
+{
+    const Agent::Stats s = q.bm->getAgentStats(a_);
+    if (s.lacksClass(CharacterClass::Monk) || s.monk_subclass != WarriorOfMercyPath ||
+        s.classLevel(CharacterClass::Monk) < 3) return {};
+    const bool free = s.classLevel(CharacterClass::Monk) >= 11;
+    Agent::Conditions ac = q.bm->getAgentConditions(a_);
+    if (free && ac.hand_of_harm_last_target == t) return {};
+    if (!free && resourceLeftF(s, "Focus Points") <= 0) return {};
+    const DamagePmf c = forecast::pmfRiderDice(e_.buildHandOfHarmDice(*q.bm, a_, t), crit);
+    if (!free) spendResourceF(*q.bm, a_, "Focus Points");
+    ac = q.bm->getAgentConditions(a_);
+    ac.hand_of_harm_used = true; ac.hand_of_harm_available = false; ac.hand_of_harm_last_target = t;
+    q.bm->setAgentConditions(a_, ac);
+    q.labels.push_back("hand_of_harm");
+    return c;
+}
+
 // npcAfterSwing on a hit, in its order: maneuver, Brutal Strike, Sneak Attack, Psionic Strike,
 // Stunning Strike, Hand of Harm, Divine Smite, Eldritch Smite, Lifedrinker, Hurl Through Hell; then
 // the after-hit steps the executor takes (Shield Bash).
@@ -716,37 +781,13 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         ac.stunning_strike_used = true; ac.stunning_strike_available = false;
         q.bm->setAgentConditions(a_, ac);
         q.labels.push_back("stunning_strike");
-        post = [this, t](Path&& x, std::vector<Path>& next) {
-            const int dc = rules::spellSaveDcFromAbility(x.bm->getAgentStats(a_), SaveWis);
-            saveBranch(x, t, e_.buildFixedSaveSpec(*x.bm, t, SaveCon, dc, FixedSaveRoller::Plain),
-                       [&](Path&& f) { evStunned(f, t); next.push_back(std::move(f)); },
-                       [&](Path&& sv) {
-                           Agent::Conditions c = sv.bm->getAgentConditions(t);
-                           c.stunning_strike_slowed = c.stunning_strike_exposed = true;
-                           sv.bm->setAgentConditions(t, c);
-                           sv.labels.push_back(on("stun_saved", t));
-                           next.push_back(std::move(sv));
-                       });
-        };
+        post = [this, t](Path&& x, std::vector<Path>& next) { stunningSave(std::move(x), t, next); };
         return {};
     });
     // Hand of Harm.
     run([&](Path& q, int&, Post&) -> DamagePmf {
         if (!e_.npcDecideHandOfHarm(*q.bm, a_, t)) return {};
-        const Agent::Stats s = q.bm->getAgentStats(a_);
-        if (s.lacksClass(CharacterClass::Monk) || s.monk_subclass != WarriorOfMercyPath ||
-            s.classLevel(CharacterClass::Monk) < 3) return {};
-        const bool free = s.classLevel(CharacterClass::Monk) >= 11;
-        Agent::Conditions ac = q.bm->getAgentConditions(a_);
-        if (free && ac.hand_of_harm_last_target == t) return {};
-        if (!free && resourceLeftF(s, "Focus Points") <= 0) return {};
-        const DamagePmf c = forecast::pmfRiderDice(e_.buildHandOfHarmDice(*q.bm, a_, t), crit);
-        if (!free) spendResourceF(*q.bm, a_, "Focus Points");
-        ac = q.bm->getAgentConditions(a_);
-        ac.hand_of_harm_used = true; ac.hand_of_harm_available = false; ac.hand_of_harm_last_target = t;
-        q.bm->setAgentConditions(a_, ac);
-        q.labels.push_back("hand_of_harm");
-        return c;
+        return handOfHarm(q, t, crit);
     });
     // C7: Divine Smite (lowest slot; highest on a crit), then Glory's Inspiring Smite.
     run([&](Path& q, int&, Post&) -> DamagePmf {
@@ -917,17 +958,97 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
     }
 }
 
+// W3b3b: a Flurry strike's hit (executeFlurryOfBlows): the turn's Stunning Strike offer stays for
+// after the Flurry, then the Open Hand rider (Topple, or Push a Prone target, U3), then from Mercy L11
+// a free Hand of Harm. A Martial Arts hit (npcMonkBonusAction): Stunning Strike, then Hand of Harm,
+// by the same deciders as an Attack-action swing.
+void TurnForecaster::bonusHitRiders(Path p, int t, bool crit, const AttackOfferSpec& offers, SwingMode mode,
+                                    std::vector<Path>& out)
+{
+    const Agent::Stats s = p.bm->getAgentStats(a_);
+    std::vector<Path> live;
+    if (mode == SwingMode::Flurry) {
+        if (offers.stunning_strike && !p.bm->getAgentConditions(a_).stunning_strike_available) {
+            Agent::Conditions c = p.bm->getAgentConditions(a_);
+            c.stunning_strike_available = true;
+            p.bm->setAgentConditions(a_, c);
+            p.labels.push_back("_ss_offer");
+        }
+        if (offers.open_hand_rider) {   // the decider's rider: Topple-else-Push for every Open Hand Monk
+            Agent::Conditions c = p.bm->getAgentConditions(a_);
+            c.open_hand_rider_used = true;
+            p.bm->setAgentConditions(a_, c);
+            const bool push = p.bm->getAgentConditions(t).prone;
+            p.labels.push_back(push ? "open_hand:push" : "open_hand:topple");
+            const int dc = rules::spellSaveDcFromAbility(s, SaveWis);
+            saveBranch(p, t, e_.buildFixedSaveSpec(*p.bm, t, push ? SaveStr : SaveDex, dc, FixedSaveRoller::Plain),
+                       [&](Path&& f) {
+                           if (push) evPushed(f, t, 15);
+                           else if (evProne(*f.bm, t)) f.labels.push_back(on("prone", t));
+                           live.push_back(std::move(f));
+                       },
+                       [&](Path&& sv) { live.push_back(std::move(sv)); });
+        } else {
+            live.push_back(std::move(p));
+        }
+        const bool mercy11 = s.monk_subclass == WarriorOfMercyPath && s.classLevel(CharacterClass::Monk) >= 11;
+        for (Path& q : live) {
+            if (q.dist.mass() <= kEps) continue;
+            if (mercy11 && offers.hand_of_harm) {
+                const DamagePmf c = handOfHarm(q, t, crit);
+                if (!c.empty()) afterChunk(q, c, t, -1, out);
+                if (q.dist.mass() <= kEps) continue;
+            }
+            out.push_back(std::move(q));
+        }
+        return;
+    }
+    // Martial Arts.
+    {
+        Agent::Conditions c = p.bm->getAgentConditions(a_);
+        c.stunning_strike_available = offers.stunning_strike;
+        c.hand_of_harm_available    = offers.hand_of_harm;
+        p.bm->setAgentConditions(a_, c);
+    }
+    if (e_.npcDecideStunningStrike(*p.bm, a_, t) && resourceLeftF(s, "Focus Points") > 0) {
+        spendResourceF(*p.bm, a_, "Focus Points");
+        Agent::Conditions ac = p.bm->getAgentConditions(a_);
+        ac.stunning_strike_used = true; ac.stunning_strike_available = false;
+        p.bm->setAgentConditions(a_, ac);
+        p.labels.push_back("stunning_strike");
+        stunningSave(std::move(p), t, live);
+    } else {
+        live.push_back(std::move(p));
+    }
+    for (Path& q : live) {
+        if (q.dist.mass() <= kEps) continue;
+        if (e_.npcDecideHandOfHarm(*q.bm, a_, t)) {
+            const DamagePmf c = handOfHarm(q, t, crit);
+            if (!c.empty()) afterChunk(q, c, t, -1, out);
+            if (q.dist.mass() <= kEps) continue;
+        }
+        Agent::Conditions c = q.bm->getAgentConditions(a_);
+        c.stunning_strike_available = c.hand_of_harm_available = false;
+        q.bm->setAgentConditions(a_, c);
+        out.push_back(std::move(q));
+    }
+}
+
 // One swing of `n`'s creature at `t` with weapon slot `w`: the outcomes as paths (each with its own
-// board). `riders`: npcAfterSwing follows (false for the Horde Breaker attack, which the executor
-// takes after the loop with no rider pass).
-void TurnForecaster::swing(const Node& n, int t, int w, std::vector<Path>& out, bool riders)
+// board). `mode`: an Attack-action swing, which npcAfterSwing follows; Horde Breaker (the executor
+// takes it after the loop with no rider pass); a Flurry or Martial Arts Unarmed Strike (its own
+// riders); a bare Bonus Action attack (War Priest, the second Psychic Blade).
+void TurnForecaster::swing(const Node& n, int t, int w, std::vector<Path>& out, SwingMode mode)
 {
     const BattleMap& B = *n.bm;
+    const bool riders  = mode == SwingMode::Action;
+    const bool unarmed = mode == SwingMode::Flurry || mode == SwingMode::MartialArts;
     Attack act;
     act.attacker_idx = a_;
     act.target_idx   = t;
     act.weapon_idx   = w;
-    act.attack_slot  = "action";
+    act.attack_slot  = (riders || mode == SwingMode::HordeBreaker) ? "action" : "bonus";
+    act.unarmed_strike = unarmed;
     const AttackAdvSpec adv = e_.buildAttackAdvSpec(B, act, false);
     const bool blocked = adv.pre_blocked || adv.blocked ||
                          rules::sealedApart(B.getAgentConditions(a_), B.getAgentConditions(t));
@@ -991,8 +1112,9 @@ void TurnForecaster::swing(const Node& n, int t, int w, std::vector<Path>& out, 
             if (p.dist.mass() <= kEps) continue;
             // W3b3a: Ram (Wild Heart L14), Prone on a melee hit that left the target up (no save).
             if (offers.ram_prone && evProne(*p.bm, t)) p.labels.push_back(on("prone", t));
-            if (riders) hitPipeline(std::move(p), t, crit == 1, offers, sneak, adv.w, out);
-            else        out.push_back(std::move(p));
+            if (riders)       hitPipeline(std::move(p), t, crit == 1, offers, sneak, adv.w, out);
+            else if (unarmed) bonusHitRiders(std::move(p), t, crit == 1, offers, mode, out);
+            else              out.push_back(std::move(p));
         }
 
         // Misses: a natural 1, or m short. Graze first (a miss's own damage), then Precision Attack
@@ -1147,31 +1269,10 @@ void TurnForecaster::step(Node n, std::map<std::string, Node>& next)
         // The swing.
         ++ex.swings;
         --ex.attacks;
+        ex.last_attacked = ex.target;
         std::vector<Path> outs;
-        swing(n, ex.target, ex.weapon, outs, true);
-        const int t = ex.target;
-        for (Path& p : outs) {
-            Node c;
-            c.bm = std::move(p.bm);
-            c.ex = ex;
-            c.ex.one_shots_spent = true;
-            c.ex.maneuver_used = p.maneuver_used;
-            c.ex.cur_live = !p.dropped;
-            c.labels = n.labels;
-            c.labels.insert(c.labels.end(), p.labels.begin(), p.labels.end());
-            c.settled = n.settled;
-            const double cm = p.dist.mass(), nm = n.mass();
-            for (auto& [i, d] : c.settled) d.scale(cm / std::max(nm, kEps));
-            if (p.dropped) {
-                settle(c, t, p.dist);
-                evDropped(*c.bm, t);
-                c.labels.push_back("drop:" + std::to_string(t));
-                c.cur = TgtDist::point(cm);
-            } else {
-                c.cur = std::move(p.dist);
-            }
-            insert(std::move(c), next);
-        }
+        swing(n, ex.target, ex.weapon, outs, SwingMode::Action);
+        spawn(n, outs, ex.target, next);
         return;
     }
 
@@ -1179,6 +1280,8 @@ void TurnForecaster::step(Node n, std::map<std::string, Node>& next)
     // valid creature first. No rider pass follows it.
     if (!ex.hb_done) {
         ex.hb_done = true;
+        ex.ba_target   = ex.target;
+        ex.ba_attacked = ex.swings > 0;
         const std::vector<int> hb = e_.hordeBreakerTargets(b, a_);
         if (!hb.empty()) {
             int pick = hb.front();
@@ -1190,49 +1293,263 @@ void TurnForecaster::step(Node n, std::map<std::string, Node>& next)
             hc.horde_breaker_available = false;
             b.setAgentConditions(a_, hc);
             n.labels.push_back("horde_breaker:" + std::to_string(pick));
-            if (ex.cur_live && ex.target >= 0) settle(n, ex.target, n.cur);
-            n.cur = TgtDist::point(n.mass());
-            ex.target = pick;
-            ex.cur_live = true;
+            focusOn(n, pick, {});
             ++ex.swings;
+            ex.last_attacked = pick;
             std::vector<Path> outs;
-            swing(n, pick, w, outs, false);
-            for (Path& p : outs) {
-                Node c;
-                c.bm = std::move(p.bm);
-                c.ex = ex;
-                c.labels = n.labels;
-                c.labels.insert(c.labels.end(), p.labels.begin(), p.labels.end());
-                c.settled = n.settled;
-                const double cm = p.dist.mass(), nm = n.mass();
-                for (auto& [i, d] : c.settled) d.scale(cm / std::max(nm, kEps));
-                if (p.dropped) c.labels.push_back("drop:" + std::to_string(pick));
-                c.ex.cur_live = true;
-                c.cur = std::move(p.dist);
-                finish(std::move(c));
-            }
+            swing(n, pick, w, outs, SwingMode::HordeBreaker);
+            spawn(n, outs, pick, next);
             return;
         }
     }
+
+    // W3b3b: the Monk's Bonus Action, its strikes one step each, then the spare Bonus Action.
+    if (ex.ba_stage == 0) { monkBonus(std::move(n), next); return; }
+    if (ex.ba_stage == 1) {
+        if (ex.ba_strikes > 0 && ex.cur_live) {   // a dropped target loses the strikes left
+            --ex.ba_strikes;
+            ++ex.swings;
+            ex.last_attacked = ex.target;
+            std::vector<Path> outs;
+            swing(n, ex.target, 0, outs,
+                  ex.ba_kind == static_cast<int>(NpcMonkBonusKind::Flurry) ? SwingMode::Flurry : SwingMode::MartialArts);
+            spawn(n, outs, ex.target, next);
+            return;
+        }
+        monkBonusEnd(std::move(n), next);
+        return;
+    }
+    if (ex.ba_stage == 2) { spareBonus(std::move(n), next); return; }
     finish(std::move(n));
+}
+
+void TurnForecaster::spawn(const Node& n, std::vector<Path>& outs, int t, std::map<std::string, Node>& next)
+{
+    for (Path& p : outs) {
+        Node c;
+        c.bm = std::move(p.bm);
+        c.ex = n.ex;
+        c.ex.one_shots_spent = true;
+        c.ex.maneuver_used = p.maneuver_used;
+        c.ex.cur_live = !p.dropped;
+        c.labels = n.labels;
+        c.labels.insert(c.labels.end(), p.labels.begin(), p.labels.end());
+        c.settled = n.settled;
+        const double cm = p.dist.mass(), nm = n.mass();
+        for (auto& [i, d] : c.settled) d.scale(cm / std::max(nm, kEps));
+        if (p.dropped) {
+            settle(c, t, p.dist);
+            evDropped(*c.bm, t);
+            c.labels.push_back("drop:" + std::to_string(t));
+            c.cur = TgtDist::point(cm);
+        } else {
+            c.cur = std::move(p.dist);
+        }
+        insert(std::move(c), next);
+    }
+}
+
+TurnForecaster::Node TurnForecaster::forkNode(const Node& n, const TgtDist& cur) const
+{
+    Node m;
+    m.bm = cloneOf(*n.bm);
+    m.ex = n.ex;
+    m.labels = n.labels;
+    m.cur = cur;
+    m.settled = n.settled;
+    const double k = cur.mass() / std::max(n.mass(), kEps);
+    for (auto& [i, d] : m.settled) d.scale(k);
+    return m;
+}
+
+// The strikes that follow go at `t`: the current target's D is settled when it changes.
+void TurnForecaster::focusOn(Node& n, int t, const std::string& label)
+{
+    if (!label.empty()) n.labels.push_back(label);
+    if (n.ex.target == t && n.ex.cur_live) return;
+    if (n.ex.cur_live && n.ex.target >= 0) settle(n, n.ex.target, n.cur);
+    n.cur = TgtDist::point(n.mass());
+    n.ex.target = t;
+    n.ex.cur_live = true;
+}
+
+// U6: npcMonkBonusAction's choice, taken on the copy. Its target comes first when it can still be
+// struck, so the D split the spare Bonus Action needs isn't needed here (T8: other creatures' HP on
+// the copy is their HP at the turn's start).
+void TurnForecaster::monkBonus(Node n, std::map<std::string, Node>& next)
+{
+    Exec& ex = n.ex;
+    ex.ba_stage = 2;
+    BattleMap& b = *n.bm;
+    const NpcMonkBonusChoice ch = e_.npcDecideMonkBonusAction(b, a_, ex.ba_target, ex.ba_attacked);
+    const Agent::Stats s = b.getAgentStats(a_);
+    const std::string on_t = ":" + std::to_string(ch.target);
+    switch (ch.kind) {
+    case NpcMonkBonusKind::None:
+        break;
+    case NpcMonkBonusKind::HandOfHealing:
+        spendResourceF(b, a_, "Focus Points");
+        spendBonusActionF(b, a_);
+        n.labels.push_back(on("hand_of_healing", ch.heal));
+        unmodelled_.insert("Hand of Healing's amount");
+        break;
+    case NpcMonkBonusKind::Flurry: {
+        spendResourceF(b, a_, "Focus Points");
+        spendBonusActionF(b, a_);
+        ex.ba_strikes = s.classLevel(CharacterClass::Monk) >= 10 ? 3 : 2;
+        focusOn(n, ch.target, "flurry" + on_t);
+        if (s.monk_subclass == WarriorOfMercyPath && s.classLevel(CharacterClass::Monk) >= 3 && ch.heal >= 0) {
+            n.labels.push_back(on("hand_of_healing", ch.heal));
+            unmodelled_.insert("Hand of Healing's amount");
+            --ex.ba_strikes;
+        }
+        ex.ba_stage = 1;
+        ex.ba_kind = static_cast<int>(ch.kind);
+        break;
+    }
+    case NpcMonkBonusKind::MartialArts:
+        spendBonusActionF(b, a_);
+        focusOn(n, ch.target, "martial_arts" + on_t);
+        ex.ba_strikes = 1;
+        ex.ba_stage = 1;
+        ex.ba_kind = static_cast<int>(ch.kind);
+        break;
+    }
+    insert(std::move(n), next);
+}
+
+// The Monk's strikes are done: after a Flurry, the turn's Stunning Strike when a Flurry hit offered
+// it (and the Attack action landed none); then the offers lapse.
+void TurnForecaster::monkBonusEnd(Node n, std::map<std::string, Node>& next)
+{
+    Exec& ex = n.ex;
+    ex.ba_stage = 2;
+    const int t = ex.target;
+    const bool flurry = ex.ba_kind == static_cast<int>(NpcMonkBonusKind::Flurry);
+    auto lapse = [this](BattleMap& b) {
+        Agent::Conditions c = b.getAgentConditions(a_);
+        c.stunning_strike_available = c.quivering_palm_available = false;
+        c.elemental_attunement_move_available = c.open_hand_rider_available = c.hand_of_harm_available = false;
+        b.setAgentConditions(a_, c);
+    };
+    BattleMap& b = *n.bm;
+    const Agent::Stats s = b.getAgentStats(a_);
+    if (flurry && ex.cur_live && t >= 0 && b.getAgentConditions(a_).stunning_strike_available &&
+        s.monk_subclass != WarriorOfMercyPath &&
+        s.monk_subclass != WarriorOfFourElementsPath && !b.getAgentConditions(t).stunned &&
+        !e_.conditionImmune(b, t, "Stunned") && resourceLeftF(s, "Focus Points") > 0) {
+        Path p;
+        p.bm = cloneOf(b);
+        p.dist = n.cur;
+        p.maneuver_used = ex.maneuver_used;
+        spendResourceF(*p.bm, a_, "Focus Points");
+        Agent::Conditions ac = p.bm->getAgentConditions(a_);
+        ac.stunning_strike_used = true;
+        p.bm->setAgentConditions(a_, ac);
+        p.labels.push_back("stunning_strike");
+        std::vector<Path> outs;
+        stunningSave(std::move(p), t, outs);
+        for (Path& q : outs) lapse(*q.bm);
+        spawn(n, outs, t, next);
+        return;
+    }
+    lapse(b);
+    insert(std::move(n), next);
+}
+
+// U7: npcSpareBonusAction's first four options. The rule reads the enemies' HP (War Priest and the
+// Psychic Blade go at the weakest in reach), so the node splits by the current target's D first.
+void TurnForecaster::spareBonus(Node n, std::map<std::string, Node>& next)
+{
+    n.ex.ba_stage = 3;
+    const int ct = n.ex.target;
+    std::map<std::tuple<int, int, int>, TgtDist> groups;   // (kind, target, weapon) -> its part of cur
+    auto decide = [&] { return e_.npcDecideSpareBonusAction(*n.bm, a_, n.ex.last_attacked, 0); };
+    auto keyOf = [](const NpcSpareBonusChoice& c) { return std::make_tuple(static_cast<int>(c.kind), c.target, c.weapon); };
+    std::map<std::tuple<int, int, int>, NpcSpareBonusChoice> choice;
+    if (n.ex.cur_live && ct >= 0) {
+        const Pool& pl = pool(ct);
+        const Agent::Stats ts0 = n.bm->getAgentStats(ct);
+        for (std::size_t D = 0; D < n.cur.size(); ++D) {
+            if (n.cur.held[D] + n.cur.broken[D] <= 0.0) continue;
+            Agent::Stats ts = ts0;
+            ts.hp_cur = pl.hpAfter(static_cast<int>(D)); ts.temp_hp = pl.tempAfter(static_cast<int>(D));
+            n.bm->setAgentStats(ct, ts);
+            const NpcSpareBonusChoice c = decide();
+            const auto k = keyOf(c);
+            choice.emplace(k, c);
+            TgtDist& g = groups[k];
+            g.resize(n.cur.size());
+            g.held[D] = n.cur.held[D]; g.broken[D] = n.cur.broken[D];
+        }
+        n.bm->setAgentStats(ct, ts0);
+    } else {
+        const NpcSpareBonusChoice c = decide();
+        choice.emplace(keyOf(c), c);
+        groups[keyOf(c)] = n.cur;
+    }
+
+    for (auto& [k, part] : groups) {
+        const NpcSpareBonusChoice ch = choice.at(k);
+        Node m = groups.size() == 1 ? std::move(n) : forkNode(n, part);
+        BattleMap& b = *m.bm;
+        const int t = ch.target;
+        switch (ch.kind) {
+        case NpcSpareBonusKind::None:
+            insert(std::move(m), next);
+            break;
+        case NpcSpareBonusKind::HealingLight: {
+            Agent::Stats s = b.getAgentStats(a_);
+            if (Resource* hl = s.getResource("Healing Light"); hl && hl->current > 0)
+                hl->spend(std::min(ch.dice, hl->current));
+            b.setAgentStats(a_, s);
+            spendBonusActionF(b, a_);
+            m.labels.push_back(on("healing_light", t));
+            unmodelled_.insert("Healing Light's amount");
+            insert(std::move(m), next);
+            break;
+        }
+        case NpcSpareBonusKind::Clairvoyant:
+            spendResourceF(b, a_, "Clairvoyant Combatant");
+            spendBonusActionF(b, a_);
+            m.labels.push_back(on("clairvoyant", t));
+            unmodelled_.insert("Clairvoyant Combatant's bond (its save and later turns)");
+            insert(std::move(m), next);
+            break;
+        case NpcSpareBonusKind::WarPriest:
+        case NpcSpareBonusKind::PsychicBlade: {
+            const bool priest = ch.kind == NpcSpareBonusKind::WarPriest;
+            spendBonusActionF(b, a_);
+            if (priest) {
+                spendResourceF(b, a_, "War Priest");
+            } else {
+                Agent::Conditions c = b.getAgentConditions(a_);
+                c.offhand_attack_used = true;
+                b.setAgentConditions(a_, c);
+            }
+            focusOn(m, t, on(priest ? "war_priest" : "psychic_blade", t));
+            ++m.ex.swings;
+            m.ex.last_attacked = t;
+            std::vector<Path> outs;
+            swing(m, t, ch.weapon, outs, SwingMode::BonusAttack);
+            spawn(m, outs, t, next);
+            break;
+        }
+        }
+    }
 }
 
 TurnForecast TurnForecaster::run(TurnForecast f)
 {
     const Agent::Stats s = root_.getAgentStats(a_);
     // The turn steps outside the swing loop that this DP doesn't take (T8).
-    if (s.hasClass(CharacterClass::Monk)) unmodelled_.insert("the Monk's Bonus Action (Flurry, Martial Arts)");
     if (s.hasClass(CharacterClass::Ranger) && s.ranger_subclass == GloomStalkerPath && s.classLevel(CharacterClass::Ranger) >= 3)
         unmodelled_.insert("Dreadful Strike / Sudden Strike");
     if (e_.primalCompanionOf(root_, a_) >= 0) unmodelled_.insert("Beast Master strikes");
     if (s.giantAncestry() != GiantAncestry::None) unmodelled_.insert("Giant Ancestry");
     if (s.hasFeat("Charger")) unmodelled_.insert("Charger");
-    // npcSpareBonusAction's attacks and damage (Healing Light and Bardic Inspiration deal none).
-    if (e_.canWarPriest(root_, a_)) unmodelled_.insert("War Priest (the spare Bonus Action)");
-    if (s.hasClass(CharacterClass::Rogue) && s.rogue_subclass == SoulknifePath)
-        unmodelled_.insert("the second Psychic Blade (the spare Bonus Action)");
-    if (s.hasClass(CharacterClass::Warlock) && s.warlock_subclass == GreatOldOnePath)
-        unmodelled_.insert("Clairvoyant Combatant (the spare Bonus Action)");
+    // The conceal tail (Hide, Invisibility) can take the Bonus Action the spare one would use.
+    if (policy_.conceal) unmodelled_.insert("the conceal tail");
 
     const WeaponTurnPlan plan = e_.buildWeaponTurnPlan(root_, a_, policy_);
     for (const auto& u : plan.unmodelled) unmodelled_.insert(u);
@@ -1244,6 +1561,10 @@ TurnForecast TurnForecaster::run(TurnForecast f)
         f.kind = "no_reach"; f.valid = true;
     }
     if (f.valid) {
+        // The Bonus Action of a turn that never swings (Hand of Healing, Healing Light, …) isn't taken.
+        if (s.hasClass(CharacterClass::Monk) || s.hasClass(CharacterClass::Warlock) || e_.canWarPriest(root_, a_) ||
+            (s.hasClass(CharacterClass::Rogue) && s.rogue_subclass == SoulknifePath))
+            unmodelled_.insert("the Bonus Action on a turn with no swing");
         f.branches.push_back(TurnBranch{1.0, {}, {}});
         f.unmodelled.assign(unmodelled_.begin(), unmodelled_.end());
         return f;
@@ -1260,6 +1581,8 @@ TurnForecast TurnForecaster::run(TurnForecast f)
     ex.weapon = plan.pick.weapon_idx;
     ex.segs   = plan.pick.pending_segments;
     ex.attacks = plan.pick.attacks;
+    ex.ba_target = ex.target;
+    if (const Attack last = e_.rx_.attack().action; last.attacker_idx == a_) ex.last_attacked = last.target_idx;
     const WeaponApproachPlan& ap = plan.approach;
     switch (ap.kind) {
     case WeaponApproachKind::SwingInPlace:

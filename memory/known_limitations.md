@@ -1600,11 +1600,21 @@ the real turn (`tools/debug/_w3b2_drift.py`, 20-40k seeded turns per scene): dro
 ≤ 0.016 bar the Battle Master, below), mean damage and resources agree within noise. What it leaves out:
 
 ### Turn steps outside the swing loop [LIMITATION] (2026-12-29, W3b2; named in `unmodelled`)
-The Monk's Bonus Action (Flurry of Blows, Martial Arts), npcSpareBonusAction's attacks (War Priest,
-the second Psychic Blade, Clairvoyant Combatant), Dreadful Strike / Sudden Strike, the Beast
-Master's strikes, Giant Ancestry, Charger, War Magic, Sacred Weapon / Vow of Enmity on the Attack
-action, and Elemental Burst / Shadow Step / Misty Wanderer (W3a's list). The bonus attacks are
-W3b3b. A spell, area, no-op or macro-action turn returns `not_weapon_turn` (the spell turn is W3b3c).
+Dreadful Strike / Sudden Strike, the Beast Master's strikes, Giant Ancestry, Charger, War Magic,
+Sacred Weapon / Vow of Enmity on the Attack action, Elemental Burst / Shadow Step / Misty Wanderer
+(W3a's list), and the conceal tail (which can take the Bonus Action). A spell, area, no-op or
+macro-action turn returns `not_weapon_turn` (the spell turn is W3b3c).
+
+### The Bonus Action after the loop [LIMITATION] (2026-12-29, W3b3b; named in `unmodelled`)
+The Monk's Bonus Action (Flurry of Blows with the Open Hand rider and Mercy's free Hand of Harm,
+Martial Arts with Stunning Strike and Hand of Harm) and the spare Bonus Action's War Priest and second
+Psychic Blade are swings in the DP. Hand of Healing, Healing Light and Clairvoyant Combatant are
+events only (`hand_of_healing:<idx>`, `healing_light:<idx>`, `clairvoyant:<idx>`): the forecast
+tracks damage, not healing, and not the bond's later turns. A use the engine attempts and fails
+(an attack it blocks, a bond it refuses) is not handed on to the next option as the executor does.
+On a turn that never swings (no target, no reach) the Bonus Action isn't taken. The rules read
+the enemies' HP: the spare Bonus Action splits by the current target's damage; a creature the turn
+moved off earlier still shows its starting HP to the rule.
 
 ### Rider conditions: what is valued and what is only written [BY DESIGN] (2026-12-29, W3b3a)
 The condition riders branch on their saves (U1–U5): Prone (Trip, Eldritch Smite, Ram, Shield Bash),

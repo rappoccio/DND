@@ -207,6 +207,44 @@ def _scene_ram(rpg):
                    wild_heart_power=rpg.WildHeartPower.Ram)(rpg)
 
 
+def _monk_scene(level, sub, focus=None, foe_hp=(60, 60), healer=False):
+    """A Monk beside two tough foes; `focus` caps the Focus Points (Uncanny Metabolism spent);
+    `healer`: a wounded ally beside it (Mercy's Hand of Healing in the Flurry)."""
+    def build(rpg):
+        b, me, foes = _duel(rpg, level, rpg.CharacterClass.Monk, foe_hp=foe_hp, ac=12, num_attacks=2,
+                            monk_subclass=sub(rpg))
+        b.edit(me, wis=16)
+        if focus is not None:
+            s = b.stats(me)
+            r = s.get_resource("Focus Points")
+            r.current = focus
+            s.resources["Focus Points"] = r
+            b.eng.set_agent_stats(b.bm, me, s)
+            c = b.eng.get_agent_conditions(b.bm, me)
+            c.uncanny_metabolism_used_this_combat = True
+            b.eng.set_agent_conditions(b.bm, me, c)
+        if healer:
+            ally = b.add("Ally", 4, 5, faction=1, hp=40)
+            b.edit(ally, hp_cur=8)
+        return b, me, foes, None
+    return build
+
+
+def _scene_war_priest(rpg):
+    b, me, foes = _duel(rpg, 3, rpg.CharacterClass.Cleric, foe_hp=(14, 14), ac=12,
+                        cleric_subclass=rpg.ClericSubclass.WarDomain, wis=16)
+    return b, me, foes, None
+
+
+def _scene_soulknife(rpg):
+    from test_npc_riders import _psychic_blade
+    b, me, foes = _duel(rpg, 3, rpg.CharacterClass.Rogue, foe_hp=(16, 16), ac=12, ally=True,
+                        rogue_subclass=rpg.RogueSubclass.Soulknife)
+    b.edit(me, dex=18)
+    b.eng.set_agent_weapons(b.bm, me, [_psychic_blade(6, False), _psychic_blade(4, True), rpg.Weapon()])
+    return b, me, foes, None
+
+
 SCENES = {
     # W3b2: damage riders, drops, retargets, resources
     "plain":     ("3 swings at two 5-HP foes (retarget after a drop)", _scene_plain),
@@ -228,6 +266,15 @@ SCENES = {
     "ram":       ("Wild Heart Barbarian 14 raging (Ram + Brutal Strike)", _scene_ram),
     "barb17":    ("Barbarian 17 raging (two Brutal Strike effects)", _raging(17, (90, 90))),
     "warlock":   ("Fiend Blade Warlock 14 (Eldritch Smite Prone, Hurl Through Hell)", _scene_warlock),
+    # W3b3b: the bonus attacks
+    "flurry":    ("Open Hand Monk 5, Flurry of Blows (Topple / Push, Stunning Strike after it)",
+                  _monk_scene(5, lambda r: r.MonkSubclass.WarriorOfTheOpenHand)),
+    "martial":   ("Open Hand Monk 5, 1 Focus Point (Stunning Strike, else Flurry; then Martial Arts)",
+                  _monk_scene(5, lambda r: r.MonkSubclass.WarriorOfTheOpenHand, focus=1)),
+    "mercy":     ("Mercy Monk 11, three-strike Flurry with free Hand of Harm and a heal",
+                  _monk_scene(11, lambda r: r.MonkSubclass.WarriorOfMercy, foe_hp=(90, 90), healer=True)),
+    "war_priest": ("War Domain Cleric 3, War Priest at the weakest foe", _scene_war_priest),
+    "soulknife": ("Soulknife 3, the second Psychic Blade (Sneak Attack with an ally)", _scene_soulknife),
 }
 
 
