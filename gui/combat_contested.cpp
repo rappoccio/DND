@@ -287,21 +287,52 @@ bool CombatEngine::conditionSaveAdvantage(const BattleMap& bm, int saver,
                .hasConditionSaveAdv(condition_name);
 }
 
+FixedSaveSpec CombatEngine::buildFixedSaveSpec(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int dc,
+                                               FixedSaveRoller roller, std::string_view condition) const
+{
+    FixedSaveSpec f;
+    if (saver_idx < 0 || saver_idx >= static_cast<int>(bm.placedAgents().size())) return f;
+    f.valid = true;
+    SpellSaveSpec& s = f.save;
+    s.valid     = true;
+    s.ability   = ab;
+    s.dc        = dc;
+    s.mod       = rules::saveModSpec(bm, saver_idx, ab);
+    s.min_total = indomitableMightFloor(bm, saver_idx, ab);
+    s.d20       = d20SpecFor(bm, saver_idx);
+    s.d20.held  = ctx_.peekPendingAdvantage();   // roll() takes it on the d20
+    if (roller == FixedSaveRoller::Fixed) {
+        const Agent::Conditions c = bm.getAgentConditions(saver_idx);
+        s.auto_fail = (c.paralyzed || c.stunned) && (ab == SaveStr || ab == SaveDex);
+        s.d20.advantage    = saveAdvantageFor(bm, saver_idx, ab) || conditionSaveAdvantage(bm, saver_idx, condition);
+        s.d20.disadvantage = curseSaveDisadvantage(bm, saver_idx, ab);
+        const Agent::Stats st = bm.getAgentStats(saver_idx);
+        // The roller returns on an automatic failure before its Legendary Resistance check (kept as
+        // today's rule: RAW lets one turn any failed save).
+        f.legendary = !s.auto_fail && st.hp_cur > 0 && st.legendary_resistance_current >= 1;
+    } else {
+        // A bare roll(20): no Halfling Luck, no armed Portent (only d20TestFor reads those).
+        s.d20.luck          = false;
+        s.d20.armed_portent = -1;
+        s.d20.advantage     = roller == FixedSaveRoller::Menacing && conditionSaveAdvantage(bm, saver_idx, "Frightened");
+    }
+    return f;
+}
+
 bool CombatEngine::rollFixedDcSave(BattleMap& bm, int saver_idx, SaveAbility_t ab, int dc,
                                    const std::string& source, const std::string& condition_name)
 {
     if (saver_idx < 0 || saver_idx >= static_cast<int>(bm.placedAgents().size())) return false;
     static constexpr const char* kNames[] = {"Str", "Dex", "Con", "Int", "Wis", "Cha"};
     const char* ab_name = (ab >= 0 && ab < 6) ? kNames[ab] : "?";
-    const Agent::Conditions c = bm.getAgentConditions(saver_idx);
-    if ((c.paralyzed || c.stunned) && (ab == SaveStr || ab == SaveDex)) {
+    const FixedSaveSpec spec = buildFixedSaveSpec(bm, saver_idx, ab, dc, FixedSaveRoller::Fixed, condition_name);
+    if (spec.save.auto_fail) {
         log_("{}: {} automatically fails the {} save (DC {})", source,
              agentName(bm, saver_idx), ab_name, dc);
         return false;
     }
-    const bool adv = saveAdvantageFor(bm, saver_idx, ab)
-                  || conditionSaveAdvantage(bm, saver_idx, condition_name);
-    const bool dis = curseSaveDisadvantage(bm, saver_idx, ab);
+    const bool adv = spec.save.d20.advantage;
+    const bool dis = spec.save.d20.disadvantage;
     // The encounter record (Step 5d): the save. Whoever is acting (the act) is its cause.
     RecRollScope rec_save(*ctx_.rec_, "save", saver_idx, -1, source);
     rec_save.ability(rules::saveAbbrev(ab));
@@ -317,7 +348,7 @@ bool CombatEngine::rollFixedDcSave(BattleMap& bm, int saver_idx, SaveAbility_t a
          ab_name, total, dc, saved ? "SUCCEEDS" : "FAILS");
     if (!saved) {
         Agent::Stats s = bm.getAgentStats(saver_idx);
-        if (s.hp_cur > 0 && s.legendary_resistance_current >= 1) {
+        if (spec.legendary) {
             s.legendary_resistance_current -= 1;
             bm.setAgentStats(saver_idx, s);
             log_("{} uses Legendary Resistance: the save succeeds", agentName(bm, saver_idx));

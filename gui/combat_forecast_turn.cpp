@@ -11,8 +11,10 @@
 //  (T11): a hand copy of the bookkeeping, never of dice. Children with the same events and executor
 //  state are merged, so the node count stays small.
 //
-//  Not here (T8, `unmodelled`): the conditions the riders apply (W3b3), the one-spell turn (W3b3),
-//  reactions and the move's Opportunity Attacks (T2, W4), and the turn steps listed below.
+//  W3b3a: the conditions the riders apply branch on their saves (U1-U5): Prone, Stunned, Frightened,
+//  pushed, banished; Goading, Distracting, Disarming and Brutal Strike's debuffs are written on the
+//  copy but not valued (T8). Not here (`unmodelled`): the one-spell turn and the bonus attacks
+//  (W3b3b-c), reactions and the move's Opportunity Attacks (T2, W4), and the turn steps listed below.
 // ─────────────────────────────────────────────────────────────────────────────
 
 #include "combat.hpp"
@@ -20,6 +22,7 @@
 #include "rules.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <map>
 #include <memory>
 #include <numeric>
@@ -120,6 +123,15 @@ std::string joinLabels(const std::vector<std::string>& v)
     std::string s;
     for (const auto& l : v) { s += l; s += ';'; }
     return s;
+}
+
+// The condition events (W3b3a, U3): `<name>:<idx>`, per creature in T7's outputs.
+bool isConditionLabel(const std::string& head)
+{
+    for (const char* c : {"prone", "stunned", "stun_saved", "frightened", "pushed", "banished", "goaded",
+                          "distracted", "disarmed", "hamstrung", "staggered", "sundered", "legendary_resistance"})
+        if (head == c) return true;
+    return false;
 }
 
 int resourceLeftF(const Agent::Stats& s, const char* name)
@@ -314,6 +326,7 @@ private:
         c.eldritch_smite_available  = o.eldritch_smite;
         c.lifedrinker_available     = o.lifedrinker;
         c.maneuver_available        = o.maneuver;
+        c.hurl_through_hell_available = o.hurl_through_hell;
         b.setAgentConditions(a_, c);
     }
     void clearOffers(BattleMap& b) const {
@@ -321,8 +334,85 @@ private:
         c.brutal_strike_available = c.cunning_strike_available = c.psionic_strike_available = false;
         c.stunning_strike_available = c.hand_of_harm_available = c.divine_smite_available = false;
         c.eldritch_smite_available = c.lifedrinker_available = c.maneuver_available = false;
+        c.hurl_through_hell_available = false;
         b.setAgentConditions(a_, c);
     }
+
+    // ── W3b3a: the conditions the riders apply (U3), each a hand copy of its applier's bookkeeping ──
+    Path fork(const Path& q, double k) const {
+        Path p;
+        p.bm = cloneOf(*q.bm);
+        p.labels = q.labels;
+        p.dist = q.dist.scaled(k);
+        p.maneuver_used = q.maneuver_used;
+        p.dropped = q.dropped;
+        return p;
+    }
+    static std::string on(const char* what, int t) { return std::string(what) + ":" + std::to_string(t); }
+    // The event ends the target's concentration (Incapacitated): its held mass moves to broken.
+    void endConcentration(Path& p, int t) {
+        if (!pool(t).concentrating) return;
+        for (std::size_t D = 0; D < p.dist.size(); ++D) { p.dist.broken[D] += p.dist.held[D]; p.dist.held[D] = 0.0; }
+    }
+    // setProne: not when immune, in gaseous form, or already down.
+    static bool evProne(BattleMap& b, int t) {
+        Agent::Conditions c = b.getAgentConditions(t);
+        if (b.getAgentStats(t).immuneToCondition("Prone") || c.gaseous_form || c.prone) return false;
+        c.prone = true;
+        b.setAgentConditions(t, c);
+        return true;
+    }
+    // applyIncapacitated's board side: no speed left, concentration gone (the grapples it holds are
+    // not released on the copy).
+    static void evIncapacitated(BattleMap& b, int t) {
+        Agent::Conditions c = b.getAgentConditions(t);
+        c.incapacitated = true; c.concentrating = false;
+        b.setAgentConditions(t, c);
+        Agent::Stats s = b.getAgentStats(t);
+        s.speed_walk_remaining = s.speed_fly_remaining = s.speed_swim_remaining = s.speed_burrow_remaining = 0;
+        b.setAgentStats(t, s);
+    }
+    void evStunned(Path& p, int t) {
+        evIncapacitated(*p.bm, t);
+        Agent::Conditions c = p.bm->getAgentConditions(t);
+        c.stunned = true;
+        p.bm->setAgentConditions(t, c);
+        endConcentration(p, t);
+        p.labels.push_back(on("stunned", t));
+    }
+    void evBanished(Path& p, int t) {
+        evIncapacitated(*p.bm, t);
+        Agent::Conditions c = p.bm->getAgentConditions(t);
+        c.untouchable = true;
+        p.bm->setAgentConditions(t, c);
+        endConcentration(p, t);
+        p.labels.push_back(on("banished", t));
+    }
+    void evPushed(Path& p, int t, int feet) {
+        const Cell from = p.bm->placedAgents()[static_cast<std::size_t>(a_)].origin;
+        if (p.bm->forceMoveAgent(t, from, feet) > 0) p.labels.push_back(on("pushed", t));
+    }
+    // A fixed-DC save on `q` (U1, U2): the saved and failed parts, each on its own copy, handed to
+    // on_save / on_fail. A failure with a Legendary Resistance left becomes a success that spends it.
+    template <class OnFail, class OnSave>
+    void saveBranch(const Path& q, int saver, const FixedSaveSpec& sp, OnFail&& on_fail, OnSave&& on_save) {
+        const double pf = sp.valid ? forecast::pFixedSaveFails(sp) : 0.0;
+        if (pf < 1.0 - kEps) on_save(fork(q, 1.0 - pf));
+        if (pf <= kEps) return;
+        Path f = fork(q, pf);
+        if (sp.legendary) {
+            Agent::Stats st = f.bm->getAgentStats(saver);
+            st.legendary_resistance_current -= 1;
+            f.bm->setAgentStats(saver, st);
+            f.labels.push_back(on("legendary_resistance", saver));
+            on_save(std::move(f));
+        } else {
+            on_fail(std::move(f));
+        }
+    }
+    // The maneuver's effect (applyManeuverEffect, after its die): pushes into `out`.
+    void maneuverEffect(Path&& q, int t, int kind, std::vector<Path>& out);
+    void brutalEffects(Path& q, int t, const std::vector<int>& effects);
 
     // ── One swing ────────────────────────────────────────────────────────────
     void swing(const Node& n, int t, int w, std::vector<Path>& out, bool riders);
@@ -409,8 +499,87 @@ void TurnForecaster::afterChunk(Path& p, const DamagePmf& chunk, int t, int dama
     p.dist = std::move(alive);
 }
 
+// W3b3a: one maneuver's effect, as applyManeuverEffect makes it after the die (the target is up).
+void TurnForecaster::maneuverEffect(Path&& q, int t, int kind, std::vector<Path>& out)
+{
+    static constexpr const char* kName[] = {"trip", "menacing", "pushing", "goading", "distracting", "disarming"};
+    q.labels.push_back(std::string("maneuver:") + kName[kind]);
+    const int dc = CombatEngine::maneuverSaveDc(q.bm->getAgentStats(a_));
+    auto keep = [&](Path&& x) { out.push_back(std::move(x)); };
+    switch (kind) {
+    case 0:   // Trip: STR save or Prone
+    case 5:   // Disarming: STR save or disarmed
+        saveBranch(q, t, e_.buildFixedSaveSpec(*q.bm, t, SaveStr, dc, FixedSaveRoller::Plain),
+                   [&](Path&& f) {
+                       if (kind == 0) {
+                           if (evProne(*f.bm, t)) f.labels.push_back(on("prone", t));
+                       } else {
+                           Agent::Conditions c = f.bm->getAgentConditions(t);
+                           c.disarmed = true; c.disarmed_by = a_;
+                           f.bm->setAgentConditions(t, c);
+                           f.labels.push_back(on("disarmed", t));
+                           unmodelled_.insert("Disarming: applied, not valued");
+                       }
+                       out.push_back(std::move(f));
+                   }, keep);
+        return;
+    case 1:   // Menacing: WIS save (Advantage vs Frightened) or Frightened
+        saveBranch(q, t, e_.buildFixedSaveSpec(*q.bm, t, SaveWis, dc, FixedSaveRoller::Menacing),
+                   [&](Path&& f) {
+                       if (!e_.hasAuraOfCourage(*f.bm, t) && !f.bm->getAgentStats(t).immuneToCondition("Frightened")) {
+                           Agent::Conditions c = f.bm->getAgentConditions(t);
+                           c.frightened = true;
+                           f.bm->setAgentConditions(t, c);
+                           f.labels.push_back(on("frightened", t));
+                           unmodelled_.insert("Frightened's dropped weapons");
+                       }
+                       out.push_back(std::move(f));
+                   }, keep);
+        return;
+    case 2:   // Pushing: 15 ft, Large or smaller (the options already require it)
+        evPushed(q, t, 15);
+        out.push_back(std::move(q));
+        return;
+    case 3:   // Goading: WIS save or Disadvantage attacking anyone else
+        saveBranch(q, t, e_.buildFixedSaveSpec(*q.bm, t, SaveWis, dc, FixedSaveRoller::Plain),
+                   [&](Path&& f) {
+                       Agent::Conditions c = f.bm->getAgentConditions(t);
+                       c.goaded_by = a_;
+                       f.bm->setAgentConditions(t, c);
+                       f.labels.push_back(on("goaded", t));
+                       unmodelled_.insert("Goading: applied, not valued");
+                       out.push_back(std::move(f));
+                   }, keep);
+        return;
+    default: {   // Distracting: no save
+        Agent::Conditions c = q.bm->getAgentConditions(t);
+        c.distracted_by = a_;
+        q.bm->setAgentConditions(t, c);
+        q.labels.push_back(on("distracted", t));
+        unmodelled_.insert("Distracting Strike: applied, not valued");
+        out.push_back(std::move(q));
+        return;
+    }
+    }
+}
+
+// W3b3a: Brutal Strike's effects (applyBrutalStrikeEffect), no save.
+void TurnForecaster::brutalEffects(Path& q, int t, const std::vector<int>& effects)
+{
+    for (int e : effects) {
+        if (e == 0) { evPushed(q, t, 15); continue; }
+        Agent::Conditions c = q.bm->getAgentConditions(t);
+        if (e == 1) { c.hamstrung = true; q.labels.push_back(on("hamstrung", t)); }
+        if (e == 2) { c.staggered_next_save = true; q.labels.push_back(on("staggered", t)); }
+        if (e == 3) { c.sundering_target_idx = a_; q.labels.push_back(on("sundered", t)); }
+        q.bm->setAgentConditions(t, c);
+    }
+    unmodelled_.insert("Brutal Strike's Hamstring / Staggering / Sundering: applied, not valued");
+}
+
 // npcAfterSwing on a hit, in its order: maneuver, Brutal Strike, Sneak Attack, Psionic Strike,
-// Stunning Strike, Hand of Harm, Divine Smite, Eldritch Smite, Lifedrinker (Hurl Through Hell: W3b3).
+// Stunning Strike, Hand of Harm, Divine Smite, Eldritch Smite, Lifedrinker, Hurl Through Hell; then
+// the after-hit steps the executor takes (Shield Bash).
 void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec& offers, bool sneak,
                                  const Weapon& w, std::vector<Path>& out)
 {
@@ -422,21 +591,27 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
     live.push_back(std::move(p));
 
     // Run one stage over every live path. `stage` returns the chunk to deal (empty: none) and spends
-    // what it spends on the path's board.
+    // what it spends on the path's board; `post`, if set, takes the part the chunk left standing and
+    // hands on what follows (the rider's effect, which may branch).
+    using Post = std::function<void(Path&&, std::vector<Path>&)>;
     auto run = [&](auto&& stage) {
         std::vector<Path> next;
         for (Path& q : live) {
             if (q.dist.mass() <= kEps) continue;
             int damager = -1;
-            const DamagePmf chunk = stage(q, damager);
+            Post post;
+            const DamagePmf chunk = stage(q, damager, post);
             if (!chunk.empty()) afterChunk(q, chunk, t, damager, out);
-            if (q.dist.mass() > kEps) next.push_back(std::move(q));
+            if (q.dist.mass() <= kEps) continue;
+            if (post) post(std::move(q), next);
+            else      next.push_back(std::move(q));
         }
         live = std::move(next);
     };
 
-    // C4: an on-hit maneuver (its effect is W3b3). The snapshot is the board before any rider.
-    run([&](Path& q, int& damager) -> DamagePmf {
+    // C4: an on-hit maneuver, picked uniformly among the options (U4). The snapshot is the board
+    // before any rider; the die comes first, and the effect only on a target it left standing.
+    run([&](Path& q, int& damager, Post& post) -> DamagePmf {
         const Agent::Stats s = q.bm->getAgentStats(a_);
         NpcSwingSnapshot sn;
         sn.c0 = q.bm->getAgentConditions(a_);
@@ -445,7 +620,8 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         sn.turn_state = true;
         sn.maneuver_done = q.maneuver_used;
         sn.dice_left = resourceLeftF(s, "Superiority Dice") > 0;
-        if (e_.npcManeuverOptions(*q.bm, a_, t, sn).empty()) return {};
+        const std::vector<int> opts = e_.npcManeuverOptions(*q.bm, a_, t, sn);
+        if (opts.empty()) return {};
         bool magic = false;
         int first = -1;
         if (!w.physicalDamageRolls.empty()) first = static_cast<int>(w.physicalDamageRolls.front().type);
@@ -456,20 +632,47 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         ac.maneuver_available = false;
         q.bm->setAgentConditions(a_, ac);
         q.maneuver_used = true;
-        q.labels.push_back("maneuver");
-        unmodelled_.insert("maneuver effects (W3b3)");
         damager = a_;
+        post = [this, t, opts](Path&& x, std::vector<Path>& next) {
+            const double k = 1.0 / static_cast<double>(opts.size());
+            for (std::size_t i = 0; i < opts.size(); ++i) {
+                Path y = (i + 1 == opts.size()) ? std::move(x) : fork(x, 1.0);
+                y.dist.scale(k);
+                maneuverEffect(std::move(y), t, opts[i], next);
+            }
+        };
         return c;
     });
-    // C3: Brutal Strike's dice (its effects are W3b3).
-    run([&](Path& q, int&) -> DamagePmf {
-        if (!e_.npcDecideBrutalStrike(*q.bm, a_, t).take) return {};
+    // C3: Brutal Strike's dice, then its effects at random (U4): one of those known, or at L17 two
+    // different ones (each unordered pair 2 / (k (k - 1))). The effects land whatever the dice did.
+    run([&](Path& q, int&, Post& post) -> DamagePmf {
+        const NpcBrutalStrikeChoice bs = e_.npcDecideBrutalStrike(*q.bm, a_, t);
+        if (!bs.take) return {};
         q.labels.push_back("brutal_strike");
-        unmodelled_.insert("Brutal Strike effects (W3b3)");
-        return forecast::pmfRiderDice(e_.buildBrutalStrikeDice(*q.bm, a_), crit);
+        const DamagePmf c = forecast::pmfRiderDice(e_.buildBrutalStrikeDice(*q.bm, a_), crit);
+        // The effects a downed target takes change no later swing; only the standing part gets them.
+        post = [this, t, bs](Path&& x, std::vector<Path>& next) {
+            std::vector<std::vector<int>> sets;
+            const std::size_t k = bs.known.size();
+            if (bs.want >= 2 && k >= 2) {
+                for (std::size_t i = 0; i < k; ++i)
+                    for (std::size_t j = i + 1; j < k; ++j) sets.push_back({bs.known[i], bs.known[j]});
+            } else {
+                for (int e : bs.known) sets.push_back({e});
+            }
+            if (sets.empty()) { next.push_back(std::move(x)); return; }
+            const double wgt = 1.0 / static_cast<double>(sets.size());
+            for (std::size_t i = 0; i < sets.size(); ++i) {
+                Path y = (i + 1 == sets.size()) ? std::move(x) : fork(x, 1.0);
+                y.dist.scale(wgt);
+                brutalEffects(y, t, sets[i]);
+                next.push_back(std::move(y));
+            }
+        };
+        return c;
     });
     // W3.0: Sneak Attack, the dice only; no concentration check (applyCunningStrikeEffect makes none).
-    run([&](Path& q, int&) -> DamagePmf {
+    run([&](Path& q, int&, Post&) -> DamagePmf {
         if (e_.npcDecideSneakAttack(*q.bm, a_, t, r) != NpcSneakChoice::Apply) return {};
         const RiderDice rd = e_.buildSneakAttackDice(*q.bm, a_, 0);
         Agent::Conditions ac = q.bm->getAgentConditions(a_);
@@ -491,7 +694,7 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         return {};
     });
     // Psionic Strike.
-    run([&](Path& q, int&) -> DamagePmf {
+    run([&](Path& q, int&, Post&) -> DamagePmf {
         if (!e_.npcDecidePsionicStrike(*q.bm, a_, t)) return {};
         const Agent::Conditions ac0 = q.bm->getAgentConditions(a_);
         if (ac0.psionic_strike_used || resourceLeftF(q.bm->getAgentStats(a_), "Psionic Energy") <= 0) return {};
@@ -503,8 +706,9 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         q.labels.push_back("psionic_strike");
         return c;
     });
-    // Stunning Strike: the Focus Point (the save and the Stunned branch are W3b3).
-    run([&](Path& q, int&) -> DamagePmf {
+    // Stunning Strike: the Focus Point, then the CON save (applyStunningStrike): Stunned on a failure,
+    // the slowed-and-exposed state on a success.
+    run([&](Path& q, int&, Post& post) -> DamagePmf {
         if (!e_.npcDecideStunningStrike(*q.bm, a_, t)) return {};
         if (resourceLeftF(q.bm->getAgentStats(a_), "Focus Points") <= 0) return {};
         spendResourceF(*q.bm, a_, "Focus Points");
@@ -512,11 +716,22 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         ac.stunning_strike_used = true; ac.stunning_strike_available = false;
         q.bm->setAgentConditions(a_, ac);
         q.labels.push_back("stunning_strike");
-        unmodelled_.insert("Stunning Strike's save (W3b3)");
+        post = [this, t](Path&& x, std::vector<Path>& next) {
+            const int dc = rules::spellSaveDcFromAbility(x.bm->getAgentStats(a_), SaveWis);
+            saveBranch(x, t, e_.buildFixedSaveSpec(*x.bm, t, SaveCon, dc, FixedSaveRoller::Plain),
+                       [&](Path&& f) { evStunned(f, t); next.push_back(std::move(f)); },
+                       [&](Path&& sv) {
+                           Agent::Conditions c = sv.bm->getAgentConditions(t);
+                           c.stunning_strike_slowed = c.stunning_strike_exposed = true;
+                           sv.bm->setAgentConditions(t, c);
+                           sv.labels.push_back(on("stun_saved", t));
+                           next.push_back(std::move(sv));
+                       });
+        };
         return {};
     });
     // Hand of Harm.
-    run([&](Path& q, int&) -> DamagePmf {
+    run([&](Path& q, int&, Post&) -> DamagePmf {
         if (!e_.npcDecideHandOfHarm(*q.bm, a_, t)) return {};
         const Agent::Stats s = q.bm->getAgentStats(a_);
         if (s.lacksClass(CharacterClass::Monk) || s.monk_subclass != WarriorOfMercyPath ||
@@ -534,7 +749,7 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         return c;
     });
     // C7: Divine Smite (lowest slot; highest on a crit), then Glory's Inspiring Smite.
-    run([&](Path& q, int&) -> DamagePmf {
+    run([&](Path& q, int&, Post&) -> DamagePmf {
         const int slot = e_.npcDecideDivineSmiteSlot(*q.bm, a_, t, r);
         if (slot <= 0) return {};
         Agent::Stats s = q.bm->getAgentStats(a_);
@@ -554,26 +769,31 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         if (e_.npcInspiringSmiteTarget(*q.bm, a_) >= 0) q.labels.push_back("inspiring_smite");
         return c;
     });
-    // B5 P1: Eldritch Smite. The rule reads the target's HP (would the average drop it?), so the
-    // path splits by D.
+
+    // A rule that reads the target's HP (would the average drop it? is it the biggest?) splits the
+    // path by D: `decide` gives each D's choice (0: none) with the board set to that D's HP.
+    auto splitByD = [&](Path& q, auto&& decide, std::vector<int>& choiceOf) {
+        const Pool& pl = pool(t);
+        choiceOf.assign(q.dist.size(), 0);
+        const Agent::Stats ts0 = q.bm->getAgentStats(t);
+        for (std::size_t D = 0; D < q.dist.size(); ++D) {
+            if (q.dist.held[D] + q.dist.broken[D] <= 0.0) continue;
+            Agent::Stats ts = ts0;
+            ts.hp_cur = pl.hpAfter(static_cast<int>(D)); ts.temp_hp = pl.tempAfter(static_cast<int>(D));
+            q.bm->setAgentStats(t, ts);
+            choiceOf[D] = decide();
+        }
+        q.bm->setAgentStats(t, ts0);
+    };
+
+    // B5 P1: Eldritch Smite, then its Prone (Huge or smaller, no save) on a target it left up.
     {
         std::vector<Path> next;
         for (Path& q : live) {
             if (q.dist.mass() <= kEps) continue;
-            const Pool& pl = pool(t);
-            std::vector<int> slotOf(q.dist.size(), 0);
-            bool any = false, all = true;
-            const Agent::Stats ts0 = q.bm->getAgentStats(t);
-            for (std::size_t D = 0; D < q.dist.size(); ++D) {
-                if (q.dist.held[D] + q.dist.broken[D] <= 0.0) continue;
-                Agent::Stats ts = ts0;
-                ts.hp_cur = pl.hpAfter(static_cast<int>(D)); ts.temp_hp = pl.tempAfter(static_cast<int>(D));
-                q.bm->setAgentStats(t, ts);
-                slotOf[D] = e_.npcDecideEldritchSmiteSlot(*q.bm, a_, t, r);
-                any = any || slotOf[D] > 0;
-                all = all && slotOf[D] > 0;
-            }
-            q.bm->setAgentStats(t, ts0);
+            std::vector<int> slotOf;
+            splitByD(q, [&] { return e_.npcDecideEldritchSmiteSlot(*q.bm, a_, t, r); }, slotOf);
+            const bool any = std::any_of(slotOf.begin(), slotOf.end(), [](int v) { return v > 0; });
             if (!any) { next.push_back(std::move(q)); continue; }
             const int psl = *std::max_element(slotOf.begin(), slotOf.end());
             const Agent::Stats s0 = q.bm->getAgentStats(a_);
@@ -584,21 +804,10 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
                 next.push_back(std::move(q));
                 continue;
             }
-            Path take;
-            if (!all) {   // the part that keeps its slot stays as it is
-                Path keep;
-                keep.bm = cloneOf(*q.bm);
-                keep.labels = q.labels;
-                keep.dist = mask(q.dist, [&](int D) { return slotOf[static_cast<std::size_t>(D)] == 0; });
-                keep.maneuver_used = q.maneuver_used;
-                next.push_back(std::move(keep));
-                take.dist = mask(q.dist, [&](int D) { return slotOf[static_cast<std::size_t>(D)] > 0; });
-            } else {
-                take.dist = std::move(q.dist);
-            }
-            take.bm = std::move(q.bm);
-            take.labels = std::move(q.labels);
-            take.maneuver_used = q.maneuver_used;
+            Path take = fork(q, 1.0);
+            take.dist = mask(q.dist, [&](int D) { return slotOf[static_cast<std::size_t>(D)] > 0; });
+            q.dist    = mask(q.dist, [&](int D) { return slotOf[static_cast<std::size_t>(D)] == 0; });
+            if (q.dist.mass() > kEps) next.push_back(std::move(q));   // the part that keeps its slot
             const DamagePmf c = forecast::pmfRiderDice(e_.buildEldritchSmiteDice(*take.bm, a_, t, psl), crit);
             Agent::Stats s = s0;
             s.spell_slots_remaining[si] -= 1;
@@ -609,14 +818,16 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
             ac.eldritch_smite_used = true; ac.eldritch_smite_available = false;
             take.bm->setAgentConditions(a_, ac);
             take.labels.push_back("eldritch_smite:L" + std::to_string(psl));
-            unmodelled_.insert("Eldritch Smite's Prone (W3b3)");
             afterChunk(take, c, t, -1, out);
-            if (take.dist.mass() > kEps) next.push_back(std::move(take));
+            if (take.dist.mass() <= kEps) continue;
+            if (take.bm->placedAgents()[static_cast<std::size_t>(t)].agent->getSize() <= 3 && evProne(*take.bm, t))
+                take.labels.push_back(on("prone", t));
+            next.push_back(std::move(take));
         }
         live = std::move(next);
     }
     // BT2 Lifedrinker (the heal is the attacker's; it changes no later swing).
-    run([&](Path& q, int&) -> DamagePmf {
+    run([&](Path& q, int&, Post&) -> DamagePmf {
         const NpcLifedrinkerChoice ld = e_.npcDecideLifedrinker(*q.bm, a_, t, r);
         if (!ld.take || q.bm->getAgentConditions(a_).lifedrinker_used) return {};
         const DamagePmf c = forecast::pmfRiderDice(
@@ -627,10 +838,78 @@ void TurnForecaster::hitPipeline(Path p, int t, bool crit, const AttackOfferSpec
         q.labels.push_back(ld.heal ? "lifedrinker+heal" : "lifedrinker");
         return c;
     });
-    // B5 P3: Hurl Through Hell banishes the target (W3b3).
-    for (Path& q : live)
-        if (q.dist.mass() > kEps && e_.npcDecideHurlThroughHell(*q.bm, a_, t, r))
-            unmodelled_.insert("Hurl Through Hell (W3b3)");
+    // B5 P3: Hurl Through Hell (the rule reads the target's HP: split by D). The try spends the turn's
+    // chance; a failed CHA save spends the use (else a Pact slot), deals 8d10 Psychic (none to a
+    // Fiend), and banishes a target it left up.
+    {
+        std::vector<Path> next;
+        for (Path& q : live) {
+            if (q.dist.mass() <= kEps) continue;
+            std::vector<int> tryOf;
+            splitByD(q, [&] { return e_.npcDecideHurlThroughHell(*q.bm, a_, t, r) ? 1 : 0; }, tryOf);
+            if (std::none_of(tryOf.begin(), tryOf.end(), [](int v) { return v > 0; })) {
+                next.push_back(std::move(q));
+                continue;
+            }
+            Path go = fork(q, 1.0);
+            go.dist = mask(q.dist, [&](int D) { return tryOf[static_cast<std::size_t>(D)] > 0; });
+            q.dist  = mask(q.dist, [&](int D) { return tryOf[static_cast<std::size_t>(D)] == 0; });
+            if (q.dist.mass() > kEps) next.push_back(std::move(q));
+            Agent::Conditions wc = go.bm->getAgentConditions(a_);
+            wc.hurl_through_hell_available = false;
+            wc.hurl_through_hell_turn = e_.ctx_.turnCounter_;
+            go.bm->setAgentConditions(a_, wc);
+            go.labels.push_back("hurl_through_hell");
+            const int dc = rules::spellSaveDcFromAbility(go.bm->getAgentStats(a_), SaveCha);
+            saveBranch(go, t, e_.buildFixedSaveSpec(*go.bm, t, SaveCha, dc, FixedSaveRoller::Fixed),
+                       [&](Path&& f) {
+                           Agent::Stats ws = f.bm->getAgentStats(a_);
+                           if (Resource* use = ws.getResource("Hurl Through Hell"); use && use->current > 0) {
+                               use->spend(1);
+                           } else {
+                               const int psl = ws.pact_slot_level();
+                               ws.spell_slots_remaining[static_cast<std::size_t>(psl - 1)] -= 1;
+                           }
+                           f.bm->setAgentStats(a_, ws);
+                           f.labels.push_back("hurl_through_hell:landed");
+                           const Agent::Stats ts = f.bm->getAgentStats(t);
+                           const DamagePmf dmg = ts.is_fiend ? DamagePmf{1.0}
+                               : forecast::pmfScale(forecast::pmfDice(8, 10),
+                                                    ts.magic_damage_multipliers[static_cast<std::size_t>(Psychic)]);
+                           afterChunk(f, dmg, t, -1, out);
+                           if (f.dist.mass() <= kEps) return;
+                           evBanished(f, t);
+                           next.push_back(std::move(f));
+                       },
+                       [&](Path&& sv) { next.push_back(std::move(sv)); });
+        }
+        live = std::move(next);
+    }
+
+    // The executor's after-hit steps (gloomAfterHit): Giant Ancestry (unmodelled), then Shield Bash
+    // (U5): always Prone, a STR save, skipped on an already-Prone target; Charger (unmodelled).
+    if (offers.shield_bash) {
+        std::vector<Path> next;
+        for (Path& q : live) {
+            if (q.dist.mass() <= kEps) continue;
+            if (q.bm->getAgentConditions(a_).shield_bash_used || q.bm->getAgentConditions(t).prone) {
+                next.push_back(std::move(q));
+                continue;
+            }
+            Agent::Conditions ac = q.bm->getAgentConditions(a_);
+            ac.shield_bash_used = true; ac.shield_bash_available = false; ac.shield_bash_target = -1;
+            q.bm->setAgentConditions(a_, ac);
+            q.labels.push_back("shield_bash");
+            const int dc = CombatEngine::shieldBashSaveDc(q.bm->getAgentStats(a_));
+            saveBranch(q, t, e_.buildFixedSaveSpec(*q.bm, t, SaveStr, dc, FixedSaveRoller::Fixed),
+                       [&](Path&& f) {
+                           if (evProne(*f.bm, t)) f.labels.push_back(on("prone", t));
+                           next.push_back(std::move(f));
+                       },
+                       [&](Path&& sv) { next.push_back(std::move(sv)); });
+        }
+        live = std::move(next);
+    }
 
     for (Path& q : live) {
         clearOffers(*q.bm);
@@ -662,7 +941,8 @@ void TurnForecaster::swing(const Node& n, int t, int w, std::vector<Path>& out, 
     if (blocked) { unchanged(1.0); return; }
 
     const Pool& pl = pool(t);
-    const AttackOfferSpec offers = e_.buildAttackOfferSpec(B, act, adv.w, adv.brutal_strike);
+    AttackOfferSpec offers = e_.buildAttackOfferSpec(B, act, adv.w, adv.brutal_strike);
+    offers.shield_bash = offers.shield_bash && !adv.was_thrown;
     const bool sneak = offers.sneak_attack && !adv.dis && (adv.adv || offers.sneak_ally >= 0);
 
     // Layer 1 reads the target's HP only through Colossus Slayer (hp_cur < hp_max): two classes.
@@ -709,6 +989,8 @@ void TurnForecaster::swing(const Node& n, int t, int w, std::vector<Path>& out, 
             evHit(p, t, adv.w, rs);
             afterChunk(p, crit ? f.crit_pmf : f.hit_pmf, t, a_, out);
             if (p.dist.mass() <= kEps) continue;
+            // W3b3a: Ram (Wild Heart L14), Prone on a melee hit that left the target up (no save).
+            if (offers.ram_prone && evProne(*p.bm, t)) p.labels.push_back(on("prone", t));
             if (riders) hitPipeline(std::move(p), t, crit == 1, offers, sneak, adv.w, out);
             else        out.push_back(std::move(p));
         }
@@ -944,7 +1226,6 @@ TurnForecast TurnForecaster::run(TurnForecast f)
         unmodelled_.insert("Dreadful Strike / Sudden Strike");
     if (e_.primalCompanionOf(root_, a_) >= 0) unmodelled_.insert("Beast Master strikes");
     if (s.giantAncestry() != GiantAncestry::None) unmodelled_.insert("Giant Ancestry");
-    if (s.hasFeat("Shield Master")) unmodelled_.insert("Shield Bash");
     if (s.hasFeat("Charger")) unmodelled_.insert("Charger");
     // npcSpareBonusAction's attacks and damage (Healing Light and Bardic Inspiration deal none).
     if (e_.canWarPriest(root_, a_)) unmodelled_.insert("War Priest (the spare Bonus Action)");
@@ -1050,9 +1331,11 @@ TurnForecast TurnForecaster::run(TurnForecast f)
         const std::string head = lab.substr(0, lab.find(':'));
         for (const char* skip : {"move", "step_in", "target", "retarget", "drop"})
             if (head == skip) return {};
+        if (isConditionLabel(head)) return {};
         return (head == "divine_smite" || head == "eldritch_smite") ? lab : head;
     };
     std::map<std::string, double> res;
+    std::map<int, std::map<std::string, double>> cond;   // P(the turn applies it), per creature
     for (const Node& l : leaves) {
         TurnBranch br;
         br.p = l.mass() / std::max(total, kEps);
@@ -1061,6 +1344,9 @@ TurnForecast TurnForecaster::run(TurnForecast f)
             if (lab.empty() || lab[0] == '_') continue;
             br.events.push_back(lab);
             if (const std::string name = resourceName(lab); !name.empty() && seen.insert(name).second) res[name] += br.p;
+            const std::size_t colon = lab.find(':');
+            if (colon != std::string::npos && isConditionLabel(lab.substr(0, colon)) && seen.insert(lab).second)
+                cond[std::stoi(lab.substr(colon + 1))][lab.substr(0, colon)] += br.p;
         }
         for (const auto& [i, d] : l.settled) {
             const Pool& pl = pool(i);
@@ -1095,6 +1381,7 @@ TurnForecast TurnForecaster::run(TurnForecast f)
             if (static_cast<int>(D) >= pl.total()) c.p_drop += p;
         }
         while (c.damage.size() > 1 && c.damage.back() <= 1e-18) c.damage.pop_back();
+        for (const auto& [name, p] : cond[i]) c.conditions.emplace_back(name, p);
         f.creatures.push_back(std::move(c));
     }
     f.expected_swings = swing_mass_;

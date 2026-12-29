@@ -904,6 +904,17 @@ AttackOfferSpec CombatEngine::buildAttackOfferSpec(const BattleMap& bm, const At
     // Lifedrinker (L9, Pact of the Blade + the invocation): a pact-weapon hit, once per turn.
     o.lifedrinker = as.hasClass(CharacterClass::Warlock) && as.classLevel(CharacterClass::Warlock) >= 9 &&
                     w.pact_weapon && as.hasInvocation(13) && as.hasInvocation(16) && !ac.lifedrinker_used;
+    // Shield Master Shield Bash: a Melee weapon (not an Unarmed Strike) on a creature within 5 ft, the
+    // Attack action on the holder's own turn, a Shield held, once per turn.
+    o.shield_bash = as.hasFeat("Shield Master") && w.type == WeaponType::Melee && !unarmed &&
+                    footprintDistance(atk_pt.origin, atk_pt.agent->getSize(), tgt_pt.origin,
+                                      tgt_pt.agent->getSize()) <= 1 &&
+                    !action.opportunity && action.attack_slot != "bonus" && !ac.shield_bash_used && own_turn &&
+                    rules::isHoldingShield(bm, action.attacker_idx);
+    // Wild Heart L14 Ram: raging with the Ram power, a melee hit on a Large-or-smaller creature.
+    o.ram_prone = w.type == WeaponType::Melee && as.hasClass(CharacterClass::Barbarian) &&
+                  as.barbarian_subclass == WildHeartPath && as.classLevel(CharacterClass::Barbarian) >= 14 &&
+                  as.wild_heart_power == RamPower && ac.raging && tgt_pt.agent->getSize() <= 2;
     return o;
 }
 
@@ -4188,11 +4199,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // ── Wild Heart L14 Ram — Prone on melee hit ───────────────────────────────
     // While raging with the Ram power, a melee hit knocks a Large-or-smaller creature Prone (no save).
     // getSize() footprint: Medium/Small=1, Large=2, Huge=3, Gargantuan=4 → Large-or-smaller is <= 2.
-    if (r.hit && w.type == WeaponType::Melee && !r.target_down &&
-        atk_stats.hasClass(CharacterClass::Barbarian) &&
-        atk_stats.barbarian_subclass == WildHeartPath &&
-        atk_stats.classLevel(CharacterClass::Barbarian) >= 14 && atk_stats.wild_heart_power == RamPower &&
-        atk_cond.raging && tgt_sz <= 2) {
+    if (r.hit && !r.target_down && offers.ram_prone) {
         if (!bm.getAgentConditions(action.target_idx).prone) {
             applyProne(bm, action.target_idx, action.attacker_idx);   // records condition_on
             if (bm.getAgentConditions(action.target_idx).prone)
@@ -4319,11 +4326,7 @@ AttackResult CombatEngine::applyAttackResult(BattleMap& bm, InFlightAttack& s)
     // it (riders.offer_shield_bash → applyShieldBash); the NpcDriver takes it (autoShieldBash). Each
     // attack replaces the offer, so an unanswered one never rides a later swing.
     if (atk_stats.hasFeat("Shield Master")) {
-        const bool qualifies = r.hit && w.type == WeaponType::Melee && !s.was_thrown &&
-            w.name != "Unarmed" && w.name != "MonkUnarmed" && tgt_within_5ft_at_attack &&
-            !action.opportunity && action.attack_slot != "bonus" && !atk_cond.shield_bash_used &&
-            (ctx_.turn_agent_idx_ < 0 || ctx_.turn_agent_idx_ == action.attacker_idx) &&
-            rules::isHoldingShield(bm, action.attacker_idx);
+        const bool qualifies = r.hit && offers.shield_bash && !s.was_thrown;
         if (qualifies || updated_atk_cond.shield_bash_available) {
             updated_atk_cond.shield_bash_available = qualifies;
             updated_atk_cond.shield_bash_target    = qualifies ? action.target_idx : -1;

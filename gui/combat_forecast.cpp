@@ -378,6 +378,8 @@ DamagePmf pmfDice(int count, int size)
 
 DamagePmf pmfRiderDice(const RiderDice& rd, bool crit) { return toPmf(riderDist(rd, crit)); }
 
+double pFixedSaveFails(const FixedSaveSpec& s) { return s.valid ? saveFailChance(s.save) : 0.0; }
+
 DamagePmf pmfScale(const DamagePmf& p, float mult)
 {
     if (mult == 1.0f) return p;

@@ -220,13 +220,17 @@ the forecasts leave out is listed under "Layer 2 turn forecast" in
   its target, picks a new one when a target drops, and steps in to reach it.
   The forecast also covers Action Surge, Haste's extra action, Horde Breaker,
   on-hit riders and smites, Precision Attack and Bardic Inspiration on a near
-  miss, and a concentration check on each damage chunk. It returns:
+  miss, and a concentration check on each damage chunk. When a rider forces a
+  save (Trip, Menacing, Stunning Strike, Shield Bash, Hurl Through Hell, …),
+  the turn branches on it. A condition that lands (Prone, Stunned, Frightened,
+  pushed, banished) changes the swings after it, and a Legendary Resistance is
+  spent where the engine would spend one. It returns:
 
   | Key | Meaning |
   |---|---|
   | `kind` | `weapon` for a forecast turn. Otherwise it says why there is no forecast: `no_target`, `no_reach`, `conceal_cast`, `not_weapon_turn` or `cannot_act` |
   | `strategy` | the NPC strategy the turn was forecast under |
-  | `creatures` | per creature it touches: `damage` and `hp` PMFs, `p_drop`, `p_concentration_break` |
+  | `creatures` | per creature it touches: `damage` and `hp` PMFs, `p_drop`, `p_concentration_break`, and `conditions` (the chance the turn applies each one: `prone`, `stunned`, `frightened`, `pushed`, `banished`, `legendary_resistance`, …) |
   | `resources` | chance the turn spends each resource (Action Surge, a smite slot, a superiority die, …) |
   | `branches` | how the turn can end, most likely first: `p`, the `events` along the way, and the HP PMFs at the end |
   | `expected_swings` | mean number of attacks made |
@@ -254,6 +258,44 @@ docker run --rm -v "$HOME":/home/user rpg_map -c "cd /home/user/Claude/DND && \
 
 To check a forecast against play, make the same attack in the GUI: the combat
 log's to-hit and damage lines should show the same pieces the probe prints.
+
+### Checking the turn forecast against real turns: `tools/forecast_drift.py`
+
+This tool checks Layer 2 against the engine itself. For each scene it
+forecasts one creature's turn. Then it plays that same turn N times for real,
+on seeded copies of the board, and compares the two. Use it after a change to
+the engine, the NPC rules or the forecast, and when tuning the NPC decision
+tree against the forecast.
+
+```bash
+docker run --rm -v "$HOME":/home/user rpg_map -c "cd /home/user/Claude/DND && \
+  python3 tools/forecast_drift.py run --n 4000"                  # every scene
+docker run --rm -v "$HOME":/home/user rpg_map -c "cd /home/user/Claude/DND && \
+  python3 tools/forecast_drift.py run bm monk --n 20000 --seed 7" # some scenes, more turns
+python3 tools/forecast_drift.py list                              # the scenes (in the container)
+python3 tools/forecast_drift.py plot drift_out/*.json             # redraw saved results
+```
+
+For each creature the turn touches, it compares HP after the turn, mean HP
+lost, P(drop), P(concentration ends) and P(each condition). It also prints the
+resources the actor spends and the `unmodelled` list. Output goes to
+`drift_out/`, which is gitignored:
+
+| File | What it holds |
+|---|---|
+| `<scene>.json` | every number (forecast, observed counts, σ, pull), to compare runs |
+| `<scene>.png` | the HP-after histogram (real turns as bars with ±1σ, the forecast as dots) and a probability panel |
+| `summary.png` / `summary.txt` | the pull, (forecast − observed) / σ, of every quantity in every scene; the text flags any beyond 3σ |
+
+Read a run like this. Pulls scatter around 0, and about 95% fall within ±2σ.
+A quantity that sits beyond 3σ again on a second seed is a real disagreement.
+Conditions are counted only on creatures still standing at the end of the turn,
+because a downed creature is always Prone, so the scenes use tough foes. The
+HP-after TV distance includes sampling noise: compare it between runs rather
+than reading it on its own. Trial *k* uses engine seed `seed + 7919·k`,
+because consecutive seeds correlate. To add a scene, add a builder to `SCENES`
+at the top of the file. It returns the board, the actor, the foes, and an
+optional hook that runs after `begin_turn`.
 
 ## Features
 

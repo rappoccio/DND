@@ -272,6 +272,11 @@ bool CombatEngine::isHoldingShield(const BattleMap& bm, int agent_idx) const noe
     return rules::isHoldingShield(bm, agent_idx);
 }
 
+int CombatEngine::shieldBashSaveDc(const Agent::Stats& s) noexcept
+{
+    return 8 + abilityMod(s.str) + s.prof_bonus;
+}
+
 ShieldBashResult CombatEngine::applyShieldBash(BattleMap& bm, int attacker_idx, int target_idx, bool knock_prone)
 {
     ShieldBashResult res;
@@ -287,7 +292,7 @@ ShieldBashResult CombatEngine::applyShieldBash(BattleMap& bm, int attacker_idx, 
     res.valid = true;
 
     const Agent::Stats as = bm.getAgentStats(attacker_idx);
-    res.save_dc = 8 + abilityMod(as.str) + as.prof_bonus;
+    res.save_dc = shieldBashSaveDc(as);
     log_("{} bashes {} with a Shield (Shield Master)", agentName(bm, attacker_idx), agentName(bm, target_idx));
     res.saved = rollFixedDcSave(bm, target_idx, SaveStr, res.save_dc, "Shield Bash", "");
     if (res.saved) return res;

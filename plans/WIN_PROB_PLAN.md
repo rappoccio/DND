@@ -575,6 +575,66 @@ agree within noise; the Battle Master reads 2% low because the Trip's Prone is W
 turn on the test scenes. Left out: `known_limitations.md`, *Layer 2 turn forecast*. The bonus
 attacks T2 names (the Monk's, War Priest, Psychic Blade) have no W3b step yet; they go into W3b3 (user, 2026-12-29).
 
+## W3b3 — decisions (FROZEN 2026-12-29)
+
+What the code does today (read 2026-12-29):
+
+- **The rider saves are rolled four different ways.** Trip and Goading roll `roll(20, saveModFor)`
+  inline (Trip adds Indomitable Might); Menacing rolls its own advantage vs Frightened and checks Aura
+  of Courage; Stunning Strike rolls plain `saveModFor`; Shield Bash and Hurl Through Hell go through
+  `rollFixedDcSave` (auto-fail when Stunned / Paralyzed on STR / DEX, save advantage, Curse of
+  Weakness, Halfling Luck, Indomitable Might, **Legendary Resistance**). So a Stunned target auto-fails
+  a Shield Bash but not a Trip, and only the last two can spend a Legendary Resistance.
+- **The condition riders** (`applyManeuverEffect`, `applyBrutalStrikeEffect`, `applyStunningStrike`,
+  Eldritch Smite, Hurl Through Hell, `applyShieldBash`, Ram in `applyAttackResult` ~4188, the Open Hand
+  rider in `executeFlurryOfBlows`) each roll and write in one go; none has a pure half.
+- **The Monk's Bonus Action** (`npcMonkBonusAction`, called from `runWeaponTurn` after the loop):
+  Flurry (two strikes, Open Hand topple-else-push, a carried-over Stunning Strike, Mercy's heal),
+  else Hand of Healing, else a Martial Arts strike. **The spare Bonus Action** (`npcSpareBonusAction`,
+  at the turn's end): Healing Light, Clairvoyant Combatant, War Priest, the second Psychic Blade, in
+  that order. Both decide and roll inline.
+- **The spell turn's plans are already pure**: `npcPlanCasterCast` (Blast / Control / Heal / Support)
+  and `npcPlanAoeCast` return the spell, slot and target(s) or an approach target; `runCasterTurn` /
+  `runAoeTurn` move, re-plan, cast once, or fall back to `runWeaponTurn`. An area spell's damage is
+  **rolled once** for every creature in it (`combat_spells.cpp` ~1892, ~3417).
+
+Proposed split: **W3b3a** the condition branches, **W3b3b** the bonus attacks, **W3b3c** the one-spell
+turn. Each a commit, golden unchanged unless a row says otherwise.
+
+| # | Decision (frozen 2026-12-29, user: "go") |
+|---|---|
+| U1 | **A fixed-DC save spec** (the T13 pattern): `buildFixedSaveSpec(bm, saver, ability, dc, condition)` beside `rollFixedDcSave`, and `forecast::pFixedSaveFails`. Each rider roller reads a spec built **the way it rolls today** (Trip's, Menacing's, Goading's, Stunning Strike's own variants as flags), so the golden doesn't move; drift guard per roller. Making all four go through `rollFixedDcSave` (auto-fail, Legendary Resistance) is a rule change, not taken here (a separate fix like W3.0 if wanted). |
+| U2 | **Legendary Resistance** on a failed fixed-DC save: the engine spends it whenever it can, so the forecast does too — a branch `legendary_resistance` with the save turned into a success. |
+| U3 | **Which events branch** (T5): Prone (Trip, Eldritch Smite, Ram, Shield Bash, Open Hand topple), Stunned and Stunning Strike's saved state, Frightened (Menacing), banished (Hurl Through Hell: the target leaves, the retarget rule runs, as for a drop), and forced moves (Pushing, Forceful Blow, Open Hand's push: `forceMoveAgent` on the copy, deterministic, so the only branch is the save). The rest are written on the copy as events but not valued (T8): Goading, Distracting, Disarming, Hamstring, Staggering, Sundering. |
+| U4 | **Random picks are a uniform mixture** (T4): the maneuver over `npcManeuverOptions`, 1/k each; Brutal Strike over its known effects (L17: the ordered pairs of two different ones, as the roller draws them). |
+| U5 | **Shield Bash** (`autoShieldBash`): always Prone, never the push; skipped on a downed or already-Prone target. The DP takes it after the swing's riders and branches on the save only. |
+| U6 | **The Monk's Bonus Action gets a pure decider**, `npcDecideMonkBonusAction` → {Flurry, Hand of Healing, Martial Arts, none} + target, read by `npcMonkBonusAction` (refactor, golden unchanged). The DP takes it where the executor does (after the loop and Horde Breaker); its strikes are swings with the riders `npcMonkBonusAction` spends (Stunning Strike, Hand of Harm, the Open Hand rider), not the full `npcAfterSwing` pass. |
+| U7 | **The spare Bonus Action gets a pure decider**, `npcDecideSpareBonusAction` → which of the four + target + weapon, read by `npcSpareBonusAction`. War Priest and the Psychic Blade are swings in the DP; Healing Light and Clairvoyant Combatant are events (`healing_light:<idx>`, `clairvoyant:<idx>`), their amounts listed in `unmodelled` (T7 tracks damage, not healing). |
+| U8 | **The one-spell turn** (W3b3c): the plan from `npcPlanCasterCast` / `npcPlanAoeCast` on the copy (approach move, then re-plan, as the runners do); a fallback to the weapon turn runs the existing DP. Per target Layer 1 (`forecastSave` / `forecastSpellAttack`), with `npcPickMetamagic`'s choice. A save spell's condition (Hold Person, …) is a branch on the save like U3. |
+| U9 | **An area spell's damage is shared**: the forecast conditions on the one damage roll, then the saves are independent per creature, so P(both drop) is exact. Branches are the joint save outcomes; past 8 creatures in the area, per-creature marginals only, listed in `unmodelled`. |
+| U10 | **Out of W3b3** (T8): the spell's later-turn effects (repeat saves, durations, zones), concentration *taken* by the caster, healing amounts, summons. Breath weapons (the `Aoe` route's recharge actions) are in U8/U9 as an area save with shared damage. |
+| U11 | **Tests** stay W3c (T10), with these added: a Trip's Prone giving the next swing advantage, a Stunning Strike branch, Legendary Resistance on a Shield Bash, Flurry with Open Hand topple, a Fireball on two creatures (shared roll). W3b2's drift script gains these scenes. |
+
+**W3b3a as built (2026-12-29).** U1: `FixedSaveSpec` / `buildFixedSaveSpec(bm, saver, ability, dc,
+roller, condition)` beside `rollFixedDcSave` (`combat_contested.cpp`), `forecast::pFixedSaveFails`,
+binding `forecast_fixed_save`. `rollFixedDcSave` reads its auto-fail, Advantage / Disadvantage and
+Legendary Resistance from the spec; Menacing reads its Advantage vs Frightened from it; the plain
+rollers already roll what the spec says. `maneuverSaveDc` / `shieldBashSaveDc` are the one formula each
+roller and the forecast read. Shield Bash and Ram moved into `AttackOfferSpec` (`shield_bash`,
+`ram_prone`); `applyAttackResult` reads them. In the DP (`combat_forecast_turn.cpp`) a stage may hand
+the part its chunk left standing to a `post` step: the maneuver is a uniform mixture over
+`npcManeuverOptions` (Trip, Menacing, Pushing, Goading, Distracting, Disarming, each with its save);
+Brutal Strike's effects over the known ones (L17: the unordered pairs); Stunning Strike's CON save
+(Stunned, else slowed and exposed); Eldritch Smite's Prone; Hurl Through Hell (split by D, the CHA save
+with Legendary Resistance, 8d10 Psychic, banished); Ram on the hit; Shield Bash after the riders. Stunned
+and banished end the target's concentration. T7's creatures gain `conditions` (P(the turn applies it),
+by name); condition events are `<name>:<idx>` in the branches. Tests: `tests/test_fixed_save.py` (each
+roller 20k times against its spec, Luck, Bless, auto-fail, Legendary Resistance, Indomitable Might).
+Checked on 7 scenes (`tools/debug/_w3b3_drift.py`: Battle Master, Open Hand Monk, Shield Master with
+and without Legendary Resistance, Ram + Brutal Strike, Brutal Strike L17, Fiend Blade warlock), 8-30k
+real turns each: every condition within noise. Found, kept as today's rule: `rollFixedDcSave` returns on an automatic failure before its Legendary Resistance check, so a Stunned creature can't spend one on a STR / DEX save (RAW it can); the spec matches. Found: consecutive engine seeds correlate (a Hurl
+banish rate read 1% low over three runs); the drift scripts now spread their seeds (`7919 * k`). Rerunnable as `tools/forecast_drift.py` (tracked; the W3b2 and W3b3a scenes in one registry, `run [scenes] --n --seed`, JSON + HP-after histograms + a pull summary in `drift_out/`, gitignored): at N = 4000 all 66 quantities over 18 scenes sit within ±2σ.
+
 ## Resolved 2026-12-23
 
 1. **D2.** α and λ: Easy and Normal keep the placeholders, and W7 tunes Hard. **M = 3.**

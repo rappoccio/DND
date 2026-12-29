@@ -1602,15 +1602,21 @@ the real turn (`tools/debug/_w3b2_drift.py`, 20-40k seeded turns per scene): dro
 ### Turn steps outside the swing loop [LIMITATION] (2026-12-29, W3b2; named in `unmodelled`)
 The Monk's Bonus Action (Flurry of Blows, Martial Arts), npcSpareBonusAction's attacks (War Priest,
 the second Psychic Blade, Clairvoyant Combatant), Dreadful Strike / Sudden Strike, the Beast
-Master's strikes, Giant Ancestry, Shield Bash, Charger, War Magic, Sacred Weapon / Vow of Enmity on
-the Attack action, and Elemental Burst / Shadow Step / Misty Wanderer (W3a's list). T2 puts the
-bonus attacks in Layer 2 scope, but no W3b step owns them yet.
+Master's strikes, Giant Ancestry, Charger, War Magic, Sacred Weapon / Vow of Enmity on the Attack
+action, and Elemental Burst / Shadow Step / Misty Wanderer (W3a's list). The bonus attacks are
+W3b3b. A spell, area, no-op or macro-action turn returns `not_weapon_turn` (the spell turn is W3b3c).
 
-### Rider effects and the spell turn are W3b3 [BY DESIGN] (2026-12-29, W3b2)
-Maneuvers, Brutal Strike, Stunning Strike and Eldritch Smite deal their damage and spend their
-resource, but the condition they apply (Prone, Stunned, pushed, Frightened, …) doesn't change the
-later swings yet, so a Battle Master's turn reads about 2% low (the Trip's Advantage). Hurl
-Through Hell is not taken. A spell, area, no-op or macro-action turn returns `not_weapon_turn`.
+### Rider conditions: what is valued and what is only written [BY DESIGN] (2026-12-29, W3b3a)
+The condition riders branch on their saves (U1–U5): Prone (Trip, Eldritch Smite, Ram, Shield Bash),
+Stunned or Stunning Strike's saved state, Frightened (Menacing), pushed (Pushing, Forceful Blow),
+banished (Hurl Through Hell). Stunned and banished end the target's concentration. Goading,
+Distracting, Disarming and Brutal Strike's Hamstring / Staggering / Sundering are written on the copy
+and reported, not valued (they act on later turns). On the copy, Frightened doesn't drop the target's
+weapons, Incapacitated doesn't release its grapples, and a concentration that ends doesn't tear down
+its spell's other effects. Each save is forecast as its roller rolls it today (U1); the four rollers
+differ, e.g. only Shield Bash and Hurl Through Hell can spend a Legendary Resistance, and
+`rollFixedDcSave` returns on an automatic failure before its Legendary Resistance check (RAW allows
+one there).
 
 ### What the board must already show [BY DESIGN] (2026-12-29, W3b2)
 The forecast reads the board as it stands: the turn-start features and the buff phase (Rage,

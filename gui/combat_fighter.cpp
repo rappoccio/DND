@@ -165,6 +165,11 @@ void CombatEngine::applyPsionicStrikeEffect(BattleMap& bm, int attacker_idx, int
     }
 }
 
+int CombatEngine::maneuverSaveDc(const Agent::Stats& s) noexcept
+{
+    return 8 + s.prof_bonus + std::max(dndMod(s.str), dndMod(s.dex));
+}
+
 ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx, int target_idx, int maneuver_type,
                                                  AttackResult& result) noexcept
 {
@@ -228,7 +233,7 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
 
     // Maneuver save DC = 8 + prof + the higher of STR or DEX mod (2024 PHB). Uses
     // dndMod (floor) — abilityMod truncates toward zero and is wrong for odd scores < 10.
-    int dc = 8 + as.prof_bonus + std::max(dndMod(as.str), dndMod(as.dex));
+    int dc = maneuverSaveDc(as);
     res.save_dc = dc;
 
     if (maneuver_type == 0) {
@@ -258,9 +263,9 @@ ManeuverResult CombatEngine::applyManeuverEffect(BattleMap& bm, int attacker_idx
         // Menacing: WIS save or Frightened for 1 turn
         RecRollScope rec_mn(*ctx_.rec_, "save", target_idx, attacker_idx, "Menacing Attack");   // Step 5d
         rec_mn.ability("WIS");
-        res.save_roll = (conditionSaveAdvantage(bm, target_idx, "Frightened") ? rollAdvantage(20)
-                                                                               : roll(20)) +
-                        saveModFor(bm, target_idx, SaveWis);
+        const bool fear_adv =
+            buildFixedSaveSpec(bm, target_idx, SaveWis, dc, FixedSaveRoller::Menacing).save.d20.advantage;
+        res.save_roll = (fear_adv ? rollAdvantage(20) : roll(20)) + saveModFor(bm, target_idx, SaveWis);
         rec_mn.d20(res.save_roll, dc, res.save_roll >= dc ? "success" : "fail");
         if (res.save_roll < dc && hasAuraOfCourage(bm, target_idx)) {
             // Aura of Courage: the target can't be Frightened — the maneuver lands no condition.

@@ -38,3 +38,6 @@ experiments/
 
 # WIN_PROB_PLAN W1: scenario folders (tools/scenario.py) Claude writes for checks.
 scenarios/
+
+# tools/forecast_drift.py: Layer 2 drift-check outputs (JSON + PNG), regenerated on demand.
+drift_out/

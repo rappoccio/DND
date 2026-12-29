@@ -52,6 +52,9 @@ py::dict turnDict(const TurnForecast& f)
         x["hp"]     = c.hp;
         x["p_drop"] = c.p_drop;
         x["p_concentration_break"] = c.p_concentration_break;
+        py::dict cd;
+        for (const auto& [name, p] : c.conditions) cd[py::str(name)] = p;
+        x["conditions"] = cd;
         cr[py::int_(c.idx)] = x;
     }
     d["creatures"] = cr;
@@ -413,7 +416,7 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              "runWeaponTurn's swings on copies of the board, the choice riders by the engine's own rules.\n"
              "Reads the board as it stands (turn-start features and buffs done, movement seeded). Returns\n"
              "kind ('weapon', 'no_target', 'no_reach', 'conceal_cast', 'not_weapon_turn', 'cannot_act'),\n"
-             "strategy, creatures {idx: {damage, hp, p_drop, p_concentration_break}}, resources {name:\n"
+             "strategy, creatures {idx: {damage, hp, p_drop, p_concentration_break, conditions}}, resources {name:\n"
              "P(spent)}, branches [{p, events, hp {idx: pmf}}] most likely first, expected_swings, and\n"
              "unmodelled (the steps and riders present that the forecast leaves out). Nothing mutates.")
         .def("forecast_spell_attack",
@@ -478,6 +481,32 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              py::arg("slot_level") = 0,
              "The specs forecast_spell_attack / forecast_save read for one target, as dicts (W2d, L9):\n"
              "kind 'attack' or 'save', the d20 pieces, and the spell-damage spec. Pure.")
+        .def("forecast_fixed_save",
+             [](const CombatEngine& e, const BattleMap& bm, int saver_idx, SaveAbility_t ab, int dc,
+                const std::string& roller, const std::string& condition) {
+                 if (saver_idx < 0 || saver_idx >= static_cast<int>(bm.placedAgents().size()))
+                     throw py::index_error("forecast_fixed_save: agent index out of range");
+                 FixedSaveRoller r = FixedSaveRoller::Fixed;
+                 if      (roller == "plain")    r = FixedSaveRoller::Plain;
+                 else if (roller == "menacing") r = FixedSaveRoller::Menacing;
+                 else if (roller != "fixed")    throw py::value_error("forecast_fixed_save: roller is fixed, plain or menacing");
+                 const FixedSaveSpec sp = e.buildFixedSaveSpec(bm, saver_idx, ab, dc, r, condition);
+                 py::dict d;
+                 d["p_fail"]    = forecast::pFixedSaveFails(sp);
+                 d["legendary"] = sp.legendary;
+                 d["auto_fail"] = sp.save.auto_fail;
+                 return d;
+             },
+             py::arg("battle_map"), py::arg("saver_idx"), py::arg("ability"), py::arg("dc"),
+             py::arg("roller") = "fixed", py::arg("condition") = "",
+             "W3b3a (U1): a fixed-DC save as a rider roller makes it. roller: 'fixed' (rollFixedDcSave:\n"
+             "auto-fail, save Advantage, Luck, Legendary Resistance), 'plain' (Trip, Disarming, Goading,\n"
+             "Stunning Strike), 'menacing' (plain + Advantage vs Frightened). {p_fail (before any Legendary\n"
+             "Resistance), legendary (a failure would spend one), auto_fail}.")
+        .def_static("maneuver_save_dc", &CombatEngine::maneuverSaveDc, py::arg("stats"),
+                    "A Battle Master's maneuver save DC: 8 + PB + the higher of STR / DEX.")
+        .def_static("shield_bash_save_dc", &CombatEngine::shieldBashSaveDc, py::arg("stats"),
+                    "Shield Master's Shield Bash DC: 8 + STR + PB.")
         .def("forecast_rider_dice",
              [](const CombatEngine& e, const BattleMap& bm, const std::string& rider, int attacker_idx,
                 int target_idx, int slot_level, int damage_type, int cost, bool magic, int first_type) {

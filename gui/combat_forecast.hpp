@@ -136,6 +136,20 @@ struct SpellSaveSpec {
 };
 
 
+// W3b3a (U1): the fixed-DC saves the condition riders force, each rolled as its roller does today.
+//   Fixed    — rollFixedDcSave: auto-fail when Stunned / Paralyzed on STR / DEX, save Advantage
+//              (scoped, or vs the condition), Curse of Weakness, Halfling Luck, an armed Portent,
+//              Indomitable Might, and a Legendary Resistance on a failure (Shield Bash, Hurl
+//              Through Hell).
+//   Plain    — roll(20, saveModFor), Indomitable Might (Trip, Disarming, Goading, Stunning Strike).
+//   Menacing — Plain, with Advantage vs Frightened (conditionSaveAdvantage).
+enum class FixedSaveRoller { Fixed, Plain, Menacing };
+struct FixedSaveSpec {
+    bool          valid = false;
+    SpellSaveSpec save;               // ability, dc, auto_fail, the folded d20, mod, min_total
+    bool          legendary = false;  // a failure spends a Legendary Resistance and succeeds
+};
+
 // determineAdvantage's spec (L10): a weapon attack's validation past the Sanctuary save, its
 // advantage / disadvantage, the resolved weapon, and the one-shot state the roll spends.
 struct AttackAdvSpec {
@@ -234,6 +248,10 @@ struct AttackOfferSpec {
     bool hurl_through_hell = false; // and the hit leaves the target up
     bool dreadful_strike = false;   // Gloom Stalker
     bool lifedrinker     = false;
+    // W3b3a: Shield Bash (Shield Master; the hit must also not be thrown) and Ram (Wild Heart L14;
+    // the hit must also leave the target up and not Prone).
+    bool shield_bash     = false;
+    bool ram_prone       = false;
     // On a miss that isn't a natural 1.
     bool precision       = false;
     // Hit or miss.
@@ -312,7 +330,8 @@ struct TurnCreatureForecast {
     DamagePmf damage;
     DamagePmf hp;
     double    p_drop = 0.0;
-    double    p_concentration_break = 0.0;   // a failed save on a damage chunk, or the drop
+    double    p_concentration_break = 0.0;   // a failed save on a damage chunk, a drop, or Incapacitated
+    std::vector<std::pair<std::string, double>> conditions;   // W3b3a: P(the turn applies it), by name
 };
 
 // One way the turn can end (T7's branch list, W4 reads it): its probability, the events that made it
@@ -344,6 +363,8 @@ namespace forecast {
 [[nodiscard]] DamagePmf pmfConvolve(const DamagePmf& a, const DamagePmf& b);
 // P(the HP pool is gone): damage >= hp_cur + temp_hp (replaces p_drop_given_hit, L4).
 [[nodiscard]] double pDrop(const DamagePmf& p, int hp_cur, int temp_hp) noexcept;
+// P(a fixed-DC save fails), before any Legendary Resistance (the caller branches on that).
+[[nodiscard]] double pFixedSaveFails(const FixedSaveSpec& s);
 // P(the CON save fails | one damage total d), DC max(10, d/2), for d >= 1.
 [[nodiscard]] double pConcentrationFails(const ConcentrationSpec& c, int damage);
 // P(concentration ends | damage PMF): a save fails, or (hp_cur >= 0) the pool is gone first.

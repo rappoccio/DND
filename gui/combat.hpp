@@ -986,6 +986,14 @@ public:
                                               bool magic, int first_type) const;
     // Roll a RiderDice: crit_dice on a critical hit, else num_dice, then flat, floor0 and the scale.
     int rollRiderDice(const RiderDice& rd, bool crit) noexcept;
+    // W3b3a (U1). A fixed-DC save as `roller` makes it (see FixedSaveRoller), read without rolling.
+    // `condition` is the condition a failure brings (condition-save Advantage, Fixed only).
+    [[nodiscard]] FixedSaveSpec buildFixedSaveSpec(const BattleMap& bm, int saver_idx, SaveAbility_t ab, int dc,
+                                                   FixedSaveRoller roller,
+                                                   std::string_view condition = {}) const;
+    // The save DCs the condition riders roll against (one formula each, read by roller and forecast).
+    [[nodiscard]] static int maneuverSaveDc(const Agent::Stats& s) noexcept;
+    [[nodiscard]] static int shieldBashSaveDc(const Agent::Stats& s) noexcept;
     // Rage's damage bonus on this weapon hit (0 when it doesn't apply).
     [[nodiscard]] static int rageDamageBonusFor(const Weapon& w, const Agent::Stats& s,
                                                 const Agent::Conditions& c) noexcept;
