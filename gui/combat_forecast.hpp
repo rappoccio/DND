@@ -344,7 +344,8 @@ struct TurnBranch {
 
 struct TurnForecast {
     bool        valid = false;
-    std::string kind;        // "weapon", "no_target", "no_reach", "conceal_cast", "not_weapon_turn", "cannot_act"
+    std::string kind;        // "weapon", "spell", "spell_no_cast", "no_target", "no_reach", "conceal_cast",
+                             // "not_weapon_turn" (no-op / macro), "cannot_act"
     std::string strategy;    // the strategy the turn was forecast under
     std::vector<TurnCreatureForecast> creatures;              // by agent index
     std::vector<std::pair<std::string, double>> resources;    // P(the turn spends it), by name

@@ -1019,6 +1019,13 @@ public:
     [[nodiscard]] TurnForecast forecastTurn(const BattleMap& bm, int agent_idx,
                                             std::optional<NpcAutomationStrategy> strategy = std::nullopt,
                                             int forced_target = -1) const;
+    // The two halves forecastTurn routes to. forecastWeaponTurn: the W3b2 DP under `policy`, on `bm`
+    // as given. forecastSpellTurn (W3b3c, U8-U10; combat_forecast_spell.cpp): runAoeTurn (`aoe`) or
+    // runCasterTurn under `strategy`'s intent, the approach, the one cast, or their weapon fallback.
+    [[nodiscard]] TurnForecast forecastWeaponTurn(const BattleMap& bm, int agent_idx, const NpcStrategyPolicy& policy,
+                                                  TurnForecast f) const;
+    [[nodiscard]] TurnForecast forecastSpellTurn(const BattleMap& bm, int agent_idx, NpcAutomationStrategy strategy,
+                                                 bool aoe, TurnForecast f, int forced_target = -1) const;
     [[nodiscard]] AttackForecast forecastSpellAttack(const BattleMap& bm, int caster_idx, int target_idx,
                                                      int spell_idx, int slot_level) const;
     [[nodiscard]] SaveForecast   forecastSave(const BattleMap& bm, int caster_idx, int target_idx,
@@ -2175,6 +2182,17 @@ public:
     // The wards a spell's damage passes through before temp HP: Bastion of Law, then Projected Ward.
     int spellDamageWards(BattleMap& bm, int caster_idx, int tgt_idx, Agent::Stats& tgt_stats, int damage);
 
+    // The creatures a cast reaches, as executeSpellBody resolves them (W3b3c; the spell-turn forecast
+    // reads the same list). castBaseTargets: the explicit targets or the area's catchment, less a type
+    // the spell can't affect. castFinalTargets: the target cap (`twinned`: its +1), Share Spells, the
+    // faction rule for heals, the safe set (Evoker, Careful, Sculpt Spells, selective areas), and the
+    // caster's own square for an Emanation.
+    [[nodiscard]] std::vector<int> castBaseTargets(const BattleMap& bm, const SpellAction& action,
+                                                   const Spell& sp) const;
+    [[nodiscard]] std::vector<int> castFinalTargets(const BattleMap& bm, const SpellAction& action, const Spell& sp,
+                                                    std::vector<int> targets, bool twinned,
+                                                    const std::vector<int>& careful_set, bool careful,
+                                                    CastTargetNotes* notes = nullptr) const;
     // Evoker Sculpt Spells (L6, SRD 5.2, 5c.5): for an Evocation area spell, the creatures among `hit`
     // the caster shields, in order: its allies it can see (never itself), not already in `already_safe`,
     // up to 1 + spell_level. Empty for anyone else, or a Single/Multiple spell. executeSpell adds them to

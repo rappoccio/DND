@@ -1294,6 +1294,13 @@ struct NpcCastPlan {
     int  approach_target = -1;       // ally/enemy to close on when spell_idx<0 but a relevant spell is held; -1 = none
 };
 
+// What castFinalTargets settled that executeSpellBody logs (W3b3c): the Share Spells companion added
+// (-1: none) and the allies Sculpt Spells shaped the area around.
+struct CastTargetNotes {
+    int              share_companion = -1;
+    std::vector<int> sculpted;
+};
+
 // ── Wild Magic Surge (College of Wild Magic) ─────────────────────────────────
 // The engine ROLLS d100 on the curated surge table and classifies the effect band
 // (1-10); applying the effect is the caller's job (effects range from a simple heal

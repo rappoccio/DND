@@ -34,7 +34,8 @@ from collections import Counter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CONDITIONS = ("prone", "stunned", "stun_saved", "frightened", "pushed", "banished", "goaded",
-              "distracted", "disarmed", "hamstrung", "staggered", "sundered", "legendary_resistance")
+              "distracted", "disarmed", "hamstrung", "staggered", "sundered", "legendary_resistance",
+              "paralyzed", "restrained", "charmed", "blinded")
 
 
 def _engine():
@@ -245,6 +246,51 @@ def _scene_soulknife(rpg):
     return b, me, foes, None
 
 
+def _caster(cls, level, spells, strategy, foe_hp=(30, 30), foe_cells=((10, 5), (11, 6)), slots=(4, 3, 3),
+            conc=(0,), ability="intel", metamagic=(), caster_cell=(2, 5), npc=False, invocations=()):
+    """A spellcaster (casting stat 16) and its foes; `conc`: the foes concentrating; `npc`: a monster's
+    free casts (PreferBlast casts only what costs no slot). Innate Sorcery is spent: it is the buff
+    phase's, which the forecast reads as done."""
+    def build(rpg):
+        from test_npc_buffs import Board
+        from test_cantrip_scaling import _load_spell
+        b = Board()
+        me = b.add("Caster", caster_cell[0], caster_cell[1], faction=1, hp=60)
+        foes = [b.add(f"Foe{i}", c, r, faction=2, hp=h) for i, ((c, r), h) in enumerate(zip(foe_cells, foe_hp))]
+        C = rpg.CharacterClass
+        s = b.stats(me)
+        s.can_cast_spell = True
+        s.spellcasting_ability = {"intel": 3, "wis": 4, "cha": 5}[ability]
+        setattr(s, ability, 16)
+        s.add_class_level(getattr(C, cls), level)
+        s.initialize_class_resources(getattr(C, cls), level)
+        s.spell_slots_remaining = list(slots) + [0] * (9 - len(slots))
+        s.speed_walk = 30
+        if metamagic:
+            s.metamagic_options = [getattr(rpg.MetamagicOption, m) for m in metamagic]
+        s.is_npc = npc
+        if invocations:
+            s.eldritch_invocations = list(invocations)
+        r = s.get_resource("Innate Sorcery")
+        if r is not None:
+            r.current = 0
+            s.resources["Innate Sorcery"] = r
+        b.eng.set_agent_stats(b.bm, me, s)
+        sps = [_load_spell(n) for n in spells]
+        if npc:
+            for sp in sps:
+                sp.uses_max = sp.uses_remaining = 3
+        b.eng.set_agent_spells(b.bm, me, sps)
+        b.arm_melee(me)
+        b.automate(me, getattr(rpg.NpcAutomationStrategy, strategy))
+        for i in conc:
+            c = b.eng.get_agent_conditions(b.bm, foes[i])
+            c.concentrating = True
+            b.eng.set_agent_conditions(b.bm, foes[i], c)
+        return b, me, foes, None
+    return build
+
+
 SCENES = {
     # W3b2: damage riders, drops, retargets, resources
     "plain":     ("3 swings at two 5-HP foes (retarget after a drop)", _scene_plain),
@@ -275,6 +321,25 @@ SCENES = {
                   _monk_scene(11, lambda r: r.MonkSubclass.WarriorOfMercy, foe_hp=(90, 90), healer=True)),
     "war_priest": ("War Domain Cleric 3, War Priest at the weakest foe", _scene_war_priest),
     "soulknife": ("Soulknife 3, the second Psychic Blade (Sneak Attack with an ally)", _scene_soulknife),
+    # W3b3c: the one-spell turn
+    "fireball":  ("Wizard 5, Fireball on two foes (one shared roll; one concentrating)",
+                  _caster("Wizard", 5, ["Fireball"], "PreferAOE"), "PreferAOE"),
+    "fireball_emp": ("Sorcerer 5, Empowered Fireball (rerolls under the average)",
+                     _caster("Sorcerer", 5, ["Fireball"], "PreferAOE", ability="cha", metamagic=("Empowered",),
+                             conc=()), "PreferAOE"),
+    "burning":   ("Wizard 3, Burning Hands after an approach move",
+                  _caster("Wizard", 3, ["Burning Hands"], "PreferAOE", foe_hp=(12, 12),
+                          foe_cells=((8, 5), (8, 6)), slots=(4, 2)), "PreferAOE"),
+    "hold":      ("Cleric 5, Hold Person on a concentrating foe (Paralyzed on the save)",
+                  _caster("Cleric", 5, ["Hold Person"], "PreferControl", ability="wis", foe_hp=(40, 40)),
+                  "PreferControl"),
+    "ray":       ("a monster's Scorching Ray (three rays at one foe, each its own roll)",
+                  _caster("Wizard", 5, ["Scorching Ray"], "PreferBlast", foe_hp=(20, 24), npc=True), "PreferBlast"),
+    "missile":   ("a monster's Magic Missile (three darts, a concentration save each)",
+                  _caster("Wizard", 5, ["Magic Missile"], "PreferBlast", foe_hp=(9, 12), npc=True), "PreferBlast"),
+    "eldritch":  ("Warlock 5, Eldritch Blast with Agonizing Blast (two beams)",
+                  _caster("Warlock", 5, ["Eldritch Blast"], "PreferBlast", ability="cha", foe_hp=(20, 24),
+                          invocations=(0,)), "PreferBlast"),
 }
 
 
@@ -296,6 +361,7 @@ def _observe(eng, bm, me, j, cell0, lr0):
         "frightened": c.frightened, "goaded": c.goaded_by == me, "distracted": c.distracted_by == me,
         "disarmed": c.disarmed, "hamstrung": c.hamstrung, "staggered": c.staggered_next_save,
         "sundered": c.sundering_target_idx == me, "banished": c.untouchable,
+        "paralyzed": c.paralyzed, "restrained": c.restrained, "charmed": c.charmed, "blinded": c.blinded,
     }
     out.update(k for k, v in flags.items() if v)
     o = bm.placed_agents[j].origin
@@ -314,14 +380,15 @@ def _resources(eng, bm, me):
 
 
 def run_scene(rpg, name, n, seed):
-    desc, build = SCENES[name]
+    desc, build = SCENES[name][:2]
+    strategy = getattr(rpg.NpcAutomationStrategy, SCENES[name][2] if len(SCENES[name]) > 2 else "Simple")
     b, me, foes, after_begin = build(rpg)
     b.eng.begin_turn(b.bm, me)
     s0 = b.stats(me)
     b.bm.placed_agents[me].init_movement(s0.speed_walk, s0.speed_fly, s0.speed_swim, 0)
     if after_begin:
         after_begin(b.eng, b.bm)
-    f = b.eng.forecast_turn(b.bm, me, rpg.NpcAutomationStrategy.Simple)
+    f = b.eng.forecast_turn(b.bm, me, strategy)
 
     start = {j: b.stats(j) for j in foes}
     cell0 = {j: (b.bm.placed_agents[j].origin.col, b.bm.placed_agents[j].origin.row) for j in foes}
@@ -548,7 +615,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if a.cmd == "list":
-        for k, (d, _) in SCENES.items():
+        for k, (d, *_) in SCENES.items():
             print(f"  {k:14s} {d}")
         return 0
     if a.cmd == "plot":

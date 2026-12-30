@@ -1602,8 +1602,8 @@ the real turn (`tools/debug/_w3b2_drift.py`, 20-40k seeded turns per scene): dro
 ### Turn steps outside the swing loop [LIMITATION] (2026-12-29, W3b2; named in `unmodelled`)
 Dreadful Strike / Sudden Strike, the Beast Master's strikes, Giant Ancestry, Charger, War Magic,
 Sacred Weapon / Vow of Enmity on the Attack action, Elemental Burst / Shadow Step / Misty Wanderer
-(W3a's list), and the conceal tail (which can take the Bonus Action). A spell, area, no-op or
-macro-action turn returns `not_weapon_turn` (the spell turn is W3b3c).
+(W3a's list), and the conceal tail (which can take the Bonus Action). A no-op or macro-action turn
+returns `not_weapon_turn`; a spell or area turn is the one-spell forecast below (W3b3c).
 
 ### The Bonus Action after the loop [LIMITATION] (2026-12-29, W3b3b; named in `unmodelled`)
 The Monk's Bonus Action (Flurry of Blows with the Open Hand rider and Mercy's free Hand of Harm,
@@ -1627,6 +1627,26 @@ its spell's other effects. Each save is forecast as its roller rolls it today (U
 differ, e.g. only Shield Bash and Hurl Through Hell can spend a Legendary Resistance, and
 `rollFixedDcSave` returns on an automatic failure before its Legendary Resistance check (RAW allows
 one there).
+
+### The one-spell turn [LIMITATION] (2026-12-29, W3b3c; named in `unmodelled`)
+`forecastSpellTurn` (`gui/combat_forecast_spell.cpp`) follows runAoeTurn / runCasterTurn on a copy:
+the plan, the approach move and the re-plan, the one cast (npcPickMetamagic's option; the target list
+from `castBaseTargets` / `castFinalTargets`, the same helpers `executeSpellBody` reads), or the
+weapon turn they fall back to (the W3b2 DP). An area's damage is one shared roll: the forecast
+conditions on it, then each creature's save is independent (U9), so the branches (each creature's
+`save:` / `fail:`, its conditions and its drop) are exact; past 8 creatures, marginals only. The
+concentration saves are executeSpellBody's, one per die rolled on the damage divided by the dice
+(an 8d6 Fireball makes eight DC 10 saves: today's rule, RAW is one save). Checked against the real
+turn on seven scenes (`tools/forecast_drift.py`: Fireball, Empowered Fireball, Burning Hands after
+an approach, Hold Person, a monster's Scorching Ray and Magic Missile, Eldritch Blast). Left out:
+the spell's later turns (repeat saves, durations, zones), concentration taken by the caster, healing
+amounts (`heal:<idx>` events), summons and terrain, reactions (Counterspell, Shield, Silvery Barbs:
+W4), a condition's own save after an attack spell (Ray of Sickness), the spell's push, curses' and
+Enlarge/Reduce's cast-time choices, Chromatic Orb's leap, Repelling Blast, Radiant Soul, Potent
+Spellcasting, Pull of Death / Path to the Grave, an armed Portent, Wall of Force, the spare Bonus
+Action after the cast, and damage to a creature already down. On a multi-beam attack spell,
+Elemental Affinity / Empowered Evocation go to the first beam (the engine gives them to the first
+that hits), and Sorcerous Burst's extra dice are not counted in the concentration saves.
 
 ### What the board must already show [BY DESIGN] (2026-12-29, W3b2)
 The forecast reads the board as it stands: the turn-start features and the buff phase (Rage,

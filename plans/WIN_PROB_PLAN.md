@@ -9,7 +9,9 @@ live-checked): `tools/scenario.py` fork / spec, Playback's Fork here. W2's decis
 were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user); W2a2 committed
 17d5e94; W2b committed 45e42dc (361/0, golden unchanged); W2c committed 9695e5e (361/0, golden
 re-bootstrapped: only the Analysis lines moved); W2d implemented 2026-12-28 (362/0), GUI check
-pending (user).
+pending (user). W3: T1–T10 frozen, W3a committed dec2a4d; W3b1 002833d, W3b2 381c852; U1–U11
+frozen 2026-12-29; W3b3a 55a7789, W3b3b c5a2f25, W3b3c (the one-spell turn, U8–U10) committed
+2026-12-30 (364/0, golden unchanged). Next: W3c, the U11 tests.
 
 ## Why
 
@@ -658,6 +660,41 @@ then Martial Arts), `mercy` (L11, three strikes, a heal), `war_priest`, `soulkni
 a fresh seed each sits within 1σ, and the full registry at N = 4000 has 2 of 78 quantities past 2σ
 (both +2.2σ, the same one in `plain` and `stepin`). Left out: `known_limitations.md`, *The Bonus
 Action after the loop*. Next: W3b3c (U8–U10), then the U11 tests in W3c.
+
+**W3b3c as built (2026-12-29).** U8: `forecastTurn` routes an `Aoe` / `Caster` turn to
+`CombatEngine::forecastSpellTurn` (`gui/combat_forecast_spell.cpp`), and the weapon DP is now
+`forecastWeaponTurn`. On a copy: `npcPlanAoeCast` / `npcPlanCasterCast` (by the strategy's intent),
+the approach move and the re-plan as `runAoeTurn` / `runCasterTurn` make them, then the one cast,
+or their fallback (a fresh weapon turn; after a caster's approach, the weapon turn on the moved
+board, its events led by the move; PreferAOE that still can't cast ends as `spell_no_cast`). The cast
+is read as `executeSpellBody` resolves it: `npcMacroCastSlot`, `npcPickMetamagic`'s option (Careful's
+spared set, Empowered's rerolls as an exact enumeration of the dice, Extended), Breath Weapon's type,
+the target list from **`castBaseTargets` / `castFinalTargets`**, two pure helpers factored out of
+`executeSpellBody` (the cap, Share Spells, the heal faction rule, the safe set with Careful and Sculpt
+Spells, an Emanation's own square; logs unchanged, golden unchanged), and its gates (sealed apart, the
+Globe, Psychic Scream's INT, Wail's hearing, Shield vs Magic Missile). Per target: the save from
+`buildSpellSaveSpec`, a spell attack's hit and crit from `forecastSpellAttack`, the damage from
+`buildSpellDamageSpec`'s groups, an instakill (Power Word Kill) as a drop, and `sp.conditions` on the
+fail, the made save, the hit, or always (condition immunity, Pained vs charm immunity, the HP
+threshold); an incapacitating condition ends the target's concentration. U9: an area's damage is one
+roll R (the spec with no target, Affinity / Evocation on it as the engine spends them); given R and a
+creature's save its damage is fixed, so the branches (each creature's `save:` / `fail:`, conditions,
+`drop:`) are exact, and past 8 creatures (or 4096 combinations) only the marginals are kept. The
+concentration saves are executeSpellBody's: one per die rolled, on the damage divided by the dice,
+stopping at the first failure. Events: `cast:<spell>`, `metamagic:<option>`, `heal:<idx>`,
+`<condition>:<idx>`; resources `cast:<spell>`, `slot L<n>`, `uses:` / `recharge:<spell>`, `Sorcery
+Points`. U10's leave-outs are in `unmodelled` and `known_limitations.md`, *The one-spell turn*.
+`tools/forecast_drift.py` gained `fireball` (two foes, one concentrating), `fireball_emp` (Empowered),
+`burning` (Burning Hands after an approach move), `hold` (Hold Person upcast on two), `ray` and
+`missile` (a monster's Scorching Ray and Magic Missile: PreferBlast casts only what costs no slot),
+`eldritch` (Agonizing Blast, two beams); at N = 10000 on a fresh seed 22 of 26 quantities sit within
+2σ; at N = 30000 on another seed Eldritch Blast and Scorching Ray sit within 1σ, and Burning Hands'
+drop read +2.3σ (0.6 points low pooled over four runs), but a 30k-turn probe on a third seed
+(`tools/debug/_w3b3c_probe.py`, the save and dice of each real cast) gives 0.2251 against 0.2250, with
+P(fail) 0.597 and P(3d6 ≥ 12) 0.377: seed noise. The full registry at N = 4000: 6 of 104 quantities past 2σ, the largest 2.6σ.
+Found, kept as today's rule: `executeSpellBody` makes one concentration save per die rolled (an 8d6
+Fireball forces eight DC 10 saves; RAW is one save on the total). Committed 2026-12-30. Next: the
+U11 tests in W3c.
 
 ## Resolved 2026-12-23
 

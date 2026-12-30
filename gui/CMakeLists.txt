@@ -91,6 +91,7 @@ pybind11_add_module(rpg_battle_map
     combat_attack.cpp
     combat_forecast.cpp
     combat_forecast_turn.cpp
+    combat_forecast_spell.cpp
     combat_serialization.cpp
     battle_map_serialization.cpp
     map_configs.cpp

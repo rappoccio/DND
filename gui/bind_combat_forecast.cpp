@@ -412,10 +412,12 @@ void bindCombatForecast(py::class_<CombatEngine>& engine)
              },
              py::arg("battle_map"), py::arg("agent_idx"), py::arg("strategy") = py::none(),
              py::arg("forced_target") = -1,
-             "Layer 2 forecast of one creature's weapon turn (WIN_PROB_PLAN W3b2, T5-T7): an exact DP over\n"
-             "runWeaponTurn's swings on copies of the board, the choice riders by the engine's own rules.\n"
+             "Layer 2 forecast of one creature's turn (WIN_PROB_PLAN W3b2, T5-T7): an exact DP over\n"
+             "runWeaponTurn's swings on copies of the board, the choice riders by the engine's own rules;\n"
+             "a spell or area turn (W3b3c, U8-U10) is the one cast, an area's damage one shared roll.\n"
              "Reads the board as it stands (turn-start features and buffs done, movement seeded). Returns\n"
-             "kind ('weapon', 'no_target', 'no_reach', 'conceal_cast', 'not_weapon_turn', 'cannot_act'),\n"
+             "kind ('weapon', 'spell', 'spell_no_cast', 'no_target', 'no_reach', 'conceal_cast',\n"
+             "'not_weapon_turn', 'cannot_act'),\n"
              "strategy, creatures {idx: {damage, hp, p_drop, p_concentration_break, conditions}}, resources {name:\n"
              "P(spent)}, branches [{p, events, hp {idx: pmf}}] most likely first, expected_swings, and\n"
              "unmodelled (the steps and riders present that the forecast leaves out). Nothing mutates.")

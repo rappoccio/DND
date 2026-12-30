@@ -991,6 +991,152 @@ void CombatEngine::forceSquareCells(Cell corner, std::vector<Cell>& ring, std::v
         }
 }
 
+// The creatures a cast reaches, as executeSpellBody resolves them (W3b3c: the spell-turn forecast reads
+// the same list). castBaseTargets: the explicit targets of a Single / Multiple spell, else the area's
+// catchment (an Emanation centred on the caster), less any creature of a type the spell can't affect.
+std::vector<int> CombatEngine::castBaseTargets(const BattleMap& bm, const SpellAction& action, const Spell& sp) const
+{
+    const auto agents = bm.placedAgents();
+    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return {};
+    const PlacedAgent& caster_pa = agents[static_cast<std::size_t>(action.caster_idx)];
+    const bool moving_sphere = sp.geometry == Spell::Sphere && sp.moves_with_caster;
+    const int center_col = moving_sphere ? caster_pa.origin.col : action.aoe_col;
+    const int center_row = moving_sphere ? caster_pa.origin.row : action.aoe_row;
+    std::vector<int> targets =
+        (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple)
+        ? action.target_indices
+        : resolveAoeTargets(bm, sp, action.caster_idx, center_col, center_row,
+                            action.aoe_col2, action.aoe_row2);
+    // A spell limited to some creature types (RAVENLOFT M4/M8) drops a direct target of any other
+    // type; resolveAoeTargets already skipped them in an area.
+    if (sp.affects_creature_mask) {
+        std::erase_if(targets, [&](int t) {
+            return t < 0 || t >= static_cast<int>(agents.size()) ||
+                   !(agents[static_cast<std::size_t>(t)].agent->getStats().creatureTypeMask() &
+                     sp.affects_creature_mask);
+        });
+    }
+    return targets;
+}
+
+// castFinalTargets: the rest of the list. `twinned` is the cap's +1 (Twinned Spell applied, or Enhanced
+// Necromancy paid); `careful_set` the creatures Careful Spell shields, `careful` whether it was applied.
+// `notes` (may be null) gets what executeSpellBody logs: the Share Spells companion, the Sculpt picks.
+std::vector<int> CombatEngine::castFinalTargets(const BattleMap& bm, const SpellAction& action, const Spell& sp,
+                                                std::vector<int> targets, bool twinned,
+                                                const std::vector<int>& careful_set, bool careful,
+                                                CastTargetNotes* notes) const
+{
+    const auto agents = bm.placedAgents();
+    if (action.caster_idx < 0 || action.caster_idx >= static_cast<int>(agents.size())) return {};
+    const PlacedAgent& caster_pa = agents[static_cast<std::size_t>(action.caster_idx)];
+    const Agent::Stats& caster_stats = caster_pa.agent->getStats();
+
+    // Single- and Multiple-geometry directly-targeted spells are authoritatively capped to the
+    // engine's target budget — num_targets + (slot_level - level) * targets_per_upcast_level,
+    // plus +1 when Twinned Spell was actually applied. Single geometry normally caps to 1;
+    // an applied Twinned raises it to 2. The GUI hands over the creatures the player clicked; the
+    // engine trims to the allowed count so the target-count rule lives in exactly one place
+    // (getNumTargetsForSpell) and the per-target effect loop applies to each kept target
+    // identically. If Twinned couldn't be paid for (SP short), it never lands in applied_mm and the
+    // extra clicked target is dropped here — so a failed Twinned costs nothing and hits only one.
+    if (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple) {
+        int allowed = getNumTargetsForSpell(sp, action.slot_level, caster_stats.char_level, twinned);
+        if (allowed >= 0 && static_cast<int>(targets.size()) > allowed)
+            targets.resize(static_cast<std::size_t>(allowed));
+        // Each creature is affected once. Only darts, rays and beams may land on one creature
+        // more than once; any other repeated target (a doubled click, a stale pick) is dropped
+        // so it can't roll the save and apply the condition twice.
+        if (!repeatTargetSpell(sp)) {
+            std::vector<int> unique;
+            for (int t : targets)
+                if (std::find(unique.begin(), unique.end(), t) == unique.end()) unique.push_back(t);
+            targets.swap(unique);
+        }
+    }
+
+    // Beast Master L15 Share Spells: "When you cast a spell targeting yourself, you can also affect your
+    // Primal Companion beast with the spell if the beast is within 30 feet of you." Only true Self buffs
+    // (Single geometry, range 0, cast on the caster) — added as a second target of the same cast, so it
+    // costs no extra slot and shares the one Concentration.
+    if (sp.geometry == Spell::Single && sp.range == 0 &&
+        targets.size() == 1 && targets.front() == action.caster_idx &&
+        caster_stats.hasClass(CharacterClass::Ranger) && caster_stats.ranger_subclass == BeastMasterPath &&
+        caster_stats.classLevel(CharacterClass::Ranger) >= 15) {
+        const int comp = primalCompanionOf(bm, action.caster_idx);
+        if (comp >= 0) {
+            const PlacedAgent& cp = agents[static_cast<std::size_t>(comp)];
+            if (footprintDistance(caster_pa.origin, caster_pa.agent->getSize(),
+                                  cp.origin, cp.agent->getSize()) * 5 <= 30) {
+                targets.push_back(comp);
+                if (notes) notes->share_companion = comp;
+            }
+        }
+    }
+
+    // Faction rule 3 — beneficial (Heal) area/multi-target spells only affect the caster's
+    // allies (same faction, incl. the caster). Enemies are never healed/buffed by a
+    // "creatures of your choosing" heal. Single-target heals are left alone: the caster
+    // deliberately chose that one creature (allowing a cross-faction heal if intended).
+    // Only applies when the caster is on a real team — a neutral (faction 0) caster has no
+    // allies, so it keeps the legacy "affect everyone in the area" behavior (no regression
+    // for un-teamed encounters / old saves).
+    const int caster_faction = bm.getAgentFaction(action.caster_idx);
+    if (sp.type == Spell::Heal && sp.geometry != Spell::Single && caster_faction != 0) {
+        std::erase_if(targets, [&](int t) {
+            return !areAllies(bm, action.caster_idx, t);
+        });
+    }
+
+    // Evoker safe targets fully exclude the caster's protected allies from AoE spells
+    // (no save, no damage, no conditions). Metamagic Careful protects the chosen
+    // creatures the same way for this one cast. Single/Multiple are directly targeted,
+    // so they are untouched.
+    if (sp.geometry != Spell::Single && sp.geometry != Spell::Multiple) {
+        std::vector<int> safe = effects_.getSafeTargets(action.caster_idx);
+        safe.insert(safe.end(), careful_set.begin(), careful_set.end());
+        // Sculpt Spells (Evoker L6, 5c.5): the visible allies in an Evocation area join the safe set,
+        // up to 1 + the spell's level. Safe means unaffected, which is RAW's "automatically succeed and
+        // take no damage on a success" for the creature.
+        {
+            const std::vector<int> sculpted = sculptSpellsPicks(bm, action.caster_idx, sp,
+                                                                std::max(action.slot_level, sp.level),
+                                                                targets, safe);
+            if (!sculpted.empty()) {
+                if (notes) notes->sculpted = sculpted;
+                safe.insert(safe.end(), sculpted.begin(), sculpted.end());
+            }
+        }
+        // Careful Spell always spares the caster from their OWN area (a Careful caster never
+        // catches themselves in the blast). This is separate from the CHA-mod-capped set of
+        // chosen allies (careful_set) — protecting yourself doesn't consume one of those slots.
+        if (careful)
+            safe.push_back(action.caster_idx);
+        // Faction rule 2 — "creatures of your choosing" harmful spells (e.g. Radiance of the
+        // Dawn) intrinsically spare the caster's allies (same faction + claimed neutrals).
+        // Ordinary AoEs (Fireball) leave selective_targeting false → friendly fire stays ON.
+        if (sp.type == Spell::Harm && sp.selective_targeting && caster_faction != 0) {
+            for (int t : targets)
+                if (areAllies(bm, action.caster_idx, t)) safe.push_back(t);
+        }
+        if (!safe.empty()) {
+            std::erase_if(targets, [&safe](int t) {
+                return std::find(safe.begin(), safe.end(), t) != safe.end();
+            });
+        }
+    }
+
+    // Emanation ignores the caster's own space — the caster is never a target. So does an area
+    // that affects "each creature (other than you)" (Entangle).
+    if ((sp.geometry == Spell::Sphere && sp.moves_with_caster) || sp.excludes_caster)
+        std::erase(targets, action.caster_idx);
+    // T7.3: a zone that hits nobody when cast (Cloud of Daggers, Yolande's Regal Presence,
+    // Lightning Ring, Conjure Minor Elementals); its triggers do the work from here on.
+    if (sp.zone_skips_cast)
+        targets.clear();
+    return targets;
+}
+
 SpellResult CombatEngine::executeSpell(BattleMap& bm, const SpellAction& action)
 {
     SpellResult r = executeSpellBody(bm, action);
@@ -1663,136 +1809,32 @@ SpellResult CombatEngine::executeSpellBody(BattleMap& bm, const SpellAction& act
         center_row = caster_pa.origin.row;
     }
 
-    std::vector<int> targets =
-        (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple)
-        ? action.target_indices
-        : resolveAoeTargets(bm, sp, action.caster_idx, center_col, center_row,
-                            action.aoe_col2, action.aoe_row2);
-    // A spell limited to some creature types (RAVENLOFT M4/M8) drops a direct target of any other
-    // type; resolveAoeTargets already skipped them in an area.
-    if (sp.affects_creature_mask) {
-        std::erase_if(targets, [&](int t) {
-            return t < 0 || t >= static_cast<int>(agents.size()) ||
-                   !(agents[static_cast<std::size_t>(t)].agent->getStats().creatureTypeMask() &
-                     sp.affects_creature_mask);
-        });
+    // The creatures the cast reaches (castBaseTargets / castFinalTargets, W3b3c: the forecast reads the
+    // same list). Enhanced Necromancy (Grave Domain L17): one Channel Divinity use buys the same +1
+    // target as Twinned. Paid only when it is eligible, not already covered by Twinned, and a second
+    // target was actually supplied — so an unpaid request just drops the extra target.
+    std::vector<int> targets = castBaseTargets(bm, action, sp);
+    bool twinned = mmApplied(MetamagicTwinned);
+    if ((sp.geometry == Spell::Single || sp.geometry == Spell::Multiple) &&
+        action.enhanced_necromancy && !twinned && targets.size() > 1 &&
+        canEnhancedNecromancy(caster_stats, sp, action.slot_level) &&
+        spendResource(bm, action.caster_idx, "Channel Divinity", 1)) {
+        twinned = true;
+        log_("{}: Enhanced Necromancy — {} gains a second target (Channel Divinity)",
+             agentName(bm, action.caster_idx), sp.name);
     }
-
-    // Single- and Multiple-geometry directly-targeted spells are authoritatively capped to the
-    // engine's target budget — num_targets + (slot_level - level) * targets_per_upcast_level,
-    // plus +1 when Twinned Spell was actually applied above. Single geometry normally caps to 1;
-    // an applied Twinned raises it to 2. The GUI hands over the creatures the player clicked; the
-    // engine trims to the allowed count so the target-count rule lives in exactly one place
-    // (getNumTargetsForSpell) and the per-target effect loop below applies to each kept target
-    // identically. If Twinned couldn't be paid for (SP short), it never lands in applied_mm and the
-    // extra clicked target is dropped here — so a failed Twinned costs nothing and hits only one.
-    if (sp.geometry == Spell::Single || sp.geometry == Spell::Multiple) {
-        bool twinned = mmApplied(MetamagicTwinned);
-        // Enhanced Necromancy (Grave Domain L17): one Channel Divinity use buys the same +1 target as
-        // Twinned. Paid only when it is eligible, not already covered by Twinned, and a second
-        // target was actually supplied — so an unpaid request just drops the extra target.
-        if (action.enhanced_necromancy && !twinned && targets.size() > 1 &&
-            canEnhancedNecromancy(caster_stats, sp, action.slot_level) &&
-            spendResource(bm, action.caster_idx, "Channel Divinity", 1)) {
-            twinned = true;
-            log_("{}: Enhanced Necromancy — {} gains a second target (Channel Divinity)",
-                 agentName(bm, action.caster_idx), sp.name);
-        }
-        int allowed = getNumTargetsForSpell(sp, action.slot_level, caster_stats.char_level, twinned);
-        if (allowed >= 0 && static_cast<int>(targets.size()) > allowed)
-            targets.resize(static_cast<std::size_t>(allowed));
-        // Each creature is affected once. Only darts, rays and beams may land on one creature
-        // more than once; any other repeated target (a doubled click, a stale pick) is dropped
-        // so it can't roll the save and apply the condition twice.
-        if (!repeatTargetSpell(sp)) {
-            std::vector<int> unique;
-            for (int t : targets)
-                if (std::find(unique.begin(), unique.end(), t) == unique.end()) unique.push_back(t);
-            targets.swap(unique);
+    {
+        CastTargetNotes notes;
+        targets = castFinalTargets(bm, action, sp, std::move(targets), twinned, careful_set,
+                                   mmApplied(MetamagicCareful), &notes);
+        if (notes.share_companion >= 0)
+            log_("Share Spells: {} also affects {}", sp.name, agentName(bm, notes.share_companion));
+        if (!notes.sculpted.empty()) {
+            std::string names;
+            for (int t : notes.sculpted) names += (names.empty() ? "" : ", ") + agentName(bm, t);
+            log_("Sculpt Spells: {} shapes {} around {}", agentName(bm, action.caster_idx), sp.name, names);
         }
     }
-
-    // Beast Master L15 Share Spells: "When you cast a spell targeting yourself, you can also affect your
-    // Primal Companion beast with the spell if the beast is within 30 feet of you." Only true Self buffs
-    // (Single geometry, range 0, cast on the caster) — added as a second target of the same cast, so it
-    // costs no extra slot and shares the one Concentration.
-    if (sp.geometry == Spell::Single && sp.range == 0 &&
-        targets.size() == 1 && targets.front() == action.caster_idx &&
-        caster_stats.hasClass(CharacterClass::Ranger) && caster_stats.ranger_subclass == BeastMasterPath &&
-        caster_stats.classLevel(CharacterClass::Ranger) >= 15) {
-        const int comp = primalCompanionOf(bm, action.caster_idx);
-        if (comp >= 0) {
-            const PlacedAgent& cp = agents[static_cast<std::size_t>(comp)];
-            if (footprintDistance(caster_pa.origin, caster_pa.agent->getSize(),
-                                  cp.origin, cp.agent->getSize()) * 5 <= 30) {
-                targets.push_back(comp);
-                log_("Share Spells: {} also affects {}", sp.name, agentName(bm, comp));
-            }
-        }
-    }
-
-    // Faction rule 3 — beneficial (Heal) area/multi-target spells only affect the caster's
-    // allies (same faction, incl. the caster). Enemies are never healed/buffed by a
-    // "creatures of your choosing" heal. Single-target heals are left alone: the caster
-    // deliberately chose that one creature (allowing a cross-faction heal if intended).
-    // Only applies when the caster is on a real team — a neutral (faction 0) caster has no
-    // allies, so it keeps the legacy "affect everyone in the area" behavior (no regression
-    // for un-teamed encounters / old saves).
-    const int caster_faction = bm.getAgentFaction(action.caster_idx);
-    if (sp.type == Spell::Heal && sp.geometry != Spell::Single && caster_faction != 0) {
-        std::erase_if(targets, [&](int t) {
-            return !areAllies(bm, action.caster_idx, t);
-        });
-    }
-
-    // Evoker safe targets fully exclude the caster's protected allies from AoE spells
-    // (no save, no damage, no conditions). Metamagic Careful protects the chosen
-    // creatures the same way for this one cast. Single/Multiple are directly targeted,
-    // so they are untouched.
-    if (sp.geometry != Spell::Single && sp.geometry != Spell::Multiple) {
-        std::vector<int> safe = effects_.getSafeTargets(action.caster_idx);
-        safe.insert(safe.end(), careful_set.begin(), careful_set.end());
-        // Sculpt Spells (Evoker L6, 5c.5): the visible allies in an Evocation area join the safe set,
-        // up to 1 + the spell's level. Safe means unaffected, which is RAW's "automatically succeed and
-        // take no damage on a success" for the creature.
-        {
-            const std::vector<int> sculpted = sculptSpellsPicks(bm, action.caster_idx, sp,
-                                                                std::max(action.slot_level, sp.level),
-                                                                targets, safe);
-            if (!sculpted.empty()) {
-                std::string names;
-                for (int t : sculpted) names += (names.empty() ? "" : ", ") + agentName(bm, t);
-                log_("Sculpt Spells: {} shapes {} around {}", agentName(bm, action.caster_idx), sp.name, names);
-                safe.insert(safe.end(), sculpted.begin(), sculpted.end());
-            }
-        }
-        // Careful Spell always spares the caster from their OWN area (a Careful caster never
-        // catches themselves in the blast). This is separate from the CHA-mod-capped set of
-        // chosen allies (careful_set) — protecting yourself doesn't consume one of those slots.
-        if (mmApplied(MetamagicCareful))
-            safe.push_back(action.caster_idx);
-        // Faction rule 2 — "creatures of your choosing" harmful spells (e.g. Radiance of the
-        // Dawn) intrinsically spare the caster's allies (same faction + claimed neutrals).
-        // Ordinary AoEs (Fireball) leave selective_targeting false → friendly fire stays ON.
-        if (sp.type == Spell::Harm && sp.selective_targeting && caster_faction != 0) {
-            for (int t : targets)
-                if (areAllies(bm, action.caster_idx, t)) safe.push_back(t);
-        }
-        if (!safe.empty()) {
-            std::erase_if(targets, [&safe](int t) {
-                return std::find(safe.begin(), safe.end(), t) != safe.end();
-            });
-        }
-    }
-
-    // Emanation ignores the caster's own space — the caster is never a target. So does an area
-    // that affects "each creature (other than you)" (Entangle).
-    if (moving_sphere || sp.excludes_caster)
-        std::erase(targets, action.caster_idx);
-    // T7.3: a zone that hits nobody when cast (Cloud of Daggers, Yolande's Regal Presence,
-    // Lightning Ring, Conjure Minor Elementals); its triggers do the work from here on.
-    if (sp.zone_skips_cast)
-        targets.clear();
 
     // Check if caster is charmed and any target is the charmer
     if (caster_pa.agent->getConditions().charmed) {

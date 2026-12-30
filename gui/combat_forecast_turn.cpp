@@ -19,7 +19,8 @@
 //  Hand of Healing, Martial Arts, through npcDecideMonkBonusAction), then the spare Bonus Action (U7:
 //  Healing Light, Clairvoyant Combatant, War Priest, the second Psychic Blade, through
 //  npcDecideSpareBonusAction). Their strikes are swings with the riders the executor spends on them.
-//  Not here (`unmodelled`): the one-spell turn (W3b3c), reactions and the move's Opportunity Attacks
+//  The one-spell turn (W3b3c) is combat_forecast_spell.cpp; its weapon fallback comes back here.
+//  Not here (`unmodelled`): reactions and the move's Opportunity Attacks
 //  (T2, W4), and the turn steps listed below.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1740,15 +1741,24 @@ TurnForecast CombatEngine::forecastTurn(const BattleMap& bm, int agent_idx,
     const int si = static_cast<int>(*strategy);
     f.strategy = (si >= 0 && si <= 10) ? kNames[si] : std::to_string(si);
     NpcStrategyPolicy pol;
-    if (macro || npcFreshTurnRoute(bm, agent_idx, *strategy, pol) != NpcTurnRoute::Weapon) {
+    const NpcTurnRoute route = macro ? NpcTurnRoute::NoOp : npcFreshTurnRoute(bm, agent_idx, *strategy, pol);
+    if (route == NpcTurnRoute::Aoe || route == NpcTurnRoute::Caster)   // W3b3c: the one-spell turn
+        return forecastSpellTurn(bm, agent_idx, *strategy, route == NpcTurnRoute::Aoe, std::move(f), forced_target);
+    if (route != NpcTurnRoute::Weapon) {
         f.valid = true;
         f.kind = "not_weapon_turn";
-        f.unmodelled.emplace_back(macro ? "a macro-action turn" : "a spell, area or no-op turn (W3b3)");
+        f.unmodelled.emplace_back(macro ? "a macro-action turn" : "a no-op turn");
         f.branches.push_back(TurnBranch{1.0, {}, {}});
         return f;
     }
     pol.forced_target = forced_target;
-    TurnForecaster dp(*this, bm, agent_idx, pol);
+    return forecastWeaponTurn(bm, agent_idx, pol, std::move(f));
+}
+
+TurnForecast CombatEngine::forecastWeaponTurn(const BattleMap& bm, int agent_idx, const NpcStrategyPolicy& policy,
+                                              TurnForecast f) const
+{
+    TurnForecaster dp(*this, bm, agent_idx, policy);
     return dp.run(std::move(f));
 }
 
