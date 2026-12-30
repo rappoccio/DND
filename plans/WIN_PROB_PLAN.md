@@ -11,7 +11,8 @@ were frozen 2026-12-28; W2a committed d686be2; L10–L12 added 2026-12-28 (user)
 re-bootstrapped: only the Analysis lines moved); W2d implemented 2026-12-28 (362/0), GUI check
 pending (user). W3: T1–T10 frozen, W3a committed dec2a4d; W3b1 002833d, W3b2 381c852; U1–U11
 frozen 2026-12-29; W3b3a 55a7789, W3b3b c5a2f25, W3b3c (the one-spell turn, U8–U10) committed
-2026-12-30 (364/0, golden unchanged). Next: W3c, the U11 tests.
+2026-12-30 (364/0, golden unchanged); W3c tests (`tests/test_forecast_l2.py`) done 2026-12-30 (365/0). W3
+complete. Next: W4.
 
 ## Why
 
@@ -695,6 +696,24 @@ P(fail) 0.597 and P(3d6 ≥ 12) 0.377: seed noise. The full registry at N = 4000
 Found, kept as today's rule: `executeSpellBody` makes one concentration save per die rolled (an 8d6
 Fireball forces eight DC 10 saves; RAW is one save on the total). Committed 2026-12-30. Next: the
 U11 tests in W3c.
+
+**W3c as built (2026-12-30, 365/0).** `tests/test_forecast_l2.py` (T10 + U11), test-only, no engine change.
+(a) Nine hand-worked cases, each composing Layer 1's pieces (`forecast_attack` with its `miss_margin`
+/ `landed_pmf`, `forecast_save`, `forecast_fixed_save`, `forecast_rider_dice`) in Python the way the
+turn's rules chain them, against `forecast_turn`: two swings (1d6 + 3) at two 6-HP foes, the retarget
+after a drop (exact HP PMFs); Paladin 5's Divine Smite on the first hit, L1, L2 on a crit (exact
+damage PMF); Sneak Attack once over two swings (exact PMF); Precision Attack on a miss within the die,
+no maneuver after it (P and mean); Stunning Strike's two branches and the Advantage each gives the
+next swing (P and mean); a Trip-only Battle Master (Huge foe, Frightened / Disarmed / Goaded /
+Distracted set after `begin_turn`, which clears the last three) whose Prone gives the second swing
+Advantage (exact PMF; the same turn without the Advantage differs by 0.26 HP); Legendary Resistance
+on a Shield Bash (and Prone without it); Flurry's Topple, then Push on a Prone target, vs Stunned foes;
+a Fireball on two 30-HP foes, P(both drop) = pf² · P(8d6 ≥ 30) (0.137, against 0.052 for independent
+rolls). DCs read the engine's `prof_bonus` field. (b) Drift guard: every `tools/forecast_drift.py`
+scene (30), 20k real turns each (seed 424242): HP-after TV ≤ 0.02 (worst 0.0138; `warlock` and
+`mercy`, whose PMFs span 100+ values, sit at the 20k noise floor, 0.028 / 0.022, and are exempt from
+the TV check only), every probability and the mean HP lost within 4σ (worst 2.3σ). 88 s in the
+container. W3 complete. Next: W4.
 
 ## Resolved 2026-12-23
 

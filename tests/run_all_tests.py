@@ -299,6 +299,7 @@ test_scripts = [
     "test_forecast_probe.py",       # WIN_PROB_PLAN W2d: forecast probe + spec bindings (L9)
     "test_rider_dice.py",           # WIN_PROB_PLAN W3b1: BattleMap.clone + rider dice / offer specs
     "test_fixed_save.py",           # WIN_PROB_PLAN W3b3a: fixed-DC save spec vs the rider save rollers (U1, U2)
+    "test_forecast_l2.py",          # WIN_PROB_PLAN W3c: Layer 2 turn forecast, hand-worked cases + drift guard (T10, U11)
     "test_npc_visual_events.py",
     # NPC_LEARNING_PLAN.md Step 1: the per-fight simulation trace (gui/sim_trace.py).
     "test_sim_trace.py",
