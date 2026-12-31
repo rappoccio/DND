@@ -7,6 +7,20 @@ a map image and run encounters turn by turn.
 
 Scaffolding is human-created, code written by both Claude and human. 
 
+## Features
+
+- Full 2024 class/subclass features across every class, plus feats, weapon
+  masteries, and reactions (opportunity attacks, Shield, Counterspell, etc.).
+- Data-driven monsters from JSON stat blocks with multiattack, recharge and
+  legendary/breath actions; NPCs can be auto-driven in combat.
+- Terrain, lighting/darkness, obscurement, factions, summoning, and
+  concentration handled by the engine.
+- Encounter and dungeon generators; D&D Beyond character import.
+- Multi-map dungeons: several map images on one floor plus stacked floors,
+  joined by staircases, ladders and doorways. See
+  [Multi-Map Dungeons](#multi-map-dungeons-floors--pages) and
+  [Adding staircases](#adding-staircases).
+
 ## Architecture
 
 - **C++ engine** (`gui/*.cpp`, `gui/*.hpp`) — the rules authority. Compiled
@@ -296,18 +310,6 @@ than reading it on its own. Trial *k* uses engine seed `seed + 7919·k`,
 because consecutive seeds correlate. To add a scene, add a builder to `SCENES`
 at the top of the file. It returns the board, the actor, the foes, and an
 optional hook that runs after `begin_turn`.
-
-## Features
-
-- Full 2024 class/subclass features across every class, plus feats, weapon
-  masteries, and reactions (opportunity attacks, Shield, Counterspell, etc.).
-- Data-driven monsters from JSON stat blocks with multiattack, recharge and
-  legendary/breath actions; NPCs can be auto-driven in combat.
-- Terrain, lighting/darkness, obscurement, factions, summoning, and
-  concentration handled by the engine.
-- Encounter and dungeon generators; D&D Beyond character import.
-- Multi-map dungeons: several map images on one floor plus stacked floors,
-  joined by staircases, ladders and doorways (see below).
 
 ## Multi-Map Dungeons (floors & pages)
 
