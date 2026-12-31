@@ -4,7 +4,7 @@ Tests for staircases in the dungeon manifest (gui/dungeon.py), step 1 of
 plans/archive/STAIRCASES_PLAN.md. Pure Python: no engine / GUI.
 
 Covers two-phase placement (end A, then end B on the floor directly above or below),
-ids that are unique and never reused after a delete, page-local ends surviving a page
+ids that are unique and take the lowest free number, renames that renumber, page-local ends surviving a page
 move, ends on neighbouring and shared cells, Ascend/Descend direction, page removal
 unfinishing or dropping a staircase, and old manifests loading and saving unchanged.
 """
@@ -68,18 +68,37 @@ def test_finish_refused_off_adjacent_floor():
     print("  ✅ end B refused unless on Z ± 1; no third end")
 
 
-def test_ids_unique_and_not_reused():
+def test_ids_take_the_lowest_free_number():
     d = _three_floors()
     a = d.new_staircase("M", (0, 0))
     b = d.new_staircase("M", (1, 0))
-    assert (a.id, b.id) == (1, 2)
-    d.remove_staircase(b.id)                            # delete the newest
     c = d.new_staircase("M", (2, 0))
-    assert c.id == 3, c.id                              # 2 is not handed out again
-    # …and the counter survives a save/load.
+    assert (a.id, b.id, c.id) == (1, 2, 3)
+    d.remove_staircase(a.id)                            # the number comes back
+    d.remove_staircase(b.id)
+    assert d.next_staircase_id == 1
     d2 = Dungeon.from_dict(json.loads(json.dumps(d.to_dict())))
-    assert d2.new_staircase("M", (3, 0)).id == 4
-    print("  ✅ ids unique, not reused after a delete, counter persists")
+    for dd in (d, d2):                                  # …also after a save/load
+        assert [dd.new_staircase("M", (4, 0)).id for _ in range(3)] == [1, 2, 4]
+    print("  ✅ ids unique; a deleted number is the next one handed out")
+
+
+def test_rename_renumbers():
+    d = _three_floors()
+    a, b, c = (d.new_staircase("M", (i, 0)) for i in range(3))
+    assert d.rename_staircase(3, "Staircase 7") == (c, None)
+    assert (c.id, c.name) == (7, "Staircase 7") and d.next_staircase_id == 3
+    assert d.rename_staircase(1, " stair 2 ") == (a, b)         # taken: the two swap
+    assert (a.id, a.name, b.id, b.name) == (2, "Staircase 2", 1, "Staircase 1")
+    assert d.staircase_by_id(2) is a
+    d.rename_staircase(1, "Grand Stair")                        # no number: the name only
+    assert (b.id, b.name) == (1, "Grand Stair")
+    d.rename_staircase(7, "1")                                  # a real name is kept
+    assert (c.id, c.name, b.id, b.name) == (1, "Staircase 1", 7, "Grand Stair")
+    d.rename_staircase(7, "")                                   # blank: back to the default
+    assert b.name == "Staircase 7"
+    assert d.rename_staircase(7, "Staircase 7") == (b, None)
+    print("  ✅ renaming to a number renumbers; a taken number swaps")
 
 
 def test_delete_removes_both_ends():
@@ -147,7 +166,7 @@ def test_json_roundtrip():
         assert raw["staircases"][0] == {
             "id": 1, "name": "Grand stair", "label": "K21 Main → Court",
             "ends": [{"page": "M", "cell": [3, 4]}, {"page": "U", "cell": [7, 2]}]}
-        assert raw["next_staircase_id"] == 3
+        assert "next_staircase_id" not in raw
         d2 = Dungeon.load(path)
     assert [s.to_dict() for s in d2.staircases] == [s.to_dict() for s in d.staircases]
     assert d2.next_staircase_id == 3
@@ -163,18 +182,18 @@ def test_old_manifest_loads_unchanged():
     print("  ✅ old manifest loads and writes back unchanged")
 
 
-def test_counter_never_below_live_ids():
-    # A hand-edited manifest whose counter lags its staircases.
+def test_old_counter_is_ignored():
+    # Older manifests stored the next id; ends-less entries are dropped as before.
     raw = {"pages": [_page("M", 0, 0, 0).to_dict()],
            "staircases": [{"id": 7, "ends": [{"page": "M", "cell": [1, 1]}]},
                           {"id": 9, "ends": []}],        # no ends → dropped
-           "next_staircase_id": 2}
+           "next_staircase_id": 45}
     d = Dungeon.from_dict(raw)
     assert [s.id for s in d.staircases] == [7]
     assert d.staircases[0].name == "Staircase 7"
-    assert d.next_staircase_id == 8
-    assert d.new_staircase("M", (0, 0)).id == 8
-    print("  ✅ counter repaired to stay above every live id")
+    assert d.new_staircase("M", (0, 0)).id == 1
+    assert "next_staircase_id" not in d.to_dict()
+    print("  ✅ an old manifest's stored counter is ignored and dropped on save")
 
 
 def test_link_two_unfinished():
@@ -190,7 +209,7 @@ def test_link_two_unfinished():
     assert d.staircase_direction(st, 0) == "up"
     d2 = d.new_staircase("M", (0, 0))                       # blank label takes the other's
     assert d.link_staircases(d2.id, c.id).label == "from below"
-    assert d.new_staircase("M", (9, 9)).id == 5             # ids still never reused
+    assert d.new_staircase("M", (9, 9)).id == 3             # the merged-away number is free
     print("  ✅ link joins two unfinished staircases, keeping the right-clicked one")
 
 
@@ -240,14 +259,15 @@ def main():
     tests = [
         test_two_phase_placement,
         test_finish_refused_off_adjacent_floor,
-        test_ids_unique_and_not_reused,
+        test_ids_take_the_lowest_free_number,
+        test_rename_renumbers,
         test_delete_removes_both_ends,
         test_neighbouring_and_shared_cells,
         test_page_move_keeps_ends,
         test_remove_page_unfinishes_or_drops,
         test_json_roundtrip,
         test_old_manifest_loads_unchanged,
-        test_counter_never_below_live_ids,
+        test_old_counter_is_ignored,
         test_link_two_unfinished,
         test_link_refused,
         test_unlink_splits,

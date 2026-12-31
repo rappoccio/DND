@@ -499,8 +499,12 @@ def _staircase_menu(app, sid, anchor):
     st = app.dungeon.staircase_by_id(sid)
     if st is None:
         return
-    items = [(f"Go to end {'AB'[i]}: {e.page} {tuple(e.cell)}",
-              lambda i=i: app._staircase_goto(sid, i)) for i, e in enumerate(st.ends)]
+    items = []
+    for i, e in enumerate(st.ends):
+        p = app.dungeon.page_by_id(e.page)
+        floor = f"floor {p.z}, " if p is not None else ""
+        items.append((f"Go to {floor}{e.page} {tuple(e.cell)}",
+                      lambda i=i: app._staircase_goto(sid, i)))
     items += [
         ("Rename…", lambda: app._staircase_prompt(sid, "name")),
         ("Relabel…", lambda: app._staircase_prompt(sid, "label")),

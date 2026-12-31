@@ -307,7 +307,7 @@ optional hook that runs after `begin_turn`.
   concentration handled by the engine.
 - Encounter and dungeon generators; D&D Beyond character import.
 - Multi-map dungeons: several map images on one floor plus stacked floors,
-  joined by ladders and doorways (see below).
+  joined by staircases, ladders and doorways (see below).
 
 ## Multi-Map Dungeons (floors & pages)
 
@@ -338,10 +338,64 @@ tunnelled to the nearest room on both sides), and writes the manifest for you.
 
 **Moving around:** the panel's Floor-nav block pages between abutting maps
 (West/North/South/East) and changes floors (Floor ±). In play, a creature uses a
-**ladder** (terrain editor type **[6]**) to change floor, or an **open door
-linked to a neighbouring map** (terrain editor **[K]**) to cross to it; both are
-explicit actions on the creature's menu, and both carry that creature to the
-target page.
+**staircase** (terrain editor type **[9]**, see below) or a **ladder** (type **[6]**) to
+change floor, or an **open door linked to a neighbouring map** (terrain editor **[K]**) to
+cross to it; all are explicit menu actions that carry the creature to the target page.
+
+### Adding staircases
+
+A staircase joins two cells on **adjacent floors** (Z and Z ± 1). Its ends need not line up:
+each can be any cell on its floor. For a taller stair, place one staircase per floor
+crossed. Both floors need to be pages of the open dungeon, each with a grid.
+
+**Place one:**
+
+1. Go to one of the two floors. Open **Terrain… → Edit…** and press **[9]**, or click that
+   floor's **Stairs** item in **Dungeon… → Floors…**.
+2. Left-click the staircase's square on this floor. If the yellow line at the top says
+   *finish Staircase N*, an unfinished staircase is waiting; press **[F]** first, until it
+   says *place Staircase N*.
+3. Press **Floor +** or **Floor -** in the sidebar. The view switches to that floor, with the
+   editor still open.
+4. Left-click the staircase's square on the new floor. The view returns to the first floor,
+   ready for the next one.
+5. Press **Esc** to save and close, and choose **Overwrite** if asked.
+
+To stop partway, press **Esc** or **Enter** before step 4. That leaves the staircase
+unfinished and goes back to the first floor, with the editor still open. To finish it later,
+select it, press **[B]** and carry on from step 3. If both floors already have an unfinished
+staircase, right-click one and choose **Link to…**.
+
+Click without dragging: a plain drag pans the map. **[Tab]** hides or shows the directions.
+
+**Numbers:** a new staircase takes the lowest number not in use, so a deleted one's number
+comes back. Renaming to a number (*Staircase 7*, or just *7*) changes the number on the map
+too; if another staircase has it, the two swap.
+
+**The sidebar while editing terrain:** the Floor buttons save the page and keep the editor
+open on the next one. Any other button saves and closes the editor, then does its job.
+
+**Change one** (Staircase tool on; click an end to select it):
+
+| Input | Does |
+|---|---|
+| Ctrl+drag an end, or **[M]** then click | Move that end |
+| **[B]** | Pick up the selected unfinished staircase: then change floors and click its square there |
+| **[N]** / **[L]** | Rename or renumber / label (e.g. the book key, `K21`) |
+| **[Del]** or Backspace | Delete the whole staircase, both ends |
+| **Ctrl+Z** | Undo the last staircase edit |
+| Right-click an end | Go to the other end, unlink, or link an unfinished end |
+| Shift+click an end | Put another staircase's end on the same cell |
+| Click a shared cell again | Select the next staircase there |
+
+**Dungeon… → Staircases…** lists every staircase and marks unfinished ones. From there you
+can go to either end, rename, relabel or delete.
+
+**Use one:** out of combat, select a creature and click the staircase, then choose
+**Ascend** / **Descend**, or the **Party:** row to bring every party token on the map. They
+land on the other end's cell, or on open floor near it if that cell is blocked or taken. An
+unfinished staircase draws grey and can't be used. A click on an end with a creature standing
+on it picks the creature, so move it off the end first.
 
 ### Releases, resets and save files (campaign dungeons)
 
@@ -358,7 +412,7 @@ target page.
 
 ### Known limitations
 
-- **One page is simulated at a time.** A ladder or linked door is a discrete
+- **One page is simulated at a time.** A staircase, ladder or linked door is a discrete
   transition: the current scene is saved, the target page is loaded, and the
   crossing creature is placed on it. Monsters on other pages are frozen on disk.
 - **No cross-boundary combat or pursuit** — you cannot see, move, or attack
@@ -367,8 +421,8 @@ target page.
   during a fight is refused until cross-page combat exists.
 - **Pages must share a cell size** for their global coordinates to line up; use
   **Set Grid…** on each page.
-- Only the acting creature crosses a portal — the rest of the party does not
-  follow automatically.
+- Only the acting creature crosses a portal unless you pick the menu's **Party:**
+  row — the rest of the party does not follow automatically.
 
 ## License
 

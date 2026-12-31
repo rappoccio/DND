@@ -35,15 +35,18 @@ page abutting the bottom edge. ``+Z`` is *up* a floor.
       ],
       "staircases": [                       # optional; absent in older manifests
         {
-          "id":    <int>,                   # unique, never reused after a delete
+          "id":    <int>,                   # unique; its number on the map
           "name":  "Staircase <id>",        # DM-renamable
           "label": "<optional note>",
           "ends":  [{"page": "<page id>", "cell": [col, row]}, ...]   # 1 or 2 ends
         },
         ...
-      ],
-      "next_staircase_id": <int>            # the id the next staircase gets
+      ]
     }
+
+A new staircase takes the lowest id not in use, so a deleted one's number comes back.
+Older manifests also hold ``next_staircase_id``, a counter that is no longer used: it is
+ignored on load and dropped on the next save.
 
 A page may also carry ``"rooms"``: the DM's room keys, drawn as the toggleable room-label
 layer on the DM screen and never sent to players. Optional, and written only when the
@@ -66,6 +69,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
@@ -385,6 +389,10 @@ class MapPage:
         )
 
 
+# A staircase name that is just its number: "Staircase 7", "Stair 7", "#7", "7".
+_STAIR_NUMBER = re.compile(r"(?:stair(?:case|s)?)?\s*#?\s*(\d+)", re.IGNORECASE)
+
+
 @dataclass
 class StaircaseEnd:
     """One end of a staircase: a local cell on one page."""
@@ -447,7 +455,6 @@ class Dungeon:
     pages: list[MapPage] = field(default_factory=list)
     entry_page_id: Optional[str] = None
     staircases: list[Staircase] = field(default_factory=list)
-    next_staircase_id: int = 1
     version: int = DUNGEON_SCHEMA_VERSION
     # Campaign dungeons only: the PCs who join this dungeon's runs, overriding the
     # campaign's party (plans/archive/NEW_DUNGEON_PLAN.md D3). None ⇒ the campaign's.
@@ -560,6 +567,15 @@ class Dungeon:
         self.staircases = kept
 
     # ── Staircases ──────────────────────────────────────────────────────────
+    @property
+    def next_staircase_id(self) -> int:
+        """The id the next staircase gets: the lowest one not in use."""
+        used = {st.id for st in self.staircases}
+        n = 1
+        while n in used:
+            n += 1
+        return n
+
     def staircase_by_id(self, sid: int) -> Optional[Staircase]:
         for st in self.staircases:
             if st.id == sid:
@@ -573,9 +589,31 @@ class Dungeon:
         st = Staircase(id=self.next_staircase_id,
                        ends=[StaircaseEnd(page_id, (int(cell[0]), int(cell[1])))],
                        name=name, label=label)
-        self.next_staircase_id += 1
         self.staircases.append(st)
         return st
+
+    def rename_staircase(self, sid: int, text: str) -> tuple[Staircase, Optional[Staircase]]:
+        """Rename a staircase. A name that is just a number ("Staircase 7", "Stair 7",
+        "7") also makes that its id, the number drawn on the map; a staircase already
+        using it takes this one's old id in exchange. A blank name goes back to
+        "Staircase {id}". Returns ``(staircase, the one it swapped with or None)``."""
+        st = self.staircase_by_id(sid)
+        if st is None:
+            raise ValueError(f"no staircase {sid}")
+        text = (text or "").strip()
+        m = _STAIR_NUMBER.fullmatch(text)
+        n = int(m.group(1)) if m else 0
+        if n < 1:
+            st.name = text or f"Staircase {st.id}"
+            return st, None
+        old = st.id
+        other = self.staircase_by_id(n) if n != old else None
+        if other is not None:
+            if other.name == f"Staircase {n}":
+                other.name = f"Staircase {old}"
+            other.id = old
+        st.id, st.name = n, f"Staircase {n}"
+        return st, other
 
     def finish_staircase(self, sid: int, page_id: str, cell) -> Staircase:
         """Place end B of an unfinished staircase. Refused (ValueError) unless the page
@@ -596,7 +634,7 @@ class Dungeon:
 
     def link_staircases(self, sid: int, other_sid: int) -> Staircase:
         """Join two unfinished staircases on adjacent floors into one: ``other_sid``'s
-        end becomes end B of ``sid``, and ``other_sid`` is deleted (its id is not reused).
+        end becomes end B of ``sid``, and ``other_sid`` is deleted.
         ``sid`` keeps its name; its label, if blank, takes ``other_sid``'s. Refused
         (ValueError) unless both are unfinished and their floors are adjacent."""
         st, other = self.staircase_by_id(sid), self.staircase_by_id(other_sid)
@@ -616,7 +654,7 @@ class Dungeon:
 
     def unlink_staircase(self, sid: int, keep_end: int) -> Staircase:
         """Split a finished staircase: ``sid`` keeps end ``keep_end`` and is unfinished
-        again; the other end becomes a new unfinished staircase (next id), so no landing
+        again; the other end becomes a new unfinished staircase (next free id), so no landing
         is lost. Returns the new staircase."""
         st = self.staircase_by_id(sid)
         if st is None:
@@ -628,7 +666,7 @@ class Dungeon:
         return self.new_staircase(dropped.page, dropped.cell)
 
     def remove_staircase(self, sid: int) -> None:
-        """Delete a staircase and both its ends. Its id is not reused."""
+        """Delete a staircase and both its ends. Its id is free for the next one."""
         self.staircases = [st for st in self.staircases if st.id != sid]
 
     def staircase_ends_on(self, page_id: str) -> list[tuple[Staircase, int]]:
@@ -672,9 +710,8 @@ class Dungeon:
             d = {"version": DUNGEON_LAYOUT_VERSION,
                  "entry_map": self.entry_page_id,
                  "maps": [p.to_dict_v2() for p in self.pages]}
-            if self.staircases or self.next_staircase_id > 1:
+            if self.staircases:
                 d["staircases"] = [st.to_dict() for st in self.staircases]
-                d["next_staircase_id"] = int(self.next_staircase_id)
             if self.party is not None:
                 d["party"] = [str(n) for n in self.party]
             return d
@@ -683,11 +720,10 @@ class Dungeon:
             "entry_page_id": self.entry_page_id,
             "pages": [p.to_dict() for p in self.pages],
         }
-        # Staircase keys only once the dungeon has had one, so a manifest that never
-        # used them is written back unchanged.
-        if self.staircases or self.next_staircase_id > 1:
+        # Only when the dungeon has some, so a manifest without them is written back
+        # unchanged.
+        if self.staircases:
             d["staircases"] = [st.to_dict() for st in self.staircases]
-            d["next_staircase_id"] = int(self.next_staircase_id)
         if self.sources:
             d["sources"] = [_source_entry(e) for e in self.sources]
         return d
@@ -706,15 +742,11 @@ class Dungeon:
             entry = d.get("entry_page_id")
         stairs = [Staircase.from_dict(sd) for sd in d.get("staircases", [])]
         stairs = [st for st in stairs if st.ends]
-        # The stored counter wins, but never below max(id) + 1, so a hand-edited or
-        # truncated manifest still can't hand out a live id twice.
-        nxt = max([int(d.get("next_staircase_id", 1))] + [st.id + 1 for st in stairs])
         party = d.get("party") if version >= DUNGEON_LAYOUT_VERSION else None
         sources = ([_source_entry(e) for e in d.get("sources", []) or []
                     if isinstance(e, dict) and e.get("png")]
                    if version < DUNGEON_LAYOUT_VERSION else [])
         dung = cls(pages=pages, entry_page_id=entry, staircases=stairs,
-                   next_staircase_id=nxt,
                    version=min(version, DUNGEON_LAYOUT_VERSION),
                    party=[str(n) for n in party] if isinstance(party, list) else None,
                    sources=sources)

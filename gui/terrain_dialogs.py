@@ -9,7 +9,6 @@ from constants import *
 from widgets import Button
 from helpers import edge_key, edge_from_key, border_link_target, border_side
 from dungeon import Staircase
-from floor_overlay import GHOST_OUTLINE as GHOST_STAIR, draw_ghosts, ghost_cell_at
 
 
 def door_link_key(cells):
@@ -424,6 +423,8 @@ class TerrainEditorDialog:
     def __init__(self, font_sm, font_md):
         self.font_sm = font_sm
         self.font_md = font_md
+        self.font_hud = pygame.font.SysFont("sans", FONT_HUD)
+        self.show_help = True       # [Tab] hides the key directions; status lines stay
         self.active = False
         self.terrain_regions = []  # List of {type, col, row, width, height, multiplier}
         self.map_surf = None
@@ -516,19 +517,14 @@ class TerrainEditorDialog:
         self.stair_moving = False
         self.stair_message = ""
         self._stair_undo = []
-        # The other floor faded in (DUNGEON_WIZARD_PLAN.md D23, reusing Align Floor's
-        # ghosts). ``ghost_loader(z)`` is the app's ``load_floor_ghosts`` → (ghosts,
-        # skipped) or None. ``stair_ghost_dir`` is -1 (floor below), +1 (above) or None
-        # (off); [Tab] cycles. With a floor faded in, placing end A arms
-        # ``stair_b_pending`` (a staircase id): the next click puts end B on the faded
-        # floor's page under that cell, so both ends are placed in one editor visit.
-        self.ghost_loader = None
-        self.stair_ghost_dir = None
-        self.stair_ghosts = []
-        self.stair_ghost_skipped = []
+        # Placing end A arms ``stair_b_pending`` (a staircase id): the DM changes floors
+        # with the sidebar's Floor + / Floor -, the app reopens the editor there with this
+        # state (stair_state / restore_stair_state), and the next click places end B.
+        # ``on_stair_return(page_id, selected, message)`` then takes the view back to end
+        # A's page, at ``stair_return_view`` (zoom, pan).
         self.stair_b_pending = None
-        self._ghost_cache = {}
-        self._ghost_init = False
+        self.stair_return_view = None
+        self.on_stair_return = None
         # Drag-to-move for ladders and staircase ends: a press on one starts it, the
         # release on another cell moves it there, and a release where it started is the
         # ordinary click. {"kind": "ladder"|"stair", "key": ladder index | (id, end),
@@ -545,7 +541,7 @@ class TerrainEditorDialog:
              on_regions_changed=None, edge_overrides=None, edges_enabled=False,
              on_edges_changed=None, edge_review=None, edge_review_source="",
              dungeon=None, page_id=None, ask_text=None, ask_menu=None, on_stair_goto=None,
-             grid_scale=1.0, ghost_loader=None):
+             grid_scale=1.0, on_stair_return=None):
         """Open the terrain editor with existing terrain data.
 
         ``ladders`` is the app's live ladder list (Python-only cell objects); the editor
@@ -560,7 +556,7 @@ class TerrainEditorDialog:
         and ``page_id`` enable the Staircase tool: its edits go straight into
         ``dungeon.staircases``, and the app writes the manifest when the editor closes.
         ``grid_scale`` is map_surf's size over the image's (the app's fit scale).
-        ``ghost_loader(z)`` loads floor z's pages for the Staircase tool's faded floor."""
+        ``on_stair_return`` goes back to end A's page once end B is placed elsewhere."""
         self.active = True
         self.grid_scale = grid_scale
         self.edge_review = edge_review if edge_review is not None else []
@@ -589,13 +585,9 @@ class TerrainEditorDialog:
         self.stair_message = ""
         self._stair_undo = []
         self.portal_drag = None
-        self.ghost_loader = ghost_loader
-        self.stair_ghost_dir = None
-        self.stair_ghosts = []
-        self.stair_ghost_skipped = []
+        self.on_stair_return = on_stair_return
         self.stair_b_pending = None
-        self._ghost_cache = {}
-        self._ghost_init = False
+        self.stair_return_view = None
         self.stair_finish_id = self._default_finish_id() if self._stairs_ok() else None
         self.reset_view()
 
@@ -751,8 +743,7 @@ class TerrainEditorDialog:
                 if event.button == 3:
                     self.stair_moving = False
                     self.portal_drag = None
-                    if self.stair_b_pending is not None:
-                        self._cancel_end_b()
+                    if self._end_b_away():            # only a left click or Esc / Enter
                         return
                     cell = self._pos_to_cell(pos)
                     if not (cell is not None and self._stair_menu(cell, event.pos)):
@@ -761,7 +752,7 @@ class TerrainEditorDialog:
                 cell = self._pos_to_cell(pos)
                 if cell is not None:
                     shift = bool(pygame.key.get_mods() & pygame.KMOD_SHIFT)
-                    if self.stair_b_pending is not None:      # end B: never a drag
+                    if self._end_b_away():                    # end B: never a drag
                         self._stair_click(cell)
                     elif not (shift or self.stair_moving or self._start_stair_drag(cell)):
                         self._stair_click(cell, place=shift)
@@ -855,6 +846,13 @@ class TerrainEditorDialog:
 
         # Keyboard shortcuts
         if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_TAB:
+                self.show_help = not self.show_help
+                return
+            if (event.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_KP_ENTER)
+                    and self.stair_waiting()):
+                self._cancel_end_b()
+                return
             if self.selected_type == "Staircase" and self._stair_key(event):
                 return
             if event.key == pygame.K_1:
@@ -1076,7 +1074,7 @@ class TerrainEditorDialog:
         st.ends[i].cell = cur
         self.stair_selected = (sid, i)
         self.stair_moving = False
-        self.stair_message = f"Moved {st.name}'s end {'AB'[i]} to {cur}."
+        self.stair_message = f"Moved {st.name} to {cur} on this floor."
 
     def _start_stair_drag(self, cell):
         """Press on a staircase end: start dragging it (the selected end when the cell is
@@ -1138,9 +1136,9 @@ class TerrainEditorDialog:
         def adjacent(st):
             p = self.dungeon.page_by_id(st.ends[0].page)
             return p is not None and abs(p.z - z) == 1
-        out = [st for st in self.dungeon.staircases
+        out = [st for st in reversed(self.dungeon.staircases)      # newest is last placed
                if not st.finished and st.ends[0].page != self.page_id]
-        return sorted(out, key=lambda st: (not adjacent(st), -st.id))
+        return sorted(out, key=lambda st: not adjacent(st))
 
     def _default_finish_id(self):
         """The staircase opening the editor offers to finish: the newest unfinished one
@@ -1161,10 +1159,12 @@ class TerrainEditorDialog:
         self._stair_undo.append([st.to_dict() for st in self.dungeon.staircases])
 
     def _undo_stairs(self):
-        """Put the staircases back as they were before the last edit. The id counter is
-        left alone, so an id handed out and undone is still never handed out again."""
+        """Put the staircases back as they were before the last edit. While end B is
+        waiting on another floor, this also goes back to end A's floor."""
         if not self._stair_undo:
             return
+        back = (self.dungeon.staircase_by_id(self.stair_b_pending).ends[0].page
+                if self._end_b_away() else self.page_id)
         self.dungeon.staircases[:] = [Staircase.from_dict(d) for d in self._stair_undo.pop()]
         self.stair_selected = None
         self.stair_moving = False
@@ -1173,7 +1173,7 @@ class TerrainEditorDialog:
             st = self.dungeon.staircase_by_id(self.stair_finish_id)
             if st is None or st.finished:
                 self.stair_finish_id = self._default_finish_id()
-        self.stair_message = "Undid a staircase edit."
+        self._stair_return(back, None, "Undid a staircase edit.")
 
     def _selected_stair(self):
         if self.stair_selected is None:
@@ -1189,14 +1189,15 @@ class TerrainEditorDialog:
         """A left click with the Staircase tool on ``cell``: move the selected end there
         (after [M]), select the end already on the cell (cycling through a shared
         landing), or place an end. ``place`` (Shift+click) places even on a cell that
-        already holds an end, so two staircases can share a landing (D2)."""
+        already holds an end, so two staircases can share a landing (D2). While a
+        staircase waits for end B, a click on another floor places it, and end A's floor
+        takes no new staircase."""
         if not self._stairs_ok():
             self.stair_message = ("Staircases need a dungeon: Dungeon → "
                                   "New Dungeon or Open Dungeon.")
             return
-        self._ensure_stair_ghosts()
         c = (int(cell.col), int(cell.row))
-        if self.stair_b_pending is not None:
+        if self._end_b_away():
             self._place_end_b(c)
             return
         if self.stair_moving:
@@ -1205,7 +1206,7 @@ class TerrainEditorDialog:
             if st is not None:
                 self._stair_snapshot()
                 st.ends[i].cell = c
-                self.stair_message = f"Moved {st.name}'s end {'AB'[i]} to {c}."
+                self.stair_message = f"Moved {st.name} to {c} on this floor."
             return
         here = self.dungeon.staircase_ends_at(self.page_id, c)
         if here and not place:
@@ -1213,6 +1214,10 @@ class TerrainEditorDialog:
             k = keys.index(self.stair_selected) + 1 if self.stair_selected in keys else 0
             self.stair_selected = keys[k % len(keys)]
             self.stair_message = ""
+            return
+        if self.stair_b_pending is not None:
+            st = self.dungeon.staircase_by_id(self.stair_b_pending)
+            self.stair_message = f"No new staircase: {st.name} still needs its other floor."
             return
         self._stair_snapshot()
         if self.stair_finish_id is not None:
@@ -1228,149 +1233,98 @@ class TerrainEditorDialog:
         else:
             st = self.dungeon.new_staircase(self.page_id, c)
             self.stair_selected = (st.id, 0)
-            z = self.dungeon.page_by_id(self.page_id).z
-            if self.stair_ghost_dir is not None and self.stair_ghosts:
+            if self._has_next_floor():
                 self.stair_b_pending = st.id
-                self.stair_message = (f"{st.name}: end A placed. Click end B on floor "
-                                      f"{z + self.stair_ghost_dir} (faded); right-click "
-                                      f"leaves it unfinished.")
+                self.stair_message = f"{st.name} placed on this floor."
             else:
-                self.stair_message = (f"{st.name}: end A placed. Right-click it to link it "
-                                      f"to an unfinished staircase on floor {z - 1} or "
-                                      f"{z + 1}.")
+                self.stair_message = (f"{st.name} placed on this floor. There is no floor "
+                                      f"above or below yet for it to lead to.")
 
-    # ── The other floor, faded in (D23) ─────────────────────────────────
-    def _ghost_floor(self, direction):
-        """(ghosts, skipped) of floor z + ``direction``, loaded once per editor visit;
-        None when there is no such floor (or no loader)."""
-        if direction not in self._ghost_cache:
-            z = self.dungeon.page_by_id(self.page_id).z + direction
-            self._ghost_cache[direction] = (self.ghost_loader(z)
-                                            if self.ghost_loader is not None else None)
-        return self._ghost_cache[direction]
+    # ── End B, on the other floor ────────────────────────────────────────
+    def _has_next_floor(self):
+        z = self.dungeon.page_by_id(self.page_id).z
+        return any(abs(p.z - z) == 1 for p in self.dungeon.pages)
 
-    def _set_stair_ghost(self, direction):
-        loaded = self._ghost_floor(direction) if direction is not None else None
-        if loaded is None:
-            self.stair_ghost_dir, self.stair_ghosts, self.stair_ghost_skipped = None, [], []
+    def _end_b_away(self):
+        """True while a staircase waits for end B and this isn't end A's page."""
+        if self.stair_b_pending is None:
+            return False
+        st = self.dungeon.staircase_by_id(self.stair_b_pending)
+        if st is None or st.finished:
+            self.stair_b_pending = None
+            return False
+        return st.ends[0].page != self.page_id
+
+    def stair_waiting(self):
+        """True while a staircase waits for its other end. Esc and Enter then leave it
+        unfinished, and the app doesn't take that Esc as "close the editor"."""
+        self._end_b_away()                      # drops one that is finished or gone
+        return self.stair_b_pending is not None
+
+    def _end_b_prompt(self):
+        """What to do next for the staircase waiting for end B, on whichever floor."""
+        st = self.dungeon.staircase_by_id(self.stair_b_pending)
+        a = self.dungeon.page_by_id(st.ends[0].page)
+        dz = self.dungeon.page_by_id(self.page_id).z - a.z
+        if dz == 0:
+            what = ("go to the floor it leads to (Floor + / Floor - in the sidebar), then "
+                    "click its square there")
+        elif abs(dz) == 1:
+            what = "click its square on this floor"
         else:
-            self.stair_ghost_dir = direction
-            self.stair_ghosts, self.stair_ghost_skipped = loaded
-        if self.stair_b_pending is not None:
-            st = self.dungeon.staircase_by_id(self.stair_b_pending)
-            if st is None or st.finished or not self.stair_ghosts:
-                self.stair_b_pending = None
+            what = f"it can only lead to floor {a.z - 1} or {a.z + 1}. Use Floor + / Floor -"
+        return f"{st.name}: {what}. [Esc] or [Enter] leaves it unfinished."
 
-    def _ensure_stair_ghosts(self):
-        """The first time the Staircase tool is used this visit, fade in a floor: the one
-        holding end A of the staircase offered to finish, else the floor below, else the
-        floor above."""
-        if self._ghost_init or not self._stairs_ok() or self.ghost_loader is None:
-            return
-        self._ghost_init = True
-        order = [-1, 1]
-        if self.stair_finish_id is not None:
-            st = self.dungeon.staircase_by_id(self.stair_finish_id)
-            a = self.dungeon.page_by_id(st.ends[0].page) if st is not None else None
-            z = self.dungeon.page_by_id(self.page_id).z
-            if a is not None and a.z - z == 1:
-                order = [1, -1]
-        for d in order:
-            if self._ghost_floor(d) is not None:
-                self._set_stair_ghost(d)
-                return
+    def stair_state(self):
+        """What the Staircase tool keeps when the app moves the editor to another page.
+        Leaving end A's page notes its view, to come back to."""
+        if self.stair_b_pending is not None and not self._end_b_away():
+            self.stair_return_view = (self.view_zoom, list(self.view_pan))
+        return self.stair_b_pending, self.stair_return_view, self._stair_undo
 
-    def _cycle_stair_ghost(self):
-        """[Tab]: floor below → floor above → off, skipping a floor that isn't there."""
-        self._ensure_stair_ghosts()
-        order = [-1, 1, None]
-        i = order.index(self.stair_ghost_dir)
-        for k in range(1, 4):
-            d = order[(i + k) % 3]
-            if d is None or self._ghost_floor(d) is not None:
-                self._set_stair_ghost(d)
-                break
-        if self.stair_ghost_dir is None:
-            self.stair_message = "Other floor hidden."
-        else:
-            z = self.dungeon.page_by_id(self.page_id).z + self.stair_ghost_dir
-            self.stair_message = f"Showing floor {z} faded in."
+    def restore_stair_state(self, state):
+        self.stair_b_pending, self.stair_return_view, self._stair_undo = state
+
+    def _stair_return(self, page_id, selected, message):
+        """Back to ``page_id`` (end A's page) if the editor is on another one, with
+        ``selected`` picked and ``message`` showing."""
+        self.stair_b_pending = None
+        self.stair_selected = selected
+        self.stair_message = message
+        if page_id != self.page_id and self.on_stair_return is not None:
+            self.on_stair_return(page_id, selected, message)
 
     def _arm_end_b(self):
-        """[B]: place end B of the selected unfinished staircase on the faded floor."""
+        """[B]: place end B of the selected unfinished staircase next."""
         st, i = self._selected_stair()
         if st is None or st.finished:
-            self.stair_message = "Select an unfinished staircase's end first."
+            self.stair_message = "Select an unfinished staircase first."
             return
-        self._ensure_stair_ghosts()
-        if self.stair_ghost_dir is None or not self.stair_ghosts:
-            self.stair_message = "No floor faded in: [Tab] shows the floor below / above."
+        if not self._has_next_floor():
+            self.stair_message = "There is no floor above or below yet for it to lead to."
             return
         self.stair_b_pending = st.id
         self.stair_moving = False
-        z = self.dungeon.page_by_id(self.page_id).z + self.stair_ghost_dir
-        self.stair_message = f"Click end B of {st.name} on floor {z} (faded)."
+        self.stair_message = ""
 
     def _cancel_end_b(self):
         st = self.dungeon.staircase_by_id(self.stair_b_pending)
-        self.stair_b_pending = None
-        if st is not None:
-            self.stair_message = f"{st.name} left unfinished: end B not placed."
+        self._stair_return(st.ends[0].page, (st.id, 0),
+                           f"{st.name} left unfinished: it leads nowhere yet.")
 
     def _place_end_b(self, c):
-        """Put end B of ``stair_b_pending`` on the faded floor's page under cell ``c``."""
-        sid = self.stair_b_pending
-        st = self.dungeon.staircase_by_id(sid)
-        if st is None or st.finished:
-            self.stair_b_pending = None
-            return
-        here = self.dungeon.page_by_id(self.page_id)
-        hit = ghost_cell_at(self.stair_ghosts, here.origin, c)
-        z = here.z + (self.stair_ghost_dir or 0)
-        if hit is None:
-            self.stair_message = (f"No map of floor {z} under {c}: click inside a faded "
-                                  f"page (right-click leaves {st.name} unfinished).")
-            return
-        page_id, cell = hit
+        """Put end B of ``stair_b_pending`` on cell ``c`` of this page, then go back."""
+        st = self.dungeon.staircase_by_id(self.stair_b_pending)
         self._stair_snapshot()
         try:
-            self.dungeon.finish_staircase(sid, page_id, cell)
+            self.dungeon.finish_staircase(st.id, self.page_id, c)
         except ValueError as e:
             self._stair_undo.pop()
             self.stair_message = f"Refused: {e}."
             return
-        self.stair_b_pending = None
-        if self.stair_finish_id == sid:
-            self.stair_finish_id = self._default_finish_id()
-        self.stair_selected = (sid, 0) if st.ends[0].page == self.page_id else None
-        self.stair_message = (f"{st.name} finished: end B on {page_id} {cell}, "
-                              f"floor {z}.")
-
-    def _draw_ghost_floor(self, canvas):
-        """The faded floor under this page, cell for cell (Align Floor's renderer)."""
-        if not self.stair_ghosts or self.bm is None:
-            return
-        here = self.dungeon.page_by_id(self.page_id)
-        draw_ghosts(canvas, self.stair_ghosts,
-                    (self.bm.v_line_positions, self.bm.h_line_positions), here.origin,
-                    self.grid_scale, (0, 0), canvas.get_rect(), font=self.font_sm)
-
-    def _draw_ghost_stairs(self, canvas, v, h, size):
-        """The faded floor's staircase ends, faded, on this page's cells."""
-        here = self.dungeon.page_by_id(self.page_id)
-        for g in self.stair_ghosts:
-            for st, i in self.dungeon.staircase_ends_on(g.page_id):
-                c = int(g.origin[0]) + st.ends[i].cell[0] - here.gx
-                r = int(g.origin[1]) + st.ends[i].cell[1] - here.gy
-                if not (0 <= c < len(v) - 1 and 0 <= r < len(h) - 1):
-                    continue
-                d = self.dungeon.staircase_direction(st, i)
-                glyph = pygame.Surface((size, size), pygame.SRCALPHA)
-                draw_stair_glyph(glyph, 0, 0, size, directions=(d,) if d else (),
-                                 ids=[st.id], font_sm=self.font_sm)
-                glyph.set_alpha(150)
-                canvas.blit(glyph, (v[c], h[r]))
-                pygame.draw.rect(canvas, GHOST_STAIR, pygame.Rect(v[c], h[r], size, size), 2)
+        z = self.dungeon.page_by_id(self.page_id).z
+        self._stair_return(st.ends[0].page, (st.id, 0),
+                           f"{st.name} finished: it leads to {self.page_id} {c}, floor {z}.")
 
     def _link_candidates(self, st):
         """Unfinished staircases ``st`` (unfinished) could link to: end A one floor up
@@ -1408,7 +1362,7 @@ class TerrainEditorDialog:
                 p = self.dungeon.page_by_id(other.page)
                 where = f"floor {p.z} {tuple(other.cell)}" if p is not None else other.page
                 if self.on_stair_goto is not None:
-                    options.append((f"{who}Go to linked end ({where})",
+                    options.append((f"{who}Go to its other floor ({where})",
                                     lambda s=st.id, e=1 - i: self.on_stair_goto(s, e)))
                 options.append((f"{who}Unlink from {where}",
                                 lambda s=st.id, e=i: self._unlink_stair(s, e)))
@@ -1438,6 +1392,8 @@ class TerrainEditorDialog:
             self.stair_message = f"Refused: {e}."
             return
         self.stair_selected = (st.id, 0)
+        if self.stair_b_pending in (sid, other_sid):
+            self.stair_b_pending = None
         if self.stair_finish_id in (sid, other_sid):
             self.stair_finish_id = self._default_finish_id()
         b = st.ends[1]
@@ -1474,7 +1430,7 @@ class TerrainEditorDialog:
     def _edit_selected_stair_text(self, field):
         """Rename (``field`` "name") or relabel (``field`` "label") the selected
         staircase through the app's prompt. An empty label clears it; a name can't be
-        empty."""
+        empty, and naming it "Staircase 7" also makes 7 its number on the map."""
         st, _ = self._selected_stair()
         if st is None or self.ask_text is None:
             return
@@ -1486,7 +1442,19 @@ class TerrainEditorDialog:
             if target is None or getattr(target, field) == text:
                 return
             self._stair_snapshot()
-            setattr(target, field, text)
+            if field == "label":
+                target.label = text
+                return
+            target, other = self.dungeon.rename_staircase(sid, text)
+            new = target.id
+            ids = {sid: new, new: sid} if other is not None else {sid: new}
+            if self.stair_selected is not None:
+                k, i = self.stair_selected
+                self.stair_selected = (ids.get(k, k), i)
+            self.stair_b_pending = ids.get(self.stair_b_pending, self.stair_b_pending)
+            self.stair_finish_id = ids.get(self.stair_finish_id, self.stair_finish_id)
+            if other is not None:
+                self.stair_message = f"Swapped numbers: the old {new} is now {sid}."
         title = f"Rename {st.name}" if field == "name" else f"Label for {st.name} (empty clears)"
         self.ask_text(getattr(st, field), commit, title, field == "label")
 
@@ -1500,11 +1468,10 @@ class TerrainEditorDialog:
             return True
         if k == pygame.K_f:
             self.stair_moving = False
-            self.stair_b_pending = None
+            if self.stair_b_pending is not None:      # give up on that one first, like Esc
+                self._cancel_end_b()
+                return True
             self._cycle_finish()
-            return True
-        if k == pygame.K_TAB:
-            self._cycle_stair_ghost()
             return True
         if k == pygame.K_b:
             self._arm_end_b()
@@ -1543,38 +1510,27 @@ class TerrainEditorDialog:
                 pygame.draw.rect(canvas, colour, pygame.Rect(v[c], h[r], size, size), 3)
 
     def _stair_hud_lines(self):
-        """(text, colour) lines under the tool list while the Staircase tool is on."""
+        """(text, colour, is_help) lines under the tool list while the Staircase tool is
+        on; [Tab] hides the help ones."""
         if not self._stairs_ok():
             return [("Staircase: needs a dungeon (Dungeon → New Dungeon "
-                     "or Open Dungeon)", (230, 140, 140))]
+                     "or Open Dungeon)", (230, 140, 140), False)]
         d = self.dungeon
         z = d.page_by_id(self.page_id).z
         st, i = self._selected_stair()
-        pend = (d.staircase_by_id(self.stair_b_pending)
-                if self.stair_b_pending is not None else None)
-        if pend is not None:
-            nxt = (f"Next click: end B of {pend.name} on floor "
-                   f"{z + (self.stair_ghost_dir or 0)} (faded) — right-click: leave it "
-                   f"unfinished")
-        elif self.stair_moving and st is not None:
-            nxt = f"Next click: move {st.name}'s end {'AB'[i]} here ([M] cancels)"
+        away = self._end_b_away()               # also drops a pending one that is gone
+        if self.stair_moving and st is not None:
+            nxt = f"Next click: move {st.name} here ([M] cancels)"
+        elif away or self.stair_b_pending is not None:
+            nxt = self._end_b_prompt()
         elif self.stair_finish_id is not None:
             fin = d.staircase_by_id(self.stair_finish_id)
             a = d.page_by_id(fin.ends[0].page) if fin is not None else None
-            where = f" (end A on {a.id}, floor {a.z})" if a is not None else ""
-            nxt = f"Next click: finish {fin.name if fin else '?'}{where}"
+            where = f" (from {a.id}, floor {a.z})" if a is not None else ""
+            nxt = f"Next click: finish {fin.name if fin else '?'}{where}; [F] for a new one"
         else:
-            nxt = f"Next click: end A of a new staircase (Staircase {d.next_staircase_id})"
-        lines = [(nxt, (220, 200, 120))]
-        if self.stair_ghost_dir is not None:
-            gz = z + self.stair_ghost_dir
-            pages = ", ".join(g.page_id for g in self.stair_ghosts) or "no usable page"
-            ghost = f"Faded in: floor {gz} ({pages})"
-            if self.stair_ghost_skipped:
-                ghost += f"; no grid: {', '.join(self.stair_ghost_skipped)}"
-            lines.append((ghost + "   [Tab] below / above / off", GHOST_STAIR))
-        elif self.ghost_loader is not None:
-            lines.append(("No other floor faded in   [Tab] below / above", (170, 170, 170)))
+            nxt = f"Next click: place Staircase {d.next_staircase_id}"
+        lines = [(nxt, (220, 200, 120), False)]
         if st is not None:
             label = f" ({st.label})" if st.label else ""
             other = st.other_end(i)
@@ -1584,18 +1540,15 @@ class TerrainEditorDialog:
                 p = d.page_by_id(other.page)
                 to = (f"to {other.page} {tuple(other.cell)}, floor {p.z}"
                       if p is not None else "to a missing page")
-            lines.append((f"Selected: {st.name}{label}, end {'AB'[i]} on floor {z}, {to}",
-                          (90, 230, 255)))
-        lines.append(("Click an end to select it (again: the next one on a shared cell); "
-                      "Ctrl+drag an end to move it; Shift+click places on an end",
-                      (170, 170, 170)))
-        lines.append(("[F] new / finish  [B] end B on the faded floor  [M] move end  "
-                      "[N] rename  [L] label  [Del] delete  [Ctrl+Z] undo",
-                      (170, 170, 170)))
-        lines.append(("[Right click] an end: link to floor above / below, unlink, go to "
-                      "its other end; elsewhere: deselect", (170, 170, 170)))
+            lines.append((f"Selected: {st.name}{label}, floor {z}, {to}",
+                          (90, 230, 255), False))
         if self.stair_message:
-            lines.append((self.stair_message, (255, 230, 140)))
+            lines.append((self.stair_message, (255, 230, 140), False))
+        grey = (170, 170, 170)
+        lines.append(("Click a staircase: select  |  Ctrl+drag: move  |  Right-click: link, unlink, "
+                      "go to its other floor  |  Shift+click: place on top of one", grey, True))
+        lines.append(("[F] new / finish  [B] place on its other floor  [M] move  [N] rename / number  "
+                      "[L] label  [Del] delete  [Ctrl+Z] undo", grey, True))
         return lines
 
     # ── Edge tool ────────────────────────────────────────────────────────
@@ -2009,15 +1962,36 @@ class TerrainEditorDialog:
 
     HUD_BACK = (0, 0, 0, 200)   # behind every editor text line: legible on any map art
 
+    def _hud_wrap(self, text, width):
+        """``text`` broken at spaces into lines no wider than ``width`` px."""
+        lines, line = [], ""
+        for word in text.split(" "):
+            longer = f"{line} {word}" if line else word
+            if line and self.font_hud.size(longer)[0] > width:
+                lines.append(line)
+                line = word
+            else:
+                line = longer
+        return lines + [line]
+
     def _hud_text(self, screen, text, colour, pos):
-        """One line of editor HUD text on a near-opaque black backing, so light text
-        stays readable over pale map art."""
-        surf = self.font_sm.render(text, True, colour)
+        """Editor HUD text on a near-opaque black backing, so light text stays readable
+        over pale map art. Wrapped to the map view's width. Returns the y below it."""
+        x, y = pos
         pad = 3
-        back = pygame.Surface((surf.get_width() + 2 * pad, surf.get_height() + 2), pygame.SRCALPHA)
-        back.fill(self.HUD_BACK)
-        screen.blit(back, (pos[0] - pad, pos[1] - 1))
-        screen.blit(surf, pos)
+        width = max(120, self._viewport.width - x - 10)
+        for line in self._hud_wrap(text, width):
+            surf = self.font_hud.render(line, True, colour)
+            back = pygame.Surface((surf.get_width() + 2 * pad, surf.get_height() + 2),
+                                  pygame.SRCALPHA)
+            back.fill(self.HUD_BACK)
+            screen.blit(back, (x - pad, y - 1))
+            screen.blit(surf, (x, y))
+            y += self._hud_step()
+        return y
+
+    def _hud_step(self):
+        return self.font_hud.get_height() + 2
 
     def draw(self, screen):
         """Draw the terrain editor UI."""
@@ -2034,9 +2008,6 @@ class TerrainEditorDialog:
             self._canvas = pygame.Surface(surf_size, 0, 32)
         canvas = self._canvas
         canvas.blit(self.map_surf, (0, 0))
-        if self.selected_type == "Staircase" and self._stairs_ok():
-            self._ensure_stair_ghosts()
-            self._draw_ghost_floor(canvas)
         self._draw_detected(canvas)
         self._draw_edge_review(canvas)
         if self.selected_type == "Edge":
@@ -2106,8 +2077,6 @@ class TerrainEditorDialog:
                     draw_ladder_glyph(canvas, v[c], h[r], size,
                                       going_up=(tz > z_here), font_sm=self.font_sm)
             if self._stairs_ok() and v and h:
-                if self.selected_type == "Staircase" and self.stair_ghosts:
-                    self._draw_ghost_stairs(canvas, v, h, size)
                 self._draw_staircases(canvas, v, h, size)
             # Where a dragged ladder / staircase end will land.
             drag = self.portal_drag
@@ -2156,23 +2125,28 @@ class TerrainEditorDialog:
             f"[8] Edge (Ctrl+drag along a grid line)",
             f"[9] Staircase (click a cell)",
         ]
-        y = 10
-        for text in sel_texts:
-            self._hud_text(screen, text, (255, 255, 255), (10, y))
-            y += 18
-
-        # Current type highlight
+        # The tool list, the current one boxed. Hidden directions leave only that one.
         current_idx = {"Wall": 0, "Chasm": 1, "Water": 2,
                        "Difficult Terrain": 3, "Door": 4, "Ladder": 5,
                        "Floor": 6, "Edge": 7, "Staircase": 8}.get(self.selected_type, 3)
-        pygame.draw.rect(screen, (255, 255, 100), pygame.Rect(8, 8 + current_idx*18, 175, 16), 2)
+        y = 10
+        for k, text in enumerate(sel_texts):
+            if k != current_idx and not self.show_help:
+                continue
+            y0, y = y, self._hud_text(screen, text, (255, 255, 255), (10, y))
+            if k == current_idx:
+                pygame.draw.rect(screen, (255, 255, 100),
+                                 pygame.Rect(5, y0 - 2, self.font_hud.size(text)[0] + 10,
+                                             y - y0 + 1), 2)
+        y += 8
+        help_line = (170, 170, 170)
 
         if self.selected_type == "Ladder":
             dir_str = "UP (z+1)" if self.ladder_up else "DOWN (z-1)"
-            self._hud_text(screen, f"Ladder travels: {dir_str}", (220, 200, 120),
-                           (10, y + 10))
-            self._hud_text(screen, "[U] toggle up/down  (click places; click again removes; "
-                           "Ctrl+drag one to move it)", (170, 170, 170), (10, y + 28))
+            y = self._hud_text(screen, f"Ladder travels: {dir_str}", (220, 200, 120), (10, y))
+            if self.show_help:
+                self._hud_text(screen, "[U] toggle up/down  (click places; click again "
+                               "removes; Ctrl+drag one to move it)", help_line, (10, y))
         elif self.selected_type == "Door":
             # Door placement settings (toggled with keyboard while Door is selected).
             lock_str = "Locked" if self.door_locked else "Unlocked"
@@ -2181,7 +2155,7 @@ class TerrainEditorDialog:
             arc_str += " + Secret" if self.door_secret else ""
             door_text = (f"Door: [{lock_str}{arc_str}]  lock DC {self.door_lock_dc}"
                          f"  break DC {self.door_break_dc}{link_str}")
-            self._hud_text(screen, door_text, (220, 200, 120), (10, y + 10))
+            y = self._hud_text(screen, door_text, (220, 200, 120), (10, y))
             if self._edge_doors():
                 hint = ("[L] lock  [A] arcane  [S] secret  [+/-] lock DC  [ [ / ] ] break DC  "
                         "(click a grid line toggles; Ctrl+drag along it for a wide door, max 4; "
@@ -2189,13 +2163,15 @@ class TerrainEditorDialog:
             else:
                 hint = ("[L] lock  [A] arcane  [S] secret  [K] link  [+/-] lock DC  [ [ / ] ] break DC  "
                         "(click toggles; Ctrl+drag for a wide door, max 4)")
-            self._hud_text(screen, hint, (170, 170, 170), (10, y + 28))
+            if self.show_help:
+                self._hud_text(screen, hint, help_line, (10, y))
         elif self.selected_type == "Staircase":
-            for k, (text, colour) in enumerate(self._stair_hud_lines()):
-                self._hud_text(screen, text, colour, (10, y + 10 + 18 * k))
+            for text, colour, is_help in self._stair_hud_lines():
+                if self.show_help or not is_help:
+                    y = self._hud_text(screen, text, colour, (10, y))
         elif self.selected_type == "Floor":
             self._hud_text(screen, "Floor: Ctrl+drag a box to clear the detected wall cells "
-                           "and edges inside it", (140, 220, 160), (10, y + 10))
+                           "and edges inside it", (140, 220, 160), (10, y))
         elif self.selected_type == "Edge":
             if self.edges_enabled:
                 lines = [("Edge: Ctrl+drag along a grid line to add a run (or remove it, if it starts "
@@ -2211,15 +2187,18 @@ class TerrainEditorDialog:
             else:
                 lines = [("Edge: needs Walls ON and the Drawn detector "
                           "(Terrain… → Wall Detection…)", (230, 140, 140))]
-            for k, (text, colour) in enumerate(lines):
-                self._hud_text(screen, text, colour, (10, y + 10 + 18 * k))
+            for text, colour in lines:
+                y = self._hud_text(screen, text, colour, (10, y))
         else:
             # Difficulty multiplier indicator
             diff_text = f"Difficulty: {'[H]alved (0.5)' if self.difficulty_mult == 0.5 else '[Q]uartered (0.25)'}"
-            self._hud_text(screen, diff_text, (200, 200, 200), (10, y + 10))
+            self._hud_text(screen, diff_text, (200, 200, 200), (10, y))
 
-        # Instructions
-        if self.selected_region_idx >= 0:
+        # Instructions, along the bottom
+        toggle = "[Tab] hide directions"
+        if not self.show_help:
+            inst_texts, toggle = [], "[Tab] show directions"
+        elif self.selected_region_idx >= 0:
             inst_texts = [
                 "[DEL] Delete | [C] Change Type | [Right Click] Deselect",
                 "[ESC] Save & Close | [Ctrl+Z] Undo"
@@ -2228,12 +2207,15 @@ class TerrainEditorDialog:
             inst_texts = [
                 "Click terrain to select, [ESC] Save & Close, [Ctrl+Z] Undo",
             ]
-        inst_texts.append(f"Zoom {self.view_zoom:.2f}x: wheel/pinch or +/-, [0] reset"
-                          " | Pan: drag, arrows | Ctrl+drag draws")
-        y_inst = screen.get_height() - 25 - len(inst_texts) * 20
+        if self.show_help:
+            inst_texts.append(f"Zoom {self.view_zoom:.2f}x: wheel/pinch or +/-, [0] reset"
+                              " | Pan: drag, arrows | Ctrl+drag draws")
+        inst_texts.append(toggle + " | [ESC] Save & Close" * (not self.show_help))
+        width = max(120, self._viewport.width - 20)
+        n = sum(len(self._hud_wrap(t, width)) for t in inst_texts)
+        y_inst = screen.get_height() - 15 - n * self._hud_step()
         for text in inst_texts:
-            self._hud_text(screen, text, (180, 180, 180), (10, y_inst))
-            y_inst += 20
+            y_inst = self._hud_text(screen, text, (180, 180, 180), (10, y_inst))
 
 
 # ─────────────────────────────────────────────────────────────────────────────

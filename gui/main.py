@@ -73,7 +73,7 @@ from lighting_dialogs import LightingEditorDialog
 from agent_loader import dict_to_stats, restore_class_resources, _dict_to_weapon, apply_damage_multipliers
 from dungeon import Dungeon, MapPage, dungeon_path_for
 import grid_rescale
-from floor_overlay import FloorAlign, load_floor_ghosts
+from floor_overlay import FloorAlign
 from xp import compute_encounter_xp, cr_to_xp, level_for_xp, xp_for_level
 from tracker import Tracker
 # S1: every save that a crash could tear goes through this (MULTIPLAYER_PLAN.md).
@@ -1970,7 +1970,7 @@ class App:
         )
 
 
-    def _open_terrain_editor(self):
+    def _open_terrain_editor(self, carry_edges=True):
         # The terrain editor works on the fit-scale map_surf (its regions are stored in
         # fit-scale px) and zooms/pans with a view of its own, so hand it fit scale and
         # open that view where the map's was.
@@ -1984,8 +1984,10 @@ class App:
         self._stairs_at_open = app_dungeon_pages.staircases_snapshot(self)
         # The Edge tool edits the overrides in place and re-detects after each edit.
         # First visit to a floor of a dungeon: start from the nearest edited floor's edges
-        # and flag where this image disagrees (blue). Saves the page if it carried.
-        self._maybe_carry_edges()
+        # and flag where this image disagrees (blue). Saves the page if it carried. Not on
+        # a visit that only places a staircase's end B (``carry_edges`` False).
+        if carry_edges:
+            self._maybe_carry_edges()
         if self._edge_overrides is None:
             self._edge_overrides = {"add": [], "remove": []}
         if self._edge_review is None:
@@ -2013,22 +2015,80 @@ class App:
                                      self._ask_dm("action", title, pairs, anchor=anchor),
                                  on_stair_goto=self._editor_stair_goto,
                                  grid_scale=self.base_map_scale,
-                                 ghost_loader=(lambda z: load_floor_ghosts(self, z))
-                                 if self.dungeon is not None else None)
+                                 on_stair_return=self._editor_stair_return)
         self.terrain_editor.set_view(*view)
 
+    def _editor_change_page(self, go, carry_edges=True):
+        """Save the terrain editor's page without asking, run ``go`` (which switches the
+        page) and reopen the editor on the page now showing, with the same tool."""
+        ed = self.terrain_editor
+        state = ed.stair_state()
+        self._close_terrain_editor()
+        go()
+        self._open_terrain_editor(carry_edges=carry_edges)
+        ed.restore_stair_state(state)
+
     def _editor_stair_goto(self, sid: int, end_index: int):
-        """Staircase tool → Go to linked end: close the editor as Esc does (asking before
-        overwriting the terrain file), switch to that end's floor, and reopen the editor
-        there with the Staircase tool on and that end selected."""
-        def go():
+        """Staircase tool → Go to its other floor: move the editor to that end's floor, with the
+        Staircase tool on and that end selected."""
+        self._editor_change_page(
+            lambda: app_dungeon_pages.staircase_goto(self, sid, end_index))
+        self.terrain_editor.stair_selected = (sid, end_index)
+
+    def _editor_stair_return(self, page_id: str, selected, message: str):
+        """Staircase tool, end B placed (or given up) on another floor: back to end A's
+        page and the view it was left at. The next click starts a new staircase."""
+        ed = self.terrain_editor
+        view = ed.stair_return_view
+        self._editor_change_page(
+            lambda: self._switch_to_page(self.dungeon.page_by_id(page_id)), carry_edges=False)
+        if view is not None and ed.page_id == page_id:
+            ed.set_view(*view)
+        ed.stair_return_view = None
+        ed.stair_finish_id = None
+        ed.stair_selected = selected
+        ed.stair_message = message
+
+    def _editor_panel_press(self, event) -> bool:
+        """A left press on the setup panel while the terrain editor is open. The Floor
+        block pages as usual and the editor stays open on the new page (True: handled).
+        Any other button saves and closes the editor, then acts on this same click as
+        usual (False)."""
+        if (self.combat_active or event.type != pygame.MOUSEBUTTONDOWN or event.button != 1
+                or not self._panel_rect().collidepoint(event.pos)):
+            return False
+        nav = self._dungeon_nav_hit(event.pos)
+        if nav is not None:
+            self._editor_change_page(lambda: self._dungeon_nav_go(nav),
+                                     carry_edges=self.terrain_editor.stair_b_pending is None)
+            return True
+        if any(btn.clicked(event) for btn in self._setup_panel_buttons()):
             self._close_terrain_editor()
-            if not app_dungeon_pages.staircase_goto(self, sid, end_index):
-                return
-            self._open_terrain_editor()
-            self.terrain_editor.selected_type = "Staircase"
-            self.terrain_editor.stair_selected = (sid, end_index)
-        self._confirm_overwrite([self._terrain_path], "Go to the other end", go)
+        return False
+
+    def _setup_panel_buttons(self):
+        """The setup panel's buttons, as the click handler in _handle_events lists them."""
+        return (self.btn_agents, self.btn_clear, self.btn_long_rest, self.btn_short_rest,
+                self.btn_begin_combat, self.btn_restore_autosave, self.btn_table,
+                self.btn_reset_dungeon, self.btn_undo_reset, self.btn_load_save,
+                self.btn_terrain, self.btn_lighting, self.btn_items, self.btn_dungeon,
+                self.btn_toggle_walls, self.btn_fog, self.btn_toggle_animate,
+                self.btn_set_grid, self.btn_quit)
+
+    def _dungeon_nav_hit(self, pos):
+        """The Floor block's button under ``pos`` ("floor_up", "left", …), or None."""
+        if self.dungeon is None:
+            return None
+        return next((k for k, r in self._dungeon_nav_rects.items() if r.collidepoint(pos)),
+                    None)
+
+    def _dungeon_nav_go(self, key: str):
+        if key == "floor_up":
+            app_dungeon_pages.floor_step(self, +1)
+        elif key == "floor_down":
+            app_dungeon_pages.floor_step(self, -1)
+        else:
+            app_dungeon_pages.page_step(self, key)
 
     def _close_terrain_editor(self):
         """Esc in the terrain editor: take its edits, save them, give new / removed
@@ -9393,18 +9453,11 @@ class App:
 
             # ── Dungeon paging overlay (Phase 3): the on-map nav buttons take
             # priority over map/agent clicks so paging never places an agent. ──
-            if (map_input_allowed and self.dungeon is not None
-                    and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
-                    and self._dungeon_nav_rects):
-                nav_hit = next((k for k, r in self._dungeon_nav_rects.items()
-                                if r.collidepoint(event.pos)), None)
+            if (map_input_allowed and event.type == pygame.MOUSEBUTTONDOWN
+                    and event.button == 1):
+                nav_hit = self._dungeon_nav_hit(event.pos)
                 if nav_hit is not None:
-                    if nav_hit == "floor_up":
-                        app_dungeon_pages.floor_step(self, +1)
-                    elif nav_hit == "floor_down":
-                        app_dungeon_pages.floor_step(self, -1)
-                    else:
-                        app_dungeon_pages.page_step(self, nav_hit)
+                    self._dungeon_nav_go(nav_hit)
                     continue
 
             # ── Align Floor: arrows nudge the page, Tab flips floors, Enter/Esc end ──
@@ -9558,11 +9611,17 @@ class App:
                     self.prompts.renderer_dismissed()
                 continue
 
-            # ── Terrain editor gets first pick when open ──────────────────
+            # ── Terrain editor gets first pick when open. The panel stays usable: a
+            # button there may save and close the editor, and the click then goes on. ──
+            if self.terrain_editor.active and self._editor_panel_press(event):
+                continue
             if self.terrain_editor.active:
+                waiting = self.terrain_editor.stair_waiting()
                 self.terrain_editor.handle(event)
-                # Handle close/save for terrain editor
-                if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                # Handle close/save for terrain editor. Esc while a staircase waits for
+                # its other floor only gives that up.
+                if (event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
+                        and not waiting):
                     self._confirm_overwrite([self._terrain_path], "Close terrain editor",
                                             self._close_terrain_editor)
                 continue

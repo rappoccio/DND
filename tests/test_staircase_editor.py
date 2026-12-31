@@ -3,12 +3,17 @@
 
 A headless App on a three-floor dungeon (B at z=-1, M at z=0, U at z=+1):
 
-  · the terrain editor's Staircase tool places end A on one floor, and the editor opened
-    on the floor above or below offers to finish it there (two-phase, D6); end B on any
-    other floor is refused;
+  · the terrain editor's Staircase tool places end A; Floor + / Floor - in the sidebar
+    moves the editor to the other floor, a click there places end B, and the view comes
+    back to end A's floor. Esc, Enter or undo gives up end B and comes back too (that Esc
+    doesn't close the editor), and a right-click there does nothing;
+  · the editor opened later on the floor above or below offers to finish a staircase left
+    unfinished (two-phase, D6); end B on any other floor is refused;
   · selecting an end and pressing Delete removes the staircase with both its ends;
-  · move, rename, relabel and delete are each undone by Ctrl+Z, and an id handed out and
-    undone is not handed out again;
+  · move, rename, relabel and delete are each undone by Ctrl+Z; a deleted or undone number
+    is the next one handed out, and renaming to a number changes the number on the map;
+  · the sidebar works while the editor is open: a button saves and closes the editor, then
+    acts; the directions are large, wrap to the map view, and [Tab] hides them;
   · Shift+click places a second staircase on a landing that already has one (D2), and a
     plain click there cycles the selection between them;
   · the editor's close writes the manifest; the rename prompt sits above the editor;
@@ -74,20 +79,13 @@ def _go(app, pid):
     assert app._switch_to_page(app.dungeon.page_by_id(pid))
 
 
-def _editor(app, faded=False):
-    """Open the terrain editor with the Staircase tool picked. The other floor is faded
-    in by default (DUNGEON_WIZARD D23); unless ``faded``, [Tab] turns it off, so a click
-    places one end per visit as these tests were written for."""
+def _editor(app):
+    """Open the terrain editor with the Staircase tool picked."""
     app._open_terrain_editor()
     ed = app.terrain_editor
     assert ed.active
     _key(app, pygame.K_9)
     assert ed.selected_type == "Staircase"
-    if not faded:
-        for _ in range(3):
-            if ed._ghost_init and ed.stair_ghost_dir is None:
-                break
-            _key(app, pygame.K_TAB)
     return ed
 
 
@@ -117,7 +115,9 @@ def test_two_phase_placement():
         ed = _editor(app)
         assert ed.stair_finish_id is None                   # nothing to finish yet
         ed._stair_click(rpg.Cell(2, 2))
-        _key(app, pygame.K_ESCAPE)                          # close: the manifest is written
+        _key(app, pygame.K_ESCAPE)                          # leaves it unfinished…
+        assert ed.active and ed.stair_b_pending is None
+        _key(app, pygame.K_ESCAPE)                          # …close: the manifest is written
         assert not ed.active
         st = _on_disk(app).staircase_by_id(1)
         assert st is not None and not st.finished and _ends(st) == [("M", (2, 2))]
@@ -164,8 +164,8 @@ def test_delete_removes_both_ends():
         assert app.dungeon.staircase_by_id(st.id) is None
         _key(app, pygame.K_ESCAPE)
         on_disk = _on_disk(app)
-        assert on_disk.staircases == [] and on_disk.next_staircase_id == st.id + 1
-        assert app.dungeon.new_staircase("M", (0, 0)).id == st.id + 1   # never reused
+        assert on_disk.staircases == []
+        assert app.dungeon.new_staircase("M", (0, 0)).id == st.id       # its number is free
     print("  ✅ deleting from one end removes the whole staircase")
 
 
@@ -178,46 +178,46 @@ def test_edit_and_undo():
         ed._stair_click(rpg.Cell(2, 2))                     # place: Staircase 1
         _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)
         assert d.staircases == []
-        ed._stair_click(rpg.Cell(2, 2))                     # the undone id is not reused
-        assert [st.id for st in d.staircases] == [2]
+        ed._stair_click(rpg.Cell(2, 2))                     # the undone number comes back
+        assert [st.id for st in d.staircases] == [1]
 
         _key(app, pygame.K_m)                               # move the selected end
         assert ed.stair_moving
         ed._stair_click(rpg.Cell(4, 3))
-        assert _ends(d.staircase_by_id(2)) == [("M", (4, 3))] and not ed.stair_moving
+        assert _ends(d.staircase_by_id(1)) == [("M", (4, 3))] and not ed.stair_moving
 
         ed._stair_click(rpg.Cell(4, 3))                     # select it again, then rename:
         _key(app, pygame.K_n)                               # the prompt sits above the editor
         assert app.name_prompt.visible
-        for _ in range(len("Staircase 2")):
+        for _ in range(len("Staircase 1")):
             _key(app, pygame.K_BACKSPACE)
         _type(app, "Grand Stair")
         _key(app, pygame.K_RETURN)
         assert not app.name_prompt.visible and ed.active
-        assert d.staircase_by_id(2).name == "Grand Stair"
+        assert d.staircase_by_id(1).name == "Grand Stair"
 
         _key(app, pygame.K_l)                               # relabel; Esc cancels the prompt
         assert app.name_prompt.visible                      # and leaves the editor open
         _type(app, "K21")
         _key(app, pygame.K_ESCAPE)
-        assert ed.active and d.staircase_by_id(2).label == ""
+        assert ed.active and d.staircase_by_id(1).label == ""
         _key(app, pygame.K_l)
         _type(app, "K21")
         _key(app, pygame.K_RETURN)
-        assert d.staircase_by_id(2).label == "K21"
+        assert d.staircase_by_id(1).label == "K21"
 
         _key(app, pygame.K_DELETE)
         assert d.staircases == []
-        for want in ([("label", "K21")], [("label", "")], [("name", "Staircase 2")]):
+        for want in ([("label", "K21")], [("label", "")], [("name", "Staircase 1")]):
             _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)
-            st = d.staircase_by_id(2)
-            assert st is not None and st.name in ("Grand Stair", "Staircase 2")
+            st = d.staircase_by_id(1)
+            assert st is not None and st.name in ("Grand Stair", "Staircase 1")
             for field, value in want:
                 assert getattr(st, field) == value, (field, getattr(st, field), value)
         _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)         # the move
-        assert _ends(d.staircase_by_id(2)) == [("M", (2, 2))]
-        assert d.next_staircase_id == 3
-    print("  ✅ place, move, rename, relabel and delete each undo; ids are not reused")
+        assert _ends(d.staircase_by_id(1)) == [("M", (2, 2))]
+        assert d.next_staircase_id == 2
+    print("  ✅ place, move, rename, relabel and delete each undo")
 
 
 def test_shared_landing():
@@ -226,6 +226,9 @@ def test_shared_landing():
         ed = _editor(app)
         d = app.dungeon
         ed._stair_click(rpg.Cell(4, 4))
+        ed._stair_click(rpg.Cell(4, 4), place=True)         # waiting for end B: nothing new
+        assert len(d.staircases) == 1 and "still needs its other floor" in ed.stair_message
+        ed._cancel_end_b()
         ed._stair_click(rpg.Cell(4, 4), place=True)         # Shift+click: a second staircase
         assert [_ends(st) for st in d.staircases] == [[("M", (4, 4))]] * 2
         ed._stair_click(rpg.Cell(4, 4))                     # a plain click cycles the two
@@ -254,6 +257,8 @@ def test_staircases_list():
         assert app.dungeon_page.id == "U"
         assert app._staircase_set_text(b.id, "label", "K83")
         assert app._staircase_set_text(a.id, "name", "  ")  # blank: back to the default
+        assert app._staircase_set_text(a.id, "name", "Staircase 2")     # taken: they swap
+        assert (a.id, a.name, b.id, b.name) == (2, "Staircase 2", 1, "Staircase 1")
         assert app._staircase_delete(a.id)
         on_disk = _on_disk(app)
         assert [st.id for st in on_disk.staircases] == [b.id]
@@ -343,21 +348,21 @@ def test_right_click_link_unlink_goto():
 
         _right_click(ed, (2, 2))                            # now finished: go to / unlink
         rows = [o.label for o in app.prompts.live.options]
-        assert rows == ["Go to linked end (floor 1 (6, 5))",
+        assert rows == ["Go to its other floor (floor 1 (6, 5))",
                         "Unlink from floor 1 (6, 5)"], rows
         assert app.prompts.choose_label("Unlink from floor 1 (6, 5)").ok
         assert _ends(mine) == [("M", (2, 2))]
-        split = d.staircase_by_id(5)
+        split = d.staircase_by_id(2)                        # the merged-away number again
         assert _ends(split) == [("U", (6, 5))]
         _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)         # undo the unlink…
         assert _ends(d.staircase_by_id(4)) == [("M", (2, 2)), ("U", (6, 5))]
-        assert d.staircase_by_id(5) is None
+        assert d.staircase_by_id(2) is None
 
         _right_click(ed, (5, 5))                            # an empty cell: just deselects
         assert ed.stair_selected is None and app.prompts.live is None
 
         _right_click(ed, (2, 2))                            # go to: the editor reopens on U
-        assert app.prompts.choose_label("Go to linked end (floor 1 (6, 5))").ok
+        assert app.prompts.choose_label("Go to its other floor (floor 1 (6, 5))").ok
         assert app.dungeon_page.id == "U"
         ed = app.terrain_editor
         assert ed.active and ed.selected_type == "Staircase"
@@ -379,76 +384,145 @@ def _click(app, ed, cell, button=1):
     assert app._handle_events() is not False
 
 
-def test_both_ends_in_one_visit():
-    """W9 (D23): the other floor faded in; end A here, end B on the faded floor."""
+def _nav(app, key):
+    """Click a Floor-block button in the sidebar, as drawn."""
+    app._draw_panel()
+    pos = app._dungeon_nav_rects[key].center
+    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=pos))
+    pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=pos))
+    assert app._handle_events() is not False
+
+
+def test_end_b_through_the_floor_buttons():
     with tempfile.TemporaryDirectory() as tmp:
         app = _dungeon(tmp)
-        d = app.dungeon
-        d.page_by_id("U").origin = [2, 1, 1]                # U sits 2 east, 1 south of M
-        ed = _editor(app, faded=True)
+        d, ed = app.dungeon, _editor(app)
         ed.draw(app.screen)
-        assert ed.stair_ghost_dir == -1                     # the floor below, by default
-        assert [g.page_id for g in ed.stair_ghosts] == ["B"]
-        _key(app, pygame.K_TAB)                             # Tab: the floor above
-        assert ed.stair_ghost_dir == 1
-        assert [g.page_id for g in ed.stair_ghosts] == ["U"]
+        ed.zoom_by(1.5, center=(0, 0))
+        view = (ed.view_zoom, list(ed.view_pan))
+        ed._stair_click(rpg.Cell(5, 4))                     # end A on M
+        assert ed.stair_b_pending == 1
+        ed._stair_click(rpg.Cell(7, 7))                     # still on M: nothing placed
+        assert len(d.staircases) == 1 and not d.staircases[0].finished
 
-        _click(app, ed, (5, 4))                             # end A on M arms end B
-        st = d.staircase_by_id(1)
-        assert _ends(st) == [("M", (5, 4))] and ed.stair_b_pending == 1
-        _click(app, ed, (1, 5))                             # off U's map: refused, still armed
-        assert not st.finished and ed.stair_b_pending == 1
-        assert ed.stair_message.startswith("No map of floor 1"), ed.stair_message
-        _click(app, ed, (5, 4))                             # U's own cell (3, 3)
-        assert _ends(st) == [("M", (5, 4)), ("U", (3, 3))] and ed.stair_b_pending is None
-        ed.draw(app.screen)                                 # the faded floor's end draws
+        _nav(app, "floor_up")                               # the editor comes along to U
+        assert app.dungeon_page.id == "U" and ed.active and ed.page_id == "U"
+        assert ed.selected_type == "Staircase" and ed.stair_b_pending == 1
+        assert "click its square on this floor" in ed._stair_hud_lines()[0][0]
+        assert not any("end A" in t or "end B" in t for t, _, _ in ed._stair_hud_lines())
+        ed.reset_view()
+        _click(app, ed, (3, 3))                             # end B, and back to M
+        assert _ends(d.staircase_by_id(1)) == [("M", (5, 4)), ("U", (3, 3))]
+        assert app.dungeon_page.id == "M" and ed.active and ed.page_id == "M"
+        assert ed.stair_b_pending is None and ed.stair_selected == (1, 0)
+        assert (ed.view_zoom, list(ed.view_pan)) == view    # the view it was left at
+        assert _ends(_on_disk(app).staircase_by_id(1)) == [("M", (5, 4)), ("U", (3, 3))]
 
-        _click(app, ed, (1, 6))                             # another; right-click drops B
-        assert ed.stair_b_pending == 2
-        _click(app, ed, (1, 6), button=3)
-        assert ed.stair_b_pending is None and not d.staircase_by_id(2).finished
-        _click(app, ed, (1, 6))                             # select it, [B] arms end B again
-        assert ed.stair_selected == (2, 0)
+        _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)         # undo still reaches end B
+        assert _ends(d.staircase_by_id(1)) == [("M", (5, 4))]
+        ed.draw(app.screen)
+    print("  ✅ end A, Floor +, end B: one visit, and the view returns to end A's floor")
+
+
+def test_giving_up_end_b():
+    with tempfile.TemporaryDirectory() as tmp:
+        app = _dungeon(tmp)
+        d, ed = app.dungeon, _editor(app)
+        ed._stair_click(rpg.Cell(2, 2))
+        _nav(app, "floor_down")
+        _click(app, ed, (4, 4), button=3)                   # a right-click does nothing
+        assert app.dungeon_page.id == "B" and ed.stair_b_pending == 1
+        for key in (pygame.K_ESCAPE, pygame.K_RETURN):      # either: unfinished, and back
+            _key(app, key)
+            assert app.dungeon_page.id == "M" and ed.active and ed.stair_b_pending is None
+            assert not d.staircase_by_id(1).finished and ed.stair_selected == (1, 0)
+            _key(app, pygame.K_b)                           # [B] takes it up again
+            assert ed.stair_b_pending == 1
+            _nav(app, "floor_down")
+        _key(app, pygame.K_ESCAPE)
         _key(app, pygame.K_b)
-        assert ed.stair_b_pending == 2
-        _click(app, ed, (9, 7))
-        assert _ends(d.staircase_by_id(2)) == [("M", (1, 6)), ("U", (7, 6))]
-        _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)         # undo takes end B back off
-        assert _ends(d.staircase_by_id(2)) == [("M", (1, 6))]
+        _nav(app, "floor_up")
+        _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)         # undo end A: gone, and back
+        assert app.dungeon_page.id == "M" and d.staircases == []
 
-        _key(app, pygame.K_TAB)                             # off: a click places one end only
-        assert ed.stair_ghost_dir is None and ed.stair_ghosts == []
-        _click(app, ed, (8, 1))
-        assert ed.stair_b_pending is None and not d.staircase_by_id(3).finished
+        _go(app, "B")                                       # from the bottom floor…
+        ed = _editor(app)
+        ed._stair_click(rpg.Cell(1, 1))
+        _nav(app, "floor_up")
+        _nav(app, "floor_up")                               # …two floors up is refused
+        assert app.dungeon_page.id == "U"
+        ed._stair_click(rpg.Cell(3, 3))
+        assert ed.stair_message.startswith("Refused") and ed.stair_b_pending == 1
+        _nav(app, "floor_down")
+        ed._stair_click(rpg.Cell(3, 3))
+        assert _ends(d.staircase_by_id(1)) == [("B", (1, 1)), ("M", (3, 3))]
+        assert app.dungeon_page.id == "B"
+    print("  ✅ Esc, Enter and undo give up end B and go back; a floor too far is refused")
 
-        _key(app, pygame.K_ESCAPE)                          # close writes the manifest
-        on_disk = _on_disk(app)
-        assert _ends(on_disk.staircase_by_id(1)) == [("M", (5, 4)), ("U", (3, 3))]
-    print("  ✅ the other floor faded in: both ends placed in one editor visit")
+
+def test_sidebar_while_editing():
+    with tempfile.TemporaryDirectory() as tmp:
+        app = _dungeon(tmp)
+        app.confirm_overwrites = True                       # as in the real app
+        ed = _editor(app)
+        _key(app, pygame.K_3)
+        ed.terrain_regions.append({"type": "Water", "x": 0, "y": 0,
+                                   "width": CELL, "height": CELL})
+        _nav(app, "floor_up")                               # saved without asking
+        assert app.prompts.live is None and app.dungeon_page.id == "U"
+        assert ed.active and ed.selected_type == "Water" and ed.terrain_regions == []
+        with open(os.path.join(tmp, "M_terrain.json")) as fh:
+            assert '"Water"' in fh.read()
+
+        app._draw_panel()
+        empty = (app._panel_x() + 2, 2)                     # bare panel: nothing happens
+        pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=empty))
+        app._handle_events()
+        assert ed.active
+        pygame.event.post(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1,
+                                             pos=app.btn_dungeon.rect.center))
+        app._handle_events()                                # a button: close, then its menu
+        assert not ed.active and app.prompts.live is not None
+        assert "Floors…" in [o.label for o in app.prompts.live.options]
+    print("  ✅ the sidebar works while editing: floors keep the editor, buttons close it")
 
 
-def test_faded_floor_follows_the_offered_finish():
+def test_rename_changes_the_number():
     with tempfile.TemporaryDirectory() as tmp:
         app = _dungeon(tmp)
         d = app.dungeon
-        st = d.new_staircase("U", (6, 5))                   # end A one floor up
-        ed = _editor(app, faded=True)
-        ed.draw(app.screen)
-        assert ed.stair_finish_id == st.id and ed.stair_ghost_dir == 1
-        _click(app, ed, (2, 2))                             # finishing here, as before
-        assert _ends(st) == [("U", (6, 5)), ("M", (2, 2))] and ed.stair_b_pending is None
-        _key(app, pygame.K_ESCAPE)
+        a, b = d.new_staircase("M", (2, 2)), d.new_staircase("M", (4, 4))
+        ed = _editor(app)
+        ed._stair_click(rpg.Cell(4, 4))
+        _key(app, pygame.K_n)
+        _key(app, pygame.K_BACKSPACE)
+        _type(app, "1")                                     # "Staircase 2" → "Staircase 1"
+        _key(app, pygame.K_RETURN)
+        assert (b.id, b.name, a.id, a.name) == (1, "Staircase 1", 2, "Staircase 2")
+        assert ed.stair_selected == (1, 0) and ed._selected_stair()[0] is b
+        _key(app, pygame.K_z, mod=pygame.KMOD_CTRL)
+        assert _ends(d.staircase_by_id(1)) == [("M", (2, 2))]
+    print("  ✅ renaming to a taken number swaps the two, and undoes")
 
-        _go(app, "U")                                       # top floor: only below to show
-        ed = _editor(app, faded=True)
+
+def test_directions_are_large_and_wrap():
+    with tempfile.TemporaryDirectory() as tmp:
+        app = _dungeon(tmp)
+        ed = _editor(app)
         ed.draw(app.screen)
-        assert ed.stair_ghost_dir == -1
-        _key(app, pygame.K_TAB)                             # above doesn't exist: off
-        assert ed.stair_ghost_dir is None
+        assert ed.font_hud.get_height() > ed.font_sm.get_height()
+        text = "[F] new / finish  [B] place on its other floor  [M] move  [N] rename / number"
+        lines = ed._hud_wrap(text, 200)
+        assert len(lines) > 1 and " ".join(lines) == text
+        assert all(ed.font_hud.size(ln)[0] <= 200 for ln in lines)
         _key(app, pygame.K_TAB)
-        assert ed.stair_ghost_dir == -1
-        _key(app, pygame.K_ESCAPE)
-    print("  ✅ the faded floor defaults to the offered staircase's floor; Tab skips gaps")
+        assert not ed.show_help
+        for k in (pygame.K_1, pygame.K_5, pygame.K_6, pygame.K_7, pygame.K_8, pygame.K_9):
+            _key(app, k)
+            ed.draw(app.screen)
+        _key(app, pygame.K_TAB)
+        assert ed.show_help
+    print("  ✅ the directions are larger, wrap, and [Tab] hides them")
 
 
 def main():
@@ -456,8 +530,9 @@ def main():
     tests = [test_two_phase_placement, test_finish_refused_off_adjacent_floor,
              test_delete_removes_both_ends, test_edit_and_undo, test_shared_landing,
              test_staircases_list, test_without_a_dungeon, test_drag_moves_an_end,
-             test_right_click_link_unlink_goto, test_both_ends_in_one_visit,
-             test_faded_floor_follows_the_offered_finish]
+             test_right_click_link_unlink_goto, test_end_b_through_the_floor_buttons,
+             test_giving_up_end_b, test_sidebar_while_editing,
+             test_rename_changes_the_number, test_directions_are_large_and_wrap]
     failed = 0
     for t in tests:
         try:

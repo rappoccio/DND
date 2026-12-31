@@ -83,6 +83,7 @@ MAP_MARGIN = 0        # pixel margin around map inside left area
 FONT_SM   = 14
 FONT_MD   = 16
 FONT_LG   = 20
+FONT_HUD  = 20        # the terrain editor's on-map directions
 
 # ── File extensions ───────────────────────────────────────────────────────────
 IMAGE_EXTS = {'.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.tga'}

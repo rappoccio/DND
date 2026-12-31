@@ -1420,8 +1420,7 @@ def staircases_snapshot(app):
     """The manifest's staircases as plain data, to tell whether an edit changed them."""
     if app.dungeon is None:
         return None
-    return ([st.to_dict() for st in app.dungeon.staircases],
-            app.dungeon.next_staircase_id)
+    return [st.to_dict() for st in app.dungeon.staircases]
 
 
 # ── The Staircases… list (Dungeon menu) ─────────────────────────
@@ -1457,22 +1456,28 @@ def staircase_goto(app, sid: int, end_index: int) -> bool:
     x1, y1 = app._cell_to_screen(c + 1, r + 1)
     app.pan_x += app._panel_x() // 2 - (x0 + x1) // 2
     app.pan_y += app.screen.get_height() // 2 - (y0 + y1) // 2
-    app._flash_status(f"{st.name}, end {'AB'[end_index]}: {page.id} {tuple(end.cell)}, "
+    app._flash_status(f"{st.name}: {page.id} {tuple(end.cell)}, "
                        f"floor {page.z}")
     return True
 
 
 def staircase_set_text(app, sid: int, field: str, text: str) -> bool:
     """Rename (``field`` "name") or relabel ("label") a staircase and write the
-    manifest. A blank name falls back to "Staircase {id}"; a blank label clears it."""
+    manifest. A blank name falls back to "Staircase {id}", and "Staircase 7" also makes 7
+    its number on the map (Dungeon.rename_staircase); a blank label clears it."""
     st = app.dungeon.staircase_by_id(sid) if app.dungeon is not None else None
     if st is None or field not in ("name", "label"):
         return False
     text = (text or "").strip()
-    if field == "name" and not text:
-        text = f"Staircase {st.id}"
-    setattr(st, field, text)
-    return dungeon_save_manifest(app)
+    if field == "label":
+        st.label = text
+        return dungeon_save_manifest(app)
+    old = st.id
+    st, other = app.dungeon.rename_staircase(sid, text)
+    saved = dungeon_save_manifest(app)
+    if saved and other is not None:
+        app._flash_status(f"{st.name} swapped numbers: the old {st.id} is now {old}.")
+    return saved
 
 
 def staircase_prompt(app, sid: int, field: str):
