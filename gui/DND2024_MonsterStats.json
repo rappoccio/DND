@@ -67603,5 +67603,176 @@
         "has_lair": false
       }
     }
+  },
+  "Alhoon": {
+    "name": "Alhoon",
+    "size": "Medium",
+    "stats": {
+      "magic_resistance": true,
+      "str": 11,
+      "dex": 12,
+      "con": 16,
+      "intel": 19,
+      "wis": 17,
+      "cha": 17,
+      "hp_max": 150,
+      "hp_cur": 150,
+      "ac": 15,
+      "speed_walk": 30,
+      "speed_fly": 15,
+      "speed_swim": 0,
+      "speed_burrow": 0,
+      "prof_bonus": 4,
+      "num_attacks": 2,
+      "save_prof_str": false,
+      "save_prof_dex": false,
+      "save_prof_con": true,
+      "save_prof_intel": true,
+      "save_prof_wis": true,
+      "save_prof_cha": true,
+      "temp_hp": 0,
+      "is_npc": true,
+      "is_undead": true,
+      "magic_resistances": [
+        "Cold",
+        "Lightning",
+        "Necrotic"
+      ],
+      "physical_resistances": [],
+      "magic_immunities": [
+        "Poison"
+      ],
+      "physical_immunities": [],
+      "magic_vulnerabilities": [],
+      "physical_vulnerabilities": [],
+      "spellcasting_ability": "intel"
+    },
+    "weapons": {
+      "main_hand": {
+        "name": "Chilling Grasp",
+        "permanently_armed": true,
+        "type": "melee",
+        "reach_ft": 5,
+        "normal_range_ft": 80,
+        "long_range_ft": 320,
+        "proficient": true,
+        "bonus_hit": 4,
+        "bonus_damage": 0,
+        "physical_damage_types": [],
+        "magic_damage_types": [
+          {
+            "type": "Necrotic",
+            "num_dice": 4,
+            "die_size": 6
+          }
+        ],
+        "conditions": [
+          "reduceHPMax"
+        ],
+        "mastery": "None"
+      },
+      "off_hand": "",
+      "ranged": {
+        "name": "Arcane Bolt",
+        "permanently_armed": true,
+        "type": "ranged",
+        "reach_ft": 5,
+        "normal_range_ft": 120,
+        "long_range_ft": 120,
+        "proficient": true,
+        "bonus_hit": 3,
+        "bonus_damage": -1,
+        "physical_damage_types": [],
+        "magic_damage_types": [
+          {
+            "type": "Force",
+            "num_dice": 8,
+            "die_size": 6
+          }
+        ],
+        "conditions": [],
+        "mastery": "None"
+      }
+    },
+    "meta": {
+      "type": "Undead (Mind Flayer, Wizard)",
+      "cr": "10",
+      "alignment": "Neutral Evil",
+      "source": "Mordenkainen Presents: Monsters of the Multiverse",
+      "traits": [
+        "Magic Resistance",
+        "Turn Resistance"
+      ],
+      "languages": [
+        "Deep Speech",
+        "Telepathy",
+        "Undercommon"
+      ],
+      "senses": {
+        "truesight": 120
+      },
+      "passive_perception": 17,
+      "immunities_conditions": [
+        "Charmed",
+        "Exhaustion",
+        "Frightened",
+        "Paralyzed",
+        "Poisoned"
+      ],
+      "save_dc": 16,
+      "saving_throws": [
+        "Constitution",
+        "Intelligence",
+        "Wisdom",
+        "Charisma"
+      ],
+      "action_notes": "Multiattack: two Chilling Grasp or Arcane Bolt attacks. Chilling Grasp: modeled on the Vampire Bite, so it deals necrotic instead of cold; the alhoon regains HP equal to the necrotic damage dealt (book: flat 14) and the target's HP maximum drops by the same amount (not in the book). Mind Blast (5-6): 60 ft cone, DC 16 INT save or 22 (4d8+4) psychic and stunned for 1 minute, repeat save at the end of each turn. Plane Shift is self only.",
+      "bonus_action": null,
+      "reaction": "Negate Spell (3/Day) cast counterspell",
+      "legendary": {
+        "resistance": null,
+        "resistance_in_lair": null,
+        "actions": null,
+        "actions_in_lair": null,
+        "has_lair": false
+      }
+    },
+    "spell_indices": [
+      "Counterspell",
+      "Dancing Lights",
+      "Detect Magic",
+      "Detect Thoughts",
+      "Disguise Self",
+      "Mage Hand",
+      "Prestidigitation",
+      "Dominate Monster",
+      "Globe of Invulnerability",
+      "Invisibility",
+      "Modify Memory",
+      "Plane Shift",
+      "Wall of Force",
+      "AlhoonMindBlast"
+    ],
+    "npc_spell_groups": {
+      "99": [
+        "Detect Magic",
+        "Detect Thoughts",
+        "Disguise Self"
+      ],
+      "3": [
+        "Counterspell"
+      ],
+      "1": [
+        "Dominate Monster",
+        "Globe of Invulnerability",
+        "Invisibility",
+        "Modify Memory",
+        "Plane Shift",
+        "Wall of Force"
+      ]
+    },
+    "npc_spell_recharge": {
+      "AlhoonMindBlast": 5
+    }
   }
 }

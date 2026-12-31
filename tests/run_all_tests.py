@@ -560,6 +560,7 @@ test_scripts = [
     "test_aoe_shared_roll.py",
     "test_balor_attacks.py",
     "test_pit_fiend.py",
+    "test_alhoon.py",
     "test_condition_immunities.py",
     "test_legendary_spells.py",
     "test_strahd_lair.py",

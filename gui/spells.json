@@ -12679,5 +12679,47 @@
     ],
     "name": "SpyMasterSmokeBomb",
     "description": "Spy Master: SpyMasterSmokeBomb"
+  },
+  {
+    "type": "Harm",
+    "geometry": "Cone",
+    "attack_type": "Save",
+    "save_ability": "SaveInt",
+    "range": 0,
+    "radius": 60,
+    "width": 0,
+    "length": 0,
+    "duration": 1,
+    "magic_damage_types": [
+      {
+        "type": "Psychic",
+        "num_dice": 4,
+        "die_size": 8,
+        "bonus": 4
+      }
+    ],
+    "physical_damage_types": [],
+    "level": 0,
+    "upcast_dice_bonus": 0,
+    "requires_concentration": false,
+    "requires_los": false,
+    "check_los_on_center": true,
+    "school": "enchantment",
+    "description": "Alhoon Mind Blast: each creature in a 60-foot cone makes an Intelligence saving throw. On a failure it takes 4d8 + 4 Psychic damage and is Stunned for 1 minute, repeating the save at the end of each of its turns. On a success, nothing.",
+    "no_damage_on_save": true,
+    "conditions": [
+      {
+        "condition_name": "Stunned",
+        "condition_duration": 10,
+        "save_ability": "SaveInt",
+        "save_repeat_turns": 1,
+        "save_at_end_of_turn": true,
+        "save_dc_ability": "SaveSpellcasterMod"
+      }
+    ],
+    "name": "AlhoonMindBlast",
+    "uses_max": 1,
+    "uses_remaining": 1,
+    "recharge_min": 0
   }
 ]

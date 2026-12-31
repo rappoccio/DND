@@ -266,3 +266,20 @@ since both touch the RNG stream and so the determinism golden.
   `Spell.melee_spell_attack`, which turns it off; it is set only on Steel Wind Strike so far.
   Setting it on the touch spells is the fix. It changes the RNG stream, so the determinism
   golden too. Found in T7.2, 2026-12-17.
+- **[code] Counterspell's CON save rounds the wrong way for odd CON below 10.** `stepTopCast` and
+  `resolveCounterspellEffect` (`gui/combat_reactions.cpp`) use `abilityMod(cs.con)`, which
+  truncates toward zero, so CON 9 saves at +0 (should be −1) and CON 1 at −4 (should be −5). The
+  fix is `dndMod` in both places, as `gui/combat_internal.hpp` says to use for saves. No dice
+  change, but a save on the boundary can flip. It also skips the bonuses `saveModFor` adds (Bless,
+  Bane, auras, items); check those at the same time. Read from the code after `test_alhoon.py`
+  failed on a natural 20 from a CON 1 caster against DC 16. Found adding the Alhoon, 2026-12-31.
+- **[code] Counterspell rolls a second, unused save.** `stepTopCast` pre-rolls the countered
+  caster's CON save in its `is_counterspell` branch, then falls through to the general Save-spell
+  pre-roll. That branch's comment says a Counterspell isn't a Save spell, but its `gui/spells.json`
+  entry is (`attack_type` Save, `Single`), so `rollSpellSave` rolls again. The first save decides
+  the counter; the second consumes a d20 (two with Advantage) and can add a misleading line to the
+  log. If the first save failed, its reactors are also enrolled again, so a declined Legendary
+  Resistance or Indomitable may be offered more than once. The fix is to skip the general pre-roll
+  when `is_counterspell`; it changes the RNG stream, so possibly the determinism golden too.
+  `test_counterspell.py` misses it because its hand-built Counterspell isn't a Save spell. Read
+  from the code, not reproduced on its own. Found adding the Alhoon, 2026-12-31.

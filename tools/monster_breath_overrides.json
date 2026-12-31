@@ -1161,5 +1161,42 @@
       }
     }
   },
+  "Alhoon": {
+    "comment": "Mind Blast, 60ft cone, 22 psychic + Stunned 1 minute (save ends); no damage on a success.",
+    "features": [
+      {
+        "name": "AlhoonMindBlast",
+        "recharge": 5,
+        "spell": {
+          "geometry": "Cone",
+          "save_ability": "SaveInt",
+          "radius": 60,
+          "duration": 1,
+          "requires_los": false,
+          "school": "enchantment",
+          "description": "Alhoon Mind Blast: each creature in a 60-foot cone makes an Intelligence saving throw. On a failure it takes 4d8 + 4 Psychic damage and is Stunned for 1 minute, repeating the save at the end of each of its turns. On a success, nothing.",
+          "magic_damage_types": [
+            {
+              "type": "Psychic",
+              "num_dice": 4,
+              "die_size": 8,
+              "bonus": 4
+            }
+          ],
+          "no_damage_on_save": true,
+          "conditions": [
+            {
+              "condition_name": "Stunned",
+              "condition_duration": 10,
+              "save_ability": "SaveInt",
+              "save_repeat_turns": 1,
+              "save_at_end_of_turn": true,
+              "save_dc_ability": "SaveSpellcasterMod"
+            }
+          ]
+        }
+      }
+    ]
+  },
   "__6b3__": "6b.3 (NPC_LEARNING_PLAN.md): the 34 CR>=10 monsters that had no spell_indices. 'comment_6b3' says what each got; monsters with nothing data can add are listed in the plan, not here. A multiattack-replacing action is modelled as recharge 5-6."
 }
