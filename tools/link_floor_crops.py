@@ -41,7 +41,7 @@ from typing import Optional
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy import ndimage, optimize
+from scipy import fft, ndimage, optimize
 from scipy.signal import fftconvolve
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,6 +55,7 @@ BACKUP_SUFFIX = ".pre-link-crops"
 MIN_SCORE = 0.9          # NCC below this is "no match": the floor is its own source.
                          # Real crops score 0.95+; a floor pieced together from two
                          # places on a sheet scores ~0.7 and must not become one rect.
+MIN_OVERLAP = 0.95       # how much of a floor's art must lie on the sheet to count
 COARSE_SIDE = 640        # sheet's longest side, in pixels, for the coarse scale sweep
 MEDIUM_SIDE = 1600       # ... for the scale refinement
 SCALE_RANGE = (0.08, 8.0)
@@ -106,7 +107,7 @@ def _corr(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def masked_ncc(fixed: np.ndarray, moving: np.ndarray, mmask: np.ndarray,
-               min_overlap: float = 0.95):
+               min_overlap: float = MIN_OVERLAP):
     """Masked normalised cross-correlation of ``moving`` (with ``mmask``) slid over
     ``fixed`` (Padfield 2012). Returns (score, x, y): the best score and the top-left of
     ``moving`` in ``fixed``'s pixels. Positions where less than ``min_overlap`` of the
@@ -144,6 +145,17 @@ class Match:
     scale: float
 
 
+def _most_overlap(mask: np.ndarray, shape: tuple[int, int]) -> int:
+    """At most how many of ``mask``'s pixels can lie on an image of ``shape`` (h, w) at
+    once: the fullest run of h rows, or of w columns, whichever is less."""
+    best = []
+    for sums, n in ((mask.sum(axis=1), shape[0]), (mask.sum(axis=0), shape[1])):
+        c = np.concatenate([[0], np.cumsum(sums)])
+        n = min(n, len(sums))
+        best.append(int((c[n:] - c[:-n]).max()))
+    return min(best)
+
+
 def _sweep(sheet: np.ndarray, floor: np.ndarray, fmask: np.ndarray, d: float,
            scales) -> Match:
     """Best match over ``scales`` with the sheet resampled by ``d`` (work px / sheet px)."""
@@ -157,6 +169,10 @@ def _sweep(sheet: np.ndarray, floor: np.ndarray, fmask: np.ndarray, d: float,
             continue
         mask = resize(fmask, size)
         if mask.sum() < 256:
+            continue
+        # Too big to fit on the sheet anywhere: masked_ncc would score every position -1,
+        # and these are the slowest sizes to try.
+        if _most_overlap(mask, work.shape) < MIN_OVERLAP * mask.sum():
             continue
         score, x, y = masked_ncc(work, resize(floor, size), mask)
         if score > best.score:
@@ -308,7 +324,8 @@ def plan(layout: sl.DungeonLayout, sheets: list[Sheet], floors: list[str],
         mask = content_mask(img)
         link = FloorLink(name, img, doc_path, (floor.shape[1], floor.shape[0]))
         for s in sheets:
-            m = match_floor(s.pixels, floor, mask)
+            with fft.set_workers(os.cpu_count() or 1):       # fftconvolve uses every core
+                m = match_floor(s.pixels, floor, mask)
             link.scores[s.name] = m.score
             if m.score >= min_score and (link.match is None or m.score > link.match.score):
                 link.sheet, link.match = s.name, m

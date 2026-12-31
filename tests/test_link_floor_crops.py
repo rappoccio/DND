@@ -10,6 +10,7 @@ writing nothing, and --apply writing the blocks, copying the loose sheet into th
 library and backing up only what existed, once.
 """
 
+import hashlib
 import os
 import sys
 import json
@@ -26,6 +27,26 @@ sys.path.insert(0, os.path.join(_ROOT, "tools"))
 import dungeon as dg
 import save_layout as sl
 import link_floor_crops as lfc
+
+# Matching is the slow part, and every test cuts the same floors from the same sheets, so
+# each distinct (sheet, floor) pair is matched for real once and reused after that. The key
+# is the pixels themselves: a floor or sheet that differs is matched afresh.
+_match_floor = lfc.match_floor
+_matched = {}
+
+
+def _match_once(sheet, floor, fmask):
+    h = hashlib.sha256()
+    for a in (sheet, floor, fmask):
+        h.update(repr((a.shape, a.dtype.str)).encode())
+        h.update(a.tobytes())
+    key = h.digest()
+    if key not in _matched:
+        _matched[key] = _match_floor(sheet, floor, fmask)
+    return _matched[key]
+
+
+lfc.match_floor = _match_once
 
 PAD = 211   # the flat canvas colour of a padded floor
 
@@ -160,6 +181,20 @@ def test_composite_floor_is_its_own_source():
     print("  ✅ a floor pieced from two places on a sheet is its own source")
 
 
+def test_size_that_cannot_fit():
+    """The sizes the sweep skips are ones that masked_ncc can't place anywhere."""
+    sheet = np.asarray(_texture(60, 40, 5).convert("L"), dtype=np.float32)
+    for w, h, fits in ((50, 30, True), (62, 40, True), (70, 30, False), (50, 50, False)):
+        art = np.asarray(_texture(w, h, 6).convert("L"), dtype=np.float32)
+        mask = np.ones((h, w), bool)
+        assert (lfc._most_overlap(mask, sheet.shape) >= lfc.MIN_OVERLAP * mask.sum()) == fits
+        assert (lfc.masked_ncc(sheet, art, mask)[0] > -1.0) == fits, (w, h)
+    padded = np.zeros((90, 90), bool)                   # a big canvas, but the art fits
+    padded[10:40, 20:70] = True
+    assert lfc._most_overlap(padded, sheet.shape) == padded.sum()
+    print("  ✅ only sizes that can't lie on the sheet are skipped")
+
+
 def test_apply():
     camp, lay, loose, truth = _fixture()
     enlarged_doc = lay.write_path("enlarged", sl.MAP_FILE)
@@ -214,6 +249,7 @@ def main():
     tests = [
         test_match_and_dry_run,
         test_composite_floor_is_its_own_source,
+        test_size_that_cannot_fit,
         test_apply,
         test_loose_sheet_name_taken,
     ]
